@@ -39,6 +39,22 @@ def check_text_fields_accept_japanese(t):
     assert t.read(name) == "本文\n"
 
 
+def check_replace_and_open_folder_accept_japanese(t):
+    t.write("a.txt", "本文\n")
+    name = "日本語𠮟る👍ﾊﾞﾅﾅが"
+    t.write(f"sub/{name}/中のファイル.txt", "")
+    app = t.start("a.txt", wait_for="本文")
+    app.press("\x12", "本文", "\t")
+    text = app.type_japanese("replacement")
+    app.press("\r", "\x1b", CTRL_S)
+    app.wait("a.txt を保存しました")
+    assert t.read("a.txt") == text + "\n", t.read("a.txt")
+    app.press(CTRL_W, "\x0f", "\x01", t.path("sub") + "/")
+    assert app.type_japanese("open folder") == name
+    app.press("\r")
+    app.wait("中のファイル.txt")
+
+
 def check_split_panes_show_the_same_text(t):
     t.write("a.txt", "本文\n")
     app = t.start("a.txt", wait_for="本文")
