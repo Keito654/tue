@@ -35,3 +35,4 @@ ts	phase	decision	why	evidence	result
 2026-12-23T17:37:26Z	audit	ログの証拠が指す場所を確かめ直した。676f702 の並列化は取りやめ済みで、今の並列実行は tests/unit.sh が行う	引き渡しの前に、記録と実際が合っているかを見るため	コミット7件、テスト名5件、コードの名前を検索して照合	見つからないものはなし
 2026-12-23T17:37:37Z	audit	上の「見つからないものはなし」を訂正する。15:58:45Z の行にある RowList.Follow は今のコードにない	a14061d で一覧の部品を1つにまとめたとき、選択を追う処理が ChangesPanel へ移った	e8b6463:src/CsTtt/SourceControl/RowList.cs:71、a14061d	選択を追う動作は ChangesPanelTests.Space_stages_one_file_after_the_other_and_takes_the_last_one_back が今も確かめている
 2026-12-23T17:38:48Z	memory	最後のコードでメモリを測り直した。目標の +50MB 以内	レビューの修正で保存や検索の作りが変わったため	macOS は footprint、Linux は PSS。11場面と9場面を ttt と交互に5回、中央値	ttt との差は macOS で -96.9 から +13.0MB、Linux で -63.6 から +7.7MB。小さい場面は前回より約1MB増えた。原因は調べていない
+2026-12-23T17:38:55Z	audit	上の行の「ChangesPanel へ移った」を訂正する。移った先は ChangeList.Show	コードを見ずに書いた	src/CsTtt/SourceControl/ChangeList.cs:49	確認済み
