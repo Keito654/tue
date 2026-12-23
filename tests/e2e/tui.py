@@ -95,6 +95,9 @@ class Tui:
     def wait_gone(self, text, seconds=10):
         if self.find(text): self.pump(seconds, until=lambda t: not t.find(text))
         assert not self.find(text), f"{text!r} is still there"
+    def resize(self, rows, columns):
+        self.screen.resize(rows, columns)
+        fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, columns, 0, 0))
     def press(self, *keys):
         """Sends raw key bytes one by one, letting the app react to each."""
         for key in keys: self.send(key); self.settle(0.06)

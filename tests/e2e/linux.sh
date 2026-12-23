@@ -4,7 +4,7 @@ set -e
 root=$(cd "$(dirname "$0")/../.." && pwd)
 docker build -q -t cs-ttt-check "$root/tests/e2e" >/dev/null
 mkdir -p "$root/artifacts/linux"
-docker run --rm --init -v "$root":/src:ro -v "$root/artifacts/linux":/out -v cs-ttt-nuget:/root/.nuget cs-ttt-check sh -ec '
+docker run --rm --init --tmpfs /small:size=64k -v "$root":/src:ro -v "$root/artifacts/linux":/out -v cs-ttt-nuget:/root/.nuget cs-ttt-check sh -ec '
   mkdir /w && cd /src && tar cf - --exclude=bin --exclude=obj --exclude=artifacts --exclude=.git --exclude=spikes . | tar xf - -C /w && cd /w
   dotnet build tests/CsTtt.Tests -v q --nologo 2>&1 | grep -E "error|warn" | sort -u || true
   dotnet publish src/CsTtt -c Release -o /out -v q --nologo 2>&1 | grep -E "error|warn" | sort -u || true

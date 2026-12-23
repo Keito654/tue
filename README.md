@@ -19,6 +19,8 @@
 - **ripgrep (rg): 検索に必要**
 - gh: GitHubのプルリクエストの確認に必要。先に `gh auth login` を実行してください。
 - gio: Linuxでファイルをゴミ箱に移すために必要。ない環境では、設定 `explorer.useTrash` を `false` にすると完全に削除できます。
+- macOS 15以降: macOSでファイルをゴミ箱に移すために必要。それより古いmacOSでも、上の設定で完全に削除できます。
+- カーネル 5.3以降: Linuxで統合ターミナルに必要。
 
 ### ビルド
 
@@ -39,6 +41,7 @@ tests/e2e/linux.sh                                # Linuxでの全テスト (Doc
 ```
 
 macOSのe2eテストは、`tests/e2e/requirements.txt` を入れたPythonで `tests/e2e/run.py <バイナリ>` を実行します。
+tttとのメモリの比較は、同じPythonで `tests/e2e/memory.py <cs-tttのバイナリ> <tttのバイナリ>` を実行します。
 
 ## 使い方
 

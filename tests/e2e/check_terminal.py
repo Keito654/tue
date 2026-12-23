@@ -1,4 +1,4 @@
-import fcntl, json, os, shutil, struct, subprocess, sys, termios, time
+import json, os, shutil, subprocess, sys, time
 
 CTRL_C, CTRL_D, CTRL_Q, CTRL_T, CTRL_U = "\x03", "\x04", "\x11", "\x14", "\x15"
 KANA = "ﾊﾞﾅﾅ ﾊﾟﾝ"
@@ -156,5 +156,5 @@ def check_program_follows_the_window_size(t):
     app.wait("37 87")
     app.press("\x02")
     app.wait("37 120")
-    fcntl.ioctl(app.fd, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+    app.resize(24, 80)
     app.wait("21 80")

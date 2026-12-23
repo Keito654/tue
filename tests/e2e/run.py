@@ -33,17 +33,17 @@ class Context:
     def read_bytes(self, name):
         with open(self.path(name), "rb") as f: return f.read()
 
-    def git(self, *args, check=True):
+    def git(self, *args, check=True): return self.git_bytes(*args, check=check).decode()
+
+    def git_bytes(self, *args, check=True):
         config = ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main"]
-        return subprocess.run(["git", *config, *args], cwd=self.root, check=check, capture_output=True, text=True).stdout
+        return subprocess.run(["git", *config, *args], cwd=self.root, check=check, capture_output=True).stdout
 
     def start(self, *args, wait_for="ファイル(F)", env=None):
         from tui import IS_KITTY, Tui
         app = Tui([self.binary, *args], self.base + "/home", cwd=self.root, env=env)
         self.apps.append(app)
         app.wait(wait_for)
-        # The framework reports the size of the terminal once more after 0.3 seconds, which breaks off a shortcut of two keys.
-        app.settle(0.3)
         assert app.reports_keys == IS_KITTY, "the editor did not ask for the other form of keys"
         return app
 
@@ -71,7 +71,8 @@ def main():
     checks = []
     for file in sorted(glob.glob(HERE + "/check_*.py")):
         module = os.path.basename(file)[:-3]
-        names = [n for n in dir(importlib.import_module(module)) if n.startswith("check_")]
+        found = vars(importlib.import_module(module))
+        names = [n for n in found if n.startswith("check_") and found[n]]
         checks += [(module, n) for n in names if wanted in f"{module}.{n}"]
     failed = 0
     with concurrent.futures.ProcessPoolExecutor(max_workers=max(2, (os.cpu_count() or 4) // 2)) as pool:
