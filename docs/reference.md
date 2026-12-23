@@ -166,6 +166,8 @@ Alt+. と Alt+, は、kitty や Ghostty のようにキーを詳しく伝える�
 ほかのキーはシェルに届きます。
 ただし Alt+. のような Alt と一部の記号の組み合わせは、kitty keyboard protocol に対応した端末でだけ届きます。
 
+Linux でターミナルを使うには、カーネル 5.3 以降が必要です。
+
 ## 設定
 
 `Ctrl+K ,` で settings.json が開きます。保存するとすぐに反映されます。

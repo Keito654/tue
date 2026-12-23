@@ -33,7 +33,7 @@ public static class FileNames
     public static string Canonical(string path)
     {
         path = Path.GetFullPath(path);
-        return Path.GetDirectoryName(path) is { } folder ? AsStored(Path.Combine(Real(folder), Path.GetFileName(path))) : path;
+        return Path.GetDirectoryName(path) is { } folder ? Spelled(Real(folder), Path.GetFileName(path)) : path;
     }
 
     /// <summary>An absolute path of a folder without links, spelled as the file system lists it.</summary>
@@ -41,26 +41,23 @@ public static class FileNames
     {
         path = Path.TrimEndingDirectorySeparator(path);
         if (Path.GetDirectoryName(path) is not { } folder) return path;
-        path = Path.Combine(Real(folder), Path.GetFileName(path));
-        try { return Directory.ResolveLinkTarget(path, returnFinalTarget: true) is { } target ? Real(target.FullName) : AsStored(path); }
+        path = Spelled(Real(folder), Path.GetFileName(path));
+        try { return Directory.ResolveLinkTarget(path, returnFinalTarget: true) is { } target ? Real(target.FullName) : path; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return path; }
     }
 
     /// <summary>An absolute path in the spelling that the file system lists.</summary>
-    public static string AsStored(string path)
+    public static string AsStored(string path) => Path.GetDirectoryName(path) is { } folder ? Spelled(AsStored(folder), Path.GetFileName(path)) : path;
+
+    static string Spelled(string folder, string name)
     {
-        if (OperatingSystem.IsLinux() || !Path.Exists(path) || Path.GetDirectoryName(path) is not { } folder) return path;
-        folder = AsStored(folder);
-        var (name, stored) = (Path.GetFileName(path), "");
+        var path = Path.Combine(folder, name);
+        if (OperatingSystem.IsLinux() || !Path.Exists(path)) return path;
         try
         {
-            foreach (var entry in Directory.EnumerateFileSystemEntries(folder).Select(entry => Path.GetFileName(entry)))
-            {
-                if (entry == name) return Path.Combine(folder, name);
-                if (Fold(entry) == Fold(name)) stored = entry;
-            }
+            var stored = Directory.EnumerateFileSystemEntries(folder).Select(entry => Path.GetFileName(entry));
+            return stored.Contains(name) || stored.FirstOrDefault(entry => Fold(entry) == Fold(name)) is not { } other ? path : Path.Combine(folder, other);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* A folder may be entered without being listed. */ }
-        return Path.Combine(folder, stored.Length > 0 ? stored : name);
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return path; /* A folder may be entered without being listed. */ }
     }
 }
