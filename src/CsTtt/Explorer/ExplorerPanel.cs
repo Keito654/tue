@@ -181,7 +181,7 @@ sealed class ExplorerPanel : IPanel
     }
 
     void ShowMenu(FileNode node)
-        => ContextMenuService.Show(_list, MenuOf(node), _list.Bounds.X + 4, _list.Bounds.Y + _list.Selected - _list.Visible.Start.Value + 1);
+        => ContextMenu.Show(_list, MenuOf(node), _list.Bounds.X + 4, _list.Bounds.Y + _list.Selected - _list.Visible.Start.Value + 1);
 
     void Leave(FileNode node)
     {
@@ -217,7 +217,7 @@ sealed class ExplorerPanel : IPanel
     void OnPressed(int row, PointerEventArgs e)
     {
         var node = row < 0 ? _tree.Root : _tree.Rows[row];
-        if (e.Button == TerminalMouseButton.Right) ContextMenuService.Show(_list, MenuOf(node), e.UiX, e.UiY);
+        if (e.Button == TerminalMouseButton.Right) ContextMenu.Show(_list, MenuOf(node), e.UiX, e.UiY);
         else if (e.Button != TerminalMouseButton.Left || row < 0) return;
         else if (node.IsFolder) { if (e.ClickCount == 1) Toggle(node); }
         else if (e.ClickCount == 1) _workbench.OpenFile(node.Path, preview: true, focus: false);
@@ -270,8 +270,7 @@ sealed class ExplorerPanel : IPanel
 
     // ---- Managing files ----
 
-    /// <summary>The menu runs an action before it closes. Posting it lets dialogs give the focus back to the list instead of the closed menu.</summary>
-    MenuItem Item(string name, Action run, string shortcut = "") => new(name, () => _workbench.Post(run)) { Shortcut = shortcut };
+    static MenuItem Item(string name, Action run, string shortcut = "") => new(name, run) { Shortcut = shortcut };
 
     IEnumerable<MenuItem> MenuOf(FileNode node)
     {

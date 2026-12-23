@@ -35,6 +35,8 @@ public sealed class RepositoryStatus
     public List<Change> Staged { get; } = [];
     /// <summary>Changes that are not staged, untracked files included.</summary>
     public List<Change> Unstaged { get; } = [];
+    /// <summary>Paths that git ignores, only when they were asked for.</summary>
+    public List<string> Ignored { get; } = [];
 
     /// <param name="output">Output of "git status --porcelain=v2 --branch -z".</param>
     public static RepositoryStatus Parse(string output)
@@ -51,6 +53,7 @@ public sealed class RepositoryStatus
                 case ['2', ..]: status.ReadChange(record[2], record[3], PathAfter(record, 9), records[++i]); break;
                 case ['u', ..]: status.Conflicts.Add(new(PathAfter(record, 10), ChangeKind.Conflicted)); break;
                 case ['?', ..]: status.Unstaged.Add(new(PathAfter(record, 1), ChangeKind.Untracked)); break;
+                case ['!', ..]: status.Ignored.Add(PathAfter(record, 1)); break;
             }
         }
         return status;
