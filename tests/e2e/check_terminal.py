@@ -124,7 +124,7 @@ def check_flood_keeps_the_editor_responsive(t):
     see(app, "続きます")
     app.pump(0.5)
     before = app.rss_mb()
-    app.send("\x1b[17~")  # F6 moves to the editor, the output stays visible.
+    app.send("\x1b[17;2~")  # Shift+F6 moves up to the editor, the output stays visible.
     slowest = 0
     for typed in ["a", "ab", "abc", "abcd", "abcde"]:
         app.pump(0.1)
