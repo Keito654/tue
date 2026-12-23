@@ -277,4 +277,14 @@ public class PullRequestTests
         app.Press("enter");
         app.WaitFor(() => app.Screen.Contains("オープン  hanako"), "the pull request");
     }
+
+    [TestMethod]
+    public void The_dialog_says_when_git_is_missing()
+    {
+        Environment.SetEnvironmentVariable("PATH", _answers);
+        using var app = new TestApp();
+        app.Workbench.Commands["pr.openDiff"].Execute(app.Workbench.View);
+        app.WaitFor(() => app.Screen.Contains("git を実行できません"), "the reason");
+        StringAssert.Contains(app.Screen, "URL を");
+    }
 }

@@ -14,6 +14,9 @@ public sealed record CliResult(int ExitCode, byte[] Output, string Error)
 /// <summary>Runs command line tools without a shell, so arguments need no quoting.</summary>
 public static class Cli
 {
+    /// <summary>How long to read on after a program has ended. A hook can leave a process running that keeps the output open.</summary>
+    static readonly TimeSpan LongestDrain = TimeSpan.FromSeconds(1);
+
     /// <exception cref="IOException">The program is not installed.</exception>
     public static Task<CliResult> RunAsync(string program, string folder, IEnumerable<string> args, string? input = null, CancellationToken cancel = default)
         => RunAsync(program, folder, args, Encoding.UTF8.GetBytes(input ?? ""), cancel);
@@ -24,7 +27,7 @@ public static class Cli
         var start = new ProcessStartInfo(program, args)
         {
             WorkingDirectory = folder, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
-            StandardErrorEncoding = Encoding.UTF8, UseShellExecute = false, CreateNoWindow = true,
+            UseShellExecute = false, CreateNoWindow = true,
         };
         // Never let a child ask for a password on the screen that the editor draws on.
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";
@@ -36,25 +39,39 @@ public static class Cli
         using var process = Launch(start, program);
         try
         {
-            using var output = new MemoryStream();
-            var reading = process.StandardOutput.BaseStream.CopyToAsync(output, cancel);
-            var errors = process.StandardError.ReadToEndAsync(cancel);
+            var (output, error) = (new MemoryStream(), new MemoryStream());
+            var reading = Task.WhenAll(CollectAsync(process.StandardOutput.BaseStream, output), CollectAsync(process.StandardError.BaseStream, error));
             try
             {
                 await using var stdin = process.StandardInput.BaseStream;
                 await stdin.WriteAsync(input, cancel).ConfigureAwait(false);
             }
             catch (IOException) { /* The program ended before it read everything. Its exit code tells why. */ }
-            await reading.ConfigureAwait(false);
-            var error = await errors.ConfigureAwait(false);
             await process.WaitForExitAsync(cancel).ConfigureAwait(false);
-            return new(process.ExitCode, output.ToArray(), error);
+            await Task.WhenAny(reading, Task.Delay(LongestDrain, cancel)).ConfigureAwait(false);
+            return new(process.ExitCode, Collected(output), Encoding.UTF8.GetString(Collected(error)));
         }
         catch (OperationCanceledException)
         {
             try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
             throw;
         }
+    }
+
+    static async Task CollectAsync(Stream from, MemoryStream to)
+    {
+        var buffer = new byte[64 * 1024];
+        try
+        {
+            while (await from.ReadAsync(buffer).ConfigureAwait(false) is > 0 and var read)
+                lock (to) to.Write(buffer, 0, read);
+        }
+        catch (Exception e) when (e is IOException or ObjectDisposedException) { /* The pipe was closed because nobody waits for the rest. */ }
+    }
+
+    static byte[] Collected(MemoryStream stream)
+    {
+        lock (stream) return stream.ToArray();
     }
 
     static Process Launch(ProcessStartInfo start, string program)

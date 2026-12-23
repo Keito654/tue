@@ -31,7 +31,7 @@ public sealed partial class GitRepository(string root)
     {
         if (prefix.Length == 0) return folder;
         var inside = "/" + prefix.TrimEnd('/');
-        return folder.Length > inside.Length && folder.Replace('\\', '/').EndsWith(inside, StringComparison.Ordinal) ? folder[..^inside.Length] : null;
+        return folder.Length > inside.Length && folder.Replace(Path.DirectorySeparatorChar, '/').EndsWith(inside, StringComparison.Ordinal) ? folder[..^inside.Length] : null;
     }
 
     public Task<CliResult> RunAsync(string[] args, string? input = null, CancellationToken cancel = default) => Cli.RunAsync("git", Root, args, input, cancel);
@@ -45,7 +45,12 @@ public sealed partial class GitRepository(string root)
         return result.Ok ? result : throw new IOException($"{result.Error.Trim()}\n{result.Text.Trim()}".Trim());
     }
 
-    /// <summary>Reads a stored version. <paramref name="revision"/> is a commit, "" for the index, or ":1", ":2", ":3" for the sides of a conflict. Null when it has no such file.</summary>
+    public const string Index = ":0";
+
+    /// <summary>True while a merge waits to be committed, even one that changes no file.</summary>
+    public bool IsMerging => File.Exists(Path.Combine(GitFolder, "MERGE_HEAD"));
+
+    /// <summary>Reads a stored version. <paramref name="revision"/> is a commit, <see cref="Index"/>, or ":1", ":2", ":3" for the sides of a conflict. Null when it has no such file.</summary>
     public async Task<byte[]?> ReadAsync(string revision, string path, CancellationToken cancel = default)
     {
         var result = await RunAsync(["cat-file", "blob", $"{revision}:{path}"], cancel: cancel).ConfigureAwait(false);
@@ -53,7 +58,7 @@ public sealed partial class GitRepository(string root)
     }
 
     public string Absolute(string path) => Path.GetFullPath(path, Root);
-    public string Relative(string absolute) => Path.GetRelativePath(Root, absolute).Replace('\\', '/');
+    public string Relative(string absolute) => Path.GetRelativePath(Root, absolute).Replace(Path.DirectorySeparatorChar, '/');
 
     /// <summary>A cheap value that changes when anything, such as a terminal, stages, commits, fetches or switches branches.</summary>
     public string LocalStamp() => string.Join(' ', new[] { "HEAD", "index", "logs/HEAD", "FETCH_HEAD" }.Select(name => FileStamp.Of(Path.Combine(GitFolder, name))));

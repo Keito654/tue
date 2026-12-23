@@ -333,4 +333,52 @@ public class ChangesPanelTests
         app.WaitForText("まだコミットがありません");
         app.WaitForText("変更はありません");
     }
+
+    [TestMethod]
+    [DataRow("a", "a/notes.txt", DisplayName = "a file became a folder")]
+    [DataRow("a/x.txt", "a", DisplayName = "a folder became a file")]
+    public void Discarding_a_deletion_never_removes_what_took_its_place(string tracked, string untracked)
+    {
+        using var app = TestGit.AppWithCommit((tracked, "tracked\n"));
+        if (tracked == "a") File.Delete(app.PathOf("a")); else Directory.Delete(app.PathOf("a"), true);
+        app.Write(untracked, "日本語のメモ\n");
+        app.OpenChanges("変更 2");
+        app.Press("down", "d");
+        app.WaitForText("元に戻せません");
+        app.Press("enter");
+        app.WaitForText("破棄に失敗しました");
+        Assert.AreEqual("日本語のメモ\n", app.Read(untracked));
+    }
+
+    [TestMethod]
+    public void A_merge_that_changed_nothing_is_committed_without_other_files()
+    {
+        using var app = Repo.Conflict("a.txt", "base\n", "ours\n", "theirs\n");
+        app.Write("a.txt", "ours\n");
+        app.Git("add", "a.txt");
+        app.Write("メモ.txt", "private\n");
+        app.OpenChanges("メモ.txt");
+        app.ClickOn("コミットメッセージ");
+        app.Type("取り込み");
+        app.Press("enter");
+        app.WaitForText("コミットしました");
+        Assert.AreEqual("取り込み", app.Git("log", "-1", "--format=%s").Trim());
+        app.WaitForStatus("?? " + "\"\\343\\203\\241\\343\\203\\242.txt\"");
+    }
+
+    [TestMethod]
+    public void A_hook_that_leaves_a_program_running_does_not_hold_the_commit()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        using var app = TestGit.AppWithCommit();
+        app.Write(".git/hooks/post-commit", "#!/bin/sh\nsleep 25 &\n");
+        File.SetUnixFileMode(app.PathOf(".git/hooks/post-commit"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        app.Write("a.txt", "1\n");
+        app.Git("add", "a.txt");
+        app.OpenChanges("ステージ済み 1");
+        app.Press("up");
+        app.Type("終わる");
+        app.Press("enter");
+        app.WaitForText("コミットしました");
+    }
 }

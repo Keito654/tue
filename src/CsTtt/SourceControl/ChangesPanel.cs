@@ -220,7 +220,7 @@ sealed class ChangesPanel : IPanel
     {
         var nested = changes.Where(c => c.IsNestedRepository).ToArray();
         changes = [.. changes.Except(nested)];
-        if (nested.Length > 0) _workbench.Info($"{nested[0].Path} は別のリポジトリなので削除しません");
+        if (nested.Length > 0) _workbench.Info($"{nested[0].Path} は別のリポジトリなので、変更を破棄しません");
         if (changes.Count == 0) return;
         var untracked = changes.Where(c => c.IsOnlyOnDisk).ToArray();
         var question = (changes.Count, untracked.Length) switch
@@ -242,7 +242,7 @@ sealed class ChangesPanel : IPanel
         var message = _message.Value.Trim();
         if (message.Length == 0) { _workbench.Info("コミットメッセージを入力してください"); _workbench.Focus(_message); }
         else if (status.Conflicts.Count > 0) _workbench.Error("競合を解決してからコミットしてください");
-        else if (status.Staged.Count > 0 || status.Unstaged.Count == 0) Run([]);
+        else if (status.Staged.Count > 0 || status.Unstaged.Count == 0 || repository.IsMerging) Run([]);
         else _workbench.Choose($"ステージ済みの変更がありません。{status.Unstaged.Count} 件の変更をすべてステージしてコミットしますか？", ("コミット", () => Run(status.Unstaged)));
 
         void Run(IReadOnlyCollection<Change> toStage) => _model.Run("コミット", async () =>

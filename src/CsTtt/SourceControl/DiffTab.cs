@@ -183,7 +183,7 @@ sealed class DiffTab : Tab, IHasChanges
         else
         {
             var (old, @new) = (diff.Old.Document, diff.New.Document);
-            if (old.Format.NewLine != @new.Format.NewLine) facts.Add($"改行コード {old.Format.NewLineName} → {@new.Format.NewLineName}");
+            if (old.Format.NewLineName != @new.Format.NewLineName) facts.Add($"改行コード {old.Format.NewLineName} → {@new.Format.NewLineName}");
             if (old.Format.Encoding != @new.Format.Encoding && (HasMark(old) || HasMark(@new) || !IsAscii(old) && !IsAscii(@new))) facts.Add($"文字コード {old.Format.EncodingName} → {@new.Format.EncodingName}");
             if (facts.Count == 0) facts.Add(diff.New.Document.IsDirty || Versions.Same(versions.Old, versions.New) ? "違いはありません" : "見た目に表れない違いがあります (改行コードなど)");
         }

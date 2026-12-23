@@ -73,4 +73,26 @@ public class ChangeMarksTests
         app.Workbench.NotifyFilesChanged();
         app.WaitForText("山田 太郎, たった今, 二つ目");
     }
+
+    [TestMethod]
+    public void A_file_that_git_stores_in_another_form_has_no_marks_until_it_changes()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        using var app = new TestApp(100, 30, root =>
+        {
+            File.CreateSymbolicLink(Path.Combine(root, "link.txt"), "real.txt");
+            TestGit.Run(root, "init", "-q", "-b", "main");
+            TestGit.Run(root, "config", "filter.case.clean", "tr A-Z a-z");
+            TestGit.Run(root, "config", "filter.case.smudge", "tr a-z A-Z");
+            TestGit.Run(root, "add", ".");
+            TestGit.Run(root, "commit", "-qm", "x");
+        }, ("real.txt", "a\nb\n"), ("upper.txt", "A\nB\n"), (".gitattributes", "upper.txt filter=case\n"));
+        foreach (var file in (string[])["link.txt", "upper.txt"])
+        {
+            app.Open(file);
+            app.Press("down");
+            app.Type("x");
+            WaitForMarks(app, ".~.");
+        }
+    }
 }

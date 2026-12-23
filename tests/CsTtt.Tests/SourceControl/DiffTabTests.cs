@@ -326,4 +326,19 @@ public class DiffTabTests
         while (app.Editor.Document.Buffer.CanUndo) app.Editor.Undo();
         Assert.AreEqual(app.Read("a.txt"), app.Text);
     }
+
+    [TestMethod]
+    [DataRow("0:x.txt", "x.txt")]
+    [DataRow(@"a\x.txt", "a/x.txt")]
+    public void A_name_that_looks_like_another_file_is_compared_with_itself(string name, string other)
+    {
+        if (OperatingSystem.IsWindows()) return;
+        using var app = Repo.Create((name, "日本\n"), (other, "different\n"));
+        app.Write(name, "日本語\n");
+        app.Open(name);
+        app.Press("ctrl+k d");
+        app.WaitForText("変更 1/1");
+        Assert.DoesNotContain("different", app.Screen);
+        StringAssert.Matches(app.Screen, new("日本 .*日本語"));
+    }
 }

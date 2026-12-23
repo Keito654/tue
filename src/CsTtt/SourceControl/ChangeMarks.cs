@@ -60,13 +60,15 @@ sealed class ChangeMarks
 
     static async Task<LineMark[]?> ComputeAsync(string path, string[] lines)
     {
-        // Asking from the file's own folder also finds the right repository for submodules and files outside the open folder.
-        var folder = new GitRepository(Path.GetDirectoryName(path)!);
-        var name = "./" + Path.GetFileName(path);
         try
         {
+            // Git stores a link as the path that it leads to. The text here is that of the file behind it.
+            path = TextFile.TargetOf(path);
+            // Asking from the file's own folder also finds the right repository for submodules and files outside the open folder.
+            var folder = new GitRepository(Path.GetDirectoryName(path)!);
+            var name = "./" + Path.GetFileName(path);
             // A file in conflict has no staged version. Then our side stands in.
-            var staged = await folder.ReadAsync("", name).ConfigureAwait(false) ?? await folder.ReadAsync(":2", name).ConfigureAwait(false);
+            var staged = await Versions.ReadForDiskAsync(folder, GitRepository.Index, name).ConfigureAwait(false) ?? await Versions.ReadForDiskAsync(folder, ":2", name).ConfigureAwait(false);
             return staged is not null && TextFile.Decode(staged) is var (old, _) ? ToMarks(LineDiff.Compute(old, lines), lines.Length) : null;
         }
         catch (IOException) { return null; }

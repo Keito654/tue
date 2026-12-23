@@ -56,7 +56,7 @@ static class Comparisons
     static async Task<Versions> ReadUnstaged(GitRepository repository, string path)
     {
         // During a conflict the index has no plain version. The current side is the closest one.
-        var old = await Versions.ReadForDiskAsync(repository, "", path).ConfigureAwait(false) ?? await Versions.ReadForDiskAsync(repository, ":2", path).ConfigureAwait(false);
+        var old = await Versions.ReadForDiskAsync(repository, GitRepository.Index, path).ConfigureAwait(false) ?? await Versions.ReadForDiskAsync(repository, ":2", path).ConfigureAwait(false);
         var file = new FileInfo(repository.Absolute(path));
         if (file.LinkTarget is { } target) return new(old, Encoding.UTF8.GetBytes(target)) { Note = "シンボリックリンク" };
         if (Directory.Exists(file.FullName)) return new(null, null) { Problem = "フォルダまたはサブモジュールのため、中身を比べられません。" };
@@ -65,7 +65,7 @@ static class Comparisons
 
     static async Task<Versions> ReadStaged(GitRepository repository, string path)
     {
-        var @new = await repository.ReadAsync("", path).ConfigureAwait(false);
+        var @new = await repository.ReadAsync(GitRepository.Index, path).ConfigureAwait(false);
         if (await repository.ReadAsync("HEAD", path).ConfigureAwait(false) is { } old) return new(old, @new);
         // Entries are "R100", the old path and the new path.
         var renames = await repository.RunAsync(["diff", "--cached", "-M", "--diff-filter=R", "--name-status", "-z"]).ConfigureAwait(false);

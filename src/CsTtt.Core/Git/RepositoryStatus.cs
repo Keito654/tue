@@ -8,7 +8,8 @@ public enum ChangeKind { Modified, Added, Deleted, Renamed, Copied, TypeChanged,
 /// <param name="OldPath">Where a renamed or copied file came from.</param>
 public sealed record Change(string Path, ChangeKind Kind, string? OldPath = null)
 {
-    public bool IsNestedRepository => Path.EndsWith('/');
+    public bool IsSubmodule { get; init; }
+    public bool IsNestedRepository => IsSubmodule || Path.EndsWith('/');
     /// <summary>For an unstaged change: git has no copy of the contents, not even in the index.</summary>
     public bool IsOnlyOnDisk => Kind is ChangeKind.Untracked or ChangeKind.Added;
 
@@ -47,8 +48,8 @@ public sealed class RepositoryStatus
             switch (record)
             {
                 case ['#', ..]: status.ReadHeader(record.Split(' ', 3)); break;
-                case ['1', ..]: status.ReadChange(record[2], record[3], PathAfter(record, 8), null); break;
-                case ['2', ..]: status.ReadChange(record[2], record[3], PathAfter(record, 9), records[++i]); break;
+                case ['1', ..]: status.ReadChange(record, PathAfter(record, 8), null); break;
+                case ['2', ..]: status.ReadChange(record, PathAfter(record, 9), records[++i]); break;
                 case ['u', ..]: status.Conflicts.Add(new(PathAfter(record, 10), ChangeKind.Conflicted)); break;
                 case ['?', ..]: status.Unstaged.Add(new(PathAfter(record, 1), ChangeKind.Untracked)); break;
                 case ['!', ..]: status.Ignored.Add(PathAfter(record, 1)); break;
@@ -71,12 +72,13 @@ public sealed class RepositoryStatus
         }
     }
 
-    void ReadChange(char staged, char unstaged, string path, string? oldPath)
+    void ReadChange(string record, string path, string? oldPath)
     {
-        if (staged != '.') Staged.Add(new(path, Change.KindOf(staged), staged is 'R' or 'C' ? oldPath : null));
+        var (staged, unstaged, isSubmodule) = (record[2], record[3], record[5] == 'S');
+        if (staged != '.') Staged.Add(new(path, Change.KindOf(staged), staged is 'R' or 'C' ? oldPath : null) { IsSubmodule = isSubmodule });
         // Seen after "git add --intent-to-add". The two halves are staged and discarded in different ways.
         if (unstaged == 'R') Unstaged.Add(new(oldPath!, ChangeKind.Deleted));
-        if (unstaged != '.') Unstaged.Add(new(path, unstaged is 'R' or 'C' ? ChangeKind.Added : Change.KindOf(unstaged)));
+        if (unstaged != '.') Unstaged.Add(new(path, unstaged is 'R' or 'C' ? ChangeKind.Added : Change.KindOf(unstaged)) { IsSubmodule = isSubmodule });
     }
 
     /// <summary>The path is the last field and may contain spaces itself.</summary>

@@ -33,10 +33,15 @@ static class PullRequestDialog
         dialog = workbench.Show("プルリクエストを開く", new VStack(input, list).Spacing(1));
         workbench.Focus(input);
 
-        workbench.Start(() => Cli.RunAsync("git", workbench.Root, ["remote", "get-url", "origin"]), remote =>
+        workbench.Start<(string? Repository, string Problem)>(async () =>
         {
-            repository = remote.Ok ? PullRequestAddress.RepositoryOf(remote.Text) : null;
-            if (repository is null) { Tell("origin が GitHub のリポジトリではないので、URL を入力してください。"); return; }
+            const string unknown = "origin が GitHub のリポジトリではないので、URL を入力してください。";
+            try { return (await Cli.RunAsync("git", workbench.Root, ["remote", "get-url", "origin"]).ConfigureAwait(false) is { Ok: true } remote ? PullRequestAddress.RepositoryOf(remote.Text) : null, unknown); }
+            catch (IOException e) { return (null, $"{e.Message}。URL を入力すると開けます。"); }
+        }, origin =>
+        {
+            repository = origin.Repository;
+            if (repository is null) { Tell(origin.Problem); return; }
             workbench.Start<(IReadOnlyList<OpenPullRequest> Open, string Message)>(async () =>
             {
                 try { return await GitHub.ListOpenAsync(repository).ConfigureAwait(false) is { Count: > 0 } found ? (found, "") : ([], $"{repository} に開いているプルリクエストはありません。"); }

@@ -13,14 +13,26 @@ public sealed partial class GitRepository
     public Task UnstageAsync(IEnumerable<Change> changes) => ForPathsAsync(["reset", "--quiet"], changes);
 
     /// <summary>Puts the staged version back into the working tree. Files that git has no copy of are deleted.</summary>
-    /// <exception cref="IOException">A file is no longer in the state that the user agreed to lose. Nothing was discarded.</exception>
+    /// <exception cref="IOException">A file is no longer in the state that the user agreed to lose, or git would delete another file on the way. Nothing was discarded.</exception>
     public async Task DiscardAsync(IReadOnlyCollection<Change> unstaged)
     {
         if (unstaged.Except((await StatusAsync().ConfigureAwait(false)).Unstaged).FirstOrDefault() is { } outdated) throw new IOException($"{outdated.Path} の状態が変わったため、破棄していません");
-        await ForPathsAsync(["checkout", "--quiet"], unstaged.Where(c => !c.IsOnlyOnDisk)).ConfigureAwait(false);
+        var (deleted, restored) = (unstaged.Where(c => c.IsOnlyOnDisk).Select(c => c.Path).ToHashSet(), unstaged.Where(c => !c.IsOnlyOnDisk).ToArray());
+        foreach (var change in restored)
+            if (InTheWayOf(change.Path).FirstOrDefault(path => !deleted.Contains(path)) is { } other) throw new IOException($"{change.Path} を元に戻すと {other} が消えるため、破棄していません");
+        await ForPathsAsync(["checkout", "--quiet"], restored).ConfigureAwait(false);
         // An intended addition has an empty entry in the index, which must go as well.
         await UnstageAsync(unstaged.Where(c => c.Kind == ChangeKind.Added)).ConfigureAwait(false);
-        foreach (var change in unstaged.Where(c => c.IsOnlyOnDisk)) File.Delete(Absolute(change.Path));
+        foreach (var path in deleted.Select(Absolute).Where(path => !Directory.Exists(path))) File.Delete(path);
+    }
+
+    /// <summary>Files that git deletes without a word to put a file back: those in a folder of the same name, or a file with the name of a folder above.</summary>
+    IEnumerable<string> InTheWayOf(string path)
+    {
+        if (new DirectoryInfo(Absolute(path)) is { Exists: true, LinkTarget: null } folder)
+            foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories)) yield return Relative(file.FullName);
+        for (var end = path.LastIndexOf('/'); end > 0; end = path.LastIndexOf('/', end - 1))
+            if (File.Exists(Absolute(path[..end]))) yield return path[..end];
     }
 
     async Task ForPathsAsync(string[] command, IEnumerable<Change> changes)
