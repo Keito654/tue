@@ -1,0 +1,140 @@
+using CsTtt.App;
+using CsTtt.Diff;
+using CsTtt.Editing;
+using CsTtt.Files;
+using CsTtt.Text;
+
+namespace CsTtt.Lsp;
+
+/// <summary>Changes that a server proposes: renaming in all files, and formatting.</summary>
+sealed class Refactoring
+{
+    /// <summary>A file that is not open, with its text before and after.</summary>
+    sealed record ClosedFile(string Path, FileStamp? Stamp, TextFormat Format, IReadOnlyList<string> Before, IReadOnlyList<string> After);
+
+    const string Outdated = "その間に変更されたファイルがあるため、名前を変更しませんでした";
+
+    readonly Workbench _workbench;
+    readonly LanguageServers _servers;
+
+    public Refactoring(Workbench workbench, LanguageServers servers)
+    {
+        (_workbench, _servers) = (workbench, servers);
+        workbench.Commands.Add("editor.rename", "名前を変更…", "f2", Scope.Editor, () => Rename(workbench.ActiveEditor!));
+        workbench.Commands.Add("editor.formatDocument", "ドキュメントの整形", "ctrl+l e", Scope.Editor, () => Format(workbench.ActiveEditor!));
+    }
+
+    void Rename(EditorView editor)
+    {
+        if (_servers.Get(editor.Document, "rename") is null) return;
+        var (at, line) = (editor.Caret, editor.Document.Buffer[editor.Caret.Line]);
+        var (start, end) = Words.Name(line, at.Column);
+        if (start == end) { _workbench.Info("変更する名前の上にカーソルを置いてください"); return; }
+        var name = line[start..end];
+        _workbench.Prompt("名前を変更", name, to =>
+        {
+            if (to == name || _servers.Get(editor.Document, "rename") is not { } known) return;
+            var versions = _servers.Versions(known.Server);
+            _workbench.Start(async () => Merge(await known.Server.RenameAsync(known.Uri, at, to).ConfigureAwait(false)), files => Apply(files, versions, known.Server, name, to));
+        });
+    }
+
+    /// <summary>Joins the edits of a file that the server named in two ways.</summary>
+    static IReadOnlyList<FileEdit> Merge(IReadOnlyList<FileEdit> files)
+        => [.. files.GroupBy(file => FileNames.Canonical(file.Path)).Select(parts => new FileEdit(parts.Key, [.. parts.SelectMany(file => file.Edits).Distinct()]))];
+
+    void Apply(IReadOnlyList<FileEdit> files, IReadOnlyDictionary<Document, int> versions, LanguageServer server, string name, string to)
+    {
+        var (open, closed) = (new List<(Document Document, int Version, IReadOnlyList<TextEdit> Edits)>(), new List<FileEdit>());
+        foreach (var file in files.Where(file => file.Edits.Count > 0))
+        {
+            if (_workbench.FindDocument(file.Path) is not { } document) { closed.Add(file); continue; }
+            // The server read a document that it did not get from us from the disk.
+            var isAsSeen = versions.TryGetValue(document, out var version) ? version == document.Buffer.Version : !document.IsDirty && !document.ChangedOnDisk && document.Format.Encoding != TextEncoding.ShiftJis;
+            if (!isAsSeen) throw new IOException(Outdated);
+            open.Add((document, document.Buffer.Version, TextEdits.Fit(document.Buffer.Lines, file.Edits)));
+        }
+        if (open.Count + closed.Count == 0) { _workbench.Info("変更する場所がありませんでした"); return; }
+        if (closed.Count == 0) { Finish([]); return; }
+        _workbench.Start(() => Task.FromResult(closed.ConvertAll(Read)), read =>
+            _workbench.Choose($"{name} を {to} に変更します。開いていない {read.Count} 個のファイルはディスク上で書き換えるため、元に戻せません:\n{string.Join('\n', read.Take(8).Select(file => _workbench.Shown(file.Path)))}{(read.Count > 8 ? "\n…" : "")}",
+                ("変更", () => _workbench.Start(() => { Write(read); return Task.FromResult(read); }, Finish))));
+
+        void Finish(IReadOnlyList<ClosedFile> written)
+        {
+            if (open.Any(file => file.Document.Buffer.Version != file.Version))
+            {
+                _workbench.Start(() => { Restore(written); return Task.FromResult(true); }, _ => _workbench.Error(Outdated));
+                return;
+            }
+            foreach (var (document, _, edits) in open)
+                TextEdits.Apply(document.Buffer, _workbench.ActiveEditor is { } editor && editor.Document == document ? editor.Caret : edits[0].Span.Start, edits);
+            if (written.Count > 0)
+            {
+                server.NoteChangedFiles(written.Select(file => file.Path));
+                _workbench.NotifyFilesChanged();
+            }
+            _workbench.Info($"{files.Sum(file => file.Edits.Count)} か所を変更しました ({open.Count + written.Count} 個のファイル)");
+        }
+    }
+
+    static ClosedFile Read(FileEdit file)
+    {
+        if (!File.Exists(file.Path)) throw new IOException($"{Path.GetFileName(file.Path)} がありません");
+        var (lines, format, stamp) = TextFile.Load(file.Path, TextEncoding.Utf8);
+        if (format.Encoding == TextEncoding.ShiftJis) throw new IOException($"{Path.GetFileName(file.Path)} は {format.EncodingName} なので、言語サーバーが正しく読めていません。開いてからやり直してください");
+        var changed = new TextBuffer([.. lines]);
+        TextEdits.Apply(changed, default, TextEdits.Fit(lines, file.Edits));
+        return new(file.Path, stamp, format, lines, changed.Lines);
+    }
+
+    /// <summary>Writes all files or none.</summary>
+    static void Write(IReadOnlyList<ClosedFile> files)
+    {
+        foreach (var file in files)
+        {
+            if (FileStamp.Of(file.Path) != file.Stamp) throw new IOException(Outdated);
+            try { File.OpenHandle(TextFile.TargetOf(file.Path), FileMode.Open, FileAccess.Write, FileShare.ReadWrite).Dispose(); }
+            catch (UnauthorizedAccessException e) { throw new IOException($"{Path.GetFileName(file.Path)} は書き込み禁止です", e); }
+        }
+        for (var i = 0; i < files.Count; i++)
+        {
+            try { TextFile.Save(files[i].Path, files[i].After, files[i].Format); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Restore(files.Take(i)); throw; }
+        }
+    }
+
+    static void Restore(IEnumerable<ClosedFile> files)
+    {
+        foreach (var file in files) TextFile.Save(file.Path, file.Before, file.Format);
+    }
+
+    void Format(EditorView editor)
+    {
+        if (_servers.Get(editor.Document, "documentFormatting") is not { } known) return;
+        var (buffer, version) = (editor.Document.Buffer, editor.Document.Buffer.Version);
+        _workbench.Start(() => known.Server.FormatAsync(known.Uri, editor.Document.Indentation), edits =>
+        {
+            if (buffer.Version != version) { _workbench.Info("その間に編集されたため、整形しませんでした"); return; }
+            var fitting = TextEdits.Fit(buffer.Lines, edits);
+            editor.Edit((_, selection) => Format(buffer, selection, fitting, () => editor.Selection));
+            _workbench.Info(buffer.Version == version ? "整形する場所はありませんでした" : "整形しました");
+        });
+    }
+
+    static Selection Format(TextBuffer buffer, Selection selection, IReadOnlyList<TextEdit> edits, Func<Selection> mapped)
+    {
+        var caret = selection.Caret;
+        if (!edits.Any(edit => edit.Span.Start < caret && caret < edit.Span.End))
+        {
+            TextEdits.Apply(buffer, caret, edits);
+            return mapped();
+        }
+        // Many servers replace the whole text. The caret would end up at its end.
+        var formatted = new TextBuffer([.. buffer.Lines]);
+        TextEdits.Apply(formatted, default, edits);
+        var hunk = LineDiff.Compute(buffer.Lines, formatted.Lines).FirstOrDefault(hunk => hunk.OldStart <= caret.Line && caret.Line < hunk.OldEnd);
+        buffer.Edit(caret, () => buffer.SetLines(formatted.Lines));
+        return hunk.OldCount == 0 ? mapped() : Selection.At(buffer.Clamp(caret with { Line = Math.Max(hunk.NewStart, Math.Min(hunk.NewStart + caret.Line - hunk.OldStart, hunk.NewEnd - 1)) }));
+    }
+}

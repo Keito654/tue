@@ -58,6 +58,12 @@ sealed class LspApp : IDisposable
         App.WaitFor(() => App.Screen.Contains("(LSP)"), "the server");
     }
 
+    /// <summary>Gives a late answer time to do something wrong.</summary>
+    public void Idle()
+    {
+        for (var i = 0; i < 30; i++) { App.Tick(); Thread.Sleep(5); }
+    }
+
     public string TextAtServer => (string)Log.Last(message => message["text"] is not null)["text"]!;
 
     public void Dispose()

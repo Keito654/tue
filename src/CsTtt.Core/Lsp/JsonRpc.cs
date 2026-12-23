@@ -75,7 +75,7 @@ public sealed class JsonRpc(Stream input, Stream output)
         void Read(JsonElement answer)
         {
             try { done.TrySetResult(read(answer)); }
-            catch (Exception e) when (IsMalformed(e)) { done.TrySetException(new IOException("言語サーバーの答えを読めません", e)); }
+            catch (Exception e) when (e is IOException || IsMalformed(e)) { done.TrySetException(e as IOException ?? new IOException("言語サーバーの答えを読めません", e)); }
         }
     }
 
