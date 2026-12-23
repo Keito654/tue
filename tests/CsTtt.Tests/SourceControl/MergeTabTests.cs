@@ -206,6 +206,8 @@ public class MergeTabTests
             var random = new Random(seed);
             using var app = Repo.Conflict("a.txt", Base + Base, Current + Current, Incoming + Current.Replace("ours", "その他"));
             var tab = app.OpenConflict("a.txt");
+            // Keys must not reach the explorer.
+            app.Press("ctrl+b");
             string[] keys = ["space", "f6", "f7", "shift+f7", "up", "down", "left", "right", "home", "end", "enter", "backspace", "delete", "ctrl+z", "ctrl+y", "pagedown", "pageup", "escape"];
             for (var step = 0; step < 150; step++)
             {

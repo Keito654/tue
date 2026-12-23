@@ -1,3 +1,4 @@
+using System.Text;
 using CsTtt.App;
 using CsTtt.Editing;
 using XenoAtom.Terminal;
@@ -13,14 +14,17 @@ sealed class TestApp : IDisposable
 {
     readonly TerminalInstance _terminal;
 
-    public TestApp(params (string Path, string Text)[] files) : this(100, 30, files) { }
+    public TestApp(params (string Path, string Text)[] files) : this(100, 30, _ => { }, files) { }
+    public TestApp(int columns, int rows, params (string Path, string Text)[] files) : this(columns, rows, _ => { }, files) { }
 
-    public TestApp(int columns, int rows, params (string Path, string Text)[] files)
+    /// <param name="prepare">Works on the folder before the app starts.</param>
+    public TestApp(int columns, int rows, Action<string> prepare, params (string Path, string Text)[] files)
     {
         Root = Directory.CreateTempSubdirectory("cs-ttt-").FullName;
         // macOS reports the temporary folder through a link. Git and the file system then disagree about paths.
         Root = new DirectoryInfo(Root).ResolveLinkTarget(true)?.FullName ?? (Root.StartsWith("/var/") ? "/private" + Root : Root);
         foreach (var (path, text) in files) Write(path, text);
+        prepare(Root);
         Workbench = new Workbench(Root, PathOf(".settings/settings.json"));
         Features.Register(Workbench);
         _terminal = new TerminalInstance(new InMemoryTerminalBackend(new TerminalSize(columns, rows)));
@@ -46,6 +50,9 @@ sealed class TestApp : IDisposable
         File.WriteAllText(PathOf(path), text);
     }
 
+    public static byte[] Sjis(string text) => CodePagesEncodingProvider.Instance.GetEncoding("shift_jis", EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback)!.GetBytes(text);
+    public void WriteSjis(string path, string text) => File.WriteAllBytes(PathOf(path), Sjis(text));
+
     public EditorView Open(string path)
     {
         var view = Workbench.OpenFile(PathOf(path))!;
@@ -63,7 +70,7 @@ sealed class TestApp : IDisposable
     {
         for (var end = DateTime.UtcNow.AddSeconds(15); !condition(); Thread.Sleep(5))
         {
-            if (DateTime.UtcNow > end) Assert.Fail($"Timed out waiting for {what}. Screen:\n{Screen}");
+            if (DateTime.UtcNow > end) Assert.Fail($"Timed out waiting for {what}. Focus: {Workbench.Focused?.ToString() ?? "none"}. Screen:\n{Screen}");
             Driver.Tick();
         }
         Tick();

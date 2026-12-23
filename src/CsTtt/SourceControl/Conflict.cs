@@ -22,7 +22,7 @@ sealed record Conflict(GitRepository Repository, string Path, string Stages, byt
     {
         var stages = await StagesAsync(repository, path).ConfigureAwait(false);
         if (stages.Length == 0) throw new IOException($"{path} に競合はありません");
-        var versions = await Task.WhenAll(repository.ReadAsync(":1", path), repository.ReadAsync(":2", path), repository.ReadAsync(":3", path)).ConfigureAwait(false);
+        var versions = await Task.WhenAll(new[] { ":1", ":2", ":3" }.Select(stage => Versions.ReadForDiskAsync(repository, stage, path))).ConfigureAwait(false);
         var file = new FileInfo(repository.Absolute(path));
         var stamp = FileStamp.Of(file.FullName);
         var bytes = file.Exists && file.LinkTarget is null ? await System.IO.File.ReadAllBytesAsync(file.FullName).ConfigureAwait(false) : null;
@@ -35,14 +35,10 @@ sealed record Conflict(GitRepository Repository, string Path, string Stages, byt
     /// <summary>The screen that fits the conflict: line by line for texts, one choice for everything else.</summary>
     public Tab Open(Workbench workbench)
     {
+        var whenAscii = workbench.Settings.Editor.Encoding;
         if (Current is null || Incoming is null || HasMode("120000") || HasMode("160000")
-            || TextFile.Decode(Base) is not var (@base, baseFormat) || TextFile.Decode(Current) is not var (current, currentFormat) || TextFile.Decode(Incoming) is not var (incoming, incomingFormat)) return OpenWhole(workbench);
-        (List<string> Lines, TextFormat Format)? file = File is null ? null : TextFile.Decode(File);
-        if (File is not null && file is null) return OpenWhole(workbench);
-        // Git may convert line breaks on checkout, so the file knows best unless the versions disagree.
-        var newLine = currentFormat.NewLine == incomingFormat.NewLine && file is var (_, stored) ? stored.NewLine : ThreeWayMerge.Pick(baseFormat.NewLine, currentFormat.NewLine, incomingFormat.NewLine);
-        var hasBom = file?.Format.HasBom == true || ThreeWayMerge.Pick(baseFormat.HasBom, currentFormat.HasBom, incomingFormat.HasBom);
-        return new MergeTab(workbench, this, new MergeSession(@base, current, incoming, file?.Lines), new(newLine, hasBom));
+            || ConflictFile.From(Base, Current, Incoming) is not { } texts || texts.Read(File, whenAscii) is not var (lines, format)) return OpenWhole(workbench);
+        return new MergeTab(workbench, this, new MergeSession(texts.Base, texts.Current, texts.Incoming, lines), format, file => texts.Read(file, whenAscii));
     }
 
     // ---- Files that are taken as a whole ----

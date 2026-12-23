@@ -55,6 +55,43 @@ def check_a_half_resolved_file_can_be_put_aside(t):
     assert t.git("ls-files", "-u")
 
 
+def check_shift_jis_and_a_japanese_branch_name(t):
+    def sjis(content):
+        return content.replace("\n", "\r\n").encode("cp932")
+
+    def commit(content):
+        t.write_bytes(NAME, sjis(content))
+        t.git("add", ".")
+        t.git("commit", "-qm", "変更")
+
+    t.git("init", "-q", "-b", "main")
+    commit(text("元の表", "元の能力"))
+    t.git("switch", "-qc", "機能/表示👍")
+    commit(text("相手の表", "相手の能力"))
+    t.git("switch", "-q", "main")
+    commit(text("自分の表", "自分の能力"))
+    t.git("merge", "機能/表示👍", check=False)
+    app = t.start(NAME, wait_for="<<<<<<< HEAD")
+    app.press(CTRL_B, CTRL_K, "d")
+    app.wait("Incoming (機能/表示👍)")
+    app.press(" ")
+    app.wait("結果 1/2 確認済み")
+    app.press(CTRL_S)
+    app.wait("保存しました")
+    head, tail = sjis(text("相手の表", "|")).split(b"|")
+    half = b"<<<<<<< HEAD\r\n" + sjis("自分の能力\n=======\n相手の能力\n") + ">>>>>>> 機能/表示👍".encode()
+    assert t.read_bytes(NAME) == head + half + tail, t.read_bytes(NAME)
+
+    app.press(F7, F6, " ")
+    app.wait("結果 2/2 確認済み")
+    app.press(F6, END)
+    typed = app.type_japanese("result in Shift_JIS", ["日本語", "ﾊﾞﾅﾅ", "が"])
+    app.click("完了")
+    app.wait("ステージしました")
+    assert t.read_bytes(NAME) == sjis(text("相手の表", f"自分の能力{typed}")), t.read_bytes(NAME)
+    assert t.git("status", "--porcelain", "-z") == f"M  {NAME}\0"
+
+
 def check_merge_fits_a_small_screen(t):
     tui.COLS, tui.ROWS = 80, 24
     app = open_conflict(t)

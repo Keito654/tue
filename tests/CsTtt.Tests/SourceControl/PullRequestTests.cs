@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Text;
 using CsTtt.App;
 using CsTtt.PullRequests;
 using CsTtt.SourceControl;
@@ -49,11 +50,13 @@ public class PullRequestTests
         Directory.Delete(_answers, true);
     }
 
-    void Answer(string name, string text)
+    void Answer(string name, string text) => Answer(name, Encoding.UTF8.GetBytes(text));
+
+    void Answer(string name, byte[] bytes)
     {
         var file = Path.Combine(_answers, name);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        File.WriteAllText(file, text);
+        File.WriteAllBytes(file, bytes);
     }
 
     static TestApp Open(string url = Url, int columns = 100, int rows = 30)
@@ -122,6 +125,30 @@ public class PullRequestTests
     }
 
     [TestMethod]
+    public void Files_in_Shift_JIS_are_readable()
+    {
+        Answer("start1/before.txt", TestApp.Sjis("表示 ソ\r\n"));
+        Answer("head1/after%20%231.txt", TestApp.Sjis("表示 能力\r\n"));
+        using var app = Open();
+        Choose(app, "after #1.txt");
+        StringAssert.Contains(app.Row("表示 能力"), "表示 ソ");
+        StringAssert.Contains(app.Screen, "Shift_JIS");
+    }
+
+    [TestMethod]
+    public void Loading_again_keeps_the_selected_file()
+    {
+        using var app = Open();
+        app.Press("down");
+        app.ClickOn("続きを表示");
+        app.Press("end", "up");
+        Features.Open(app.Workbench, Url);
+        app.WaitFor(() => !app.Screen.Contains("読み込んでいます"), "the pull request");
+        app.Press("enter");
+        app.WaitFor(() => app.Screen.Contains("bye"), "the file that was selected");
+    }
+
+    [TestMethod]
     public void Keys_choose_a_file_and_saving_elsewhere_does_not_ask_again()
     {
         using var app = Open();
@@ -136,14 +163,16 @@ public class PullRequestTests
         app.WaitFor(() => app.Screen.Contains("見つからないか、見る権限がありません"), "the failure");
     }
 
+    static bool IsShown(TestApp app) => app.Workbench.Sidebar.Panels.Any(panel => panel.Title == "PR");
+
     [TestMethod]
     public void The_panel_leaves_the_sidebar_when_closed()
     {
         using var app = Open();
-        Assert.HasCount(1, app.Workbench.Sidebar.Panels);
+        Assert.IsTrue(IsShown(app));
         app.Workbench.Commands["pr.close"].Execute(app.Workbench.View);
         app.Tick();
-        Assert.IsEmpty(app.Workbench.Sidebar.Panels);
+        Assert.IsFalse(IsShown(app));
         Assert.IsFalse(app.Screen.Contains("日本語の題名"));
         app.Workbench.Commands["pr.close"].Execute(app.Workbench.View);
         app.Workbench.Commands["pr.refresh"].Execute(app.Workbench.View);

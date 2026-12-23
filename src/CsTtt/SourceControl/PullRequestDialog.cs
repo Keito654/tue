@@ -18,21 +18,21 @@ static class PullRequestDialog
         Dialog dialog = null!;
 
         var input = new InputBox("番号か URL。ほかの文字は一覧を絞り込みます");
-        var list = new RowList(Rows, driven: true) { MinWidth = 72, MinHeight = 12 };
-        input.Edited += () => { list.Refresh(); list.Select(0); };
+        List<ListRow> rows = [];
+        var list = new App.RowList { Count = () => rows.Count, Draw = (buffer, row, area, style) => rows[row].Draw(buffer, area, style), Pressed = (row, e) => { if (e.Button == TerminalMouseButton.Left) OpenRow(row); }, Placeholder = () => message, MinWidth = 72, MinHeight = 12 };
+        input.Edited += Filter;
         input.Intercept = e =>
         {
-            if (e.Key != TerminalKey.Enter) return list.OnKey(e);
+            if (e.Key != TerminalKey.Enter) return list.Move(e.Key);
             var text = input.Value.Trim();
             if (PullRequestAddress.Parse(text) is { } address) Open(address);
-            else if (!int.TryParse(text.TrimStart('#'), out var number)) return list.OnKey(e);
+            else if (!int.TryParse(text.TrimStart('#'), out var number)) OpenRow(list.Selected);
             else if (repository is not null) Open(new(repository, number));
             else workbench.Error("origin が GitHub のリポジトリではありません。URL を入力してください");
             return true;
         };
         dialog = workbench.Show("プルリクエストを開く", new VStack(input, list).Spacing(1));
         workbench.Focus(input);
-        list.Select(0);
 
         workbench.Start(() => Cli.RunAsync("git", workbench.Root, ["remote", "get-url", "origin"]), remote =>
         {
@@ -48,8 +48,7 @@ static class PullRequestDialog
         void Tell(string text)
         {
             message = text;
-            list.Refresh();
-            list.Select(0);
+            Filter();
         }
 
         void Open(PullRequestAddress address)
@@ -58,11 +57,15 @@ static class PullRequestDialog
             PullRequestPanel.Open(workbench, address);
         }
 
-        List<ListRow> Rows(int width)
+        void OpenRow(int row)
         {
-            if (message.Length > 0) return [.. TextWrap.Lines(message, width).Select(line => new ListRow((line, Palette.Muted)))];
+            if (row >= 0) rows[row].Open!();
+        }
+
+        void Filter()
+        {
             var words = input.Value.TrimStart('#').Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            return [.. from request in open
+            rows = [.. from request in open
                        let author = request.Author?.Login ?? "ghost"
                        where words.All(word => $"{request.Number} {request.Title} {author}".Contains(word, StringComparison.OrdinalIgnoreCase))
                        select new ListRow(($"#{request.Number} ", Palette.Accent), (request.IsDraft ? "下書き " : "", Palette.Muted), (request.Title, Palette.Text))
@@ -70,6 +73,7 @@ static class PullRequestDialog
                            Right = [(author, Palette.Muted)],
                            Open = () => Open(new(repository!, request.Number)),
                        }];
+            list.Select(0);
         }
     }
 }

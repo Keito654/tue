@@ -58,8 +58,9 @@ public static class ThreeWayMerge
         return JoinNearby(segments);
     }
 
-    /// <summary>Merges one property of a file, such as its line breaks. The current side wins when both changed it.</summary>
-    public static T Pick<T>(T @base, T current, T incoming) => EqualityComparer<T>.Default.Equals(current, @base) ? incoming : current;
+    /// <summary>Merges one property of a file, such as its line breaks. The current side wins when both changed it. Null stands for a version that does not tell.</summary>
+    public static T? Pick<T>(T? @base, T? current, T? incoming)
+        => incoming is null ? current is null ? @base : current : current is null || EqualityComparer<T>.Default.Equals(current, @base) ? incoming : current;
 
     static int Growth(List<Hunk> hunks, int from, int to)
     {

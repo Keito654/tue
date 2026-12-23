@@ -14,8 +14,8 @@ static class Comparisons
         void Add(string id, string title, string? keys, Action run) => workbench.Commands.Add(id, title, keys, Scope.App, run);
 
         Add("diff.open", "このファイルの差分を開く", "ctrl+k d", () => OpenActive(workbench));
-        Add("diff.nextHunk", "次の変更・競合へ", "f7", () => Step(workbench, workbench.ActiveTab, 1));
-        Add("diff.prevHunk", "前の変更・競合へ", "shift+f7", () => Step(workbench, workbench.ActiveTab, -1));
+        Add("diff.nextHunk", "差分の次の変更・競合へ", "f7", () => Step(workbench, workbench.ActiveTab, 1));
+        Add("diff.prevHunk", "差分の前の変更・競合へ", "shift+f7", () => Step(workbench, workbench.ActiveTab, -1));
         Add("diff.toggleUnified", "左右に並べる / 上下に重ねる", null, () => (workbench.ActiveTab as DiffTab)?.ToggleUnified());
         Add("diff.toggleContext", "変更箇所のみ / ファイル全体", null, () => (workbench.ActiveTab as DiffTab)?.ToggleContext());
         MergeTab.Register(workbench);
@@ -61,7 +61,7 @@ static class Comparisons
     static async Task<Versions> ReadUnstaged(GitRepository repository, string path)
     {
         // During a conflict the index has no plain version. The current side is the closest one.
-        var old = await repository.ReadAsync("", path).ConfigureAwait(false) ?? await repository.ReadAsync(":2", path).ConfigureAwait(false);
+        var old = await Versions.ReadForDiskAsync(repository, "", path).ConfigureAwait(false) ?? await Versions.ReadForDiskAsync(repository, ":2", path).ConfigureAwait(false);
         var file = new FileInfo(repository.Absolute(path));
         if (file.LinkTarget is { } target) return new(old, Encoding.UTF8.GetBytes(target)) { Note = "シンボリックリンク" };
         if (Directory.Exists(file.FullName)) return new(null, null) { Problem = "フォルダまたはサブモジュールのため、中身を比べられません。" };
@@ -80,20 +80,10 @@ static class Comparisons
         return new(null, @new);
     }
 
-    /// <summary>Goes to the next (+1) or previous (-1) change of a diff, a merge or a file with change marks.</summary>
+    /// <summary>Goes to the next (+1) or previous (-1) change of a diff or a merge.</summary>
     public static void Step(Workbench workbench, Tab? tab, int direction)
     {
-        if (tab is IHasChanges changes ? changes.Step(direction) : tab?.Editor is { } editor && StepMarks(editor, direction)) return;
-        workbench.Info(direction > 0 ? "これより下に変更はありません" : "これより上に変更はありません");
-    }
-
-    static bool StepMarks(EditorView editor, int direction)
-    {
-        var marks = editor.Document.Marks;
-        bool Starts(int line) => marks[line] != LineMark.None && (line == 0 || marks[line - 1] == LineMark.None);
-        for (var line = editor.Caret.Line + direction; line >= 0 && line < marks.Count; line += direction)
-            if (Starts(line)) { editor.GoTo(new(line, 0)); return true; }
-        return false;
+        if (tab is IHasChanges changes && !changes.Step(direction)) workbench.Info(direction > 0 ? "これより下に変更はありません" : "これより上に変更はありません");
     }
 
     /// <summary>Incoming, current and result of a file with merge conflicts.</summary>

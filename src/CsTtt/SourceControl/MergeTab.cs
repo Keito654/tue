@@ -37,14 +37,21 @@ sealed class MergeTab : Tab, IHasChanges
     bool _following;
     bool _closed;
 
-    public MergeTab(Workbench workbench, Conflict conflict, MergeSession session, TextFormat format)
+    /// <param name="read">Reads the file in the working tree again.</param>
+    public MergeTab(Workbench workbench, Conflict conflict, MergeSession session, TextFormat format, Func<byte[], (List<string>? Lines, TextFormat Format)?> read)
     {
         (_workbench, _conflict, _session) = (workbench, conflict, session);
         (_incomingLines, _currentLines) = (new int[session.Incoming.Count], new int[session.Current.Count]);
         PlaceSources();
         // The result has to be laid out again before its view asks for rows.
         session.Result.Changed += OnResultChanged;
-        var document = Document.ForMerge(conflict.FullPath, session.Result, format, conflict.Stamp, workbench.Settings, workbench.Post, session.ToFile, lines => { session.Load(lines); Refresh(); });
+        var document = Document.ForMerge(conflict.FullPath, session.Result, format, conflict.Stamp, workbench.Settings, workbench.Post, session.ToFile, bytes =>
+        {
+            var (lines, stored) = read(bytes) ?? throw new NotTextException(conflict.FullPath);
+            session.Load(lines);
+            Refresh();
+            return stored;
+        });
         _result = new EditorView(document, () => workbench.Settings.Editor) { RowSource = () => ResultRows.Map, Decorations = new ResultLook(this) };
         _incoming = _active = Side(session.Incoming, isIncoming: true);
         _current = Side(session.Current, isIncoming: false);

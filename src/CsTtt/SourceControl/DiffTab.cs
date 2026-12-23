@@ -1,5 +1,7 @@
+using System.Text;
 using CsTtt.App;
 using CsTtt.Editing;
+using CsTtt.Git;
 using CsTtt.Text;
 using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Controls;
@@ -19,6 +21,14 @@ sealed record Versions(byte[]? Old, byte[]? New)
     /// <summary>True when a view of these versions also shows the other ones. The working file is watched by its document.</summary>
     public bool LooksLike(Versions other)
         => (IsWorkingFile, Note, Problem) == (other.IsWorkingFile, other.Note, other.Problem) && Same(Old, other.Old) && (New is null) == (other.New is null) && (IsWorkingFile || Same(New, other.New));
+
+    /// <summary>Reads a stored version the way git writes it to the working tree, so that it can be compared with a file there. Git may convert line breaks and the encoding.</summary>
+    public static async Task<byte[]?> ReadForDiskAsync(GitRepository repository, string revision, string path)
+    {
+        var converted = await repository.RunAsync(["cat-file", "--filters", $"{revision}:{path}"]).ConfigureAwait(false);
+        // The command of a filter may be missing on this computer.
+        return converted.Ok ? converted.Output : await repository.ReadAsync(revision, path).ConfigureAwait(false);
+    }
 
     public static bool Same(byte[]? a, byte[]? b) => a is null ? b is null : b is not null && a.AsSpan().SequenceEqual(b);
 }
@@ -115,7 +125,7 @@ sealed class DiffTab : Tab, IHasChanges
         var (old, @new) = (Decode(versions.Old), Decode(versions.New));
         var problem = versions.Problem
             ?? (versions is (null, null) ? "比べられる内容がありません。もう無いファイルか、サブモジュールです。" : null)
-            ?? (old is null || @new is null ? $"テキスト (UTF-8) ではないため、中身を表示できません。\n{Size(versions.Old)} → {Size(versions.New)}" : null);
+            ?? (old is null || @new is null ? $"中身を表示できません。UTF-8 か Shift_JIS のテキストではありません。\n{Size(versions.Old)} → {Size(versions.New)}" : null);
         // Unsaved text stays, whatever happened to the file.
         var edited = _diff?.New.Document is { IsDirty: true } dirty ? dirty : null;
         if (problem is not null && edited is null)
@@ -189,12 +199,16 @@ sealed class DiffTab : Tab, IHasChanges
         else if (versions.New is null) facts.Add("削除されたファイル");
         else
         {
-            var (old, @new) = (diff.Old.Document.Format, diff.New.Document.Format);
-            if (old.NewLine != @new.NewLine) facts.Add($"改行コード {old.NewLineName} → {@new.NewLineName}");
-            if (old.HasBom != @new.HasBom) facts.Add(@new.HasBom ? "BOM が付いた" : "BOM が消えた");
-            if (facts.Count == 0) facts.Add(diff.New.Document.IsDirty || Versions.Same(versions.Old, versions.New) ? "違いはありません" : "改行コードの一部だけが違います");
+            var (old, @new) = (diff.Old.Document, diff.New.Document);
+            if (old.Format.NewLine != @new.Format.NewLine) facts.Add($"改行コード {old.Format.NewLineName} → {@new.Format.NewLineName}");
+            // Plain ASCII is the same in UTF-8 and Shift_JIS, only a byte order mark makes a difference.
+            if (old.Format.Encoding != @new.Format.Encoding && (HasMark(old) || HasMark(@new) || !IsAscii(old) && !IsAscii(@new))) facts.Add($"文字コード {old.Format.EncodingName} → {@new.Format.EncodingName}");
+            if (facts.Count == 0) facts.Add(diff.New.Document.IsDirty || Versions.Same(versions.Old, versions.New) ? "違いはありません" : "見た目に表れない違いがあります (改行コードなど)");
         }
         return facts;
+
+        static bool HasMark(Document document) => document.Format.Encoding == TextEncoding.Utf8Bom;
+        static bool IsAscii(Document document) => document.Buffer.Lines.All(line => Ascii.IsValid(line));
     }
 
     public bool Step(int direction) => _diff?.Step(direction) == true;

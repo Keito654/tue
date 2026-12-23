@@ -1,3 +1,4 @@
+using System.Text;
 using CsTtt.App;
 using CsTtt.Editing;
 using CsTtt.Git;
@@ -11,24 +12,15 @@ static class Repo
     /// <summary>A repository whose files are all committed.</summary>
     public static TestApp Create(params (string Path, string Text)[] files) => Create(100, 30, files);
 
-    public static TestApp Create(int columns, int rows, params (string Path, string Text)[] files)
+    public static TestApp Create(int columns, int rows, params (string Path, string Text)[] files) => new(columns, rows, root =>
     {
-        var app = new TestApp(columns, rows, files);
-        app.Git("init", "-q", "-b", "main");
-        if (files.Length == 0) return app;
-        app.Git("add", "--", ".", ":!.settings");
-        app.Git("commit", "-qm", "init");
-        return app;
-    }
+        TestGit.Run(root, "init", "-q", "-b", "main");
+        if (files.Length == 0) return;
+        TestGit.Run(root, "add", "--", ".", ":!.settings");
+        TestGit.Run(root, "commit", "-qm", "init");
+    }, files);
 
-    public static string Git(this TestApp app, params string[] args)
-    {
-        var result = app.TryGit(args);
-        return result.Ok ? result.Text : throw new AssertFailedException($"git {string.Join(' ', args)}: {result.Message}");
-    }
-
-    public static CliResult TryGit(this TestApp app, params string[] args)
-        => Cli.RunAsync("git", app.Root, ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", .. args]).Result;
+    public static CliResult TryGit(this TestApp app, params string[] args) => Cli.RunAsync("git", app.Root, args).Result;
 
     static readonly string Loading = "読み込んでいます";
 
@@ -38,21 +30,27 @@ static class Repo
     /// <summary>A repository in the middle of a merge. Null stands for a side that deleted the file, or a base without it.</summary>
     public static TestApp Conflict(string path, string? @base, string? current, string? incoming, string operation = "merge")
     {
+        static byte[]? Bytes(string? text) => text is null ? null : Encoding.UTF8.GetBytes(text);
+        return Conflict(path, Bytes(@base), Bytes(current), Bytes(incoming), operation);
+    }
+
+    public static TestApp Conflict(string path, byte[]? @base, byte[]? current, byte[]? incoming, string operation = "merge", string branch = "topic")
+    {
         var app = Create(("other.txt", "other\n"));
-        void Commit(string? text)
+        void Commit(byte[]? bytes)
         {
-            if (text is null) File.Delete(app.PathOf(path)); else app.Write(path, text);
+            if (bytes is null) File.Delete(app.PathOf(path)); else File.WriteAllBytes(app.PathOf(path), bytes);
             app.Git("add", "-A", "--", ".", ":!.settings");
-            app.Git("commit", "-qm", "change", "--allow-empty");
+            app.Git("commit", "-qm", "変更", "--allow-empty");
         }
         if (@base is not null) Commit(@base);
-        app.Git("switch", "-qc", "topic");
+        app.Git("switch", "-qc", branch);
         Commit(incoming);
         app.Git("switch", "-q", "main");
         Commit(current);
         // The side that is being replayed on the other one is the incoming one.
-        if (operation == "rebase") { app.Git("switch", "-q", "topic"); app.TryGit("rebase", "main"); }
-        else app.TryGit(operation, "topic");
+        if (operation == "rebase") { app.Git("switch", "-q", branch); app.TryGit("rebase", "main"); }
+        else app.TryGit(operation, branch);
         Assert.AreNotEqual("", app.Git("ls-files", "-u"), "Git resolved everything itself.");
         return app;
     }

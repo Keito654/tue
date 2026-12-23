@@ -2,8 +2,10 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using CsTtt.App;
 using CsTtt.PullRequests;
+using XenoAtom.Terminal;
 using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Controls;
+using XenoAtom.Terminal.UI.Input;
 
 namespace CsTtt.SourceControl;
 
@@ -14,7 +16,9 @@ sealed partial class PullRequestPanel : IPanel
     const int ShortBody = 6;
 
     readonly Workbench _workbench;
-    readonly RowList _list;
+    readonly App.RowList _list;
+    List<ListRow>? _rows;
+    int _width;
     PullRequestAddress _address;
     PullRequest? _request;
     string _message = "";
@@ -25,7 +29,7 @@ sealed partial class PullRequestPanel : IPanel
     PullRequestPanel(Workbench workbench, PullRequestAddress address)
     {
         (_workbench, _address) = (workbench, address);
-        _list = new RowList(Rows);
+        _list = new App.RowList { Count = () => Rows.Count, Draw = (buffer, row, area, style) => Rows[row].Draw(buffer, area, style), Pressed = (row, e) => { if (e.Button == TerminalMouseButton.Left) Open(row); }, Key = OnKey };
     }
 
     public string Title => "PR";
@@ -61,7 +65,7 @@ sealed partial class PullRequestPanel : IPanel
     {
         if (address != _address) (_address, _request, _expanded) = (address, null, false);
         (_message, _failed) = ("読み込んでいます…", false);
-        _list.Refresh();
+        Refresh();
         var load = ++_loads;
         _workbench.Start<(PullRequest? Request, string Error)>(async () =>
         {
@@ -72,15 +76,49 @@ sealed partial class PullRequestPanel : IPanel
             if (load != _loads) return;
             var isFirst = _request is null;
             (_request, _message, _failed) = (result.Request ?? _request, result.Error, result.Request is null);
-            _list.Refresh();
+            Refresh();
             // The files are the last rows.
-            if (isFirst && _request is not null) _list.SelectFromEnd(_request.Files.Count);
+            if (isFirst && _request is not null) _list.Select(Rows.Count - _request.Files.Count);
         });
     }
 
     // ---- Rows ----
 
-    List<ListRow> Rows(int width)
+    List<ListRow> Rows
+    {
+        get
+        {
+            var width = Math.Max(10, _list.Bounds.Width - 3);
+            if (_rows is not null && width == _width) return _rows;
+            // Text above the files wraps differently in another width. The selection stays on its file.
+            var before = _rows?.Count;
+            (_width, _rows) = (width, Build(width));
+            if (_rows.Count - before is { } added and not 0) _workbench.Post(() => _list.Select(_list.Selected + added));
+            return _rows;
+        }
+    }
+
+    /// <summary>Builds the rows again. The selection stays on its file, because the files are the last rows.</summary>
+    void Refresh()
+    {
+        var fromEnd = Rows.Count - _list.Selected;
+        _rows = null;
+        _list.Select(Rows.Count - fromEnd);
+    }
+
+    void Open(int row)
+    {
+        if (row >= 0) Rows[row].Open?.Invoke();
+    }
+
+    bool OnKey(KeyEventArgs e)
+    {
+        if (e.Key is not (TerminalKey.Enter or TerminalKey.Space)) return false;
+        Open(_list.Selected);
+        return true;
+    }
+
+    List<ListRow> Build(int width)
     {
         var rows = new List<ListRow>();
         void Text(string text, Color color) => rows.AddRange(TextWrap.Lines(text, width).Select(line => new ListRow((line, color))));
@@ -126,10 +164,8 @@ sealed partial class PullRequestPanel : IPanel
 
         void Expand()
         {
-            var at = _list.Selected;
-            _expanded = true;
-            _list.Refresh();
-            _list.Select(at);
+            (_expanded, _rows) = (true, null);
+            _list.Redraw();
         }
     }
 
