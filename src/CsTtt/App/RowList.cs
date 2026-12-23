@@ -165,3 +165,32 @@ sealed class Note(Func<string> text) : Visual
         foreach (var line in Wrap(text, area.Width - 2).Take(area.Height)) buffer.Write(area.X + 1, y++, line, Palette.PanelBase.WithForeground(Palette.Muted));
     }
 }
+
+sealed record ListRow(params (string Text, Color Color)[] Left)
+{
+    public (string Text, Color Color)[] Right { get; init; } = [];
+    public Action? Open { get; init; }
+
+    public bool Contains(string[] words)
+    {
+        var text = string.Concat(Left.Concat(Right).Select(part => part.Text));
+        return words.All(word => text.Contains(word, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public void Draw(CellBuffer buffer, Rectangle area, Style style)
+    {
+        var right = area.Right - 1 - Right.Sum(part => CellText.Width(part.Text, 4));
+        Draw(Left, area.X + 1, Right.Length > 0 ? right - 1 : right);
+        Draw(Right, Math.Max(right, area.X + 1), area.Right);
+
+        void Draw((string Text, Color Color)[] parts, int x, int limit)
+        {
+            foreach (var (text, color) in parts)
+            {
+                var shown = CellText.Fit(text, limit - x);
+                buffer.Write(x, area.Y, shown, style.WithForeground(color));
+                x += CellText.Width(shown, 4);
+            }
+        }
+    }
+}

@@ -39,7 +39,7 @@ sealed partial class EditorView
         var plain = Style.None.WithForeground(Palette.Text).WithBackground(look.LineBackground(line) ?? Palette.Background);
         RenderGutter(buffer, y, document, look, line, plain);
         var (x0, text, emphasis) = (Bounds.X + GutterWidth, document.Buffer[line], look.Emphasis(line));
-        var spans = document.Highlighter.SpansOf(line);
+        var spans = look.Styles(document, line);
         Fill(buffer, x0, y, TextWidth, plain);
         var walker = new CellText.Walker(text, TabSize);
         while (walker.MoveNext())
@@ -77,7 +77,7 @@ sealed partial class EditorView
 
         var x0 = Bounds.X + GutterWidth;
         Fill(buffer, x0, y, TextWidth, plain);
-        var spans = Document.Highlighter.SpansOf(line);
+        var spans = Decorations.Styles(Document, line);
         var emphasis = Decorations.Emphasis(line);
         var selected = Range(_selection.Span, line, text.Length);
         while (match < Matches.Count && Matches[match].End.Line < line) match++;

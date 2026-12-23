@@ -19,6 +19,7 @@ Ctrl+K を押すと、画面の下に「次のキーを待っています」と�
 | Alt+, | 前のタブ |
 | Ctrl+K Enter | タブを固定 |
 | Ctrl+K , | 設定 |
+| Ctrl+P | コマンドパレット |
 | Ctrl+Q | 終了 |
 
 タブの移動には Ctrl+PageDown と Ctrl+PageUp も使えます。

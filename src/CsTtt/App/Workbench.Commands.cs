@@ -30,6 +30,7 @@ sealed partial class Workbench
         App("file.encoding", "文字コード…", null, ChangeEncoding);
         App("settings.open", "設定", "ctrl+k ,", OpenSettings);
         Global("editor.quit", "終了", "ctrl+q", Quit);
+        App("command.palette", "コマンドパレット", "ctrl+p", ShowCommandPalette);
 
         Editor("editor.undo", "元に戻す", "ctrl+z", e => e.Undo());
         Editor("editor.redo", "やり直し", "ctrl+y", e => e.Redo());
@@ -82,7 +83,7 @@ sealed partial class Workbench
         AddMenu("ファイル(F)", "f", "file.new", "workspace.openFolder", null, "file.save", "file.saveAs", "file.encoding", null, "tab.close", "editor.quit");
         AddMenu("編集(E)", "e", "editor.undo", "editor.redo", null, "editor.cut", "editor.copy", "editor.paste", null, "search.find", "search.replace", "editor.goToLine", null, "editor.toggleComment", "editor.moveLineUp", "editor.moveLineDown", "editor.deleteLine", "editor.insertLineBelow", "editor.joinLines", "editor.sortLinesAsc");
         AddMenu("選択(S)", "s", "editor.selectAll", "editor.goToMatchingBracket");
-        AddMenu("表示(V)", "v", "sidebar.toggle", "tab.splitRight", "tab.splitDown", "focus.nextGroup", null, "fold.toggle", "fold.collapseAll", "fold.expandAll");
+        AddMenu("表示(V)", "v", "command.palette", null, "sidebar.toggle", "tab.splitRight", "tab.splitDown", "focus.nextGroup", null, "fold.toggle", "fold.collapseAll", "fold.expandAll");
         AddMenu("オプション(O)", "o", "settings.open");
 
         AddStatus(new(() => ActiveEditor?.Document.Highlighter.LanguageName ?? ""), left: false);
@@ -91,6 +92,15 @@ sealed partial class Workbench
         AddStatus(new(() => ActiveEditor?.Document.Indentation is { } i ? i.UseTabs ? "Tabs" : $"Spaces: {i.Size}" : ""), left: false);
         AddStatus(new(() => ActiveEditor is { } e ? $"Ln {e.Caret.Line + 1}, Col {CharacterOf(e) + 1}" : "", () => Commands["editor.goToLine"].Execute(View)), left: false);
     }
+
+    void ShowCommandPalette() => Picker.Show(this, "コマンドパレット", "名前、ID、キーで絞り込み",
+        [.. from id in Commands.Available
+            where id != "command.palette" && !id.StartsWith("menu.", StringComparison.Ordinal)
+            select new ListRow((Commands[id].LabelMarkup!, Palette.Text), ($"  {id}", Palette.Muted))
+            {
+                Right = [(Commands.ShortcutOf(id) ?? "", Palette.Accent)],
+                Open = () => Commands[id].Execute(Focused!),
+            }]);
 
     static int CharacterOf(EditorView editor)
     {

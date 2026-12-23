@@ -10,6 +10,7 @@ namespace CsTtt.Editing;
 
 class EditorDecorations
 {
+    public virtual ReadOnlySpan<StyledSpan> Styles(Document document, int line) => document.Highlighter.SpansOf(line);
     public virtual Color? LineBackground(int line) => null;
     public virtual IReadOnlyList<(int Start, int End, Color Color)> Emphasis(int line) => [];
     public virtual (string Glyph, Color Color)? Mark(Document document, int line)

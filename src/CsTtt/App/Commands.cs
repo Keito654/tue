@@ -18,6 +18,7 @@ sealed class CommandTable
 {
     readonly Dictionary<string, Command> _commands = [];
     readonly Dictionary<string, string?> _keys = [];
+    readonly List<(string Id, Scope Scope)> _listed = [];
     readonly List<(KeyGesture First, Scope Scope)> _shortcutsOfTwo = [];
     readonly State<KeyGesture?> _firstStroke = new(null);
     readonly Func<Visual?> _focus;
@@ -31,6 +32,8 @@ sealed class CommandTable
 
     public IEnumerable<Command> All => _commands.Values;
     public Command this[string id] => _commands[id];
+    /// <summary>The commands that work where the focus is now, in the order in which they were added.</summary>
+    public IEnumerable<string> Available => from command in _listed where IsIn(command.Scope) select command.Id;
 
     /// <summary>Whether the first of two strokes was pressed, so the next key may be the second.</summary>
     public bool IsShortcutOpen => _firstStroke.Value is not null;
@@ -40,6 +43,7 @@ sealed class CommandTable
     {
         var bindings = keys?.Split('|') ?? [];
         _keys.Add(id, bindings.Length > 0 ? bindings[0] : null);
+        _listed.Add((id, scope));
         Bind(id, title, _keys[id], scope, run);
         for (var i = 1; i < bindings.Length; i++) Bind($"{id}#{i}", title, bindings[i], scope, run);
     }
