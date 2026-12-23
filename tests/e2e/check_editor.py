@@ -129,7 +129,7 @@ def check_a_full_disk_keeps_the_old_file(t):
         app.settle(2.5)
         app.wait("保存できません")
         with open(path, encoding="utf-8") as f: assert f.read() == old
-        assert os.stat(path).st_mtime_ns == before
+        assert os.stat(path).st_mtime_ns // 100 == before // 100, (os.stat(path).st_mtime_ns, before)  # .NET counts in 100 ns.
         os.remove(filler)
         app.press("\x13")
         app.wait("日本語.txt を保存しました")
