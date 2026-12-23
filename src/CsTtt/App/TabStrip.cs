@@ -51,19 +51,19 @@ sealed class TabStrip : Visual
         while (first < selected && width > Bounds.Width - 2) width -= CellText.Width(texts[first++], 4);
         for (var i = 0; i < first; i++) _hits.Add((-1, -1, -1));
         var at = Bounds.X;
-        if (first > 0) { buffer.WriteText(at, Bounds.Y, "‹", Palette.PanelBase.WithForeground(Palette.Muted)); at++; }
+        if (first > 0) { buffer.Write(at, Bounds.Y, "‹", Palette.PanelBase.WithForeground(Palette.Muted)); at++; }
         for (var i = first; i < tabs.Count; i++)
         {
             var cells = CellText.Width(texts[i], 4);
             if (at + cells > Bounds.Right)
             {
-                buffer.WriteText(Bounds.Right - 1, Bounds.Y, "›", Palette.PanelBase.WithForeground(Palette.Muted));
+                buffer.Write(Bounds.Right - 1, Bounds.Y, "›", Palette.PanelBase.WithForeground(Palette.Muted));
                 break;
             }
             var style = i == selected ? Palette.Base.WithForeground(active ? Palette.Accent : Palette.Text) : Palette.PanelBase.WithForeground(Palette.Muted);
             if (tabs[i].IsPreview) style |= TextStyle.Italic;
             if (i == selected && active) style |= TextStyle.Bold;
-            buffer.WriteText(at, Bounds.Y, texts[i], style);
+            buffer.Write(at, Bounds.Y, texts[i], style);
             _hits.Add((at, at + cells, tabs[i].CanClose ? at + cells - 2 : -1));
             at += cells;
         }

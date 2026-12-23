@@ -22,6 +22,7 @@ public class EditorTests
     [DataRow("𠮟る")]
     [DataRow("👨‍👩‍👧")]
     [DataRow("ﾊﾝｶｸ")]
+    [DataRow("ﾊﾞﾅﾅ ﾊﾟﾝ")]
     [DataRow("か\u3099")]
     public void Japanese_text_is_stored_drawn_and_followed_by_the_cursor(string text)
     {

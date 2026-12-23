@@ -30,7 +30,7 @@ sealed partial class EditorView
         var gap = row is { } value ? RowMap.GapId(value) : null;
         var style = row is null ? Palette.Base : Style.None.WithForeground(Palette.Muted).WithBackground(Palette.Filler);
         Fill(buffer, Bounds.X, y, Bounds.Width - 1, style);
-        if (gap is { } id) buffer.WriteText(Bounds.X + GutterWidth, y, CellText.Fit(Decorations.GapText(id), TextWidth), style);
+        if (gap is { } id) buffer.Write(Bounds.X + GutterWidth, y, CellText.Fit(Decorations.GapText(id), TextWidth), style);
     }
 
     static void Fill(CellBuffer buffer, int x, int y, int width, Style style)
@@ -79,7 +79,7 @@ sealed partial class EditorView
         var endCell = x0 + CellText.Width(text, TabSize) - _leftCell;
         if (selected is var (_, reach) && reach > text.Length && endCell >= x0 && endCell < x0 + TextWidth) buffer.SetCell(endCell, y, new Rune(' '), plain.WithBackground(Palette.Selection));
         if (Folds.EndOf(line) is { } hiddenEnd && endCell + 1 < x0 + TextWidth)
-            buffer.WriteText(Math.Max(x0, endCell + 1), y, CellText.Fit($"⋯ {hiddenEnd - line} 行", x0 + TextWidth - endCell - 1), plain.WithForeground(Palette.Muted).WithBackground(Palette.Border));
+            buffer.Write(Math.Max(x0, endCell + 1), y, CellText.Fit($"⋯ {hiddenEnd - line} 行", x0 + TextWidth - endCell - 1), plain.WithForeground(Palette.Muted).WithBackground(Palette.Border));
     }
 
     /// <summary>The part of a span on one line. The end is past the text when the line break is included.</summary>
@@ -106,10 +106,10 @@ sealed partial class EditorView
         var muted = plain.WithForeground(line == Caret.Line ? Palette.Text : Palette.Muted);
         if (Settings().LineNumbers)
         {
-            buffer.WriteText(x, y, (line + 1).ToString().PadLeft(DigitCount) + " ", muted);
+            buffer.Write(x, y, (line + 1).ToString().PadLeft(DigitCount) + " ", muted);
             x += DigitCount + 1;
         }
-        if (Decorations.Mark(Document, line) is var (glyph, color)) buffer.WriteText(x, y, glyph, plain.WithForeground(color));
+        if (Decorations.Mark(Document, line) is var (glyph, color)) buffer.Write(x, y, glyph, plain.WithForeground(color));
         else buffer.SetCell(x, y, new Rune(' '), plain);
         var fold = RowSource is not null || !FoldSet.CanFold(Buffer.Lines, line) ? ' ' : Folds.IsCollapsed(line) ? '›' : '⌄';
         buffer.SetCell(x + 1, y, new Rune(fold), plain.WithForeground(Palette.Muted));

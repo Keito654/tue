@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text;
 using XenoAtom.Terminal;
 using XenoAtom.Terminal.UI;
+using XenoAtom.Terminal.UI.Rendering;
+using XenoAtom.Terminal.UI.Styling;
 
 namespace CsTtt.Editing;
 
@@ -26,11 +28,21 @@ static class CellText
             if (_next >= _text.Length) return false;
             (Column, Cell) = (_next, _nextCell);
             var rest = _text[_next..];
-            _next += rest.Length > 1 && rest[1] >= 0x300 ? StringInfo.GetNextTextElementLength(rest) : 1;
+            _next += LengthAt(rest);
             Width = rest[0] == '\t' ? tabSize - Cell % tabSize : WidthOf(Element);
             _nextCell += Width;
             return true;
         }
+    }
+
+    /// <summary>UTF-16 length of the first character a reader sees.</summary>
+    static int LengthAt(ReadOnlySpan<char> text)
+    {
+        if (text.Length < 2 || text[1] < 0x300) return 1;
+        var length = StringInfo.GetNextTextElementLength(text);
+        // Unicode joins half-width voicing marks to the kana before them, but terminals give them a cell of their own.
+        var mark = text[1..length].IndexOfAny('\uFF9E', '\uFF9F');
+        return mark < 0 ? length : mark + 1;
     }
 
     public static int WidthOf(ReadOnlySpan<char> element)
@@ -63,9 +75,21 @@ static class CellText
     }
 
     public static int Next(string line, int column)
-        => column >= line.Length ? line.Length : column + StringInfo.GetNextTextElementLength(line.AsSpan(column));
+        => column >= line.Length ? line.Length : column + LengthAt(line.AsSpan(column));
 
-    public static int Previous(string line, int column) => TerminalTextUtility.GetPreviousTextElementIndex(line, column);
+    public static int Previous(string line, int column)
+    {
+        var at = TerminalTextUtility.GetPreviousTextElementIndex(line, column);
+        while (at + LengthAt(line.AsSpan(at)) is var next && next < column) at = next;
+        return at;
+    }
+
+    /// <summary>Draws text one character at a time. <see cref="CellBuffer.WriteText(int, int, ReadOnlySpan{char}, Style)"/> measures half-width kana differently from terminals.</summary>
+    public static void Write(this CellBuffer buffer, int x, int y, string text, Style style)
+    {
+        var walker = new Walker(text, 4);
+        while (walker.MoveNext()) buffer.WriteText(x + walker.Cell, y, Visible(walker.Element), style);
+    }
 
     /// <summary>What to draw for one element. Control characters would otherwise reach the real terminal.</summary>
     public static ReadOnlySpan<char> Visible(ReadOnlySpan<char> element) => element[0] switch

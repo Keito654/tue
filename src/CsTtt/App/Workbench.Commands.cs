@@ -109,22 +109,6 @@ sealed partial class Workbench
         Editors.FocusActive();
     }
 
-    // ---- Clipboard ----
-
-    /// <summary>Copies to the system clipboard. The text is also kept here, for systems without one such as a bare SSH session.</summary>
-    public void Copy(string text)
-    {
-        _copied = text;
-        try { _app?.Terminal.Clipboard.TrySetText(text); }
-        catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
-    }
-
-    public string Copied
-    {
-        get
-        {
-            try { return _app?.Terminal.Clipboard.TryGetText(out var text) == true && text is { Length: > 0 } ? text.ReplaceLineEndings("\n") : _copied; }
-            catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception) { return _copied; }
-        }
-    }
+    public void Copy(string text) => Clipboard.Copy(_app, text);
+    public string Copied => Clipboard.Text(_app);
 }

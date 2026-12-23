@@ -62,14 +62,14 @@ sealed class StatusBar : Visual
             Draw(item, right, Bounds.Right);
         }
         if (_message.Text.Length > 0 && right - left > 1)
-            buffer.WriteText(left, Bounds.Y, CellText.Fit(_message.Text, right - left - 1), style.WithForeground(_message.IsError ? Palette.Danger : Palette.Text));
+            buffer.Write(left, Bounds.Y, CellText.Fit(_message.Text, right - left - 1), style.WithForeground(_message.IsError ? Palette.Danger : Palette.Text));
 
         int Draw(StatusItem item, int x, int limit)
         {
             var text = item.Text();
             if (text.Length == 0 || x >= limit) return x;
             text = CellText.Fit(text, limit - x);
-            buffer.WriteText(x, Bounds.Y, text, style);
+            buffer.Write(x, Bounds.Y, text, style);
             var end = x + CellText.Width(text, 4);
             if (item.Click is { } click) _hits.Add((x, end, click));
             return end + 2;

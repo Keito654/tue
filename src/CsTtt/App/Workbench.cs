@@ -25,7 +25,6 @@ sealed partial class Workbench
     readonly List<(string Title, string Mnemonic, List<string?> Ids)> _menus = [];
     readonly List<Action> _beforeAttach = [];
     TerminalApp? _app;
-    string _copied = "";
 
     public Workbench(string root, string settingsPath)
     {
