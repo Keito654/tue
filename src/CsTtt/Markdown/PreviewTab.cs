@@ -59,6 +59,7 @@ sealed class PreviewTab : Tab
     public void ShowSource(int line)
     {
         (_goTo, _asked) = (line, default);
+        _pause.Cancel();
         Refresh();
     }
 

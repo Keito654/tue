@@ -74,10 +74,10 @@ sealed class MarkdownRenderer(int width)
     {
         switch (block)
         {
-            case QuoteBlock: AddNested((ContainerBlock)block, "▎ ", "▎ ", isSpaced: true); break;
+            case QuoteBlock quote: AddNested(quote, "▎ ", "▎ ", isSpaced: true); break;
             case ListBlock list: AddList(list); break;
             case Table table: AddTable(table); break;
-            case ThematicBreakBlock: AddRow(new('─', ProseWidth), [new(0, ProseWidth, Palette.Dim)], block.Line); break;
+            case ThematicBreakBlock: AddRule(ProseWidth, block.Line); break;
             case HtmlBlock html: AddLines(html, Palette.Dim, isCode: false); break;
             case CodeBlock code: AddLines(code, Style.None, isCode: true); break;
             case HeadingBlock heading: AddHeading(heading); break;
@@ -118,26 +118,27 @@ sealed class MarkdownRenderer(int width)
 
     void AddTable(Table table)
     {
-        var rows = table.OfType<TableRow>().Select(row => (row.Line, row.IsHeader,
-            Cells: row.OfType<TableCell>().Select(cell => cell.OfType<LeafBlock>().SelectMany(text => RunsOf(text.Inline, row.IsHeader ? Heading : Style.None, row.Line)).ToList()).ToList())).ToList();
+        var rows = table.OfType<TableRow>().Select(row => (Row: row, Cells: row.OfType<TableCell>().Select(cell => RunsOfCell(row, cell)).ToList())).ToList();
         var widths = Enumerable.Range(0, rows.Max(row => row.Cells.Count)).Select(column => rows.Max(row => column < row.Cells.Count ? WidthOf(row.Cells[column]) : 0)).ToList();
-        foreach (var (line, isHeader, cells) in rows)
+        foreach (var (row, cells) in rows)
         {
             var runs = new List<Run>();
             foreach (var (column, cell) in cells.Index())
             {
                 var free = widths[column] - WidthOf(cell);
                 var left = table.ColumnDefinitions.ElementAtOrDefault(column)?.Alignment switch { TableColumnAlign.Right => free, TableColumnAlign.Center => free / 2, _ => 0 };
-                if (column > 0) runs.Add(new(" │ ", Palette.Dim, line));
-                runs.AddRange([new(new(' ', left), Style.None, line), .. cell, new(new(' ', free - left), Style.None, line)]);
+                if (column > 0) runs.Add(new(" │ ", Palette.Dim, row.Line));
+                runs.AddRange([new(new(' ', left), Style.None, row.Line), .. cell, new(new(' ', free - left), Style.None, row.Line)]);
             }
             AddProse(runs, int.MaxValue);
-            var whole = widths.Sum() + 3 * (widths.Count - 1);
-            if (isHeader) AddRow(new('─', whole), [new(0, whole, Palette.Dim)], line);
+            if (row.IsHeader) AddRule(widths.Sum() + 3 * (widths.Count - 1), row.Line);
         }
 
+        static List<Run> RunsOfCell(TableRow row, TableCell cell) => [.. cell.OfType<LeafBlock>().SelectMany(text => RunsOf(text.Inline, row.IsHeader ? Heading : Style.None, row.Line))];
         static int WidthOf(List<Run> cell) => CellText.Width(string.Concat(cell.Select(run => run.Text)), 4);
     }
+
+    void AddRule(int cells, int line) => AddRow(new('─', cells), [new(0, cells, Palette.Dim)], line);
 
     void AddLines(LeafBlock block, Style style, bool isCode)
     {

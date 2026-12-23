@@ -13,9 +13,9 @@ static class MarkdownFeature
             {
                 var file = new FileTab(preview.Document, () => workbench.Settings.Editor);
                 file.Editor.GoTo(new(preview.SourceLine, 0));
-                GoTo(file);
+                Open(file);
             }
-            else if (FindSource() is var (document, line)) ((PreviewTab)GoTo(new PreviewTab(workbench, document))).ShowSource(line);
+            else if (FindSource() is var (document, line)) ((PreviewTab)Open(new PreviewTab(workbench, document))).ShowSource(line);
         });
         workbench.Commands.Add("markdown.previewRight", "Markdown プレビューを右に分割して開く", null, Scope.App, () =>
         {
@@ -29,7 +29,7 @@ static class MarkdownFeature
         workbench.AddMenu("表示(V)", "v", "markdown.preview", "markdown.previewRight");
 
         // Another pane may show the tab already.
-        Tab GoTo(Tab tab)
+        Tab Open(Tab tab)
         {
             var editors = workbench.Editors;
             if (editors.Groups.OrderBy(group => group != editors.Active).FirstOrDefault(group => group.Tabs.Any(t => t.Key == tab.Key)) is { } group) editors.Active = group;
