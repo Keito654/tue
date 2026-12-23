@@ -120,7 +120,7 @@ sealed class RowList : Visual
         if (e.Button == TerminalMouseButton.Right)
         {
             var own = index < 0 ? [] : _rows[index].Menu;
-            ContextMenuService.Show(this, own.Count == 0 ? Menu() : [.. own, MenuItem.Separator(), .. Menu()], e.UiX, e.UiY);
+            ContextMenu.Show(this, own.Count == 0 ? Menu() : [.. own, MenuItem.Separator(), .. Menu()], e.UiX, e.UiY);
         }
         else if (index >= 0 && e.Button == TerminalMouseButton.Left)
         {

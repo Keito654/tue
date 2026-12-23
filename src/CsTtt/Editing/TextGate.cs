@@ -12,7 +12,8 @@ sealed class TextGate(bool joinSurrogateKeys)
 {
     public TextGate() : this(OperatingSystem.IsWindows()) { }
 
-    static char? _shortcutText;
+    // One per UI thread, like the framework's own focus and binding state.
+    [ThreadStatic] static char? _shortcutText;
     char _high;
 
     /// <summary>Drops the text that belongs to the key which just completed a shortcut.</summary>
