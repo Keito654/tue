@@ -126,8 +126,9 @@ sealed class Highlighter
             if (System.Diagnostics.Stopwatch.GetElapsedTime(start) > budget) break;
         }
         // The regex engine holds native memory until its small managed objects are collected. The collector does not
-        // see that memory, so a large file would otherwise grow the process by 100 MB.
-        GC.Collect(0);
+        // see that memory, so a large file would otherwise grow the process by 100 MB. Objects that were in use during
+        // one collection are in generation 1 by the next.
+        GC.Collect(1);
         return !IsComplete;
     }
 

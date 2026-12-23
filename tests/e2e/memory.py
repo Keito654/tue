@@ -85,6 +85,8 @@ def measure(binary, base, scene):
 def main():
     editors, repetitions = [os.path.abspath(p) for p in sys.argv[1:3]], int(sys.argv[3]) if len(sys.argv) > 3 else 5
     scenes = sys.argv[4:] or list(SCENES)
+    for editor in editors:
+        if not (os.path.isfile(editor) and os.access(editor, os.X_OK)): sys.exit(f"{editor} is not a program")
     base = os.path.realpath(tempfile.mkdtemp(prefix="cs-ttt-memory-"))
     try:
         make_material(base)
