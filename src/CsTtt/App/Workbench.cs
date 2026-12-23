@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using CsTtt.Editing;
+using CsTtt.Files;
 using CsTtt.Settings;
 using CsTtt.Text;
 using XenoAtom.Terminal;
@@ -26,7 +27,7 @@ sealed partial class Workbench
 
     public Workbench(string root, string settingsPath)
     {
-        (Root, SettingsPath) = (Path.GetFullPath(root), Path.GetFullPath(settingsPath));
+        (Root, SettingsPath) = (FileNames.Real(Path.GetFullPath(root)), FileNames.Canonical(settingsPath));
         (Settings, var error) = SettingsFile.Load(SettingsPath);
         if (error is not null) _status.Show(error, true, Post);
         Commands = new CommandTable(() => Focused, Post);
@@ -132,7 +133,19 @@ sealed partial class Workbench
     static extern int StrokesOfOpenShortcut(TerminalApp app);
 
     public Visual? Focused => _app?.FocusedElement;
-    public void Focus(Visual visual) => _app?.Focus(visual);
+
+    public void Focus(Visual visual)
+    {
+        for (var above = visual; above is not null; above = above.Parent)
+            if (above == Editors) Editors.IsVisible = true;
+        _app?.Focus(visual);
+    }
+
+    void FocusMain()
+    {
+        if (!Editors.IsVisible && IsBottomPanelVisible) Focus(_bottom!.FocusTarget);
+        else Editors.FocusActive();
+    }
 
     Visual? _lastFocus;
 
@@ -260,7 +273,7 @@ sealed partial class Workbench
     {
         var hadFocus = Sidebar.HasFocusWithin;
         Sidebar.IsVisible = visible;
-        if (!visible && hadFocus) Editors.FocusActive();
+        if (!visible && hadFocus) FocusMain();
     }
 
     public void ShowPanel(IPanel panel)

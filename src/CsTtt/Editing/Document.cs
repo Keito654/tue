@@ -45,7 +45,7 @@ sealed class Document
 
     public static Document Open(string path, AppSettings settings, Action<Action> post)
     {
-        path = System.IO.Path.GetFullPath(path);
+        if (Directory.Exists(path)) throw new IOException($"{System.IO.Path.GetFileName(path)} はフォルダです");
         if (!File.Exists(path)) return new(path, System.IO.Path.GetFileName(path), new TextBuffer(), NewFormat(settings), null, settings, post);
         var (lines, format, stamp) = TextFile.Load(path, settings.Editor.Encoding);
         return new(path, System.IO.Path.GetFileName(path), new TextBuffer(lines), format, stamp, settings, post);
@@ -95,7 +95,11 @@ sealed class Document
         Changed?.Invoke();
     }
 
+    (FileStamp? Stamp, bool WasDirty)? _reported;
+
     public bool ChangedOnDisk => Path is not null && !IsReadOnly && FileStamp.Of(Path) is { } now && now != Stamp;
+    /// <summary>False for a change that was reported already. Once the text here has no unsaved changes, the change can be loaded and counts again.</summary>
+    public bool HasNewsOnDisk => ChangedOnDisk && _reported != (FileStamp.Of(Path!), IsDirty);
 
     public void Reload(EditorSettings settings, TextEncoding? encoding = null)
     {
@@ -114,7 +118,7 @@ sealed class Document
         Changed?.Invoke();
     }
 
-    public void IgnoreDiskChange() => Stamp = FileStamp.Of(Path!);
+    public void IgnoreDiskChange() => _reported = (FileStamp.Of(Path!), IsDirty);
 
     void LoadLanguage()
     {

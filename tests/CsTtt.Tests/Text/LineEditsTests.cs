@@ -67,6 +67,7 @@ public class LineEditsTests
         Check("a|\n  b", "a| b", LineEdits.Join);
         Check("日本|\n語", "日本|語", LineEdits.Join);
         Check("c\nb\na|", "a\nb\nc|", LineEdits.Sort);
+        Check("c|\nb\na\n", "a|\nb\nc\n", LineEdits.Sort);
         Check("  a|b\nc", "  ab\n  |\nc", LineEdits.InsertBelow);
     }
 

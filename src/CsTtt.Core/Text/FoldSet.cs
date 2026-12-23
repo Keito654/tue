@@ -4,11 +4,23 @@ namespace CsTtt.Text;
 /// <remarks>Regions follow indentation, as in ttt: a line owns the deeper-indented lines below it.</remarks>
 public sealed class FoldSet
 {
-    readonly SortedDictionary<int, int> _collapsed = [];
+    /// <summary>Ordered by the first line. A plain list, because a replacement in the whole file looks at every region for each edit.</summary>
+    readonly List<(int Start, int End)> _collapsed = [];
+
+    int IndexOf(int line)
+    {
+        var (low, high) = (0, _collapsed.Count);
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+            if (_collapsed[middle].Start < line) low = middle + 1; else high = middle;
+        }
+        return low;
+    }
 
     public bool IsEmpty => _collapsed.Count == 0;
-    public bool IsCollapsed(int line) => _collapsed.ContainsKey(line);
-    public int? EndOf(int line) => _collapsed.TryGetValue(line, out var end) ? end : null;
+    public bool IsCollapsed(int line) => EndOf(line) is not null;
+    public int? EndOf(int line) => IndexOf(line) is var at && at < _collapsed.Count && _collapsed[at].Start == line ? _collapsed[at].End : null;
 
     /// <summary>The last line of the region starting at <paramref name="start"/>, or null when nothing folds there.</summary>
     public static int? RegionEnd(IReadOnlyList<string> lines, int start)
@@ -39,7 +51,7 @@ public sealed class FoldSet
     /// <returns>The first line of the region, or null when there is none.</returns>
     public int? Toggle(IReadOnlyList<string> lines, int line)
     {
-        if (_collapsed.Remove(line)) return line;
+        if (IsCollapsed(line)) { _collapsed.RemoveAt(IndexOf(line)); return line; }
         var start = line;
         if (!CanFold(lines, line))
         {
@@ -48,7 +60,7 @@ public sealed class FoldSet
                 if (Indentation.Level(lines[start]) is >= 0 and var above && (level < 0 || above < level) && RegionEnd(lines, start) >= line) break;
         }
         if (start < 0 || RegionEnd(lines, start) is not { } end) return null;
-        _collapsed[start] = end;
+        _collapsed.Insert(IndexOf(start), (start, end));
         return start;
     }
 
@@ -66,23 +78,19 @@ public sealed class FoldSet
             last = i;
         }
         Close(-1);
+        _collapsed.Sort();
 
         void Close(int level)
         {
             while (open.TryPeek(out var top) && top.Level >= level && open.TryPop(out _))
-                if (last > top.Line) _collapsed[top.Line] = last;
+                if (last > top.Line) _collapsed.Add((top.Line, last));
         }
     }
 
     public void ExpandAll() => _collapsed.Clear();
 
     /// <summary>Opens every region hiding <paramref name="line"/>. Returns true when something changed.</summary>
-    public bool Reveal(int line)
-    {
-        var hiding = _collapsed.Where(r => r.Key < line && line <= r.Value).Select(r => r.Key).ToList();
-        foreach (var start in hiding) _collapsed.Remove(start);
-        return hiding.Count > 0;
-    }
+    public bool Reveal(int line) => _collapsed.RemoveAll(r => r.Start < line && line <= r.End) > 0;
 
     /// <summary>The collapsed region hiding <paramref name="line"/>, outermost first.</summary>
     public (int Start, int End)? Hiding(int line)
@@ -98,14 +106,13 @@ public sealed class FoldSet
     /// <summary>Moves regions along with an edit and opens the ones the edit touched.</summary>
     public void Apply(TextChange change)
     {
-        if (_collapsed.Count == 0) return;
-        var moved = new List<(int, int)>();
-        foreach (var (start, end) in _collapsed)
-        {
-            if (end < change.Old.Start.Line || start == change.Old.Start.Line && start == change.Old.End.Line && change.LineDelta == 0) moved.Add((start, end));
-            else if (start >= change.Old.End.Line && change.Old.Start.Line != start) moved.Add((start + change.LineDelta, end + change.LineDelta));
-        }
-        _collapsed.Clear();
-        foreach (var (start, end) in moved) _collapsed[start] = end;
+        var (first, last) = (change.Old.Start.Line, change.Old.End.Line);
+        var isLastLineWhole = last > first && change.Old.End.Column == 0;
+        var below = IndexOf(isLastLineWhole ? last : last + 1);
+        if (change.LineDelta != 0)
+            for (var i = below; i < _collapsed.Count; i++) _collapsed[i] = (_collapsed[i].Start + change.LineDelta, _collapsed[i].End + change.LineDelta);
+        var isWithinLine = first == last && change.LineDelta == 0;
+        for (var i = below - 1; i >= 0; i--)
+            if (_collapsed[i].End >= first && !(isWithinLine && _collapsed[i].Start == first)) _collapsed.RemoveAt(i);
     }
 }

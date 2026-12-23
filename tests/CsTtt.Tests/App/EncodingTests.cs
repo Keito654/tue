@@ -128,4 +128,46 @@ public class EncodingTests
         app.ClickOn("A a.txt");
         app.WaitForText("+表示");
     }
+
+    [TestMethod]
+    public void Text_typed_on_macOS_is_found_in_a_Shift_JIS_file()
+    {
+        using var app = new TestApp(("other.txt", "nothing"));
+        app.WriteSjis("closed.txt", "10～20\n");
+        app.WriteSjis("open.txt", "1～2\n3～4\n");
+        app.Open("open.txt");
+        app.Press("ctrl+f");
+        app.Type("〜");
+        StringAssert.Contains(app.Screen, "1/2");
+        app.Press("escape", "ctrl+end");
+        app.Type("5〜6");
+        app.Press("ctrl+k f");
+        app.Type("〜");
+        app.WaitForText("2 個のファイルに 4 件");
+        app.Press("ctrl+k r", "tab");
+        app.Type("から");
+        app.ClickOn("すべて置換");
+        app.Press("enter");
+        app.WaitForText("2 個のファイルで 4 件を置換しました");
+        CollectionAssert.AreEqual(Sjis("10から20\n"), Bytes(app, "closed.txt"));
+        Assert.AreEqual("1から2\n3から4\n5から6", app.Text);
+    }
+
+    [TestMethod]
+    public void Replacing_in_a_closed_file_changes_only_the_matches()
+    {
+        using var app = new TestApp(("mixed.txt", "one\r\nfoo\nthree\r\nfour\r"));
+        byte[] secondCodes = [0x87, 0x90, 0xED, 0x40];
+        File.WriteAllBytes(app.PathOf("sjis.txt"), [.. secondCodes, .. "\n"u8, .. secondCodes, .. "foo"u8, .. secondCodes]);
+        app.Press("ctrl+k f");
+        app.Type("foo");
+        app.WaitForText("2 個のファイルに 2 件");
+        app.Press("ctrl+k r", "tab");
+        app.Type("猫");
+        app.ClickOn("すべて置換");
+        app.Press("enter");
+        app.WaitForText("2 個のファイルで 2 件を置換しました");
+        Assert.AreEqual("one\r\n猫\nthree\r\nfour\r", app.Read("mixed.txt"));
+        CollectionAssert.AreEqual((byte[])[.. secondCodes, .. "\n"u8, .. secondCodes, .. Sjis("猫"), .. secondCodes], Bytes(app, "sjis.txt"));
+    }
 }

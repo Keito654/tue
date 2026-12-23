@@ -1,3 +1,4 @@
+using CsTtt.Tests.SourceControl;
 using CsTtt.Text;
 using XenoAtom.Terminal.UI;
 
@@ -183,5 +184,87 @@ public class EditorTests
         app.Driver.Click(x, y);
         app.Tick();
         Assert.AreEqual(new Position(0, 1), app.Editor.Caret);
+    }
+
+    [TestMethod]
+    public void Quick_clicks_step_through_the_matches_one_by_one()
+    {
+        using var app = new TestApp(("a.txt", "猫 猫 猫 猫 猫"));
+        app.Open("a.txt");
+        app.Press("ctrl+f");
+        app.Type("猫");
+        var (x, y) = app.Find("▼");
+        foreach (var count in (string[])["2/5", "3/5", "4/5"])
+        {
+            app.ClickLikeATerminal(x, y);
+            StringAssert.Contains(app.Screen, count);
+        }
+    }
+
+    [TestMethod]
+    public void The_count_of_matches_belongs_to_the_visible_file()
+    {
+        using var app = new TestApp(("a.txt", "猫 猫 猫"), ("b.txt", "猫"));
+        app.Open("b.txt");
+        app.Open("a.txt");
+        app.Press("ctrl+f");
+        app.Type("猫");
+        StringAssert.Contains(app.Screen, "1/3");
+        app.Open("b.txt");
+        StringAssert.Contains(app.Screen, "1 件");
+    }
+
+    [TestMethod]
+    public void A_slow_regular_expression_is_given_up()
+    {
+        using var app = new TestApp(("a.txt", new string('a', 60) + "!"));
+        app.Open("a.txt");
+        app.Press("ctrl+f");
+        app.ClickOn(".*");
+        app.Press("ctrl+f");
+        app.Type("(a+)+$");
+        StringAssert.Contains(app.Screen, "時間がかかるため中止しました");
+        app.Press("enter", "escape");
+        app.Type("猫");
+        StringAssert.StartsWith(app.Text, "猫");
+    }
+
+    [TestMethod]
+    [DataRow("葛\U000E0100城", "城")]
+    [DataRow("か\u3099ぎ", "ぎ")]
+    [DataRow("❤\uFE0Fab", "ab")]
+    public void Deleting_a_word_takes_its_marks_along(string text, string rest)
+    {
+        using var app = new TestApp(("a.txt", text));
+        app.Open("a.txt");
+        app.Press("ctrl+delete");
+        Assert.IsTrue(rest.EndsWith(app.Text), string.Join(' ', app.Text.Select(c => $"{(int)c:X4}")));
+    }
+
+    [TestMethod]
+    public void Pasting_breaks_lines_only_where_a_file_would()
+    {
+        using var app = new TestApp(("a.txt", ""));
+        app.Open("a.txt");
+        app.Workbench.Copy("a\fb\u2028c\u0085d\r\ne");
+        app.Press("ctrl+v");
+        Assert.AreEqual("a\fb\u2028c\u0085d\ne", app.Text);
+    }
+
+    [TestMethod]
+    public void An_editor_behind_the_terminal_comes_back_before_it_takes_the_typing()
+    {
+        using var app = new TestApp((".settings/settings.json", """{ "terminal": { "shell": "/bin/sh" } }"""), ("a.txt", "code"));
+        if (OperatingSystem.IsWindows()) return;
+        app.Open("a.txt");
+        app.Press("ctrl+t");
+        app.WaitForText("1: sh");
+        app.Workbench.Commands["terminal.fullscreen"].Execute(app.Workbench.View);
+        app.Tick();
+        Assert.IsFalse(app.Screen.Contains("code"));
+        app.Workbench.Editors.FocusActive();
+        app.Tick();
+        app.Type("x");
+        StringAssert.Contains(app.Screen, "xcode");
     }
 }

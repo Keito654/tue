@@ -150,7 +150,9 @@ public static class LineEdits
 
     public static Selection Sort(TextBuffer buffer, Selection selection)
     {
-        var (first, last) = selection.IsEmpty ? (0, buffer.LineCount - 1) : selection.Lines;
+        // The empty line after the last line break is not a line of the file.
+        var lines = buffer.LineCount > 1 && buffer[buffer.LineCount - 1].Length == 0 ? buffer.LineCount - 1 : buffer.LineCount;
+        var (first, last) = selection.IsEmpty ? (0, lines - 1) : selection.Lines;
         var end = new Position(last, buffer[last].Length);
         var sorted = Enumerable.Range(first, last - first + 1).Select(i => buffer[i]).Order(StringComparer.Ordinal);
         var caret = selection.Caret;

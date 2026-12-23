@@ -89,7 +89,7 @@ sealed class InputBox : Visual, ICursorProvider, ITakesText
         var word = e.Modifiers.HasFlag(TerminalModifiers.Ctrl) || e.Modifiers.HasFlag(TerminalModifiers.Alt);
         var caret = _selection.Caret.Column;
         var left = word ? CellText.Snap(Value, Words.Previous(Value, caret), forward: false) : caret > 0 ? CellText.Previous(Value, caret) : 0;
-        var right = word ? Words.Next(Value, caret) : CellText.Next(Value, caret);
+        var right = word ? CellText.Snap(Value, Words.Next(Value, caret), forward: true) : CellText.Next(Value, caret);
         void MoveTo(int column) => Select(shift ? _selection with { Caret = new(0, column) } : Selection.At(new(0, column)));
         switch (e.Key, e.Char)
         {
@@ -115,8 +115,7 @@ sealed class InputBox : Visual, ICursorProvider, ITakesText
     {
         if (e.Button != TerminalMouseButton.Left) return;
         e.Handled = true;
-        if (e.ClickCount >= 3) SelectAll();
-        else if (e.ClickCount == 2 && Words.Around(Value, At(e.LocalX).Column) is var (start, end)) Select(new(new(0, start), new(0, end)));
+        if (e.IsSecondReport() && Words.Around(Value, At(e.LocalX).Column) is var (start, end)) Select(new(new(0, start), new(0, end)));
         else { _dragging = true; Select(Selection.At(At(e.LocalX))); }
     }
 

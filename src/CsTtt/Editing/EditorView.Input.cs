@@ -1,3 +1,4 @@
+using CsTtt.App;
 using CsTtt.Text;
 using XenoAtom.Terminal;
 using XenoAtom.Terminal.UI;
@@ -100,6 +101,11 @@ sealed partial class EditorView
     {
         if (e.Button != TerminalMouseButton.Left) return;
         e.Handled = true;
+        if (e.IsSecondReport())
+        {
+            if (_drag == Drag.Text) StartDrag(Drag.Words, WordSpan(PositionAt(e.LocalX, e.LocalY)));
+            return;
+        }
         var row = _topRow + e.LocalY;
         if (e.LocalX == Bounds.Width - 1) { _drag = Drag.ScrollBar; DragScrollBar(e.LocalY); return; }
         if (row < Rows.Count && RowMap.GapId(Rows[row]) is { } gap) { Decorations.OpenGap(gap); return; }
@@ -110,8 +116,7 @@ sealed partial class EditorView
             if (cell == 1 && RowSource is null && FoldSet.CanFold(Buffer.Lines, line)) { ToggleFold(line); return; }
         }
         var at = PositionAt(e.LocalX, e.LocalY);
-        if (e.LocalX < GutterWidth || e.ClickCount >= 3) StartDrag(Drag.Lines, LineSpan(at.Line));
-        else if (e.ClickCount == 2) StartDrag(Drag.Words, WordSpan(at));
+        if (e.LocalX < GutterWidth) StartDrag(Drag.Lines, LineSpan(at.Line));
         else
         {
             StartDrag(Drag.Text, TextSpan.At(e.Modifiers.HasFlag(TerminalModifiers.Shift) ? _selection.Anchor : at));

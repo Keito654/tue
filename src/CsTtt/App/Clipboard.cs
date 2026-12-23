@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using CsTtt.Text;
 using XenoAtom.Terminal.UI;
 
 namespace CsTtt.App;
@@ -17,7 +18,7 @@ static class Clipboard
 
     public static string Text(TerminalApp? app)
     {
-        try { return app?.Terminal.Clipboard.TryGetText(out var text) == true && text is { Length: > 0 } ? text.ReplaceLineEndings("\n") : _last; }
+        try { return app?.Terminal.Clipboard.TryGetText(out var text) == true && text is { Length: > 0 } ? TextBuffer.WithLineFeeds(text) : _last; }
         catch (Exception e) when (e is IOException or InvalidOperationException or Win32Exception) { return _last; }
     }
 }

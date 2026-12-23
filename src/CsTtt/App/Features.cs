@@ -1,5 +1,4 @@
 using System.Text.RegularExpressions;
-using CsTtt.Text;
 
 namespace CsTtt.App;
 
@@ -17,7 +16,7 @@ static partial class Features
     {
         if (SourceControl.Comparisons.TryOpenPullRequest(workbench, target)) return;
         if (!File.Exists(target) && PathWithPosition().Match(target) is { Success: true } match)
-            workbench.OpenFile(match.Groups[1].Value, new Position(int.Parse(match.Groups[2].Value) - 1, match.Groups[3].Success ? int.Parse(match.Groups[3].Value) - 1 : 0));
+            workbench.OpenFile(match.Groups[1].Value)?.GoToCharacter(int.Parse(match.Groups[2].Value) - 1, match.Groups[3].Success ? int.Parse(match.Groups[3].Value) - 1 : 0);
         else workbench.OpenFile(target);
     }
 

@@ -26,7 +26,7 @@ sealed class ExplorerPanel : IPanel
     {
         _workbench = workbench;
         _tree = NewTree();
-        _list = new RowList { Count = () => _tree.Rows.Count, Draw = Draw, Pressed = OnPressed, Key = OnKey, Typed = OnTyped, Placeholder = () => "一致するファイルはありません" };
+        _list = new RowList { Count = () => _tree.Rows.Count, Draw = Draw, Pressed = OnPressed, DoubleClicked = OnDoubleClicked, Key = OnKey, Typed = OnTyped, Placeholder = () => "一致するファイルはありません" };
         _filter.Intercept = OnFilterKey;
         _filter.Edited += ApplyFilter;
         _filterRow = new DockRow(_filter, new Chip("✕", CloseFilter)) { IsVisible = false };
@@ -206,9 +206,13 @@ sealed class ExplorerPanel : IPanel
         var node = row < 0 ? _tree.Root : _tree.Rows[row];
         if (e.Button == TerminalMouseButton.Right) ContextMenu.Show(_list, MenuOf(node), e.UiX, e.UiY);
         else if (e.Button != TerminalMouseButton.Left || row < 0) return;
-        else if (node.IsFolder) { if (e.ClickCount == 1) Toggle(node); }
-        else if (e.ClickCount == 1) _workbench.OpenFile(node.Path, preview: true, focus: false);
-        else Open(node);
+        else if (node.IsFolder) Toggle(node);
+        else _workbench.OpenFile(node.Path, preview: true, focus: false);
+    }
+
+    void OnDoubleClicked(int row, PointerEventArgs e)
+    {
+        if (_tree.Rows[row] is { IsFolder: false } file) Open(file);
     }
 
     void OpenFilter()

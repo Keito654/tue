@@ -21,7 +21,7 @@ public class RipgrepTests
     async Task<List<FileMatches>> Search(string text, bool matchCase = false, bool regex = false, string include = "", string exclude = "")
     {
         var found = new List<FileMatches>();
-        await foreach (var file in Ripgrep.SearchAsync(_folder, new(new(text, matchCase, regex), include, exclude), new Dictionary<string, string>(), CancellationToken.None)) found.Add(file);
+        await foreach (var file in Ripgrep.SearchAsync(_folder, new(new(text, matchCase, regex), include, exclude), new Dictionary<string, (string, TextEncoding)>(), CancellationToken.None)) found.Add(file);
         return [.. found.OrderBy(f => f.Path, StringComparer.Ordinal)];
     }
 
@@ -98,8 +98,31 @@ public class RipgrepTests
     public async Task Replacing(string text, bool regex, string template, string line, string expected)
     {
         List<string> lines = ["", line, ""];
-        var edits = Ripgrep.Edits(lines, (await Ripgrep.ReplacementsAsync(new(text, true, regex), template, lines)).Where(r => r.Match.Line == 1).ToList());
+        var edits = Ripgrep.Edits(lines, (await Ripgrep.ReplacementsAsync(new(text, true, regex), template, lines, TextEncoding.Utf8)).Where(r => r.Match.Line == 1).ToList());
         foreach (var edit in edits) lines[edit.Line] = lines[edit.Line][..edit.Start] + edit.Text + lines[edit.Line][edit.End..];
         Assert.AreEqual(expected, lines[1]);
+    }
+
+    [TestMethod]
+    public async Task A_folder_that_cannot_be_read_does_not_hide_other_files()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        Write("a.txt", "日本語\n");
+        File.WriteAllBytes(Path.Combine(_folder, "b.txt"), TestApp.Sjis("日本語\n"));
+        Write("locked/c.txt", "日本語\n");
+        var locked = Path.Combine(_folder, "locked");
+        File.SetUnixFileMode(locked, UnixFileMode.None);
+        var found = new List<string>();
+        try
+        {
+            if (Environment.UserName == "root") Assert.Inconclusive("root can read every folder.");
+            var error = await Assert.ThrowsExactlyAsync<IOException>(async () =>
+            {
+                await foreach (var file in Ripgrep.SearchAsync(_folder, new(new("日本語")), new Dictionary<string, (string, TextEncoding)>())) found.Add(Path.GetFileName(file.Path));
+            });
+            Assert.AreEqual(Ripgrep.Unreadable, error.Message);
+        }
+        finally { File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); }
+        CollectionAssert.AreEquivalent(new[] { "a.txt", "b.txt" }, found);
     }
 }

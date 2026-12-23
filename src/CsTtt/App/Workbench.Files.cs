@@ -17,13 +17,12 @@ sealed partial class Workbench
 
     public Document GetDocument(string path)
     {
-        path = Path.GetFullPath(path);
-        return FindDocument(path) ?? Document.Open(FileNames.AsStored(path), Settings, Post);
+        path = FileNames.Canonical(path);
+        return FindDocument(path) ?? Document.Open(path, Settings, Post);
     }
 
     public EditorView? OpenFile(string path, Position? at = null, Position? selectTo = null, bool preview = false, bool focus = true)
     {
-        path = Path.GetFullPath(path);
         try
         {
             var document = GetDocument(path);
@@ -42,6 +41,7 @@ sealed partial class Workbench
 
     public Tab OpenTab(Tab tab, bool focus = true)
     {
+        Editors.IsVisible = true;
         var group = Editors.Active;
         if (group.Tabs.ToList().FindIndex(t => t.Key == tab.Key) is >= 0 and var at)
         {
@@ -198,10 +198,12 @@ sealed partial class Workbench
 
     public IEnumerable<string> SaveRecovery()
     {
-        foreach (var document in Documents.Where(d => d.IsDirty))
+        const int longestTitle = 60;
+        foreach (var (at, document) in Documents.Where(d => d.IsDirty).Index())
         {
-            var path = Path.Combine(Path.GetTempPath(), $"cs-ttt-{DateTime.Now:yyyyMMdd-HHmmss}-{document.Title}");
-            TextFile.Save(path, document.FileLines, document.Format with { Encoding = TextEncoding.Utf8 });
+            var title = document.Title[^Math.Min(longestTitle, document.Title.Length)..];
+            var path = Path.Combine(Path.GetTempPath(), $"cs-ttt-{DateTime.Now:yyyyMMdd-HHmmss}-{Environment.ProcessId}-{at + 1}-{title}");
+            using (var file = TextFile.CreatePrivate(path)) TextFile.Write(file, document.FileLines, document.Format with { Encoding = TextEncoding.Utf8 });
             yield return path;
         }
     }
@@ -214,7 +216,7 @@ sealed partial class Workbench
 
     void ReloadChangedFiles()
     {
-        foreach (var document in Documents.Where(d => d.ChangedOnDisk).ToArray())
+        foreach (var document in Documents.Where(d => d.HasNewsOnDisk).ToArray())
         {
             if (document.IsDirty)
             {
@@ -223,7 +225,7 @@ sealed partial class Workbench
                 continue;
             }
             try { document.Reload(Settings.Editor); }
-            catch (IOException e) { Error(e.Message); document.IgnoreDiskChange(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error(e.Message); document.IgnoreDiskChange(); }
             if (document.Path == SettingsPath) ReloadSettings();
         }
     }
@@ -248,7 +250,7 @@ sealed partial class Workbench
     {
         path = Path.GetFullPath(path, Root);
         if (!Directory.Exists(path)) { Error($"フォルダがありません: {path}"); return; }
-        Root = path;
+        Root = FileNames.Real(path);
         RootChanged?.Invoke();
         FilesChanged?.Invoke();
         Info(path);

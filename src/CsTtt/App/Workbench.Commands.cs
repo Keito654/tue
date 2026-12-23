@@ -43,7 +43,7 @@ sealed partial class Workbench
         InEditor("editor.goToLine", "行へ移動…", "ctrl+g", e => Prompt("行へ移動 (行[:列])", "", text =>
         {
             var parts = text.Split(':');
-            if (int.TryParse(parts[0], out var line)) e.GoTo(new(line - 1, parts.Length > 1 && int.TryParse(parts[1], out var column) ? column - 1 : 0));
+            if (int.TryParse(parts[0], out var line)) e.GoToCharacter(line - 1, parts.Length > 1 && int.TryParse(parts[1], out var column) ? column - 1 : 0);
             else Error("行番号を入力してください");
         }));
 
@@ -63,8 +63,8 @@ sealed partial class Workbench
 
         Global("sidebar.toggle", "サイドバーの切り替え", "ctrl+b", () => ShowSidebar(!Sidebar.IsVisible));
         App("sidebar.focus", "サイドバーへ移動", "ctrl+0", () => { if (Sidebar.Current is { } panel) ShowPanel(panel); });
-        App("tab.next", "次のタブ", "alt+.", () => StepTab(1));
-        App("tab.prev", "前のタブ", "alt+,", () => StepTab(-1));
+        App("tab.next", "次のタブ", "alt+.|ctrl+pagedown", () => StepTab(1));
+        App("tab.prev", "前のタブ", "alt+,|ctrl+pageup", () => StepTab(-1));
         App("tab.pin", "タブを固定", "ctrl+k enter", () => { if (ActiveTab is { } tab) { tab.IsPreview = false; Editors.Active.Redraw(); } });
         App("tab.close", "タブを閉じる", "ctrl+w", () => { if (ActiveTab is { } tab) Close(Editors.Active, tab); });
         App("tab.splitRight", "右に分割", null, () => SplitActive(sideBySide: true));

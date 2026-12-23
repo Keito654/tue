@@ -44,7 +44,7 @@ sealed class SearchPanel : IPanel
     {
         _workbench = workbench;
         _replacer = new Replacer(workbench);
-        _list = new RowList { Count = () => _rows.Count, Draw = Draw, Pressed = OnPressed, Key = OnListKey, Placeholder = () => _error };
+        _list = new RowList { Count = () => _rows.Count, Draw = Draw, Pressed = OnPressed, DoubleClicked = OnDoubleClicked, Key = OnListKey, Placeholder = () => _error };
         foreach (var field in (InputBox[])[_find, _replace, _include, _exclude])
         {
             field.Intercept = e => OnFieldKey(field, e);
@@ -113,14 +113,14 @@ sealed class SearchPanel : IPanel
         {
             if (run != _run) return;
             if (!keep) { Clear(); _collapsed.Clear(); }
-            var (root, query, unsaved) = (_workbench.Root, Query, new Dictionary<string, string>());
+            var (root, query, unsaved) = (_workbench.Root, Query, new Dictionary<string, (string, TextEncoding)>());
             foreach (var tab in _workbench.Editors.Tabs)
-                if (tab.Document is { IsDirty: true, Path: { } path } document) unsaved[path] = document.Buffer.GetText();
+                if (tab.Document is { IsDirty: true, Path: { } path } document) unsaved[path] = (document.Buffer.GetText(), document.Format.Encoding);
             _ = Task.Run(() => Collect(root, query, unsaved, keep, run));
         });
     }
 
-    async Task Collect(string root, FileQuery query, Dictionary<string, string> unsaved, bool keep, CancellationTokenSource run)
+    async Task Collect(string root, FileQuery query, Dictionary<string, (string, TextEncoding)> unsaved, bool keep, CancellationTokenSource run)
     {
         var (batch, count, error) = (new List<FileMatches>(), 0, "");
         try
@@ -279,12 +279,19 @@ sealed class SearchPanel : IPanel
         }
     }
 
+    bool IsOnButton(PointerEventArgs e) => _replaceRow.IsVisible && e.LocalX >= _list.RowWidth - ButtonWidth;
+
     void OnPressed(int row, PointerEventArgs e)
     {
         if (row < 0 || e.Button != TerminalMouseButton.Left) return;
-        if (_replaceRow.IsVisible && e.LocalX >= _list.RowWidth - ButtonWidth) { if (e.ClickCount == 1) Replace(row); }
-        else if (_rows[row].Match >= 0) OpenMatch(row, focus: e.ClickCount > 1);
-        else if (e.ClickCount == 1) Toggle(_rows[row].File);
+        if (IsOnButton(e)) Replace(row);
+        else if (_rows[row].Match >= 0) OpenMatch(row, focus: false);
+        else Toggle(_rows[row].File);
+    }
+
+    void OnDoubleClicked(int row, PointerEventArgs e)
+    {
+        if (_rows[row].Match >= 0 && !IsOnButton(e)) OpenMatch(row, focus: true);
     }
 
     void Activate(int row)

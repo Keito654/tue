@@ -24,13 +24,21 @@ for (var i = 0; i < args.Length; i++)
         case "--help" or "-h": Console.WriteLine(help); return 0;
         case "--version": Console.WriteLine($"cs-ttt {Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)}"); return 0;
         case "--config" when i + 1 < args.Length: config = args[++i]; break;
+        case "": Console.Error.WriteLine($"ファイル名が空です\n\n{help}"); return 2;
         case ['-', ..]: Console.Error.WriteLine($"不明なオプション、または値がありません: {args[i]}\n\n{help}"); return 2;
         default: targets.Add(args[i]); break;
     }
 }
 
 var folder = targets.FirstOrDefault(Directory.Exists);
-var workbench = new Workbench(folder ?? Directory.GetCurrentDirectory(), config ?? SettingsFile.DefaultPath);
+string root;
+try { root = Path.GetFullPath(folder ?? Directory.GetCurrentDirectory()); }
+catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+{
+    Console.Error.WriteLine($"現在のフォルダを開けません: {e.Message}");
+    return 1;
+}
+var workbench = new Workbench(root, config ?? SettingsFile.DefaultPath);
 Features.Register(workbench);
 workbench.Post(() =>
 {

@@ -480,4 +480,29 @@ public class TerminalTests
         WaitFor("動く");
         WaitFor("11 67");
     }
+
+    [TestMethod]
+    public void Programs_receive_quick_clicks_one_by_one()
+    {
+        StartKeyViewer(@"\033[?1002h\e[?1006h");
+        WaitFor("ready>");
+        var (x, y) = _app.Find("ready>");
+        _app.ClickLikeATerminal(x + 2, y);
+        _app.ClickLikeATerminal(x + 2, y);
+        _app.Type("end");
+        WaitFor("ready>^[[<0;3;1M^[[<0;3;1m^[[<0;3;1M^[[<0;3;1mend");
+    }
+
+    [TestMethod]
+    public void Quick_clicks_open_one_terminal_each()
+    {
+        Start();
+        var (x, y) = _app.Find("+  ⋮");
+        _app.ClickLikeATerminal(x, y);
+        WaitFor("2: bash");
+        _app.ClickLikeATerminal(x, y);
+        WaitFor("3: bash");
+        _app.Tick();
+        Assert.DoesNotContain("4: bash", Screen);
+    }
 }

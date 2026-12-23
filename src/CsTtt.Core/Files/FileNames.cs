@@ -29,6 +29,23 @@ public static class FileNames
     /// <summary>Whether two absolute paths lead to one file. macOS and Windows find a file under other spellings than the stored one, and git reports が in another form than macOS stores it.</summary>
     public static bool IsSame(string a, string b) => a == b || !OperatingSystem.IsLinux() && Fold(a) == Fold(b) && AsStored(a) == AsStored(b);
 
+    /// <summary>The one absolute path by which the editor knows a file. Its folder has no links and is spelled as the file system lists it. A link to a file stays, because renaming and deleting act on the link.</summary>
+    public static string Canonical(string path)
+    {
+        path = Path.GetFullPath(path);
+        return Path.GetDirectoryName(path) is { } folder ? AsStored(Path.Combine(Real(folder), Path.GetFileName(path))) : path;
+    }
+
+    /// <summary>An absolute path of a folder without links, spelled as the file system lists it.</summary>
+    public static string Real(string path)
+    {
+        path = Path.TrimEndingDirectorySeparator(path);
+        if (Path.GetDirectoryName(path) is not { } folder) return path;
+        path = Path.Combine(Real(folder), Path.GetFileName(path));
+        try { return Directory.ResolveLinkTarget(path, returnFinalTarget: true) is { } target ? Real(target.FullName) : AsStored(path); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return path; }
+    }
+
     /// <summary>An absolute path in the spelling that the file system lists.</summary>
     public static string AsStored(string path)
     {

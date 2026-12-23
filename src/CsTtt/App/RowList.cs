@@ -29,6 +29,7 @@ sealed class RowList : Visual, ITakesText
     public required Func<int> Count { get; init; }
     public required Action<CellBuffer, int, Rectangle, Style> Draw { get; init; }
     public Action<int, PointerEventArgs>? Pressed { get; init; }
+    public Action<int, PointerEventArgs>? DoubleClicked { get; init; }
     public Func<KeyEventArgs, bool>? Key { get; init; }
     public Action<string>? Typed { get; init; }
     public Func<string> Placeholder { get; init; } = () => "";
@@ -85,6 +86,7 @@ sealed class RowList : Visual, ITakesText
         _dragging = e.Button == TerminalMouseButton.Left && HasScrollBar && e.LocalX == Bounds.Width - 1;
         if (_dragging) { DragTo(e.LocalY); return; }
         var row = _top + e.LocalY < Count() ? _top + e.LocalY : -1;
+        if (e.IsSecondReport()) { if (row >= 0 && e.Button == TerminalMouseButton.Left) DoubleClicked?.Invoke(row, e); return; }
         if (row >= 0) Select(row);
         Pressed?.Invoke(row, e);
     }

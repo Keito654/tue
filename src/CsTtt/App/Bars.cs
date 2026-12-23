@@ -78,7 +78,7 @@ sealed class StatusBar : Visual
     {
         if (e.Button != TerminalMouseButton.Left || _hits.FirstOrDefault(h => e.UiX >= h.Start && e.UiX < h.End).Click is not { } click) return;
         e.Handled = true;
-        click();
+        if (!e.IsSecondReport()) click();
     }
 }
 

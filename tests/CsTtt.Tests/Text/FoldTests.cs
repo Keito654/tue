@@ -51,4 +51,27 @@ public class FoldTests
         Assert.AreEqual(4, map.NearestLine(4, -1));
         Assert.AreEqual(0, map.NearestLine(0, -1));
     }
+
+    [TestMethod]
+    public void A_fold_opens_when_an_edit_replaces_its_first_line()
+    {
+        var buffer = new TextBuffer("x\nif:\n    a\n    b\ny");
+        var folds = new FoldSet();
+        folds.Toggle(buffer.Lines, 1);
+        buffer.Changed += folds.Apply;
+        LineEdits.Move(buffer, Selection.At(default), 1);
+        Assert.IsTrue(folds.IsEmpty);
+    }
+
+    [TestMethod]
+    [Timeout(10_000)]
+    public void Editing_every_line_of_a_folded_file_is_quick()
+    {
+        var buffer = new TextBuffer(string.Concat(Enumerable.Range(0, 20_000).Select(i => $"def f{i}:\n    foo\n")));
+        var folds = new FoldSet();
+        folds.CollapseAll(buffer.Lines);
+        buffer.Changed += folds.Apply;
+        for (var i = buffer.LineCount - 2; i > 0; i -= 2) buffer.Replace(new(new(i, 4), new(i, 7)), "bar");
+        Assert.IsTrue(folds.IsEmpty);
+    }
 }

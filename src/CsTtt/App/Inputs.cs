@@ -10,8 +10,16 @@ using XenoAtom.Terminal.UI.Text;
 
 namespace CsTtt.App;
 
+static class Clicks
+{
+    /// <summary>The library reports the second press of a double-click twice, first as a press and then as a double-click. Whatever acts on a press must leave this one out.</summary>
+    public static bool IsSecondReport(this PointerEventArgs e) => e.ClickCount > 1;
+}
+
 sealed class DockRow : Visual
 {
+    const int MinFill = 10;
+
     readonly Visual[] _children;
 
     public DockRow(Visual fill, params Visual[] end)
@@ -35,7 +43,8 @@ sealed class DockRow : Visual
         var right = r.Right;
         for (var i = _children.Length - 1; i > 0; i--)
         {
-            var width = Math.Min(_children[i].DesiredSize.Width, Math.Max(0, right - r.X));
+            var width = _children[i].DesiredSize.Width;
+            if (right - width < r.X + MinFill) width = 0;
             _children[i].Arrange(new Rectangle(right - width, r.Y, width, 1));
             right -= width;
         }
@@ -72,6 +81,6 @@ sealed class Chip : Visual
     {
         if (e.Button != TerminalMouseButton.Left) return;
         e.Handled = true;
-        _click();
+        if (!e.IsSecondReport()) _click();
     }
 }

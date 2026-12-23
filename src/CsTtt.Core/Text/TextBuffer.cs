@@ -117,7 +117,7 @@ public sealed class TextBuffer
     /// <param name="typing">Joins this edit to the previous one when both are typing at the same place.</param>
     public Position Replace(TextSpan span, string text, bool typing = false)
     {
-        text = text.Contains('\r') ? text.ReplaceLineEndings("\n") : text;
+        text = WithLineFeeds(text);
         if (span.IsEmpty && text.Length == 0) return span.Start;
         var removed = GetText(span);
         if (removed == text) return span.End;
@@ -193,7 +193,10 @@ public sealed class TextBuffer
         return breaks == 0 ? start with { Column = start.Column + text.Length } : new Position(start.Line + breaks, text.Length - text.LastIndexOf('\n') - 1);
     }
 
-    public static List<string> SplitLines(string text) => [.. text.ReplaceLineEndings("\n").Split('\n')];
+    public static List<string> SplitLines(string text) => [.. WithLineFeeds(text).Split('\n')];
+
+    /// <summary>Unlike <see cref="string.ReplaceLineEndings()"/>, this keeps form feeds and the line separators of Unicode, which do not end a line in a file.</summary>
+    public static string WithLineFeeds(string text) => text.Contains('\r') ? text.Replace("\r\n", "\n").Replace('\r', '\n') : text;
 
     bool CanJoin(TextSpan span, string text)
     {

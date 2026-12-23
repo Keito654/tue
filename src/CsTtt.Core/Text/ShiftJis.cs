@@ -33,10 +33,25 @@ static class ShiftJis
 
     public static string DecodeLoosely(ReadOnlySpan<byte> bytes) => Loose.GetString(bytes);
 
-    public static byte[] Encode(string text)
+    /// <summary>The text as it reads after it was stored in Shift_JIS. No character moves.</summary>
+    public static string AsStored(string text) => text.AsSpan().ContainsAny(Variants) ? string.Concat(text.Select(c => SameCharacter.GetValueOrDefault(c, c))) : text;
+
+    public static byte[] Encode(string text) => Strict.GetBytes(AsStored(text));
+
+    /// <summary>Encodes an edited line but takes over the bytes in front of the edit and behind it.</summary>
+    public static byte[] EncodeLike(string text, string before, ReadOnlySpan<byte> bytesBefore)
     {
-        if (text.AsSpan().ContainsAny(Variants)) text = string.Concat(text.Select(c => SameCharacter.GetValueOrDefault(c, c)));
-        return Strict.GetBytes(text);
+        var head = text.AsSpan().CommonPrefixLength(before);
+        var tail = 0;
+        while (tail < Math.Min(text.Length, before.Length) - head && text[^(tail + 1)] == before[^(tail + 1)]) tail++;
+        return [.. bytesBefore[..BytesOf(bytesBefore, head)], .. Encode(text[head..^tail]), .. bytesBefore[BytesOf(bytesBefore, before.Length - tail)..]];
+    }
+
+    static int BytesOf(ReadOnlySpan<byte> bytes, int characters)
+    {
+        var at = 0;
+        for (; characters > 0; characters--) at += bytes[at] is >= 0x81 and <= 0x9F or >= 0xE0 and <= 0xFC ? 2 : 1;
+        return at;
     }
 
     /// <summary>Some characters have a second code, such as ≒ in 0x8790. The strict decoder refuses it because writing gives the first code.</summary>

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using CsTtt.App;
 using CsTtt.Search;
 using CsTtt.Text;
@@ -9,6 +10,8 @@ namespace CsTtt.Editing;
 
 sealed class FindBar
 {
+    const string TooSlow = "時間がかかるため中止しました";
+
     readonly Func<EditorView?> _editor;
     readonly Action<Visual> _focus;
     readonly InputBox _find = new("検索");
@@ -86,15 +89,26 @@ sealed class FindBar
         Go(editor, Math.Max(0, next));
     }
 
+    /// <summary>Marks the matches in the document that is shown now.</summary>
+    public void OnEditorChanged()
+    {
+        if (!View.IsVisible || _editor() == _scanned?.View) return;
+        _scanned?.View.SetMatches([], -1);
+        _scanned = null;
+        _status.Value = "";
+        if (_editor() is { } editor && Scan(editor) && editor.Matches.Count > 0) _status.Value = $"{editor.Matches.Count} 件";
+    }
+
     bool Scan(EditorView editor)
     {
         var state = (editor, editor.Document.Buffer.Version, Query);
         if (_scanned == state) return true;
-        var (regex, error) = Query.Compile();
-        _status.Value = error is null ? "" : "正規表現が正しくありません";
-        editor.SetMatches(regex is null ? [] : TextQuery.FindAll(regex, editor.Document.Buffer.Lines), -1);
-        if (regex is null) { _scanned = null; return false; }
-        if (editor.Matches.Count == 0) _status.Value = "0 件";
+        _scanned = null;
+        var (matcher, error) = Query.Compile(editor.Document.Format.Encoding);
+        var matches = matcher?.FindAll(editor.Document.Buffer.Lines);
+        editor.SetMatches(matches ?? [], -1);
+        _status.Value = error is not null ? "正規表現が正しくありません" : matcher is not null && matches is null ? TooSlow : matches is { Count: 0 } ? "0 件" : "";
+        if (matches is null) return false;
         _scanned = state;
         return true;
     }
@@ -109,24 +123,30 @@ sealed class FindBar
 
     void ReplaceOne()
     {
-        if (_editor() is not { } editor || editor.Document.IsReadOnly || Query.Compile().Regex is not { } regex || !Scan(editor)) return;
+        if (_editor() is not { } editor || editor.Document.IsReadOnly || Query.Compile(editor.Document.Format.Encoding).Matcher is not { } matcher || !Scan(editor)) return;
         var span = editor.Selection.Span;
-        if (editor.Matches.Contains(span) && regex.Match(editor.Document.Buffer[span.Start.Line], span.Start.Column) is { Success: true } match)
+        if (editor.Matches.Contains(span) && ReplacementOf(span) is { } text)
             editor.Edit((buffer, _) =>
             {
                 var end = span.End;
-                buffer.Edit(span.End, () => end = buffer.Replace(span, Query.Replacement(match, _replace.Value)));
+                buffer.Edit(span.End, () => end = buffer.Replace(span, text));
                 return Selection.At(end);
             });
         Step(1);
+
+        string? ReplacementOf(TextSpan match)
+        {
+            try { return matcher.Replacements(editor.Document.Buffer[match.Start.Line], _replace.Value).FirstOrDefault(r => r.Start == match.Start.Column && r.End == match.End.Column).Text; }
+            catch (RegexMatchTimeoutException) { return null; }
+        }
     }
 
     void ReplaceAll()
     {
-        if (_editor() is not { } editor || editor.Document.IsReadOnly || Query.Compile().Regex is not { } regex) return;
-        var count = Query.ReplaceAll(regex, editor.Document.Buffer, _replace.Value);
+        if (_editor() is not { } editor || editor.Document.IsReadOnly || Query.Compile(editor.Document.Format.Encoding).Matcher is not { } matcher) return;
+        var count = matcher.ReplaceAll(editor.Document.Buffer, _replace.Value);
         editor.Select(editor.Selection);
         Scan(editor);
-        _status.Value = $"{count} 件を置換";
+        _status.Value = count is null ? TooSlow : $"{count} 件を置換";
     }
 }

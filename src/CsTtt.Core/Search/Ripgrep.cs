@@ -42,22 +42,34 @@ public static partial class Ripgrep
     /// <summary>Searches a folder and returns each file as soon as it is done. Stop enumerating to stop ripgrep.</summary>
     /// <param name="unsaved">Text to search instead of what is on disk, by absolute path.</param>
     /// <exception cref="IOException">ripgrep is missing, did not accept the query, or could not read some files.</exception>
-    public static async IAsyncEnumerable<FileMatches> SearchAsync(string folder, FileQuery query, IReadOnlyDictionary<string, string> unsaved, [EnumeratorCancellation] CancellationToken cancel = default)
+    public static async IAsyncEnumerable<FileMatches> SearchAsync(string folder, FileQuery query, IReadOnlyDictionary<string, (string Text, TextEncoding Encoding)> unsaved, [EnumeratorCancellation] CancellationToken cancel = default)
     {
         string[] globs = [.. Globs.Split(query.Include).SelectMany(g => new[] { "--glob", g }), .. Globs.Split(query.Exclude).SelectMany(g => new[] { "--glob", "!" + g })];
         if (unsaved.Count > 0)
         {
             foreach (var path in (await ListAsync("--files").ConfigureAwait(false)).Select(name => Path.GetFullPath(name, folder)).Where(unsaved.ContainsKey))
-                await foreach (var file in FindAsync(folder, query.Text, [], ["-"], unsaved[path], MaxLines, cancel).ConfigureAwait(false))
+                await foreach (var file in FindAsync(folder, query.Text.For(unsaved[path].Encoding), [], ["-"], AsStored(unsaved[path].Text, unsaved[path].Encoding), MaxLines, cancel).ConfigureAwait(false))
                     if (file.Matches.Count > 0 || file.IsCut) yield return file with { Path = path };
         }
         // ripgrep takes text for UTF-8 unless told otherwise. What is not UTF-8 is searched again as Shift_JIS.
         var others = Task.Run(() => ListAsync("--files-with-matches", "--encoding=none", "--line-regexp", "--invert-match", "--regexp=.*"), cancel);
-        await foreach (var file in FindAsync(folder, query.Text, globs, ["./"], null, MaxLines, cancel).ConfigureAwait(false))
-            if (!(await others.ConfigureAwait(false)).Contains(file.Path) && Accept(file) is { } found) yield return found;
+        // One folder that cannot be read fails the whole search, but only at its end. The files after it still count.
+        IOException? problem = null;
+        await using (var files = FindAsync(folder, query.Text, globs, ["./"], null, MaxLines, cancel).GetAsyncEnumerator(cancel))
+        {
+            while (await NextAsync(files).ConfigureAwait(false))
+                if (!(await others.ConfigureAwait(false)).Contains(files.Current.Path) && Accept(files.Current) is { } found) yield return found;
+        }
         foreach (var some in (await others.ConfigureAwait(false)).Chunk(MaxArguments))
-            await foreach (var file in FindAsync(folder, query.Text, ["--encoding=shift_jis"], some, null, MaxLines, cancel).ConfigureAwait(false))
+            await foreach (var file in FindAsync(folder, query.Text.For(TextEncoding.ShiftJis), ["--encoding=shift_jis"], some, null, MaxLines, cancel).ConfigureAwait(false))
                 if (Accept(file) is { } found) yield return found;
+        if (problem is not null) throw problem;
+
+        async Task<bool> NextAsync(IAsyncEnumerator<FileMatches> files)
+        {
+            try { return await files.MoveNextAsync().ConfigureAwait(false); }
+            catch (IOException e) { problem = e; return false; }
+        }
 
         async Task<HashSet<string>> ListAsync(params string[] options)
         {
@@ -71,12 +83,15 @@ public static partial class Ripgrep
             => Path.GetFullPath(file.Path, folder) is var path && !unsaved.ContainsKey(path) && (file.Matches.Count > 0 || file.IsCut) ? file with { Path = path } : null;
     }
 
+    static string AsStored(string text, TextEncoding encoding) => encoding == TextEncoding.ShiftJis ? ShiftJis.AsStored(text) : text;
+
     /// <summary>Works out how to replace every match in a text.</summary>
     /// <returns>Each match with the text that replaces it, in order.</returns>
     /// <exception cref="IOException">ripgrep failed, or found more in one line than fits in memory.</exception>
-    public static async Task<List<(LineMatch Match, string Text)>> ReplacementsAsync(TextQuery query, string template, IReadOnlyList<string> lines, CancellationToken cancel = default)
+    public static async Task<List<(LineMatch Match, string Text)>> ReplacementsAsync(TextQuery query, string template, IReadOnlyList<string> lines, TextEncoding encoding, CancellationToken cancel = default)
     {
-        var (folder, text) = (Path.GetTempPath(), string.Join('\n', lines));
+        query = query.For(encoding);
+        var (folder, text) = (Path.GetTempPath(), AsStored(string.Join('\n', lines), encoding));
         List<LineMatch> matches = [];
         await foreach (var file in FindAsync(folder, query, [], ["-"], text, null, cancel).ConfigureAwait(false)) matches.AddRange(file.Matches);
         if (matches.Count == 0 || !query.IsRegex) return [.. matches.Select(m => (m, template))];

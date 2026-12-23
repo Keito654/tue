@@ -47,16 +47,17 @@ public sealed class ConflictFile
     {
         var encoding = ThreeWayMerge.Pick(_base?.Encoding, _current.Encoding, _incoming.Encoding);
         var newLine = ThreeWayMerge.Pick(_base?.NewLine, _current.NewLine, _incoming.NewLine);
+        OriginalLines? original = null;
         if (file is null) return (null, new(newLine ?? "\n", encoding ?? whenAscii));
         if (Decode(file) is not var (lines, hasOwnLines)) return null;
 
         if (TextFile.Decode(file) is var (_, stored))
         {
-            if (Agree(v => v.NewLine) && lines.Count > 1) newLine = stored.NewLine;
+            if (Agree(v => v.NewLine) && lines.Count > 1) (newLine, original) = (stored.NewLine, stored.Original);
             // A conflict in the first line hides the byte order mark.
             if (Agree(v => v.Encoding) && hasOwnLines && (encoding, stored.Encoding) is not (TextEncoding.Utf8Bom, TextEncoding.Utf8)) encoding = stored.Encoding;
         }
-        return (lines, new(newLine ?? "\n", encoding ?? whenAscii));
+        return (lines, new(newLine ?? "\n", encoding ?? whenAscii) { Original = original });
     }
 
     IEnumerable<Version> Versions => _base is null ? [_current, _incoming] : [_current, _incoming, _base];

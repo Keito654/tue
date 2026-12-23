@@ -17,7 +17,6 @@ sealed class TabStrip : Visual
 {
     readonly Func<(IReadOnlyList<TabLabel> Tabs, int Selected, bool Active)> _state;
     readonly State<int> _version = new(0);
-    readonly List<(int Start, int End, int Close)> _hits = [];
     int _pressed = -1;
 
     public TabStrip(Func<(IReadOnlyList<TabLabel>, int, bool)> state)
@@ -37,52 +36,57 @@ sealed class TabStrip : Visual
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
         => SizeHints.Flex(new Size(0, 1), new Size(0, 1), new Size(int.MaxValue, 1), 1, 0, 1, 0);
 
+    /// <summary>Works out which tabs fit and where they stand. A click asks again, because tabs may have come and gone since they were drawn.</summary>
+    List<(int Tab, string Text, int Start, int End)> Place(IReadOnlyList<TabLabel> tabs, int selected)
+    {
+        var texts = tabs.Select(t => $" {(t.IsDirty ? "● " : "")}{CellText.Fit(t.Text, 28)} {(t.CanClose ? "✕ " : "")}").ToArray();
+        var first = 0;
+        var width = texts.Take(selected + 1).Sum(t => CellText.Width(t, 4));
+        while (first < selected && width > Bounds.Width - 2) width -= CellText.Width(texts[first++], 4);
+        var places = new List<(int, string, int, int)>();
+        var at = Bounds.X + (first > 0 ? 1 : 0);
+        for (var i = first; i < texts.Length && at + CellText.Width(texts[i], 4) is var end && end <= Bounds.Right; i++, at = end) places.Add((i, texts[i], at, end));
+        return places;
+    }
+
     protected override void RenderOverride(CellBuffer buffer)
     {
         _ = _version.Value;
         var (tabs, selected, active) = _state();
         for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y, new Rune(' '), Palette.PanelBase);
-        _hits.Clear();
-        var texts = tabs.Select(t => $" {(t.IsDirty ? "● " : "")}{CellText.Fit(t.Text, 28)} {(t.CanClose ? "✕ " : "")}").ToArray();
-        var first = 0;
-        var width = texts.Take(selected + 1).Sum(t => CellText.Width(t, 4));
-        while (first < selected && width > Bounds.Width - 2) width -= CellText.Width(texts[first++], 4);
-        for (var i = 0; i < first; i++) _hits.Add((-1, -1, -1));
-        var at = Bounds.X;
-        if (first > 0) { buffer.Write(at, Bounds.Y, "‹", Palette.PanelBase.WithForeground(Palette.Muted)); at++; }
-        for (var i = first; i < tabs.Count; i++)
+        var places = Place(tabs, selected);
+        foreach (var (tab, text, start, _) in places)
         {
-            var cells = CellText.Width(texts[i], 4);
-            if (at + cells > Bounds.Right)
-            {
-                buffer.Write(Bounds.Right - 1, Bounds.Y, "›", Palette.PanelBase.WithForeground(Palette.Muted));
-                break;
-            }
-            var style = i == selected ? Palette.Base.WithForeground(active ? Palette.Accent : Palette.Text) : Palette.PanelBase.WithForeground(Palette.Muted);
-            if (tabs[i].IsPreview) style |= TextStyle.Italic;
-            if (i == selected && active) style |= TextStyle.Bold;
-            buffer.Write(at, Bounds.Y, texts[i], style);
-            _hits.Add((at, at + cells, tabs[i].CanClose ? at + cells - 2 : -1));
-            at += cells;
+            var style = tab == selected ? Palette.Base.WithForeground(active ? Palette.Accent : Palette.Text) : Palette.PanelBase.WithForeground(Palette.Muted);
+            if (tabs[tab].IsPreview) style |= TextStyle.Italic;
+            if (tab == selected && active) style |= TextStyle.Bold;
+            buffer.Write(start, Bounds.Y, text, style);
         }
+        var (hasMoreLeft, hasMoreRight) = places.Count > 0 ? (places[0].Tab > 0, places[^1].Tab < tabs.Count - 1) : (false, tabs.Count > 0);
+        if (hasMoreLeft) buffer.Write(Bounds.X, Bounds.Y, "‹", Palette.PanelBase.WithForeground(Palette.Muted));
+        if (hasMoreRight) buffer.Write(Bounds.Right - 1, Bounds.Y, "›", Palette.PanelBase.WithForeground(Palette.Muted));
     }
 
-    int HitTest(int x) => _hits.FindIndex(h => x >= h.Start && x < h.End);
+    (int Tab, bool IsClose)? HitTest(int x)
+    {
+        var (tabs, selected, _) = _state();
+        foreach (var (tab, _, start, end) in Place(tabs, selected)) if (x >= start && x < end) return (tab, tabs[tab].CanClose && x == end - 2);
+        return null;
+    }
 
     protected override void OnPointerPressed(PointerEventArgs e)
     {
-        var tab = HitTest(e.UiX);
-        if (tab < 0) return;
+        if (HitTest(e.UiX) is not var (tab, isClose)) return;
         e.Handled = true;
-        if (e.Button == TerminalMouseButton.Right) { if (Menu is not null) ContextMenu.Show(this, Menu(tab), e.UiX, e.UiY); }
-        else if (e.Button == TerminalMouseButton.Middle || e.UiX == _hits[tab].Close) { if (_hits[tab].Close >= 0) Close?.Invoke(tab); }
-        else if (e.ClickCount == 2) Pin?.Invoke(tab);
+        if (e.IsSecondReport()) { if (e.Button == TerminalMouseButton.Left && _pressed == tab) Pin?.Invoke(tab); }
+        else if (e.Button == TerminalMouseButton.Right) { if (Menu is not null) ContextMenu.Show(this, Menu(tab), e.UiX, e.UiY); }
+        else if (isClose || e.Button == TerminalMouseButton.Middle) { if (_state().Tabs[tab].CanClose) Close?.Invoke(tab); }
         else { _pressed = tab; Select?.Invoke(tab); }
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
-        if (_pressed < 0 || Move is null || HitTest(e.UiX) is not (>= 0 and var over) || over == _pressed) return;
+        if (_pressed < 0 || Move is null || HitTest(e.UiX) is not var (over, _) || over == _pressed) return;
         Move(_pressed, over);
         _pressed = over;
     }

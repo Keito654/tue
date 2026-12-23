@@ -150,4 +150,139 @@ public class WorkbenchTests
         app.Tick();
         StringAssert.EndsWith(app.Editor.Document.Buffer[0], "あ");
     }
+
+    [TestMethod]
+    public void Saving_asks_even_after_the_change_on_disk_was_reported()
+    {
+        using var app = new TestApp(("a.txt", "one"));
+        app.Open("a.txt");
+        app.Type("mine ");
+        app.Write("a.txt", "someone else");
+        app.Workbench.NotifyFilesChanged();
+        app.Press("ctrl+s");
+        StringAssert.Contains(app.Screen, "上書きしますか");
+        Assert.AreEqual("someone else", app.Read("a.txt"));
+    }
+
+    [TestMethod]
+    public void A_file_opened_through_a_link_is_followed_and_protected_like_any_other()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        using var app = new TestApp(100, 30, root => File.CreateSymbolicLink(Path.Combine(root, "link.txt"), "real.txt"), ("real.txt", "one"));
+        app.Open("link.txt");
+        app.Write("real.txt", "changed");
+        app.Workbench.NotifyFilesChanged();
+        Assert.AreEqual("changed", app.Text);
+        app.Type("mine ");
+        app.Write("real.txt", "someone else");
+        app.Press("ctrl+s");
+        StringAssert.Contains(app.Screen, "上書きしますか");
+        Assert.AreEqual("someone else", app.Read("real.txt"));
+    }
+
+    [TestMethod]
+    public void A_write_protected_file_stays_as_it_is()
+    {
+        if (OperatingSystem.IsWindows() || Environment.UserName == "root") return;
+        using var app = new TestApp(("a.txt", "one"));
+        File.SetUnixFileMode(app.PathOf("a.txt"), UnixFileMode.UserRead);
+        app.Open("a.txt");
+        app.Type("mine ");
+        app.Press("ctrl+s");
+        StringAssert.Contains(app.Screen, "a.txt は書き込み禁止です");
+        Assert.AreEqual("one", app.Read("a.txt"));
+        Assert.IsTrue(app.Workbench.ActiveTab!.IsDirty);
+    }
+
+    [TestMethod]
+    public void Unsaved_files_of_the_same_name_are_all_recovered()
+    {
+        using var app = new TestApp(("a/index.js", ""), ("b/index.js", ""));
+        app.Open("a/index.js");
+        app.Type("first");
+        app.Open("b/index.js");
+        app.Type("second");
+        var files = app.Workbench.SaveRecovery().ToArray();
+        CollectionAssert.AreEquivalent(new[] { "first", "second" }, files.Select(f => File.ReadAllText(f).Trim()).ToArray());
+        foreach (var file in files) File.Delete(file);
+    }
+
+    [TestMethod]
+    [DataRow("""{ "editor": null }""")]
+    [DataRow("""{ "git": null }""")]
+    [DataRow("""{ "terminal": { "args": null } }""")]
+    public void Settings_that_are_null_are_reported(string settings)
+    {
+        using var app = new TestApp((".settings/settings.json", settings), ("a.txt", "日本語"));
+        app.Open("a.txt");
+        app.Press("ctrl+k e");
+        app.Tick();
+        StringAssert.Contains(app.Screen, "settings.json");
+        StringAssert.Contains(app.Screen, "日本語");
+    }
+
+    [TestMethod]
+    public void A_file_opens_once_whether_or_not_the_folder_was_opened_through_a_link()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        using var app = new TestApp(100, 30, root => Directory.CreateSymbolicLink(Path.Combine(root, "link"), "real"), ("real/a.txt", "one"));
+        app.Workbench.OpenFolder(app.PathOf("link"));
+        app.Open("link/a.txt");
+        app.Type("mine ");
+        app.Open("real/a.txt");
+        Assert.HasCount(1, app.Workbench.Editors.Tabs.ToArray());
+        Assert.AreEqual("mine one", app.Text);
+    }
+
+    [TestMethod]
+    [DataRow("Work", "work")]
+    [DataRow("か\u3099めん", "がめん")]
+    public void Renaming_moves_the_open_file_however_the_folder_was_spelled(string stored, string typed)
+    {
+        using var app = new TestApp(($"{stored}/a.txt", "one"));
+        if (!Directory.Exists(app.PathOf(typed))) return;
+        app.Workbench.OpenFolder(app.PathOf(typed));
+        app.Tick();
+        app.Press("ctrl+k e", "down", "enter");
+        app.Type("mine ");
+        app.Press("ctrl+k e", "m");
+        app.ClickOn("名前の変更");
+        app.Press("ctrl+a");
+        app.Type("b.txt");
+        app.Press("enter");
+        app.Workbench.Editors.FocusActive();
+        app.Press("ctrl+s");
+        Assert.AreEqual("mine one", app.Read($"{stored}/b.txt").TrimEnd());
+        Assert.IsFalse(File.Exists(app.PathOf($"{stored}/a.txt")));
+    }
+
+    [TestMethod]
+    public void Quick_clicks_close_one_tab_each()
+    {
+        using var app = new TestApp(("a.txt", "a"), ("b.txt", "b"), ("c.txt", "c"));
+        foreach (var file in (string[])["a.txt", "b.txt", "c.txt"])
+        {
+            app.Open(file);
+            app.Workbench.ActiveTab!.IsPreview = false;
+        }
+        var (x, y) = app.Find("a.txt ✕");
+        for (var left = 2; left >= 0; left--)
+        {
+            app.ClickLikeATerminal(x + 6, y);
+            Assert.HasCount(left, app.Workbench.Editors.Tabs.ToArray());
+        }
+    }
+
+    [TestMethod]
+    public void Keys_step_through_the_tabs()
+    {
+        using var app = new TestApp(("a.txt", "a"), ("b.txt", "b"));
+        app.Open("a.txt");
+        app.Workbench.ActiveTab!.IsPreview = false;
+        app.Open("b.txt");
+        app.Press("ctrl+pageup");
+        Assert.AreEqual("a", app.Text);
+        app.Press("ctrl+pagedown");
+        Assert.AreEqual("b", app.Text);
+    }
 }

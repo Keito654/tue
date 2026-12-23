@@ -51,7 +51,7 @@ public class TextFileTests
     public void Every_Shift_JIS_character_is_kept()
     {
         var windows = CodePagesEncodingProvider.Instance.GetEncoding(932)!;
-        var (kept, moved) = (0, 0);
+        var kept = 0;
         foreach (var lead in Enumerable.Range(0x81, 0x1F).Concat(Enumerable.Range(0xE0, 0x1D)))
         {
             foreach (var trail in Enumerable.Range(0x40, 0xBD))
@@ -63,12 +63,11 @@ public class TextFileTests
                 Assert.AreEqual("漢字" + text, decoded.Lines[0]);
                 using var written = new MemoryStream();
                 TextFile.Write(written, decoded.Lines, decoded.Format);
-                Assert.AreEqual("漢字" + text, TextFile.Decode(written.ToArray())!.Value.Lines[0]);
-                if (written.ToArray().AsSpan(4).SequenceEqual(bytes)) kept++; else moved++;
+                CollectionAssert.AreEqual(bytes, written.ToArray()[4..], $"{lead:X2}{trail:X2}");
+                kept++;
             }
         }
-        // The others are second codes of the same characters, which Windows does not write either.
-        Assert.IsTrue(kept > 9000 && moved is > 0 and < 400, $"{kept} kept, {moved} moved");
+        Assert.IsGreaterThan(9000, kept);
     }
 
     [TestMethod]
@@ -137,5 +136,78 @@ public class TextFileTests
         Assert.IsNotNull(new FileInfo(link).LinkTarget);
         Assert.IsTrue(File.GetUnixFileMode(target).HasFlag(UnixFileMode.UserExecute));
         Assert.HasCount(2, Directory.GetFileSystemEntries(_folder));
+    }
+
+    [TestMethod]
+    [DataRow("one\r\ntwo\nthree\rfour\r\n", "one\r\nTWO\nthree\rfour\r\n", "改行混在")]
+    [DataRow("one\rtwo\rthree\r", "one\rTWO\rthree\r", "CR")]
+    public void An_edit_leaves_the_line_breaks_of_a_file_alone(string before, string after, string name)
+    {
+        var path = Path.Combine(_folder, "a.txt");
+        File.WriteAllText(path, before);
+        var (lines, format, _) = TextFile.Load(path, TextEncoding.Utf8);
+        Assert.AreEqual(name, format.NewLineName);
+        lines[1] = "TWO";
+        TextFile.Save(path, lines, format);
+        Assert.AreEqual(after, File.ReadAllText(path));
+    }
+
+    [TestMethod]
+    public void Line_breaks_stay_with_their_lines_when_lines_come_and_go()
+    {
+        var path = Path.Combine(_folder, "a.txt");
+        File.WriteAllText(path, "one\r\ntwo\r\nthree\r\nfour\nfive\r");
+        var (lines, format, _) = TextFile.Load(path, TextEncoding.Utf8);
+        lines.RemoveAt(0);
+        lines.Insert(3, "new");
+        TextFile.Save(path, lines, format);
+        Assert.AreEqual("two\r\nthree\r\nfour\nnew\r\nfive\r", File.ReadAllText(path));
+    }
+
+    [TestMethod]
+    [DataRow(0x8790, DisplayName = "≒ has a code of NEC and one of the standard")]
+    [DataRow(0xED40, DisplayName = "纊 has a code of NEC and one of IBM")]
+    [DataRow(0xFA54, DisplayName = "¬ has a code of IBM and one of the standard")]
+    public void An_edit_leaves_the_second_codes_of_Shift_JIS_alone(int code)
+    {
+        byte[] twoCodes = [(byte)(code >> 8), (byte)code];
+        var path = Path.Combine(_folder, "a.txt");
+        File.WriteAllBytes(path, [.. Sjis("表示"), .. twoCodes, .. Sjis("\n前"), .. twoCodes, .. Sjis("foo"), .. twoCodes, .. Sjis("後\n")]);
+        var (lines, format, _) = TextFile.Load(path, TextEncoding.Utf8);
+        lines[1] = lines[1].Replace("foo", "日本");
+        lines.Insert(0, "追加");
+        TextFile.Save(path, lines, format);
+        CollectionAssert.AreEqual((byte[])[.. Sjis("追加\n表示"), .. twoCodes, .. Sjis("\n前"), .. twoCodes, .. Sjis("日本"), .. twoCodes, .. Sjis("後\n")], File.ReadAllBytes(path));
+    }
+
+    [TestMethod]
+    public void A_name_of_the_greatest_length_can_be_saved()
+    {
+        var path = Path.Combine(_folder, new string('n', 255));
+        TextFile.Save(path, ["日本語"], TextFormat.Default);
+        TextFile.Save(path, ["短い"], TextFormat.Default);
+        Assert.AreEqual("短い", File.ReadAllText(path));
+        Assert.HasCount(1, Directory.GetFiles(_folder));
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void Both_names_of_a_hard_link_see_what_was_saved()
+    {
+        var (a, b) = (Path.Combine(_folder, "a.txt"), Path.Combine(_folder, "b.txt"));
+        File.WriteAllText(a, "before");
+        File.CreateHardLink(b, a);
+        TextFile.Save(a, ["after"], TextFormat.Default);
+        Assert.AreEqual("after", File.ReadAllText(b));
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void Pipes_and_devices_are_refused_instead_of_waiting_for_them()
+    {
+        var pipe = Path.Combine(_folder, "pipe");
+        System.Diagnostics.Process.Start("mkfifo", [pipe])!.WaitForExit();
+        foreach (var path in (string[])[pipe, "/dev/zero"])
+            StringAssert.Contains(Assert.ThrowsExactly<IOException>(() => TextFile.Load(path, TextEncoding.Utf8)).Message, "通常のファイルではない");
     }
 }

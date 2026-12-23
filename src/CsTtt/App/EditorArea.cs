@@ -90,6 +90,7 @@ sealed class EditorGroup : Visual
     {
         Selected = _tabs.Count == 0 ? -1 : Math.Clamp(index, 0, _tabs.Count - 1);
         SetContent(Current?.View);
+        Find.OnEditorChanged();
         Redraw();
         _area.OnSelectionChanged(this);
     }

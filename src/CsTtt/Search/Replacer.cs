@@ -37,10 +37,10 @@ sealed class Replacer(Workbench workbench)
         try
         {
             var (document, lines, version) = await OnUi(() => workbench.FindDocument(file.Path) is { } d ? (d, d.Buffer.Lines.ToList(), d.Buffer.Version) : (null, [], 0)).ConfigureAwait(false);
-            var (format, stamp) = (TextFormat.Default, default(FileStamp?));
+            var (format, stamp) = (document?.Format ?? TextFormat.Default, default(FileStamp?));
             if (document is null) (lines, format, stamp) = TextFile.Load(file.Path, workbench.Settings.Editor.Encoding);
 
-            var found = await Ripgrep.ReplacementsAsync(query, template, lines).ConfigureAwait(false);
+            var found = await Ripgrep.ReplacementsAsync(query, template, lines, format.Encoding).ConfigureAwait(false);
             var isAsShown = found.Take(file.Matches.Count).Select(r => r.Match).SequenceEqual(file.Matches) && (file.IsCut || found.Count == file.Matches.Count);
             if (only is not null) isAsShown = (found = found.FindAll(r => r.Match == only)).Count == 1;
             if (!isAsShown) return (0, true, Changed);

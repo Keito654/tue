@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace CsTtt.Text;
@@ -5,7 +6,7 @@ namespace CsTtt.Text;
 /// <summary>Word boundaries that also split Japanese text where the script changes, e.g. 「東京|へ|ドライブ」.</summary>
 public static class Words
 {
-    enum Kind { Space, Word, Hiragana, Katakana, Han, Symbol }
+    enum Kind { Space, Word, Hiragana, Katakana, Han, Symbol, Mark }
 
     static Kind KindOf(Rune rune) => rune.Value switch
     {
@@ -14,7 +15,8 @@ public static class Words
         >= 0x3041 and <= 0x309F => Kind.Hiragana,
         >= 0x30A0 and <= 0x30FF and not 0x30FB or >= 0xFF66 and <= 0xFF9F => Kind.Katakana,
         >= 0x4E00 and <= 0x9FFF or >= 0x3400 and <= 0x4DBF or >= 0xF900 and <= 0xFAFF or >= 0x20000 and <= 0x3FFFF or 0x3005 or 0x3006 => Kind.Han,
-        _ => Rune.IsLetterOrDigit(rune) || Rune.GetUnicodeCategory(rune) is System.Globalization.UnicodeCategory.NonSpacingMark ? Kind.Word : Kind.Symbol,
+        _ when Rune.GetUnicodeCategory(rune) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark => Kind.Mark,
+        _ => Rune.IsLetterOrDigit(rune) ? Kind.Word : Kind.Symbol,
     };
 
     static (Kind Kind, int Length) After(string line, int column)
@@ -55,14 +57,18 @@ public static class Words
     static int RunEnd(string line, int column)
     {
         var kind = After(line, column).Kind;
-        while (column < line.Length && After(line, column) is var (next, length) && next == kind) column += length;
+        while (column < line.Length && After(line, column) is var (next, length) && (next == kind || next == Kind.Mark)) column += length;
         return column;
     }
 
     static int RunStart(string line, int column)
     {
-        var kind = Before(line, column).Kind;
-        while (column > 0 && Before(line, column) is var (previous, length) && previous == kind) column -= length;
+        var kind = Kind.Mark;
+        while (column > 0 && Before(line, column) is var (previous, length) && (previous == kind || previous == Kind.Mark || kind == Kind.Mark))
+        {
+            if (kind == Kind.Mark) kind = previous;
+            column -= length;
+        }
         return column;
     }
 }

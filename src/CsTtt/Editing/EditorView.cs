@@ -150,6 +150,15 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
         Moved?.Invoke(this);
     }
 
+    /// <summary>Goes to a place counted in characters as the user sees them. 𠮟 and emoji take more than one <see cref="Position.Column"/>.</summary>
+    public void GoToCharacter(int line, int character)
+    {
+        line = Math.Clamp(line, 0, Buffer.LineCount - 1);
+        var column = 0;
+        for (; character > 0 && column < Buffer[line].Length; character--) column = CellText.Next(Buffer[line], column);
+        GoTo(new(line, column));
+    }
+
     Position Whole(Position p) => Buffer.Clamp(p) is var inside ? inside with { Column = CellText.Snap(Buffer[inside.Line], inside.Column, forward: true) } : p;
 
     public void ScrollTo(int topRow, int leftCell)
@@ -252,7 +261,7 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
     Position PreviousOnScreen(Position p) => p.Column > 0 ? PreviousInText(p) : VisibleLine(p.Line, -1) is var line && line < p.Line ? new(line, Buffer[line].Length) : p;
     Position NextOnScreen(Position p) => p.Column < Buffer[p.Line].Length && GapOver(p.Line) is null ? NextInText(p) : VisibleLine(p.Line, 1) is var line && line > p.Line ? new(line, 0) : p;
     Position WordLeft(Position p) => p.Column > 0 ? p with { Column = CellText.Snap(Buffer[p.Line], Words.Previous(Buffer[p.Line], p.Column), forward: false) } : PreviousOnScreen(p);
-    Position WordRight(Position p) => p.Column < Buffer[p.Line].Length ? p with { Column = Words.Next(Buffer[p.Line], p.Column) } : NextOnScreen(p);
+    Position WordRight(Position p) => p.Column < Buffer[p.Line].Length ? p with { Column = CellText.Snap(Buffer[p.Line], Words.Next(Buffer[p.Line], p.Column), forward: true) } : NextOnScreen(p);
 
     int VisibleLine(int line, int rows)
     {

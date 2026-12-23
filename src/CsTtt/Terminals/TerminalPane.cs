@@ -119,9 +119,11 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
         Redraw();
     }
 
+    bool IsForProgram(PointerEventArgs e) => Screen.MouseTrackingMode != MouseTrackingMode.None && !e.Modifiers.HasFlag(TerminalModifiers.Shift);
+
     bool Report(PointerEventArgs e, MouseButton button, MouseEventType type)
     {
-        if (Screen.MouseTrackingMode == MouseTrackingMode.None || e.Modifiers.HasFlag(TerminalModifiers.Shift)) return false;
+        if (!IsForProgram(e)) return false;
         var (x, y) = CellAt(e);
         _session.Send(Screen.GenerateMouseEvent(button, x, y, type, TerminalKeys.Modifiers(e.Modifiers)));
         return e.Handled = true;
@@ -139,6 +141,7 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
 
     protected override void OnPointerPressed(PointerEventArgs e)
     {
+        if (e.IsSecondReport() && (IsForProgram(e) || e.Button != TerminalMouseButton.Left)) { e.Handled = true; return; }
         if (Report(e, ButtonOf(e), MouseEventType.Down)) return;
         e.Handled = true;
         if (e.Button == TerminalMouseButton.Right)
@@ -149,7 +152,7 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
         if (e.Button != TerminalMouseButton.Left) return;
         var (x, y) = CellAt(e);
         Screen.Selection.ClearSelection();
-        if (e.ClickCount == 2) Screen.Selection.StartSelection(x, y, SelectionMode.Word);
+        if (e.IsSecondReport()) Screen.Selection.StartSelection(x, y, SelectionMode.Word);
         else _pressed = (x, y);
         Redraw();
     }

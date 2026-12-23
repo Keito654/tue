@@ -1,6 +1,6 @@
 using System.Text;
 using System.Text.Json.Serialization;
-using System.Text.Unicode;
+using CsTtt.Diff;
 
 namespace CsTtt.Text;
 
@@ -18,14 +18,47 @@ public enum TextEncoding
 public sealed record TextFormat(string NewLine, TextEncoding Encoding)
 {
     public static TextFormat Default { get; } = new("\n", TextEncoding.Utf8);
-    public string NewLineName => NewLine == "\r\n" ? "CRLF" : "LF";
+    /// <summary>Null when the text alone tells every byte of the file.</summary>
+    public OriginalLines? Original { get; init; }
+    public string NewLineName => Original?.Breaks is not null ? "改行混在" : NewLine switch { "\r\n" => "CRLF", "\r" => "CR", _ => "LF" };
     public string EncodingName => NameOf(Encoding);
     public static string NameOf(TextEncoding encoding) => encoding switch { TextEncoding.Utf8Bom => "UTF-8 BOM", TextEncoding.ShiftJis => "Shift_JIS", _ => "UTF-8" };
 }
 
+/// <summary>What a file had that its decoded text does not tell. Saving gives it back to the lines that are still there.</summary>
+/// <param name="Breaks">The line break after each line but the last, or null when the file has only one kind.</param>
+/// <param name="Bytes">The bytes of lines that Shift_JIS would write in another way, because a character such as ≒ has two codes.</param>
+public sealed record OriginalLines(IReadOnlyList<string> Lines, IReadOnlyList<string>? Breaks, IReadOnlyDictionary<int, byte[]> Bytes)
+{
+    /// <returns>For each line of a later version the line it was here, or -1 for a new one.</returns>
+    public int[] SourcesOf(IReadOnlyList<string> later)
+    {
+        var sources = new int[later.Count];
+        Array.Fill(sources, -1);
+        var (old, now) = (0, 0);
+        foreach (var hunk in LineDiff.Compute(Lines, later))
+        {
+            Pair(hunk.OldStart - old);
+            Pair(Math.Min(hunk.OldCount, hunk.NewCount));
+            (old, now) = (hunk.OldEnd, hunk.NewEnd);
+        }
+        Pair(Lines.Count - old);
+        return sources;
+
+        void Pair(int count)
+        {
+            for (; count > 0; count--) sources[now++] = old++;
+        }
+    }
+}
+
 public readonly record struct FileStamp(DateTime Written, long Size)
 {
-    public static FileStamp? Of(string path) => new FileInfo(path) is { Exists: true } info ? new(info.LastWriteTimeUtc, info.Length) : null;
+    public static FileStamp? Of(string path)
+    {
+        try { return new FileInfo(TextFile.TargetOf(path)) is { Exists: true } info ? new(info.LastWriteTimeUtc, info.Length) : null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
 }
 
 public static class TextFile
@@ -44,6 +77,7 @@ public static class TextFile
     static (List<string> Lines, TextFormat Format, FileStamp? Stamp) Load(string path, Func<byte[], (List<string> Lines, TextFormat Format)?> decode)
     {
         var stamp = FileStamp.Of(path);
+        RequireRegular(path);
         var (lines, format) = decode(File.ReadAllBytes(path)) ?? throw new NotTextException(path);
         return (lines, format, stamp);
     }
@@ -57,32 +91,31 @@ public static class TextFile
     {
         if (encoding != TextEncoding.ShiftJis && bytes.StartsWith(Encoding.UTF8.Preamble)) bytes = bytes[3..];
         if (bytes.Contains((byte)0) || encoding != TextEncoding.ShiftJis && !System.Text.Unicode.Utf8.IsValid(bytes)) return null;
-        var lines = new List<string>();
-        var (crlf, lf) = (0, 0);
+        var (lines, breaks, kept) = (new List<string>(), new List<string>(), new Dictionary<int, byte[]>());
         try
         {
             while (true)
             {
                 // Both encodings use the bytes of line breaks for nothing else.
-                var at = bytes.IndexOf((byte)'\n');
+                var at = bytes.IndexOfAny((byte)'\r', (byte)'\n');
+                var line = at < 0 ? bytes : bytes[..at];
+                if (encoding != TextEncoding.ShiftJis || IsConflictLabel(line)) lines.Add(line.IsEmpty ? "" : Utf8.GetString(line));
+                else
+                {
+                    lines.Add(line.IsEmpty ? "" : ShiftJis.Decode(line));
+                    if (!Ascii.IsValid(line) && !line.SequenceEqual(ShiftJis.Encode(lines[^1]))) kept[lines.Count - 1] = line.ToArray();
+                }
                 if (at < 0) break;
-                var line = bytes[..at];
-                if (line.EndsWith("\r"u8)) { crlf++; line = line[..^1]; } else lf++;
-                AddLine(lines, line, encoding);
-                bytes = bytes[(at + 1)..];
+                bytes = bytes[at..];
+                breaks.Add(bytes.StartsWith("\r\n"u8) ? "\r\n" : bytes[0] == '\n' ? "\n" : "\r");
+                bytes = bytes[breaks[^1].Length..];
             }
-            AddLine(lines, bytes, encoding);
         }
         catch (DecoderFallbackException) { return null; }
-        return (lines, new TextFormat(crlf > lf ? "\r\n" : "\n", encoding));
-    }
-
-    static void AddLine(List<string> lines, ReadOnlySpan<byte> bytes, TextEncoding encoding)
-    {
-        var text = bytes.IsEmpty ? "" : encoding == TextEncoding.ShiftJis && !IsConflictLabel(bytes) ? ShiftJis.Decode(bytes) : Utf8.GetString(bytes);
-        // A lone CR is an old Mac line break. Kept inside a line it would corrupt the screen.
-        if (text.Contains('\r')) lines.AddRange(text.Split('\r'));
-        else lines.Add(text);
+        var (crlf, lf) = (breaks.Count(b => b == "\r\n"), breaks.Count(b => b == "\n"));
+        var newLine = crlf > lf ? "\r\n" : lf == 0 && breaks.Count > 0 ? "\r" : "\n";
+        var isMixed = breaks.Exists(b => b != newLine);
+        return (lines, new TextFormat(newLine, encoding) { Original = isMixed || kept.Count > 0 ? new([.. lines], isMixed ? breaks : null, kept) : null });
     }
 
     /// <summary>Git writes branch names and commit subjects into conflicts as UTF-8, whatever the encoding of the file.</summary>
@@ -113,39 +146,82 @@ public static class TextFile
     public static void Write(Stream stream, IReadOnlyList<string> lines, TextFormat format)
     {
         if (format.Encoding == TextEncoding.Utf8Bom) stream.Write(Encoding.UTF8.Preamble);
-        var newLine = Encoding.UTF8.GetBytes(format.NewLine);
+        var (original, sources) = (format.Original, format.Original?.SourcesOf(lines));
         var labels = format.Encoding == TextEncoding.ShiftJis ? ConflictLabels(lines) : [];
         for (var i = 0; i < lines.Count; i++)
         {
-            if (i > 0) stream.Write(newLine);
-            try { stream.Write(format.Encoding == TextEncoding.ShiftJis && !labels.Contains(i) ? ShiftJis.Encode(lines[i]) : Encoding.UTF8.GetBytes(lines[i])); }
+            try { stream.Write(format.Encoding == TextEncoding.ShiftJis && !labels.Contains(i) ? InShiftJis(i) : Encoding.UTF8.GetBytes(lines[i])); }
             catch (EncoderFallbackException e) { throw new NotEncodableException(i, e.CharUnknownHigh != 0 ? new string([e.CharUnknownHigh, e.CharUnknownLow]) : e.CharUnknown.ToString()); }
+            if (i < lines.Count - 1) stream.Write(Encoding.UTF8.GetBytes(sources is not null && original!.Breaks is { } breaks && sources[i] >= 0 && sources[i] < breaks.Count ? breaks[sources[i]] : format.NewLine));
         }
+
+        byte[] InShiftJis(int line)
+            => sources is not null && original!.Bytes.TryGetValue(sources[line], out var bytes) ? ShiftJis.EncodeLike(lines[line], original.Lines[sources[line]], bytes) : ShiftJis.Encode(lines[line]);
     }
 
-    /// <summary>Writes atomically: readers see either the old file or the whole new one.</summary>
+    /// <summary>Writes into the existing file, so that hard links, the owner and extended attributes stay.</summary>
     /// <exception cref="NotEncodableException">The encoding lacks a character. The file is as before.</exception>
     public static FileStamp? Save(string path, IReadOnlyList<string> lines, TextFormat format)
     {
-        // Write through a link instead of replacing it with a regular file.
-        var target = new FileInfo(path).LinkTarget is null ? Path.GetFullPath(path) : File.ResolveLinkTarget(path, returnFinalTarget: true)!.FullName;
+        using var content = new MemoryStream();
+        Write(content, lines, format);
+        var target = TargetOf(path);
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        var temp = Path.Combine(Path.GetDirectoryName(target)!, $".{Path.GetFileName(target)}.{Guid.NewGuid():N}.tmp");
-        try
+        RequireRegular(target);
+        using (var file = OpenForWriting(target))
         {
-            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 64 * 1024))
+            // A crash or a full disk in the middle of writing would leave neither the old nor the new text.
+            var copy = file.Length > 0 ? SaveCopy(content) : null;
+            try
             {
-                Write(stream, lines, format);
-                stream.Flush(flushToDisk: true);
+                content.WriteTo(file);
+                file.SetLength(content.Length);
+                file.Flush(flushToDisk: true);
             }
-            if (!OperatingSystem.IsWindows() && File.Exists(target)) File.SetUnixFileMode(temp, File.GetUnixFileMode(target));
-            File.Move(temp, target, overwrite: true);
-        }
-        catch
-        {
-            File.Delete(temp);
-            throw;
+            catch (IOException e) when (copy is not null) { throw new IOException($"{e.Message} 書き込もうとした内容は {copy} にあります", e); }
+            if (copy is not null) File.Delete(copy);
         }
         return FileStamp.Of(target);
+    }
+
+    static FileStream OpenForWriting(string path)
+    {
+        try { return new FileStream(path, FileMode.OpenOrCreate, FileAccess.Write, FileShare.ReadWrite, bufferSize: 0); }
+        catch (UnauthorizedAccessException e) { throw new IOException($"{Path.GetFileName(path)} は書き込み禁止です", e); }
+    }
+
+    static string SaveCopy(MemoryStream content)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"cs-ttt-{Guid.NewGuid():N}");
+        using var file = CreatePrivate(path);
+        content.WriteTo(file);
+        file.Flush(flushToDisk: true);
+        return path;
+    }
+
+    /// <summary>A new file that other users cannot read, for the folder of temporary files that they may share.</summary>
+    public static FileStream CreatePrivate(string path)
+    {
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        return new FileStream(path, options);
+    }
+
+    /// <summary>The file that a link leads to, or the path itself.</summary>
+    /// <exception cref="IOException">The links go in a circle.</exception>
+    public static string TargetOf(string path) => new FileInfo(path).LinkTarget is null ? Path.GetFullPath(path) : File.ResolveLinkTarget(path, returnFinalTarget: true)!.FullName;
+
+    /// <summary>Reading a named pipe or a device could wait forever.</summary>
+    static void RequireRegular(string path)
+    {
+        if (new FileInfo(TargetOf(path)) is not { Exists: true, Length: 0 } file) return;
+        try
+        {
+            // Opening a pipe only to read waits for a writer. Opening it for both does not.
+            using var handle = File.OpenHandle(file.FullName, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+            if (handle.Type == FileHandleType.RegularFile) return;
+        }
+        catch (UnauthorizedAccessException) { return; }
+        throw new IOException($"{Path.GetFileName(path)} は通常のファイルではないため開けません");
     }
 }
