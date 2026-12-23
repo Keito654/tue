@@ -4,7 +4,7 @@
 
 メニューは Alt+F のように、Alt と表示されている文字のキーで開きます。
 `Ctrl+K E` は、Ctrl+K を押して離してから E を押す操作です。
-Ctrl+K を押すと、画面の下に「次のキーを待っています」と出ます。待つ時間に制限はありません。Esc で取り消せます。
+Ctrl+K か Ctrl+L を押すと、画面の下に「次のキーを待っています」と出ます。待つ時間に制限はありません。Esc で取り消せます。
 
 ### ファイルとタブ
 
@@ -74,6 +74,66 @@ Alt+Backspace (Mac では Option+Delete) は、kitty keyboard protocol に対応
 プレビューの中でも、選択、コピー、検索、保存ができます。書き換えはできません。
 文章はペインの幅、広いときは80桁で折り返します。表とコードは折り返さないので、横にスクロールしてください。
 折り返した行をコピーすると、折り返しの位置に改行が入ります。検索も画面の行ごとに行います。
+
+### 言語サーバー
+
+言語サーバーを入れておくと、対応するファイルを開いたときに自動で起動します。
+
+| キー | 操作 |
+|---|---|
+| Ctrl+Space | 補完候補を表示 |
+| Ctrl+K I | 型と説明を表示 |
+| F12 | 定義へ移動 |
+| Shift+F12 | 実装へ移動 |
+| Ctrl+L T | 型の定義へ移動 |
+| Ctrl+L R | 参照を検索 |
+| Ctrl+L B | 前の場所へ戻る |
+| F2 | 名前を変更 |
+| Ctrl+L E | ドキュメントの整形 |
+| Ctrl+L P | 問題の一覧 |
+| F8 | 次の問題へ移動 |
+| Shift+F8 | 前の問題へ移動 |
+
+Ctrl+Space が日本語入力の切り替えに使われているときは Ctrl+U、Shift+F12 が端末に使われているときは Ctrl+L I で同じ操作ができます。
+サーバーの再起動は「コード」メニューにあります。
+
+補完候補は、単語を打ち始めるか `.` などを打つと自動で開きます。
+Up、Down、PageUp、PageDown で選び、Enter か Tab で決定します。Esc で閉じると、その単語の間は開きません。
+
+名前の変更は、開いているファイルでは保存前の編集になり、元に戻せます。
+開いていないファイルはディスク上で書き換えるので、その前に確認します。
+開いていないファイルが UTF-8 でないときは、言語サーバーが正しく読めないため変更を中止します。そのファイルを開いてからやり直してください。
+
+エラーと警告は、本文の下線、行番号の色、スクロールバーの印で示します。左下の件数を押すと一覧が開きます。
+
+ステータスバーの言語名の横に、サーバーの状態が出ます。
+
+| 表示 | 状態 |
+|---|---|
+| `(LSP)` | 使える |
+| `(LSP 起動中)` | 起動している |
+| `(LSP エラー)` | 止まった。押すと理由を表示する |
+| なし | 対応するサーバーがない |
+
+よく使うサーバーは次のように入れます。`PATH` にあるプログラムだけを使うので、入れたあとに cs-ttt を起動し直してください。
+
+| 言語 | 入れ方 |
+|---|---|
+| C# | `dotnet tool install --global roslyn-language-server --prerelease` |
+| Python | `npm install --global pyright` |
+| TypeScript、JavaScript | `npm install --global typescript-language-server typescript` |
+| HTML、CSS、JSON | `npm install --global vscode-langservers-extracted` |
+| Bash | `npm install --global bash-language-server` |
+| Go | `go install golang.org/x/tools/gopls@latest` |
+| Rust | `rustup component add rust-analyzer` |
+| C、C++ | OS のパッケージの `clangd` |
+
+ほかに Dart、Dockerfile、Elixir、Haskell、Java、Kotlin、Lua、Markdown、PHP、Ruby、Svelte、Terraform、Vue、YAML、Zig のサーバーを知っています。
+それ以外のサーバーは[設定](#言語サーバーの設定)で追加できます。
+
+> [!WARNING]
+> 言語サーバーには、開いたフォルダにあるコードを実行するものがあります。たとえば C# のサーバーは、プロジェクトを読み込むときに MSBuild の処理を実行します。
+> 信頼できないフォルダを開く前に、`lsp.enabled` を `false` にしてください。
 
 ### 画面の移動
 
@@ -229,6 +289,45 @@ Linux でターミナルを使うには、カーネル 5.3 以降が必要です
 | `terminal.args` | `[]` | シェルに渡す引数 |
 | `terminal.scrollback` | `1000` | 残しておく過去の出力の行数 |
 | `terminal.ctrlVPastes` | `true` | Ctrl+V で貼り付ける。`false` はプログラムへ送る |
+| `lsp.enabled` | `true` | 言語サーバーを使う |
+| `lsp.servers` | `{}` | 言語サーバーの追加と変更 |
+
+### 言語サーバーの設定
+
+`lsp.servers` には、サーバーの名前ごとに次の項目を書きます。
+
+| 項目 | 内容 |
+|---|---|
+| `command` | プログラムと引数。プログラムは `PATH` にある名前か絶対パス |
+| `languages` | 拡張子かファイル名と、LSP の言語 ID の組 |
+| `initializationOptions` | 起動するときにサーバーへ渡す値 |
+| `settings` | サーバーが読む設定 |
+
+```json
+{
+  "lsp": {
+    "servers": {
+      "pyright": {
+        "settings": { "python": { "analysis": { "typeCheckingMode": "strict" } } }
+      },
+      "nil": {
+        "command": ["nil"],
+        "languages": { ".nix": "nix" }
+      }
+    }
+  }
+}
+```
+
+次の名前は組み込みなので、変える項目だけを書けば足ります。ほかの名前では `command` と `languages` が必要です。
+
+`roslyn`、`csharp-ls`、`pyright`、`ruff`、`typescript-language-server`、`tsc`、`bash-language-server`、`clangd`、`gopls`、`rust-analyzer`、
+`vscode-css-language-server`、`vscode-html-language-server`、`vscode-json-language-server`、`yaml-language-server`、`marksman`、`docker-langserver`、
+`dart`、`elixir-ls`、`haskell-language-server`、`lathe`、`jdtls`、`kotlin-language-server`、`lua-language-server`、`phpactor`、`ruby-lsp`、
+`svelteserver`、`terraform-ls`、`vue-language-server`、`zls`
+
+1つのファイルに使うサーバーは1つです。複数が当てはまるときは `lsp.servers` に書いた順、次に上の順で、最初に見つかったものを使います。
+設定を保存すると、内容が変わったサーバーだけが起動し直します。
 
 ## ファイルの保存
 
