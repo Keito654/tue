@@ -177,6 +177,9 @@ sealed class LanguageServers
         return _open.GetValueOrDefault(document);
     }
 
+    /// <summary>Where a position of an earlier version of a document is now.</summary>
+    public Text.Position Map(Document document, int version, Text.Position position) => _open.GetValueOrDefault(document)?.Map(version, position) ?? position;
+
     /// <summary>What the status bar adds to the name of the language.</summary>
     public string Describe(Document document) => ServerOf(document).Server?.State switch
     {

@@ -27,7 +27,7 @@ static class ProblemCommands
         {
             var problems = servers.Problems.Where(found => found.Problem.IsSerious).OrderBy(found => found.Problem.Severity).ThenBy(found => found.Path, StringComparer.Ordinal).ThenBy(found => found.Problem.Span.Start).ToArray();
             if (problems.Length == 0) workbench.Info("問題はありません");
-            else Picker.Show(workbench, "問題の一覧", "ファイル名やメッセージで絞り込み", [.. problems.Select(found => workbench.RowOf(new(found.Path, found.Problem.Span), found.Problem.Message, found.Problem.Severity.ColorOf()))]);
+            else Picker.Show(workbench, "問題の一覧", "ファイル名やメッセージで絞り込み", [.. problems.Select(found => workbench.RowOf(new(found.Path, found.Problem.Span), found.Problem.Message, found.Problem.Severity.ColorOf(), () => workbench.OpenFile(found.Path, found.Problem.Span.Start, preview: true)))]);
         }
 
         void Step(int step)
@@ -39,11 +39,11 @@ static class ProblemCommands
         }
     }
 
-    /// <summary>A row of a <see cref="Picker"/> for a place in a file. Choosing it goes there.</summary>
-    public static ListRow RowOf(this Workbench workbench, Location place, string text, XenoAtom.Terminal.UI.Color color)
+    /// <summary>A row of a <see cref="Picker"/> for a place in a file.</summary>
+    public static ListRow RowOf(this Workbench workbench, Location place, string text, XenoAtom.Terminal.UI.Color color, Action open)
     {
         var path = Path.GetRelativePath(workbench.Root, place.Path);
         if (path.StartsWith("..", StringComparison.Ordinal)) path = place.Path;
-        return new(($"{path}:{place.Span.Start.Line + 1}  ", Palette.Text), (text.ReplaceLineEndings(" "), color)) { Open = () => workbench.OpenFile(place.Path, place.Span.Start) };
+        return new(($"{path}:{place.Span.Start.Line + 1}  ", Palette.Text), (text.ReplaceLineEndings(" "), color)) { Open = open };
     }
 }

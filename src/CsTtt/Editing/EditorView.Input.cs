@@ -37,6 +37,7 @@ sealed partial class EditorView
 
     void OnKey(KeyEventArgs e)
     {
+        if (Popup?.Key?.Invoke(e) == true) { e.Handled = true; return; }
         var shift = e.Modifiers.HasFlag(TerminalModifiers.Shift);
         var word = e.Modifiers.HasFlag(TerminalModifiers.Ctrl) || e.Modifiers.HasFlag(TerminalModifiers.Alt);
         e.Handled = true;
