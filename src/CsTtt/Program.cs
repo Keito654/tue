@@ -1,0 +1,38 @@
+using System.Reflection;
+using CsTtt.App;
+using CsTtt.Settings;
+using CsTtt.Text;
+
+const string help = """
+    使い方: cs-ttt [オプション] [フォルダ | ファイル[:行[:列]]]...
+
+      フォルダ            サイドバーに表示するフォルダ (省略時は現在のフォルダ)
+      ファイル[:行[:列]]  開くファイル
+      --config <ファイル> 使用する settings.json
+      --version           バージョンを表示
+      --help              この説明を表示
+    """;
+
+string? config = null;
+var targets = new List<string>();
+for (var i = 0; i < args.Length; i++)
+{
+    switch (args[i])
+    {
+        case "--help" or "-h": Console.WriteLine(help); return 0;
+        case "--version": Console.WriteLine($"cs-ttt {Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)}"); return 0;
+        case "--config" when i + 1 < args.Length: config = args[++i]; break;
+        case ['-', ..]: Console.Error.WriteLine($"不明なオプション、または値がありません: {args[i]}\n\n{help}"); return 2;
+        default: targets.Add(args[i]); break;
+    }
+}
+
+var folder = targets.FirstOrDefault(Directory.Exists);
+var workbench = new Workbench(folder ?? Directory.GetCurrentDirectory(), config ?? SettingsFile.DefaultPath);
+Features.Register(workbench);
+workbench.Post(() =>
+{
+    foreach (var target in targets.Where(t => t != folder)) Features.Open(workbench, target);
+});
+workbench.Run();
+return 0;

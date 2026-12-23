@@ -1,0 +1,102 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using CsTtt.Text;
+
+namespace CsTtt.Settings;
+
+/// <summary>Contents of settings.json. Every key is optional and names follow ttt where both have the feature.</summary>
+public sealed record AppSettings
+{
+    public EditorSettings Editor { get; init; } = new();
+    public ExplorerSettings Explorer { get; init; } = new();
+    public SearchSettings Search { get; init; } = new();
+    public GitSettings Git { get; init; } = new();
+    public TerminalSettings Terminal { get; init; } = new();
+}
+
+public sealed record EditorSettings
+{
+    public int TabSize { get; init; } = 4;
+    public bool InsertSpaces { get; init; } = true;
+    public bool AutoIndent { get; init; } = true;
+    public bool AutoDedent { get; init; } = true;
+    public bool LineNumbers { get; init; } = true;
+    public bool SyntaxHighlighting { get; init; } = true;
+    public bool InsertFinalNewline { get; init; } = true;
+    public bool TrimTrailingWhitespace { get; init; }
+    /// <summary>"split" or "unified".</summary>
+    public string DiffMode { get; init; } = "split";
+    /// <summary>"changes" hides unchanged regions, "full" shows the whole file.</summary>
+    public string DiffContext { get; init; } = "changes";
+
+    [JsonIgnore] public Indentation Indentation => new(!InsertSpaces, Math.Clamp(TabSize, 1, 16));
+}
+
+public sealed record ExplorerSettings
+{
+    public bool ShowHidden { get; init; } = true;
+    public bool ShowGitIgnored { get; init; } = true;
+    public bool GitStatusColors { get; init; } = true;
+    public bool UseTrash { get; init; } = true;
+}
+
+public sealed record SearchSettings
+{
+    /// <summary>Milliseconds to wait after typing before searching.</summary>
+    public int Debounce { get; init; } = 350;
+}
+
+public sealed record GitSettings
+{
+    /// <summary>Seconds between status checks while the Changes panel is visible. 0 turns polling off.</summary>
+    public int PollInterval { get; init; } = 5;
+}
+
+public sealed record TerminalSettings
+{
+    /// <summary>Program to run. Empty means the system default shell.</summary>
+    public string Shell { get; init; } = "";
+    public string[] Args { get; init; } = [];
+    public int Scrollback { get; init; } = 1000;
+    /// <summary>False sends Ctrl+V to the program instead of pasting.</summary>
+    public bool CtrlVPastes { get; init; } = true;
+}
+
+[JsonSerializable(typeof(AppSettings))]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true)]
+sealed partial class SettingsJson : JsonSerializerContext;
+
+public static class SettingsFile
+{
+    public static string DefaultPath { get; } = Path.Combine(ConfigDirectory(), "cs-ttt", "settings.json");
+
+    static string ConfigDirectory()
+    {
+        if (Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is { Length: > 0 } xdg) return xdg;
+        return OperatingSystem.IsWindows()
+            ? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config");
+    }
+
+    /// <summary>Reads settings. A missing file gives the defaults, a broken one gives the defaults and an error to show.</summary>
+    public static (AppSettings Settings, string? Error) Load(string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return (new(), null);
+            return (JsonSerializer.Deserialize(File.ReadAllText(path), SettingsJson.Default.AppSettings) ?? new(), null);
+        }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return (new(), $"settings.json を読めません: {e.Message}");
+        }
+    }
+
+    /// <summary>Writes the defaults when the file does not exist yet, so there is something to edit.</summary>
+    public static void EnsureExists(string path)
+    {
+        if (File.Exists(path)) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        File.WriteAllText(path, JsonSerializer.Serialize(new AppSettings(), SettingsJson.Default.AppSettings) + "\n");
+    }
+}

@@ -1,0 +1,10 @@
+ts	phase	decision	why	evidence	result
+2026-12-23T14:57:51Z	frame	対象は README の機能概要 6 項目に限定。LSP、カラーテーマ、コマンドパレット、Markdown プレビュー、VSCode 相当のキー割り当て、デバッグ、プラグインは作らない	README が対応予定・対応予定なしと書いているため	README.md:20-40	完了条件: 6 項目が macOS と Linux の実バイナリで動き、日本語入力が全入力欄で通り、メモリが ttt +50MB 以内
+2026-12-23T14:57:51Z	baseline	ttt 2.0.0 のメモリを画面 120x40 で実測	上限を決めるため	ttt . cmd/ttt/main.go を 2 回測定	RSS 30-33MB / footprint 16-20MB。上限は RSS 約 80MB
+2026-12-23T14:57:51Z	baseline	試作 (Native AOT) のメモリを実測	ライブラリ構成だけで上限を超えないか先に確かめるため	spikes/risk-check を 2 回測定	RSS 35-39MB。余裕あり
+2026-12-23T14:57:51Z	design	試作の決定『CodeEditor を使う』を撤回し、エディタ部品を自作する	CodeEditor は sealed で折りたたみと行背景の API がなく、折りたたみ・差分編集・競合解決を満たせない。全文コピーによる大きいファイルの遅さも避けられる	XenoAtom.Terminal.UI 3.13.0 Controls/CodeEditor.cs:433	採用。端末と配布に関する試作の決定はそのまま使う
+2026-12-23T14:57:51Z	design	既定のキー割り当ては ttt に合わせる	VSCode 相当は README で対応予定。同じ操作なら同じ検証手順を両方に流せる	ttt config/keybindings.json	採用
+2026-12-23T14:57:51Z	design	ripgrep に依存せず検索は .NET で実装する。無視ファイルの判定は git に任せる	README の依存ソフトは git だけのため	README.md:15-18	採用
+2026-12-23T15:00:13Z	design	検索は ripgrep (rg) を呼び出して実装する。前の『依存しない』判断を取り消す	ユーザーの指示。rg を依存ソフトとして README に記載した	ユーザーのメッセージ, README.md 依存ソフト	採用。.NET での自前検索は作らない
+2026-12-23T15:10:50Z	scaffold	TextGateのサロゲート結合はWindowsだけで有効	macOS/Linuxのデコーダはサロゲートのキーイベントとテキストの両方を送るため、結合すると文字が2重になる	tests/CsTtt.Tests/Editing/EditorTests.cs の𠮟と絵文字のテストが失敗→修正後に成功	修正済み。Windows実機では未検証
+2026-12-23T15:10:50Z	scaffold	画面の骨格を先に1コミットにまとめ、機能3つは別worktreeで並列に作る	3機能はWorkbenchの公開APIだけに依存し、触るファイルが分かれる	src/CsTtt/App/Features.cs に登録口を用意	開始前

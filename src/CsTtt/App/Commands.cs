@@ -1,0 +1,91 @@
+using CsTtt.Editing;
+using XenoAtom.Terminal;
+using XenoAtom.Terminal.UI;
+using XenoAtom.Terminal.UI.Commands;
+using XenoAtom.Terminal.UI.Controls;
+using XenoAtom.Terminal.UI.Input;
+
+namespace CsTtt.App;
+
+enum Scope
+{
+    /// <summary>Works wherever the focus is, the integrated terminal included.</summary>
+    Global,
+    /// <summary>Works everywhere except in the integrated terminal, where the key goes to the shell.</summary>
+    App,
+    /// <summary>Works only while an editor has the focus. Elsewhere the key goes to the focused control.</summary>
+    Editor,
+}
+
+/// <summary>Every action a key or menu can run, by id. Ids and default keys follow ttt.</summary>
+sealed class CommandTable
+{
+    readonly Dictionary<string, Command> _commands = [];
+    readonly Dictionary<string, string?> _keys = [];
+    readonly Func<Visual?> _focus;
+
+    public CommandTable(Func<Visual?> focus) => _focus = focus;
+
+    public IEnumerable<Command> All => _commands.Values;
+    public Command this[string id] => _commands[id];
+
+    /// <param name="keys">One stroke such as "ctrl+s", or two separated by a space such as "ctrl+k e". Several bindings are separated by "|".</param>
+    public void Add(string id, string title, string? keys, Scope scope, Action run)
+    {
+        var bindings = keys?.Split('|') ?? [];
+        _keys.Add(id, bindings.Length > 0 ? bindings[0] : null);
+        _commands.Add(id, Build(id, title, _keys[id], scope, run));
+        for (var i = 1; i < bindings.Length; i++) _commands.Add($"{id}#{i}", Build($"{id}#{i}", title, bindings[i], scope, run));
+    }
+
+    Command Build(string id, string title, string? keys, Scope scope, Action run)
+    {
+        var strokes = keys?.Split(' ').Select(Parse).ToArray() ?? [];
+        return new Command
+        {
+            Id = id,
+            LabelMarkup = title,
+            Gesture = strokes.Length == 1 ? strokes[0] : null,
+            Sequence = strokes.Length > 1 ? new KeySequence(strokes) : null,
+            ConsumesGestureWhenUnavailable = false,
+            CanExecute = scope switch
+            {
+                Scope.Editor => _ => _focus() is EditorView,
+                Scope.App => _ => _focus() is not ITakesRawKeys,
+                _ => null,
+            },
+            Execute = _ =>
+            {
+                if (strokes is [_, .., { Char: { } c }] && !char.IsControl(c)) TextGate.DropTextOf(c);
+                run();
+            },
+        };
+    }
+
+    static KeyGesture Parse(string stroke)
+    {
+        // Terminals send Ctrl+/ as the control character 0x1F.
+        if (stroke == "ctrl+/") return new KeyGesture('\x1f', TerminalModifiers.Ctrl);
+        return KeyGesture.TryParse(stroke, out var gesture) ? gesture : throw new FormatException($"Unknown key: {stroke}");
+    }
+
+    /// <summary>A menu of command ids. Null adds a separator.</summary>
+    public MenuItem Menu(string title, params string?[] ids)
+    {
+        var menu = new MenuItem(title);
+        foreach (var id in ids) menu.Items.Add(id is null ? MenuItem.Separator() : Entry(id));
+        return menu;
+    }
+
+    /// <summary>A menu entry. It runs the command even when the focus is in the menu instead of the editor.</summary>
+    public MenuItem Entry(string id)
+    {
+        var command = _commands[id];
+        var item = new MenuItem(command.LabelMarkup, () => command.Execute(_focus()!));
+        if (_keys[id] is { } keys) item.Shortcut = Describe(keys);
+        return item;
+    }
+
+    /// <summary>"ctrl+k e" becomes "Ctrl+K E".</summary>
+    static string Describe(string keys) => string.Join(' ', keys.Split(' ').Select(stroke => string.Join('+', stroke.Split('+').Select(part => char.ToUpperInvariant(part[0]) + part[1..]))));
+}
