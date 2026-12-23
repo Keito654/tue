@@ -11,7 +11,6 @@ public sealed class ConflictFile
     {
         public List<string> Lines => lines;
         public TextFormat Format => format;
-        public HashSet<string> Raw { get; } = [.. RawLines(bytes)];
         /// <summary>Null when the version does not tell, because it has only ASCII.</summary>
         public TextEncoding? Encoding { get; } = format.Encoding != TextEncoding.Utf8Bom && Ascii.IsValid(bytes) ? null : format.Encoding;
         public string? NewLine => lines.Count > 1 ? format.NewLine : null;
@@ -30,9 +29,18 @@ public sealed class ConflictFile
     /// <param name="base">Null when both sides added the file.</param>
     /// <returns>Null when a version is not text.</returns>
     public static ConflictFile? From(byte[]? @base, byte[] current, byte[] incoming)
-        => Read(current) is { } a && Read(incoming) is { } b && (@base is null ? null : Read(@base)) is var c && (@base is null || c is not null) ? new(c, a, b) : null;
+    {
+        // The versions of a large file have nearly all lines in common, so each line is kept once.
+        var known = new HashSet<string>();
+        return Read(current) is { } a && Read(incoming) is { } b && (@base is null ? null : Read(@base)) is var c && (@base is null || c is not null) ? new(c, a, b) : null;
 
-    static Version? Read(byte[] bytes) => TextFile.Decode(bytes) is var (lines, format) ? new(bytes, lines, format) : null;
+        Version? Read(byte[] bytes)
+        {
+            if (TextFile.Decode(bytes) is not var (lines, format)) return null;
+            for (var i = 0; i < lines.Count; i++) if (!known.Add(lines[i]) && known.TryGetValue(lines[i], out var line)) lines[i] = line;
+            return new(bytes, lines, format);
+        }
+    }
 
     /// <summary>Reads the file in the working tree and decides how the result is stored.</summary>
     /// <param name="file">Null when there is no file. The lines are null then, too.</param>
@@ -64,22 +72,31 @@ public sealed class ConflictFile
     (List<string> Lines, bool HasOwn)? Decode(byte[] file)
     {
         if (file.Contains((byte)0)) return null;
+        // Bytes that are not UTF-8 are rejected quickly, unlike those that are not Shift_JIS, so UTF-8 comes first.
+        var versions = Versions.Select(v => (v.Format.Encoding, Lines: v.Lines.ToHashSet())).OrderBy(v => v.Encoding == TextEncoding.ShiftJis).ToArray();
         var (lines, hasOwn) = (new List<string>(), false);
-        foreach (var raw in RawLines(file))
+        for (var start = 0; start <= file.Length;)
         {
-            var bytes = Encoding.Latin1.GetBytes(raw);
-            var version = Versions.FirstOrDefault(v => v.Raw.Contains(raw));
-            if ((version is null ? TextFile.Decode(bytes) : TextFile.Decode(bytes, version.Format.Encoding)) is not var (text, _)) return null;
-            hasOwn |= version is null && !Ascii.IsValid(raw) && !TextFile.IsConflictLabel(text[0]);
-            lines.AddRange(text);
+            var end = Array.IndexOf(file, (byte)'\n', start) is >= 0 and var at ? at : file.Length;
+            var raw = file.AsSpan(start, end - start);
+            if (end < file.Length && raw is [.., (byte)'\r']) raw = raw[..^1];
+            start = end + 1;
+            if (Find(raw) is { } known) { lines.AddRange(known); continue; }
+            if (TextFile.Decode(raw.ToArray()) is not var (own, _)) return null;
+            hasOwn |= !Ascii.IsValid(raw) && !TextFile.IsConflictLabel(own[0]);
+            lines.AddRange(own);
         }
         return (lines, hasOwn);
-    }
 
-    /// <summary>The bytes of each line, one per character.</summary>
-    static IEnumerable<string> RawLines(byte[] bytes)
-    {
-        var lines = Encoding.Latin1.GetString(bytes).Split('\n');
-        return lines.Select((line, i) => i < lines.Length - 1 && line.EndsWith('\r') ? line[..^1] : line);
+        List<string>? Find(ReadOnlySpan<byte> raw)
+        {
+            foreach (var (encoding, known) in versions)
+            {
+                if (TextFile.Decode(raw, encoding) is not var (text, _) || !text.TrueForAll(known.Contains)) continue;
+                for (var i = 0; i < text.Count; i++) if (known.TryGetValue(text[i], out var line)) text[i] = line;
+                return text;
+            }
+            return null;
+        }
     }
 }

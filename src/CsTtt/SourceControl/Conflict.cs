@@ -38,7 +38,8 @@ sealed record Conflict(GitRepository Repository, string Path, string Stages, byt
         var whenAscii = workbench.Settings.Editor.Encoding;
         if (Current is null || Incoming is null || HasMode("120000") || HasMode("160000")
             || ConflictFile.From(Base, Current, Incoming) is not { } texts || texts.Read(File, whenAscii) is not var (lines, format)) return OpenWhole(workbench);
-        return new MergeTab(workbench, this, new MergeSession(texts.Base, texts.Current, texts.Incoming, lines), format, file => texts.Read(file, whenAscii));
+        // The tab stays open for long and does not need the bytes, which are as large as its texts.
+        return new MergeTab(workbench, this with { Base = null, Current = null, Incoming = null, File = null }, new MergeSession(texts.Base, texts.Current, texts.Incoming, lines), format, file => texts.Read(file, whenAscii));
     }
 
     // ---- Files that are taken as a whole ----

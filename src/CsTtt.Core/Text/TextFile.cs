@@ -60,7 +60,7 @@ public static class TextFile
     public static (List<string> Lines, TextFormat Format)? Decode(ReadOnlySpan<byte> bytes, TextEncoding encoding)
     {
         if (encoding != TextEncoding.ShiftJis && bytes.StartsWith(Encoding.UTF8.Preamble)) bytes = bytes[3..];
-        if (bytes.Contains((byte)0)) return null;
+        if (bytes.Contains((byte)0) || encoding != TextEncoding.ShiftJis && !System.Text.Unicode.Utf8.IsValid(bytes)) return null;
         var lines = new List<string>();
         var (crlf, lf) = (0, 0);
         try
