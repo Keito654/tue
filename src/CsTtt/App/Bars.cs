@@ -129,6 +129,19 @@ sealed class Sidebar : Visual
         _strip.Redraw();
     }
 
+    public void Remove(IPanel panel)
+    {
+        _panels.Remove(panel);
+        if (_current == panel)
+        {
+            DetachChild(panel.View);
+            _current = null;
+            if (_panels.Count > 0) Show(_panels[0]);
+        }
+        _version.Value++;
+        _strip.Redraw();
+    }
+
     public void Show(IPanel panel)
     {
         if (_current != panel)

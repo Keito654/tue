@@ -195,7 +195,8 @@ sealed partial class Workbench
         input.SelectAll();
     }
 
-    Dialog Show(string title, Visual content)
+    /// <summary>Opens a dialog that Escape closes. Prefer <see cref="Choose"/> or <see cref="Prompt"/> when they are enough.</summary>
+    public Dialog Show(string title, Visual content)
     {
         var dialog = new Dialog(title, content) { IsModal = true };
         dialog.KeyDown((_, e) =>

@@ -1,0 +1,22 @@
+#!/bin/sh
+# Stands in for the GitHub CLI. Each answer is a file in $FAKE_GITHUB, and the calls are written to its log.
+echo "$*" >> "$FAKE_GITHUB/log"
+fail() { echo "$1" >&2; exit "$2"; }
+[ -e "$FAKE_GITHUB/logged-out" ] && fail "To get started with GitHub CLI, please run:  gh auth login" 4
+
+if [ "$1 $2" = "pr list" ]; then answer=list.json
+elif [ "$1 $2" = "pr view" ]; then
+    answer="view-${3##*/}.json"
+    [ -e "$FAKE_GITHUB/$answer" ] || fail "GraphQL: Could not resolve to a PullRequest with the number of ${3##*/}. (repository.pullRequest)" 1
+else
+    # File names keep the %XX of the address.
+    for argument; do
+        case $argument in
+            repos/octo/app/pulls/*/files*) answer=files.jsonl ;;
+            repos/octo/app/compare/*) answer=start ;;
+            repos/octo/app/contents/*) answer=${argument#*/contents/}; answer="${answer#*\?ref=}/${answer%\?ref=*}" ;;
+        esac
+    done
+fi
+[ -e "$FAKE_GITHUB/$answer" ] || fail "gh: Not Found (HTTP 404)" 1
+cat "$FAKE_GITHUB/$answer"

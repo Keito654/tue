@@ -2,6 +2,7 @@ using System.Text;
 using CsTtt.App;
 using CsTtt.Editing;
 using CsTtt.Git;
+using CsTtt.PullRequests;
 
 namespace CsTtt.SourceControl;
 
@@ -18,14 +19,16 @@ static class Comparisons
         Add("diff.toggleUnified", "左右に並べる / 上下に重ねる", null, () => (workbench.ActiveTab as DiffTab)?.ToggleUnified());
         Add("diff.toggleContext", "変更箇所のみ / ファイル全体", null, () => (workbench.ActiveTab as DiffTab)?.ToggleContext());
         MergeTab.Register(workbench);
+        PullRequestPanel.Register(workbench);
         workbench.AddMenu("差分(D)", "d", "diff.open", "diff.nextHunk", "diff.prevHunk", null, "diff.toggleUnified", "diff.toggleContext",
-            null, "merge.incoming", "merge.current", "merge.swap", "merge.neither", "merge.manual", "merge.reset", "merge.complete");
+            null, "merge.incoming", "merge.current", "merge.swap", "merge.neither", "merge.manual", "merge.reset", "merge.complete", null, "pr.openDiff");
     }
 
     /// <summary>Compares the file of the active tab with the staged version, or opens its conflicts.</summary>
     static void OpenActive(Workbench workbench)
     {
-        if (workbench.ActiveTab?.Document?.Path is not { } file) return;
+        // A file of a pull request has no place on this computer.
+        if (workbench.ActiveTab?.Document?.Path is not { } file || !Path.IsPathRooted(file)) return;
         workbench.Start(async () =>
         {
             var repository = await GitRepository.FindAsync(Path.GetDirectoryName(file)!).ConfigureAwait(false) ?? throw new IOException("git のリポジトリではありません");
@@ -103,5 +106,10 @@ static class Comparisons
     }
 
     /// <summary>Opens "https://github.com/owner/repo/pull/1". Returns false for anything else.</summary>
-    public static bool TryOpenPullRequest(Workbench workbench, string target) => false;
+    public static bool TryOpenPullRequest(Workbench workbench, string target)
+    {
+        if (PullRequestAddress.Parse(target) is not { } address) return false;
+        PullRequestPanel.Open(workbench, address);
+        return true;
+    }
 }

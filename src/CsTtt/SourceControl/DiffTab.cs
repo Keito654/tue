@@ -24,7 +24,7 @@ sealed record Versions(byte[]? Old, byte[]? New)
 }
 
 /// <summary>What a diff tab compares. <paramref name="Load"/> runs again whenever files changed.</summary>
-/// <param name="Path">The absolute path of the file.</param>
+/// <param name="Path">The absolute path of the file. For a file that is not on this computer, any path with its name.</param>
 sealed record Comparison(string Key, string Title, string Path, string OldName, string NewName, Func<Task<Versions>> Load)
 {
     /// <summary>Buttons below the texts.</summary>
