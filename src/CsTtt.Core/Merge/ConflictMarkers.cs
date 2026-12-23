@@ -16,23 +16,40 @@ public static class ConflictMarkers
         return width == line.Length || line[width] == ' ' ? width : 0;
     }
 
-    /// <summary>Replaces each block by its first side.</summary>
-    /// <returns>The text, where the blocks were in it, and the names written on the first block.</returns>
-    public static (List<string> Lines, List<LineRange> Open, string CurrentName, string IncomingName) Parse(IReadOnlyList<string> file, IReadOnlyList<string> current, IReadOnlyList<string> incoming)
+    /// <summary>Splits a file into the text with the current side of each block and the text with the incoming side.</summary>
+    /// <returns>Both texts, where the blocks are in them, and the names written on the first block.</returns>
+    public static (List<string> Ours, List<string> Theirs, List<(LineRange Ours, LineRange Theirs)> Open, string CurrentName, string IncomingName) Parse(IReadOnlyList<string> file, IReadOnlyList<string> current, IReadOnlyList<string> incoming)
     {
-        var (lines, open) = (new List<string>(file.Count), new List<LineRange>());
+        file = WithoutByteOrderMarks(file);
+        var (withOurs, withTheirs, open) = (new List<string>(file.Count), new List<string>(file.Count), new List<(LineRange, LineRange)>());
         var (currentName, incomingName) = ("", "");
         for (var i = 0; i < file.Count; i++)
         {
-            if (Block(file, i, current, incoming) is not var (ours, theirs, end)) { lines.Add(file[i]); continue; }
+            if (Block(file, i, current, incoming) is not var (ours, theirs, end))
+            {
+                withOurs.Add(file[i]);
+                withTheirs.Add(file[i]);
+                continue;
+            }
             if (currentName.Length + incomingName.Length == 0) (currentName, incomingName) = (file[i].Trim('<', ' '), file[end].Trim('>', ' '));
-            var start = lines.Count;
-            for (var line = ours.Start; line < ours.End; line++) lines.Add(file[line]);
+            var places = (new LineRange(withOurs.Count, withOurs.Count + ours.Count), new LineRange(withTheirs.Count, withTheirs.Count + theirs.Count));
+            for (var line = ours.Start; line < ours.End; line++) withOurs.Add(file[line]);
+            for (var line = theirs.Start; line < theirs.End; line++) withTheirs.Add(file[line]);
             // Git also reports a conflict when only the line breaks differ. There is nothing to choose then.
-            if (!Same(file, ours, theirs)) open.Add(new(start, lines.Count));
+            if (!Same(file, ours, theirs)) open.Add(places);
             i = end;
         }
-        return (lines, open, currentName, incomingName);
+        return (withOurs, withTheirs, open, currentName, incomingName);
+    }
+
+    /// <summary>When a file starts with a conflict, git leaves the byte order mark of each side inside the block.</summary>
+    static IReadOnlyList<string> WithoutByteOrderMarks(IReadOnlyList<string> file)
+    {
+        if (WidthOf(file[0], '<') < Size) return file;
+        string[] lines = [.. file];
+        for (var i = 1; i < lines.Length && WidthOf(lines[i - 1], '>') < Size; i++)
+            if ("<|=".Any(marker => WidthOf(lines[i - 1], marker) >= Size)) lines[i] = lines[i].TrimStart('\uFEFF');
+        return lines;
     }
 
     static (LineRange Ours, LineRange Theirs, int End)? Block(IReadOnlyList<string> file, int start, IReadOnlyList<string> current, IReadOnlyList<string> incoming)

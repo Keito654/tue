@@ -101,6 +101,7 @@ sealed class TestApp : IDisposable
             "enter" => modifier == 1 ? "\r" : $"\e[27;{modifier};13~",
             "escape" => "\e", "backspace" => alt ? "\e\x7f" : "\x7f",
             "tab" => shift ? "\e[Z" : "\t",
+            "space" => " ",
             "/" when ctrl => "\x1f",
             [var c] when ctrl => ((char)(char.ToUpperInvariant(c) - '@')).ToString(),
             [var c] => alt ? $"\e{c}" : c.ToString(),

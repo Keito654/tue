@@ -13,11 +13,13 @@ static class Comparisons
         void Add(string id, string title, string? keys, Action run) => workbench.Commands.Add(id, title, keys, Scope.App, run);
 
         Add("diff.open", "このファイルの差分を開く", "ctrl+k d", () => OpenActive(workbench));
-        Add("diff.nextHunk", "次の変更へ", "f7", () => Step(workbench, workbench.ActiveTab, 1));
-        Add("diff.prevHunk", "前の変更へ", "shift+f7", () => Step(workbench, workbench.ActiveTab, -1));
+        Add("diff.nextHunk", "次の変更・競合へ", "f7", () => Step(workbench, workbench.ActiveTab, 1));
+        Add("diff.prevHunk", "前の変更・競合へ", "shift+f7", () => Step(workbench, workbench.ActiveTab, -1));
         Add("diff.toggleUnified", "左右に並べる / 上下に重ねる", null, () => (workbench.ActiveTab as DiffTab)?.ToggleUnified());
         Add("diff.toggleContext", "変更箇所のみ / ファイル全体", null, () => (workbench.ActiveTab as DiffTab)?.ToggleContext());
-        workbench.AddMenu("差分(D)", "d", "diff.open", "diff.nextHunk", "diff.prevHunk", null, "diff.toggleUnified", "diff.toggleContext");
+        MergeTab.Register(workbench);
+        workbench.AddMenu("差分(D)", "d", "diff.open", "diff.nextHunk", "diff.prevHunk", null, "diff.toggleUnified", "diff.toggleContext",
+            null, "merge.incoming", "merge.current", "merge.swap", "merge.neither", "merge.manual", "merge.reset", "merge.complete");
     }
 
     /// <summary>Compares the file of the active tab with the staged version, or opens its conflicts.</summary>
@@ -92,7 +94,13 @@ static class Comparisons
     }
 
     /// <summary>Incoming, current and result of a file with merge conflicts.</summary>
-    public static void OpenConflict(Workbench workbench, GitRepository repository, string path) { }
+    public static void OpenConflict(Workbench workbench, GitRepository repository, string path)
+    {
+        // The merge works on the file on disk and would not see text that is only in the editor.
+        if (workbench.FindDocument(repository.Absolute(path)) is { IsDirty: true } edited)
+            workbench.Choose($"{edited.Title} に保存していない変更があります。競合の画面は保存した内容から始めます。", ("保存して開く", () => workbench.Save(edited, () => OpenConflict(workbench, repository, path))));
+        else workbench.Start(() => Conflict.ReadAsync(repository, path), conflict => workbench.OpenTab(conflict.Open(workbench)));
+    }
 
     /// <summary>Opens "https://github.com/owner/repo/pull/1". Returns false for anything else.</summary>
     public static bool TryOpenPullRequest(Workbench workbench, string target) => false;

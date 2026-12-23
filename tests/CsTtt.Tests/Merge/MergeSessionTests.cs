@@ -54,12 +54,14 @@ public class MergeSessionTests
     {
         var session = Open("my note", "1", "by hand", "2", "3", "4", "5", "<<<<<<< HEAD", "ours b", "=======", "theirs b", ">>>>>>> topic", "6");
         Assert.AreEqual("my note 1 by hand 2 3 4 5 ours b 6", Text(session));
-        Assert.AreEqual((Choice.Edited, Choice.Pending), (session.Blocks[0].Choice, session.Blocks[1].Choice));
+        Assert.HasCount(1, session.Blocks);
         Assert.AreEqual(("HEAD", "topic"), (session.CurrentName, session.IncomingName));
         session.Reset();
         Assert.AreEqual(("1 ours a 2 3 4 5 ours b 6", 0), (Text(session), session.Confirmed));
         session.Result.Undo();
-        Assert.AreEqual(("my note 1 by hand 2 3 4 5 ours b 6", 1), (Text(session), session.Confirmed));
+        Assert.AreEqual("my note 1 by hand 2 3 4 5 ours b 6", Text(session));
+        session.Choose(0, Choice.Incoming);
+        Assert.AreEqual("my note 1 by hand 2 3 4 5 theirs b 6", Text(session));
     }
 
     [TestMethod]
@@ -67,11 +69,21 @@ public class MergeSessionTests
         => Assert.AreEqual(0, Open(Current).Confirmed);
 
     [TestMethod]
-    public void A_block_with_broken_markers_stays_undecided()
+    public void Broken_markers_stay_in_the_text_and_are_reported()
     {
-        var session = Open("1", "<<<<<<< HEAD", "ours a", "theirs a", ">>>>>>> topic", "2", "3", "4", "5", "theirs b", "6");
-        Assert.AreEqual((Choice.Pending, Choice.Incoming), (session.Blocks[0].Choice, session.Blocks[1].Choice));
+        string[] file = ["1", "<<<<<<< HEAD", "ours a", "theirs a", ">>>>>>> topic", "2", "3", "4", "5", "theirs b", "6"];
+        var session = Open(file);
+        Assert.AreEqual(string.Join(' ', file), Text(session));
         Assert.IsTrue(session.HasMarkers);
+    }
+
+    [TestMethod]
+    public void Text_edited_between_the_markers_is_not_taken_for_a_side()
+    {
+        var session = Open("1", "<<<<<<< HEAD", "ours a", "my idea", "=======", "theirs a", ">>>>>>> topic", "2", "3", "4", "5", "ours b", "6");
+        Assert.IsTrue(session.HasOwnText(0));
+        session.Choose(0, Choice.Current);
+        Assert.AreEqual("1 ours a 2 3 4 5 ours b 6", Text(session));
     }
 
     [TestMethod]
@@ -82,7 +94,7 @@ public class MergeSessionTests
         Assert.HasCount(1, session.Blocks);
         Assert.AreEqual(("1 2 3", Choice.Pending), (Text(session), session.Blocks[0].Choice));
         session.Choose(0, Choice.Incoming);
-        StringAssert.Contains(Text(session), "x");
+        Assert.AreEqual("1 x 3", Text(session));
     }
 
     [TestMethod]
@@ -103,6 +115,73 @@ public class MergeSessionTests
         Assert.AreEqual("", Text(session));
         session.Choose(0, Choice.Incoming);
         Assert.AreEqual("c", Text(session));
+    }
+
+    /// <summary>
+    /// Git finds other conflicts than this merge when lines repeat or when it uses another diff algorithm. Every line
+    /// that somebody added must still be there, and what git merged must not change.
+    /// </summary>
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = false)]
+    public void Nothing_is_lost_from_a_file_that_git_wrote()
+    {
+        static string MergeFile(string[] arguments)
+        {
+            using var git = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("git", ["merge-file", .. arguments]) { RedirectStandardOutput = true })!;
+            return git.StandardOutput.ReadToEnd();
+        }
+        // Older versions of git know fewer options.
+        var help = MergeFile(["-h"]);
+        bool Supported(string option) => help.Contains(option.Trim('-').Split('=')[0]);
+
+        var folder = Directory.CreateTempSubdirectory("cs-ttt-merge-").FullName;
+        try
+        {
+            Parallel.For(0, 400, round =>
+            {
+                var random = new Random(round);
+                // Few distinct lines, so that they can be matched in many ways. Added lines are unique.
+                string[] Side(string[] text, string name)
+                {
+                    var lines = text.ToList();
+                    for (var i = random.Next(1, 5); i > 0; i--)
+                    {
+                        var at = random.Next(lines.Count);
+                        lines.RemoveRange(at, Math.Min(random.Next(0, 3), lines.Count - 1 - at));
+                        lines.InsertRange(at, Enumerable.Range(0, random.Next(0, 3)).Select(_ => $"{name}{random.Next()}"));
+                    }
+                    return [.. lines];
+                }
+                string[] @base = [.. ThreeWayMergeTests.Text(random, random.Next(2, 9)), ""];
+                var (current, incoming) = (Side(@base, "c"), Side(@base, "i"));
+                string[] paths = [.. ((string[])["current", "base", "incoming"]).Select(name => Path.Combine(folder, $"{round}-{name}"))];
+                foreach (var (path, lines) in paths.Zip((string[][])[current, @base, incoming])) File.WriteAllText(path, string.Join('\n', lines));
+                string Git(string option)
+                {
+                    var algorithm = ((string[])["myers", "histogram", "patience", "minimal"])[round % 4];
+                    return MergeFile(["-p", "-q", .. ((string[])[$"--diff-algorithm={algorithm}", option]).Where(Supported), .. paths]);
+                }
+
+                var file = Git(((string[])["-q", "--diff3", "--zdiff3"])[round % 3]).Split('\n');
+                var session = new MergeSession(@base, current, incoming, file);
+                var context = $"round {round}\nbase {string.Join(' ', @base)}\ncurrent {string.Join(' ', current)}\nincoming {string.Join(' ', incoming)}\nfile {string.Join(' ', file)}";
+                Assert.AreEqual(Git("--ours"), string.Join('\n', session.Result.Lines), context);
+                if (file.Any(line => line.StartsWith("<<<<<<<"))) Assert.IsLessThan(session.Blocks.Count, session.Confirmed, context);
+
+                void Has(Choice choice, params string[][] sides)
+                {
+                    session.ChooseAll(choice);
+                    foreach (var line in sides.SelectMany(side => side).Where(line => line.StartsWith('c') || line.StartsWith('i')))
+                        Assert.AreEqual(1, session.Result.Lines.Count(l => l == line), $"{choice}: {line}\n{context}\nresult {string.Join(' ', session.Result.Lines)}");
+                }
+                Has(Choice.Current, current);
+                Assert.AreEqual(Git("--ours"), string.Join('\n', session.Result.Lines), context);
+                Has(Choice.Incoming, incoming);
+                Assert.AreEqual(Git("--theirs"), string.Join('\n', session.Result.Lines), context);
+                Has(Choice.IncomingThenCurrent, incoming, current);
+            });
+        }
+        finally { Directory.Delete(folder, true); }
     }
 
     /// <summary>Whatever was decided or typed, storing the file and opening it again shows the same text with the same open conflicts.</summary>
@@ -132,15 +211,14 @@ public class MergeSessionTests
             var file = session.ToFile();
             var again = new MergeSession(@base, current, incoming, file);
             var context = $"round {round}\nbase {string.Join(' ', @base)}\ncurrent {string.Join(' ', current)}\nincoming {string.Join(' ', incoming)}\nfile {string.Join(' ', file)}";
-            var untouched = file.SequenceEqual(current);
-            if (!untouched) CollectionAssert.AreEqual(session.Result.Lines.ToList(), again.Result.Lines.ToList(), context);
-            // Every conflict still open in the file is covered by an open conflict on the screen.
-            var pending = session.Blocks.Count(b => b.Choice == Choice.Pending && session.ConflictOf(session.Blocks.ToList().IndexOf(b)) is { } c && !Taken(session, b, incoming, c));
-            if (pending > 0) Assert.AreNotEqual(again.Confirmed, again.Blocks.Count, context);
+            if (file.SequenceEqual(current)) continue;
+            CollectionAssert.AreEqual(session.Result.Lines.ToList(), again.Result.Lines.ToList(), context);
+            // An undecided conflict whose text was typed to equal the incoming side has nothing left to decide.
+            string[] IncomingOf(MergeSession merge, int block) => incoming[merge.ConflictOf(block).Incoming.Start..merge.ConflictOf(block).Incoming.End];
+            var pending = Enumerable.Range(0, session.Blocks.Count).Where(i => session.Blocks[i] is (var lines, Choice.Pending)
+                && !session.Result.Lines.Skip(lines.Start).Take(lines.Count).SequenceEqual(IncomingOf(session, i))).ToList();
+            CollectionAssert.AreEqual(pending.Select(i => session.Blocks[i].Lines).ToList(), again.Blocks.Select(b => b.Lines).ToList(), context);
+            for (var i = 0; i < pending.Count; i++) CollectionAssert.AreEqual(IncomingOf(session, pending[i]), IncomingOf(again, i), context);
         }
-
-        // An undecided conflict whose text was typed to equal the incoming side has nothing left to decide.
-        static bool Taken(MergeSession session, MergeBlock block, string[] incoming, MergeSegment conflict)
-            => session.Result.Lines.Skip(block.Lines.Start).Take(block.Lines.Count).SequenceEqual(incoming[conflict.Incoming.Start..conflict.Incoming.End]);
     }
 }

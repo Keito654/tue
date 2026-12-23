@@ -54,28 +54,29 @@ public sealed class MergeSession
 
     (List<string> Lines, State State) Open(IReadOnlyList<string>? file)
     {
-        var segments = ThreeWayMerge.Compute(_base, Current, Incoming);
         // Git leaves the current version untouched when it does not merge a file itself. That says nothing about the conflicts.
-        if (file is null || file.SequenceEqual(Current)) return Fresh(segments);
+        if (file is null || file.SequenceEqual(Current)) return Merge();
 
-        var (text, open, currentName, incomingName) = ConflictMarkers.Parse(file, Current, Incoming);
+        // What git or the user wrote is final outside of the marked blocks, and choosing a side gives exactly the text of its block.
+        var (ours, theirs, open, currentName, incomingName) = ConflictMarkers.Parse(file, Current, Incoming);
         (CurrentName, IncomingName) = (currentName, incomingName);
-        while (true)
+        var (toOurs, toTheirs) = (LineDiff.Compute(Current, ours), LineDiff.Compute(Incoming, theirs));
+        var (segments, current, incoming) = (new List<MergeSegment>(), 0, 0);
+        foreach (var block in open)
         {
-            var (lines, state) = Fresh(segments);
-            var edits = LineDiff.Compute(lines, text);
-            if (UnmatchedPart(state.Blocks, edits, open) is { } part) { segments = Widen(segments, part); continue; }
-            return (text, new(segments, [.. state.Blocks.Select((block, i) =>
-            {
-                var place = Locate(block.Lines, edits);
-                var shown = text.GetRange(place.Start, place.Count);
-                return new MergeBlock(place, open.Exists(o => Touch(o, place)) || shown.Exists(ConflictMarkers.IsEdge) ? Choice.Pending : ChoiceOf(ConflictOf(segments, i), shown));
-            })]));
+            var (inCurrent, inIncoming) = (Find(Current, current, ours, block.Ours, toOurs), Find(Incoming, incoming, theirs, block.Theirs, toTheirs));
+            AddMerged(segments, new(current, inCurrent.Start), new(incoming, inIncoming.Start));
+            segments.Add(new(MergeKind.Conflict, inCurrent, inIncoming));
+            (current, incoming) = (inCurrent.End, inIncoming.End);
         }
+        AddMerged(segments, new(current, Current.Count), new(incoming, Incoming.Count));
+        return (ours, new(segments, [.. open.Select(block => new MergeBlock(block.Ours, Choice.Pending))]));
     }
 
-    (List<string> Lines, State State) Fresh(IReadOnlyList<MergeSegment> segments)
+    /// <summary>Merges the three versions from scratch.</summary>
+    (List<string> Lines, State State) Merge()
     {
+        var segments = ThreeWayMerge.Compute(_base, Current, Incoming);
         var (lines, blocks) = (new List<string>(), new List<MergeBlock>());
         foreach (var segment in segments)
         {
@@ -86,39 +87,23 @@ public sealed class MergeSession
         return (lines, new(segments, blocks));
     }
 
-    /// <summary>Lines of the plain merge that must become part of a conflict, or null when the file fits the conflicts.</summary>
-    static LineRange? UnmatchedPart(IReadOnlyList<MergeBlock> blocks, List<Hunk> edits, List<LineRange> open)
+    /// <summary>Finds the lines of a block in the version they came from: the same lines nearest to where a comparison puts them.</summary>
+    /// <param name="edits">How <paramref name="side"/> became <paramref name="text"/>.</param>
+    static LineRange Find(IReadOnlyList<string> side, int from, IReadOnlyList<string> text, LineRange block, List<Hunk> edits)
     {
-        // An edit across the edge of a conflict: choosing a side later would otherwise throw away the part outside.
-        foreach (var edit in edits)
-            foreach (var (lines, _) in blocks)
-                if (edit.OldStart < lines.End && edit.OldEnd > lines.Start && (edit.OldStart < lines.Start || edit.OldEnd > lines.End)) return new(Math.Min(edit.OldStart, lines.Start), Math.Max(edit.OldEnd, lines.End));
-        // A conflict that git saw and this merge did not. Git may pair repeated lines differently.
-        foreach (var range in open)
+        var expected = new LineRange(Math.Max(from, Origin(block.Start, edits, last: false)), Math.Max(from, Origin(block.End, edits, last: true)));
+        if (block.Count == 0) return expected with { End = expected.Start };
+        LineRange? found = null;
+        for (var at = from; at + block.Count <= side.Count; at++)
         {
-            if (blocks.Any(b => Touch(Locate(b.Lines, edits), range))) continue;
-            var (start, end) = (Origin(range.Start, edits, last: false), Origin(range.End, edits, last: true));
-            return start < end ? new(start, end) : new(Math.Max(0, start - 1), end + 1);
+            if (found is { } known && Math.Abs(at - expected.Start) >= Math.Abs(known.Start - expected.Start)) continue;
+            if (Enumerable.Range(0, block.Count).All(i => side[at + i] == text[block.Start + i])) found = new(at, at + block.Count);
         }
-        return null;
+        // Nothing is found when somebody edited the text between the markers.
+        return found ?? expected;
     }
 
-    static bool Touch(LineRange a, LineRange b) => a.Start < b.End && b.Start < a.End || (a.Count == 0 || b.Count == 0) && a.Start <= b.End && b.Start <= a.End;
-
-    /// <summary>Where a conflict of the plain merge is in the edited file. Lines inserted at its edges belong to it.</summary>
-    static LineRange Locate(LineRange block, List<Hunk> edits)
-    {
-        var (start, end) = (block.Start, block.End);
-        foreach (var edit in edits)
-        {
-            var grown = edit.NewCount - edit.OldCount;
-            if (edit.OldEnd <= block.Start && edit.OldStart < block.Start) start += grown;
-            if (edit.OldEnd <= block.End) end += grown;
-        }
-        return new(start, end);
-    }
-
-    /// <summary>The line of the plain merge that a line of the edited file came from. Inside an edit, its first or last line.</summary>
+    /// <summary>The line before some edits that a line after them came from. Inside an edit, its first or last line.</summary>
     static int Origin(int line, List<Hunk> edits, bool last)
     {
         var shift = 0;
@@ -131,31 +116,18 @@ public sealed class MergeSession
         return line + shift;
     }
 
-    /// <summary>Makes one conflict of some lines of the plain merge and of every change they reach into.</summary>
-    static List<MergeSegment> Widen(IReadOnlyList<MergeSegment> segments, LineRange part)
+    /// <summary>Adds the lines between two conflicts, only to show them level.</summary>
+    void AddMerged(List<MergeSegment> segments, LineRange current, LineRange incoming)
     {
-        var result = new List<MergeSegment>();
-        MergeSegment? conflict = null;
-        var line = 0;
-        foreach (var segment in segments)
+        var (a, b) = (current.Start, incoming.Start);
+        foreach (var hunk in LineDiff.Compute(Text(Current, current), Text(Incoming, incoming)))
         {
-            var count = segment.Kind == MergeKind.Incoming ? segment.Incoming.Count : segment.Current.Count;
-            var (start, end) = (line, line += count);
-            if (count > 0 ? end <= part.Start || start >= part.End : start < part.Start || start > part.End) { result.Add(segment); continue; }
-            var inside = segment;
-            var (before, after) = segment.Kind == MergeKind.Same ? (Math.Max(0, part.Start - start), Math.Max(0, end - part.End)) : (0, 0);
-            var (a, b) = (segment.Current, segment.Incoming);
-            if (before > 0) result.Add(new(MergeKind.Same, new(a.Start, a.Start + before), new(b.Start, b.Start + before)));
-            inside = new(MergeKind.Conflict, new(a.Start + before, a.End - after), new(b.Start + before, b.End - after));
-            if (conflict is { } open)
-            {
-                result.RemoveAt(result.Count - 1);
-                inside = new(MergeKind.Conflict, new(open.Current.Start, inside.Current.End), new(open.Incoming.Start, inside.Incoming.End));
-            }
-            result.Add((conflict = inside).Value);
-            if (after > 0) result.Add(new(MergeKind.Same, new(a.End - after, a.End), new(b.End - after, b.End)));
+            var (inCurrent, inIncoming) = (new LineRange(current.Start + hunk.OldStart, current.Start + hunk.OldEnd), new LineRange(incoming.Start + hunk.NewStart, incoming.Start + hunk.NewEnd));
+            segments.Add(new(MergeKind.Same, new(a, inCurrent.Start), new(b, inIncoming.Start)));
+            segments.Add(new(MergeKind.Merged, inCurrent, inIncoming));
+            (a, b) = (inCurrent.End, inIncoming.End);
         }
-        return result;
+        segments.Add(new(MergeKind.Same, new(a, current.End), new(b, incoming.End)));
     }
 
     // ---- Text of a choice ----

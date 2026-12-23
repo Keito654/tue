@@ -84,6 +84,16 @@ public class ThreeWayMergeTests
     }
 
     [TestMethod]
+    [DataRow("1\nx\nx\nx\n2\n3", "1\nx\nx\n2\n3", "0\n1\nx\nx\n2\n3", "0\n1\nx\nx\n2\n3")]
+    [DataRow("{\n}\n\n1\n2", "{\n}\n\n{\n}\n\n1\n2", "{\n}\n\n{\n}\n\n1\n2!", "{\n}\n\n{\n}\n\n1\n2!")]
+    public void The_same_edit_among_equal_lines_is_made_once(string @base, string current, string incoming, string expected)
+    {
+        var session = Open(Lines(@base), Lines(current), Lines(incoming));
+        Assert.IsEmpty(session.Blocks);
+        CollectionAssert.AreEqual(Lines(expected), session.Result.Lines.ToList());
+    }
+
+    [TestMethod]
     public void Agrees_with_git_merge_file()
     {
         var folder = Directory.CreateTempSubdirectory("cs-ttt-merge-").FullName;

@@ -13,7 +13,7 @@ sealed partial class Workbench
     IEnumerable<Document> Documents => Editors.Tabs.Select(t => t.Document).OfType<Document>().Distinct();
 
     /// <summary>The document of an open file, or null. Paths must be absolute.</summary>
-    public Document? FindDocument(string path) => Documents.FirstOrDefault(d => d.Path == path && !d.IsReadOnly);
+    public Document? FindDocument(string path) => Documents.FirstOrDefault(d => d.Path == path && !d.IsReadOnly && d.Storage is null);
 
     /// <summary>The shared document of a file, so that edits show in every view of it.</summary>
     /// <exception cref="NotTextException">The file is not UTF-8 text.</exception>
@@ -188,7 +188,7 @@ sealed partial class Workbench
         foreach (var document in Documents.Where(d => d.IsDirty))
         {
             var path = Path.Combine(Path.GetTempPath(), $"cs-ttt-{DateTime.Now:yyyyMMdd-HHmmss}-{document.Title}");
-            TextFile.Save(path, document.Buffer.Lines, document.Format);
+            TextFile.Save(path, document.FileLines, document.Format);
             yield return path;
         }
     }

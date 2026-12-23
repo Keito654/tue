@@ -265,7 +265,13 @@ sealed partial class Workbench
         if (Sidebar is { IsVisible: true, Current: { } panel }) areas.Add((Sidebar, Sidebar, () => Focus(panel.FocusTarget)));
         if (Editors.IsVisible)
             foreach (var group in Editors.Groups)
-                foreach (var pane in group.Current?.Panes ?? [Editors]) areas.Add((group, pane, () => { Editors.Active = group; Focus(pane); }));
+                foreach (var pane in group.Current?.Panes ?? [Editors]) areas.Add((group, pane, () =>
+                {
+                    Editors.Active = group;
+                    Focus(pane);
+                    // The caret may be outside of the view after scrolling along with another pane.
+                    if (pane is EditorView view) view.Select(view.Selection, onGap: true);
+                }));
         if (IsBottomPanelVisible) areas.Add((_bottom!.View, _bottom.View, () => Focus(_bottom.FocusTarget)));
         if (areas.Count == 0) return;
         var at = areas.FindIndex(a => a.Pane.HasFocus || a.Pane.HasFocusWithin);

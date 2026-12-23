@@ -106,6 +106,17 @@ public class DiffTabTests
     }
 
     [TestMethod]
+    public void Going_through_the_panes_opens_nothing()
+    {
+        using var app = Changed((20, "line 20 new\n"));
+        app.Unstaged("a.txt");
+        app.Press("pageup");
+        var hidden = app.Rows().Count(row => row.Contains('⋯'));
+        app.Press("shift+f6", "f6", "f6", "f6");
+        Assert.AreEqual(hidden, app.Rows().Count(row => row.Contains('⋯')), app.Screen);
+    }
+
+    [TestMethod]
     public void The_end_of_the_file_is_reached_even_when_it_is_hidden()
     {
         using var app = Changed((20, "line 20 new\n"));

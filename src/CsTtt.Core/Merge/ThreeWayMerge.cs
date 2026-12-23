@@ -15,6 +15,8 @@ public enum MergeKind
     Current,
     /// <summary>Only the incoming side changed these lines.</summary>
     Incoming,
+    /// <summary>The sides differ, but git or the user has already merged these lines.</summary>
+    Merged,
     Conflict,
 }
 
@@ -55,6 +57,9 @@ public static class ThreeWayMerge
         Add(segments, new(MergeKind.Same, new(inCurrent, current.Count), new(inIncoming, incoming.Count)));
         return JoinNearby(segments);
     }
+
+    /// <summary>Merges one property of a file, such as its line breaks. The current side wins when both changed it.</summary>
+    public static T Pick<T>(T @base, T current, T incoming) => EqualityComparer<T>.Default.Equals(current, @base) ? incoming : current;
 
     static int Growth(List<Hunk> hunks, int from, int to)
     {

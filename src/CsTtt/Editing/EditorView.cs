@@ -37,6 +37,8 @@ class EditorDecorations
     public virtual (Document Document, EditorDecorations Look)? Removed => null;
     /// <summary>Enter or space was pressed on a line of a read-only view.</summary>
     public virtual void Activate(int line) { }
+    /// <summary>The view whose edits undo and redo act on while this one is read-only.</summary>
+    public virtual EditorView? UndoTarget => null;
 }
 
 /// <summary>Shows and edits one document. Owns caret, selection, folds and scroll position, never the text.</summary>
@@ -230,8 +232,16 @@ sealed partial class EditorView : Visual, ICursorProvider
 
     public void DeleteWordLeft() => DeleteTo(p => p.Column > 0 ? WordLeft(p) : Before(p));
     public void DeleteWordRight() => DeleteTo(p => p.Column < Buffer[p.Line].Length ? WordRight(p) : After(p));
-    public void Undo() { if (!Document.IsReadOnly && Buffer.Undo() is { } caret) Select(Selection.At(caret)); }
-    public void Redo() { if (!Document.IsReadOnly && Buffer.Redo() is { } caret) Select(Selection.At(caret)); }
+    public void Undo()
+    {
+        if (Document.IsReadOnly) Decorations.UndoTarget?.Undo();
+        else if (Buffer.Undo() is { } caret) Select(Selection.At(caret));
+    }
+    public void Redo()
+    {
+        if (Document.IsReadOnly) Decorations.UndoTarget?.Redo();
+        else if (Buffer.Redo() is { } caret) Select(Selection.At(caret));
+    }
     public void SelectAll() => Select(new(default, Buffer.End), reveal: false);
 
     /// <summary>The selected text, or the whole current line when nothing is selected.</summary>

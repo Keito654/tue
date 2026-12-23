@@ -1,4 +1,5 @@
 using CsTtt.App;
+using CsTtt.Editing;
 using CsTtt.Git;
 using CsTtt.SourceControl;
 
@@ -33,6 +34,37 @@ static class Repo
 
     public static DiffTab Unstaged(this TestApp app, string path) => Open(app, () => Comparisons.OpenUnstaged(app.Workbench, new GitRepository(app.Root), path));
     public static DiffTab Staged(this TestApp app, string path) => Open(app, () => Comparisons.OpenStaged(app.Workbench, new GitRepository(app.Root), path));
+
+    /// <summary>A repository in the middle of a merge. Null stands for a side that deleted the file, or a base without it.</summary>
+    public static TestApp Conflict(string path, string? @base, string? current, string? incoming, string operation = "merge")
+    {
+        var app = Create(("other.txt", "other\n"));
+        void Commit(string? text)
+        {
+            if (text is null) File.Delete(app.PathOf(path)); else app.Write(path, text);
+            app.Git("add", "-A", "--", ".", ":!.settings");
+            app.Git("commit", "-qm", "change", "--allow-empty");
+        }
+        if (@base is not null) Commit(@base);
+        app.Git("switch", "-qc", "topic");
+        Commit(incoming);
+        app.Git("switch", "-q", "main");
+        Commit(current);
+        // The side that is being replayed on the other one is the incoming one.
+        if (operation == "rebase") { app.Git("switch", "-q", "topic"); app.TryGit("rebase", "main"); }
+        else app.TryGit(operation, "topic");
+        Assert.AreNotEqual("", app.Git("ls-files", "-u"), "Git resolved everything itself.");
+        return app;
+    }
+
+    public static Tab OpenConflict(this TestApp app, string path)
+    {
+        Comparisons.OpenConflict(app.Workbench, new GitRepository(app.Root), path);
+        app.WaitFor(() => app.Workbench.ActiveTab?.Key.StartsWith("conflict:") == true && !app.Screen.Contains(Loading), "the conflict");
+        return app.Workbench.ActiveTab!;
+    }
+
+    public static bool IsResolved(this TestApp app) => app.Git("ls-files", "-u") == "";
 
     static DiffTab Open(TestApp app, Action open)
     {

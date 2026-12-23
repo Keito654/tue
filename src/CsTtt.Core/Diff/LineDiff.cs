@@ -27,7 +27,32 @@ public static class LineDiff
             }
             return numbers;
         }
-        return Compute(Number(old), Number(@new));
+        var (a, b) = (Number(old), Number(@new));
+        var hunks = Compute(a, b);
+        Slide(hunks, a, b);
+        return hunks;
+    }
+
+    /// <summary>
+    /// Which of several equal neighbors was added or removed is a guess. Always taking the last one shows the same edit at the
+    /// same place in every comparison. Otherwise, a merge would remove two lines when both sides removed one of "x x x".
+    /// </summary>
+    static void Slide(List<Hunk> hunks, int[] old, int[] @new)
+    {
+        for (var i = hunks.Count - 1; i >= 0; i--)
+        {
+            var hunk = hunks[i];
+            if (hunk.OldCount > 0 && hunk.NewCount > 0) continue;
+            var (lines, start, end) = hunk.OldCount > 0 ? (old, hunk.OldStart, hunk.OldEnd) : (@new, hunk.NewStart, hunk.NewEnd);
+            Hunk? next = i + 1 < hunks.Count ? hunks[i + 1] : null;
+            var (by, room) = (0, (next?.OldStart ?? old.Length) - hunk.OldEnd);
+            while (by < room && lines[start + by] == lines[end + by]) by++;
+            hunks[i] = hunk with { OldStart = hunk.OldStart + by, NewStart = hunk.NewStart + by };
+            if (by < room || next is null) continue;
+            hunks[i] = hunks[i] with { OldCount = hunk.OldCount + next.Value.OldCount, NewCount = hunk.NewCount + next.Value.NewCount };
+            hunks.RemoveAt(i + 1);
+            i++;
+        }
     }
 
     /// <summary>The same for any sequence whose equal items have equal numbers, such as the words of a line.</summary>
