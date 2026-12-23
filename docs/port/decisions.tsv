@@ -19,3 +19,7 @@ ts	phase	decision	why	evidence	result
 2026-12-23T16:12:18Z	input	文字とBackspaceが一度に届いたときの処理をTextGateに集めた	フレームワークはキーを先に、文字列を後にまとめて渡すため、順番が入れ替わり、削除の制御文字が本文に入った	TextGate.cs, TextGateTests.Keys_that_arrive_together_act_in_their_order	macOSで単体196件・e2e 27件成功
 2026-12-23T16:25:32Z	input	文字の後ろに来た制御キーとコマンドは、同じ読み取りの文字列が届くまで待たせる	フレームワークはキーを1つずつ渡した後に全部入りの文字列を渡す。以前の後始末は文字列より先に走る競合がありえた	TextGate.cs, TextGateTests.Shortcuts_wait_for_the_letters_before_them	macOSで単体260件・e2e 35件成功
 2026-12-23T16:28:19Z	packaging	macOSの配布用バイナリは公式SDKで作り、READMEに理由を書く	HomebrewのSDKはネイティブ部品をHomebrewのopenssl/brotli/zstdにリンクし、それらがないMacで起動しない	otool -L artifacts/osx/cs-ttt	公式SDK 11.0.100の版でe2e 35件成功、Homebrewへのリンク0件
+2026-12-23T16:44:52Z	merge	差分・競合・PRの実装を取り込み、変更箇所単位のステージは作らない	ttt にもなく、README の『変更をステージング』はファイル単位で満たせる	96960fa, tests/e2e/check_{diff,merge,pull_request}.py	macOS と Linux で単体386件・e2e 47件成功
+2026-12-23T16:44:52Z	input	裏の処理の結果は、2打鍵ショートカットの1打目と2打目の間には画面へ渡さない	Linux のテストが1回失敗し、調べると差分の読み込み完了でフォーカスが移り、2打目の文字が本文に入っていた。読み込みの遅い PR で起こりうる	Workbench.Deliver, WorkbenchTests.A_result_that_arrives_between_two_strokes_waits_for_the_second	修正前は失敗、修正後は成功
+2026-12-23T16:44:52Z	memory	競合画面で同じ行の文字列を版の間で共有し、読み終えたバイト列と行の集合を手放す	10万行の競合で ttt より 66MB 多く、目標の +50MB を超えていた	ConflictFile.From, Conflict.Open	154MB から 84MB (ttt は 91MB)
+2026-12-23T16:44:52Z	memory	計測で ttt にもフォルダを渡すように直した。それ以前の explorer・search・changes の比較は無効	ファイルだけを渡した ttt はフォルダを開かず、空のパネルを測っていた	場面ごとの画面を保存して確認。検索は両方とも 88 ファイル 850 件	11場面を交互に6回計測。差は -94MB から +14MB
