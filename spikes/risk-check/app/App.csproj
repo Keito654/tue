@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>spike</AssemblyName>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PublishAot Condition="'$(PublishAot)' == ''">true</PublishAot>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="XenoAtom.Terminal.UI" Version="3.13.0" />
+    <PackageReference Include="XenoAtom.Terminal.UI.Extensions.CodeEditor.TextMateSharp" Version="3.13.0" />
+    <PackageReference Include="TextMateSharp" Version="3.0.2" />
+    <PackageReference Include="TextMateSharp.Grammars" Version="3.0.2" />
+    <PackageReference Include="Porta.Pty" Version="2.2.6" />
+    <PackageReference Include="XTerm.NET" Version="3.0.7" />
+  </ItemGroup>
+</Project>

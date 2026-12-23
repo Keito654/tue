@@ -1,0 +1,6 @@
+bin/
+obj/
+out*/
+.venv/
+.home*/
+.data/
