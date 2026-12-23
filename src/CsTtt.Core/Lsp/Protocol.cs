@@ -6,7 +6,11 @@ namespace CsTtt.Lsp;
 public enum Severity { Error = 1, Warning, Information, Hint }
 
 /// <param name="IsPulled">Whether the editor asked for it. A server can also report on its own, and one kind of report does not replace the other.</param>
-public sealed record Diagnostic(TextSpan Span, Severity Severity, string Message, string Source, bool IsPulled = false);
+public sealed record Diagnostic(TextSpan Span, Severity Severity, string Message, string Source, bool IsPulled = false)
+{
+    /// <summary>The other ones are hints, such as code that could be shorter.</summary>
+    public bool IsSerious => Severity <= Severity.Warning;
+}
 
 public sealed record Location(string Path, TextSpan Span);
 

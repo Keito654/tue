@@ -77,6 +77,7 @@ sealed class OpenDocument
     public void Accept(IReadOnlyList<Diagnostic> found, int version, bool isPulled)
     {
         Document.SetProblems(Document.Problems.Where(p => p.IsPulled != isPulled).Concat(found.Select(p => p with { Span = new(Now(p.Span.Start), Now(p.Span.End)) })));
+        _workbench.RedrawStatus();
 
         Position Now(Position position) => Buffer.Clamp(Map(version, position) ?? position);
     }

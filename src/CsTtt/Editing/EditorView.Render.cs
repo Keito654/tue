@@ -79,6 +79,7 @@ sealed partial class EditorView
         Fill(buffer, x0, y, TextWidth, plain);
         var spans = Decorations.Styles(Document, line);
         var emphasis = Decorations.Emphasis(line);
+        var problems = ProblemsOn(line);
         var selected = Range(_selection.Span, line, text.Length);
         while (match < Matches.Count && Matches[match].End.Line < line) match++;
         var nextMatch = match;
@@ -90,6 +91,7 @@ sealed partial class EditorView
             var column = walker.Column;
             while (span < spans.Length && spans[span].End <= column) span++;
             var style = span < spans.Length && spans[span].Start <= column ? plain | spans[span].Style : plain;
+            foreach (var (start, end, color) in problems) if (walker.EndColumn > start && column < end) style = style.WithForeground(color) | TextStyle.Underline;
             foreach (var (start, end, color) in emphasis) if (column >= start && column < end) style = style.WithBackground(color);
             while (nextMatch < Matches.Count && Matches[nextMatch].Start.Line == line && Matches[nextMatch].End.Column <= column) nextMatch++;
             if (nextMatch < Matches.Count && Range(Matches[nextMatch], line, text.Length) is var (from, to) && column >= from && column < to)
@@ -100,7 +102,10 @@ sealed partial class EditorView
         }
 
         var endCell = x0 + CellText.Width(text, TabSize) - _leftCell;
-        if (selected is var (_, reach) && reach > text.Length && endCell >= x0 && endCell < x0 + TextWidth) buffer.SetCell(endCell, y, new Rune(' '), plain.WithBackground(Palette.Selection));
+        var lineEnd = plain;
+        foreach (var (start, _, color) in problems) if (start >= text.Length) lineEnd = lineEnd.WithForeground(color) | TextStyle.Underline;
+        if (selected is var (_, reach) && reach > text.Length) lineEnd = lineEnd.WithBackground(Palette.Selection);
+        if (endCell >= x0 && endCell < x0 + TextWidth) buffer.SetCell(endCell, y, new Rune(' '), lineEnd);
         if (Folds.EndOf(line) is { } hiddenEnd && endCell + 1 < x0 + TextWidth)
             buffer.Write(Math.Max(x0, endCell + 1), y, CellText.Fit($"⋯ {hiddenEnd - line} 行", x0 + TextWidth - endCell - 1), plain.WithForeground(Palette.Muted).WithBackground(Palette.Border));
     }
@@ -125,7 +130,7 @@ sealed partial class EditorView
     void RenderGutter(CellBuffer buffer, int y, Document document, EditorDecorations look, int line, Style plain)
     {
         var x = Bounds.X;
-        var muted = plain.WithForeground(document == Document && line == Caret.Line ? Palette.Text : Palette.Muted);
+        var muted = plain.WithForeground((document == Document ? NumberColorOf(line) : null) ?? (document == Document && line == Caret.Line ? Palette.Text : Palette.Muted));
         if (Settings().LineNumbers)
         {
             buffer.Write(x, y, (line + 1).ToString().PadLeft(DigitCount) + " ", muted);
@@ -148,7 +153,7 @@ sealed partial class EditorView
         for (var i = 0; i < height; i++)
             buffer.SetCell(x, Bounds.Y + i, new Rune(' '), Palette.Base.WithBackground(scrolls && i >= top && i < top + size ? Palette.Muted : Palette.Background));
         if (!scrolls) return;
-        foreach (var (row, color) in Decorations.ScrollMarks(Document, Rows))
+        foreach (var (row, color) in Decorations.ScrollMarks(Document, Rows).Concat(ProblemScrollMarks(Rows)))
         {
             var at = (int)((long)row * height / total);
             var thumb = at >= top && at < top + size;
