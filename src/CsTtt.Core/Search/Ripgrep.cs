@@ -98,7 +98,7 @@ public static partial class Ripgrep
 
         // With both options ripgrep prints the replacement of each match on a line of its own, and nothing else.
         var texts = new List<string>();
-        await foreach (var line in RunAsync(folder, ["--only-matching", "--replace", ForRipgrep(template), "--no-line-number", "--no-filename", "--color=never", .. Arguments(query), "-"], text, cancel).ConfigureAwait(false))
+        await foreach (var line in RunAsync(folder, ["--only-matching", "--replace", query.ForRipgrep(template), "--no-line-number", "--no-filename", "--color=never", .. Arguments(query), "-"], text, cancel).ConfigureAwait(false))
             texts.Add(Encoding.UTF8.GetString(line.Span).TrimEnd('\r'));
         if (texts.Count != matches.Count || texts.Exists(t => t.Length >= MaxRecord / 4)) throw new IOException("ripgrep の結果が一致しないため置換できません");
         return [.. matches.Zip(texts)];
@@ -119,12 +119,6 @@ public static partial class Ripgrep
             yield return new(line.Key, start, end, text.ToString());
         }
     }
-
-    /// <summary>"$1a" means group 1 and an "a" to most people. ripgrep would look for a group named "1a".</summary>
-    static string ForRipgrep(string template) => GroupNumber().Replace(template, m => m.Groups[1].Success ? $"${{{m.Groups[1]}}}" : m.Value);
-
-    [GeneratedRegex(@"\$\$|\$(\d+)")]
-    private static partial Regex GroupNumber();
 
     // --crlf keeps "$" in front of the whole line break and "\r" out of matches, as the editor shows no "\r" either.
     static string[] Arguments(TextQuery query) => ["--crlf", query.MatchCase ? "--case-sensitive" : "--ignore-case", .. query.IsRegex ? Array.Empty<string>() : ["--fixed-strings"], "--regexp", query.Pattern];

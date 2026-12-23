@@ -5,7 +5,7 @@ using CsTtt.Text;
 
 namespace CsTtt.Search;
 
-public sealed record TextQuery(string Pattern, bool MatchCase = false, bool IsRegex = false)
+public sealed partial record TextQuery(string Pattern, bool MatchCase = false, bool IsRegex = false)
 {
     /// <summary>The query for text in an encoding. Shift_JIS has one code for 〜 and ～, so in such a file either finds the other.</summary>
     public TextQuery For(TextEncoding encoding) => encoding == TextEncoding.ShiftJis ? this with { Pattern = ShiftJis.AsStored(Pattern) } : this;
@@ -16,6 +16,25 @@ public sealed record TextQuery(string Pattern, bool MatchCase = false, bool IsRe
         try { return (new TextMatcher(For(encoding), encoding), null); }
         catch (ArgumentException e) { return (null, e.Message); }
     }
+
+    /// <summary>A replacement in the way that ripgrep reads it. It would drop $HOME, as there is no group of that name, and take "$1a" for a group named "1a".</summary>
+    internal string ForRipgrep(string template)
+    {
+        Regex? regex = null;
+        try { regex = new Regex(Pattern.Replace("(?P<", "(?<")); }
+        catch (ArgumentException) { /* Only ripgrep knows this syntax. Every reference may be right then. */ }
+        return Dollar().Replace(template, m => m.Value == "$$" ? "$$" : m.Groups["group"] is { Success: true, Value: var group } && (regex is null || GroupOf(regex, group) is not null) ? $"${{{group}}}" : "$" + m.Value);
+    }
+
+    /// <summary>The number of a group by its number or name, or null when the pattern has none.</summary>
+    internal static int? GroupOf(Regex regex, string reference)
+    {
+        var number = int.TryParse(reference, out var given) ? given : regex.GroupNumberFromName(reference);
+        return regex.GetGroupNumbers().Contains(number) ? number : null;
+    }
+
+    [GeneratedRegex(@"\$(\$|(?<group>\d+)|\{(?<group>\w+)\}|)")]
+    private static partial Regex Dollar();
 }
 
 /// <summary>Finds a query in single lines of text.</summary>
@@ -107,9 +126,8 @@ public sealed partial class TextMatcher
         string Expand(Match match, string reference)
         {
             if (reference == "$$") return "$";
-            var name = reference.Trim('$', '{', '}');
-            if (!match.Groups.ContainsKey(name)) return reference;
-            var group = match.Groups[name];
+            if (TextQuery.GroupOf(_regex, reference.Trim('$', '{', '}')) is not { } number) return reference;
+            var group = match.Groups[number];
             return group.Success ? line[Column(group.Index)..Column(group.Index + group.Length)] : "";
         }
     }

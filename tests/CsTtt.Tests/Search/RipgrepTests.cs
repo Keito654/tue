@@ -125,4 +125,23 @@ public class RipgrepTests
         finally { File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); }
         CollectionAssert.AreEquivalent(new[] { "a.txt", "b.txt" }, found);
     }
+
+    [TestMethod]
+    [DataRow(@"foo(\d)", "$HOME/bar$1", "$HOME/bar1")]
+    [DataRow(@"foo(\d)", "${name}$2 US$10 $$1 $", "${name}$2 US$10 $1 $")]
+    [DataRow(@"foo(?<n>\d)", "${n}$1a", "11a")]
+    public async Task Only_references_to_groups_are_replaced_as_in_the_find_bar(string pattern, string template, string expected)
+    {
+        var query = new TextQuery(pattern, true, true);
+        var buffer = new TextBuffer("foo1");
+        query.Compile().Matcher!.ReplaceAll(buffer, template);
+        Assert.AreEqual(expected, buffer[0]);
+        Assert.AreEqual(expected, (await Ripgrep.ReplacementsAsync(query, template, ["foo1"], TextEncoding.Utf8))[0].Text);
+    }
+
+    [TestMethod]
+    [DataRow(@"foo(?P<n>\d)", "${n}-$1-$HOME", "1-1-$HOME")]
+    [DataRow(@"foo(\d)\pL*", "$1-$HOME", "1-$HOME")]
+    public async Task References_work_in_patterns_that_only_ripgrep_knows(string pattern, string template, string expected)
+        => Assert.AreEqual(expected, (await Ripgrep.ReplacementsAsync(new(pattern, true, true), template, ["foo1"], TextEncoding.Utf8))[0].Text);
 }
