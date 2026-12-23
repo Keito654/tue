@@ -203,7 +203,13 @@ public class PullRequestTests
     {
         using (var app = Open("https://github.com/octo/app/pull/404")) StringAssert.Contains(app.Screen, "見つからないか");
         Answer("logged-out", "");
-        using (var app = Open()) StringAssert.Contains(app.Screen, "gh auth login");
+        using (var app = Open())
+        {
+            StringAssert.Contains(app.Screen, "gh auth login");
+            File.Delete(Path.Combine(_answers, "logged-out"));
+            app.Press("enter");
+            app.WaitFor(() => app.Screen.Contains("日本語の題名"), "the second attempt");
+        }
         Environment.SetEnvironmentVariable("PATH", _answers);
         using (var app = Open()) StringAssert.Contains(app.Screen, "https://cli.github.com");
     }

@@ -4,6 +4,21 @@ namespace CsTtt.Tests.App;
 public class WorkbenchTests
 {
     [TestMethod]
+    public void A_result_that_arrives_between_two_strokes_waits_for_the_second()
+    {
+        using var app = new TestApp(("a.txt", ""));
+        app.Open("a.txt");
+        app.Press("ctrl+k f", "ctrl+k");
+        var isDone = false;
+        app.Workbench.Start(() => Task.FromResult(true), _ => { app.Workbench.Focus(app.Editor); isDone = true; });
+        for (var i = 0; i < 30; i++) { Thread.Sleep(5); app.Tick(); }
+        app.Press("e");
+        Assert.IsInstanceOfType<CsTtt.Explorer.ExplorerPanel>(app.Workbench.Sidebar.Current);
+        app.WaitFor(() => isDone, "the result");
+        Assert.AreEqual("", app.Text);
+    }
+
+    [TestMethod]
     public void Preview_tabs_replace_each_other_until_edited()
     {
         using var app = new TestApp(("a.txt", "a"), ("b.txt", "b"), ("c.txt", "c"));

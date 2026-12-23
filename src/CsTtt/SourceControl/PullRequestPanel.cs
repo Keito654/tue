@@ -77,8 +77,8 @@ sealed partial class PullRequestPanel : IPanel
             var isFirst = _request is null;
             (_request, _message, _failed) = (result.Request ?? _request, result.Error, result.Request is null);
             Refresh();
-            // The files are the last rows.
-            if (isFirst && _request is not null) _list.Select(Rows.Count - _request.Files.Count);
+            // The files are the last rows. Without a request, the last row tries again.
+            if (isFirst) _list.Select(Rows.Count - (_request?.Files.Count ?? 1));
         });
     }
 

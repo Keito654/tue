@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using CsTtt.Editing;
 using CsTtt.Settings;
 using CsTtt.Text;
@@ -103,7 +104,7 @@ sealed partial class Workbench
     async Task TickForever()
     {
         using var timer = new PeriodicTimer(TickInterval);
-        while (await timer.WaitForNextTickAsync().ConfigureAwait(false)) Post(() => { ReloadChangedFiles(); Tick?.Invoke(); });
+        while (await timer.WaitForNextTickAsync().ConfigureAwait(false)) Deliver(() => { ReloadChangedFiles(); Tick?.Invoke(); });
     }
 
     /// <summary>Runs an action on the UI thread. Safe to call from any thread.</summary>
@@ -127,11 +128,21 @@ sealed partial class Workbench
         try
         {
             var result = await Task.Run(work).ConfigureAwait(false);
-            Post(() => then(result));
+            Deliver(() => then(result));
         }
         catch (OperationCanceledException) { }
         catch (Exception e) { Post(() => Error(e.Message)); }
     }
+
+    /// <summary>Hands in what happened in the background, but not between the two strokes of a shortcut. If the focus moved then, the second stroke would become text.</summary>
+    void Deliver(Action action) => Post(() =>
+    {
+        if (_app is { } app && StrokesOfOpenShortcut(app) > 0) Task.Delay(50).ContinueWith(_ => Deliver(action), TaskScheduler.Default);
+        else action();
+    });
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_PendingCommandSequenceCount")]
+    static extern int StrokesOfOpenShortcut(TerminalApp app);
 
     public Visual? Focused => _app?.FocusedElement;
     public void Focus(Visual visual) => _app?.Focus(visual);
