@@ -57,6 +57,16 @@ public class PaletteTests
     }
 
     [TestMethod]
+    public void Shows_the_chosen_row_and_its_key_on_a_small_screen()
+    {
+        using var app = new TestApp(60, 14);
+        app.Press("ctrl+p");
+        Assert.Contains("Ctrl+N ", app.Screen);
+        for (var i = 0; i < 9; i++) app.Press("pagedown");
+        Assert.Contains("terminal.moveToPanel", app.Screen);
+    }
+
+    [TestMethod]
     public void Lists_only_what_works_where_the_focus_is()
     {
         using var app = Opened();

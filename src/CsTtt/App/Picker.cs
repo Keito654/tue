@@ -9,13 +9,13 @@ static class Picker
     public static void Show(Workbench workbench, string title, string placeholder, IReadOnlyList<ListRow> all)
     {
         Dialog dialog = null!;
-        var rows = all;
+        var (rows, screen) = (all, workbench.View.Bounds);
         var input = new InputBox(placeholder);
         var list = new RowList
         {
             Count = () => rows.Count, Draw = (buffer, row, area, style) => rows[row].Draw(buffer, area, style),
             Pressed = (row, e) => { if (e.Button == TerminalMouseButton.Left) Open(row); },
-            Placeholder = () => "見つかりませんでした", MinWidth = 72, MinHeight = 14,
+            Placeholder = () => "見つかりませんでした", MinWidth = Math.Clamp(screen.Width - 4, 0, 72), MinHeight = Math.Clamp(screen.Height - 4, 0, 14),
         };
         input.Edited += () =>
         {
