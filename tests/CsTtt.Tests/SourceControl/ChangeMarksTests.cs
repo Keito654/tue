@@ -1,0 +1,76 @@
+using CsTtt.Editing;
+
+namespace CsTtt.Tests.SourceControl;
+
+[TestClass]
+public class ChangeMarksTests
+{
+    static string Marks(TestApp app) => string.Concat(app.Editor.Document.Marks.Select(m => m switch { LineMark.Added => '+', LineMark.Modified => '~', LineMark.RemovedAbove => '^', _ => '.' }));
+    static void WaitForMarks(TestApp app, string marks) => app.WaitFor(() => Marks(app) == marks, $"marks {marks}, not {Marks(app)}");
+
+    [TestMethod]
+    public void Unstaged_lines_are_marked_while_typing_and_cleared_by_staging()
+    {
+        using var app = TestGit.AppWithCommit(("日本語.txt", "1\n2\n3\n4\n5\n"));
+        app.Open("日本語.txt");
+        app.Press("ctrl+k k", "down", "end");
+        app.Type("変更");
+        app.Press("ctrl+end");
+        app.Type("追加");
+        app.Press("enter");
+        WaitForMarks(app, "^~..+.");
+        app.Press("ctrl+s");
+        app.Git("add", "--all");
+        app.Workbench.NotifyFilesChanged();
+        WaitForMarks(app, "......");
+    }
+
+    [TestMethod]
+    public void Untracked_files_have_no_marks_until_they_are_staged()
+    {
+        using var app = TestGit.AppWithCommit(("other.txt", "1\n"));
+        app.Write("new.txt", "1\n");
+        app.Open("new.txt");
+        app.Type("x");
+        app.Press("ctrl+s");
+        app.OpenChanges("変更 1");
+        Assert.AreEqual("", Marks(app));
+        app.Press("a");
+        app.WaitForText("ステージ済み 1");
+        app.Press("f6");
+        app.Type("y");
+        WaitForMarks(app, "~.");
+    }
+
+    [TestMethod]
+    public void Keys_jump_between_changes()
+    {
+        using var app = TestGit.AppWithCommit(("a.txt", "1\n2\n3\n4\n5\n6\n"));
+        app.Write("a.txt", "1\nx\ny\n3\n4\n6\n");
+        app.Open("a.txt");
+        WaitForMarks(app, ".~~..^.");
+        int Next() { app.Workbench.Commands["changes.nextHunk"].Execute(app.Workbench.View); return app.Editor.Caret.Line; }
+        int Previous() { app.Workbench.Commands["changes.prevHunk"].Execute(app.Workbench.View); return app.Editor.Caret.Line; }
+        CollectionAssert.AreEqual(new[] { 1, 5, 5 }, new[] { Next(), Next(), Next() });
+        app.Tick();
+        StringAssert.Contains(app.Screen, "これより下に変更はありません");
+        Assert.AreEqual(1, Previous());
+    }
+
+    [TestMethod]
+    public void The_status_bar_names_the_author_of_the_line()
+    {
+        using var app = TestGit.AppWithCommit(("a.txt", "1\n2\n"));
+        app.Open("a.txt");
+        app.WaitForText("山田 太郎, たった今, 最初");
+        app.Press("down");
+        app.Type("x");
+        app.WaitForText("未コミット");
+        app.Press("up");
+        app.WaitForText("山田 太郎, たった今, 最初");
+        app.Press("down", "ctrl+s");
+        app.Git("commit", "--all", "--message=二つ目");
+        app.Workbench.NotifyFilesChanged();
+        app.WaitForText("山田 太郎, たった今, 二つ目");
+    }
+}
