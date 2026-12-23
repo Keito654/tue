@@ -19,6 +19,44 @@ public class WorkbenchTests
     }
 
     [TestMethod]
+    [DataRow("the mouse moves")]
+    [DataRow("the window changes its size")]
+    [DataRow("two seconds pass")]
+    public void The_second_stroke_of_a_shortcut_counts_after(string what)
+    {
+        using var app = new TestApp(("a.txt", "one\ntwo"));
+        app.Open("a.txt");
+        app.Press("ctrl+k");
+        Assert.Contains("次のキー", app.Screen);
+        if (what.Contains("mouse")) app.Type("\e[<35;40;5M");
+        else if (what.Contains("size")) app.Resize(90, 28);
+        else Thread.Sleep(2000);
+        app.Tick();
+        app.Press("k");
+        Assert.AreEqual("two", app.Text);
+        Assert.DoesNotContain("次のキー", app.Screen);
+        app.Press("k");
+        Assert.AreEqual("ktwo", app.Text);
+    }
+
+    [TestMethod]
+    [DataRow("z", "zone")]
+    [DataRow("あ", "あone")]
+    [DataRow("\e[C", "one")]
+    [DataRow("\e", "one")]
+    public void Another_key_ends_a_shortcut_and_does_its_own_work(string key, string expected)
+    {
+        using var app = new TestApp(("a.txt", "one"));
+        app.Open("a.txt");
+        app.Press("ctrl+k");
+        app.Type(key);
+        app.WaitFor(() => !app.Screen.Contains("次のキー"), "the end of the shortcut");
+        Assert.AreEqual(expected, app.Text);
+        app.Press("k");
+        Assert.HasCount(expected.Length + 1, app.Text);
+    }
+
+    [TestMethod]
     public void Preview_tabs_replace_each_other_until_edited()
     {
         using var app = new TestApp(("a.txt", "a"), ("b.txt", "b"), ("c.txt", "c"));

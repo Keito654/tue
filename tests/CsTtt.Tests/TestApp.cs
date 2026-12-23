@@ -58,6 +58,12 @@ sealed class TestApp : IDisposable
         return view;
     }
 
+    public void Resize(int columns, int rows)
+    {
+        Driver.Resize(columns, rows);
+        Tick();
+    }
+
     public void Tick()
     {
         for (var i = 0; i < 3; i++) Driver.Tick();

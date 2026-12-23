@@ -18,46 +18,65 @@ sealed class CommandTable
 {
     readonly Dictionary<string, Command> _commands = [];
     readonly Dictionary<string, string?> _keys = [];
+    readonly List<(KeyGesture First, Scope Scope)> _shortcutsOfTwo = [];
+    readonly State<KeyGesture?> _firstStroke = new(null);
     readonly Func<Visual?> _focus;
     readonly Action<Action> _post;
 
-    public CommandTable(Func<Visual?> focus, Action<Action> post) => (_focus, _post) = (focus, post);
+    public CommandTable(Func<Visual?> focus, Action<Action> post)
+    {
+        (_focus, _post) = (focus, post);
+        _commands.Add("shortcut.cancel", Build("shortcut.cancel", "", new KeyGesture(TerminalKey.Escape), () => IsShortcutOpen, EndShortcut));
+    }
 
     public IEnumerable<Command> All => _commands.Values;
     public Command this[string id] => _commands[id];
+
+    /// <summary>Whether the first of two strokes was pressed, so the next key may be the second.</summary>
+    public bool IsShortcutOpen => _firstStroke.Value is not null;
+    public void EndShortcut() => _firstStroke.Value = null;
 
     public void Add(string id, string title, string? keys, Scope scope, Action run)
     {
         var bindings = keys?.Split('|') ?? [];
         _keys.Add(id, bindings.Length > 0 ? bindings[0] : null);
-        _commands.Add(id, Build(id, title, _keys[id], scope, run));
-        for (var i = 1; i < bindings.Length; i++) _commands.Add($"{id}#{i}", Build($"{id}#{i}", title, bindings[i], scope, run));
+        Bind(id, title, _keys[id], scope, run);
+        for (var i = 1; i < bindings.Length; i++) Bind($"{id}#{i}", title, bindings[i], scope, run);
     }
 
-    Command Build(string id, string title, string? keys, Scope scope, Action run)
+    /// <remarks>
+    /// The framework knows shortcuts of two strokes, but forgets the first when the mouse moves, when the window changes
+    /// its size and after 1.5 seconds. The second then becomes text. So each stroke is a command of its own here.
+    /// </remarks>
+    void Bind(string id, string title, string? keys, Scope scope, Action run)
     {
         var strokes = keys?.Split(' ').Select(Parse).ToArray() ?? [];
-        return new Command
+        if (strokes is not [var first, var second])
         {
-            Id = id,
-            LabelMarkup = title,
-            Gesture = strokes.Length == 1 ? strokes[0] : null,
-            Sequence = strokes.Length > 1 ? new KeySequence(strokes) : null,
-            ConsumesGestureWhenUnavailable = false,
-            // Not CanExecute: for keys of two strokes the framework looks only at IsVisible, and would take Ctrl+K away from the shell.
-            IsVisible = scope switch
-            {
-                Scope.Editor => _ => _focus() is EditorView,
-                Scope.App => _ => _focus() is not ITakesRawKeys,
-                _ => null,
-            },
-            Execute = _ =>
-            {
-                if (strokes is [_, .., { Char: { } c }] && !char.IsControl(c)) TextGate.DropTextOf(c);
-                TextGate.InOrder(_focus(), run);
-            },
-        };
+            _commands.Add(id, Build(id, title, strokes is [var only] ? only : null, () => IsIn(scope), () => { EndShortcut(); TextGate.InOrder(_focus(), run); }));
+            return;
+        }
+        _shortcutsOfTwo.Add((first, scope));
+        _commands.TryAdd($"shortcut {first}", Build($"shortcut {first}", "", first, () => _shortcutsOfTwo.Any(s => s.First == first && IsIn(s.Scope)), () => _firstStroke.Value = first));
+        _commands.Add(id, Build(id, title, second, () => _firstStroke.Value == first && IsIn(scope), () =>
+        {
+            EndShortcut();
+            if (second.Char is { } c) TextGate.DropTextOf(c);
+            TextGate.InOrder(_focus(), run);
+        }));
     }
+
+    static Command Build(string id, string title, KeyGesture? gesture, Func<bool> isAvailable, Action run) => new()
+    {
+        Id = id, LabelMarkup = title, Gesture = gesture, ConsumesGestureWhenUnavailable = false, IsVisible = _ => isAvailable(), Execute = _ => run(),
+    };
+
+    bool IsIn(Scope scope) => scope switch
+    {
+        Scope.Editor => _focus() is EditorView,
+        Scope.App => _focus() is not ITakesRawKeys,
+        _ => true,
+    };
 
     static KeyGesture Parse(string stroke)
     {

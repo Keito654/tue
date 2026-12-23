@@ -25,7 +25,11 @@ sealed class SplitPane : Visual
         (_sideBySide, _sizing, _size) = (sideBySide, sizing, new State<double>(size));
         HorizontalAlignment = Align.Stretch;
         VerticalAlignment = Align.Stretch;
+        AddHandler(KeyDownEvent, (_, _) => KeyPressed?.Invoke(), handledEventsToo: true);
     }
+
+    /// <summary>A key that is no command was pressed somewhere inside.</summary>
+    public event Action? KeyPressed;
 
     public Visual? First { get => _first; set { Replace(ref _first, value); _shown.Value++; } }
     public Visual? Second { get => _second; set { Replace(ref _second, value); _shown.Value++; } }

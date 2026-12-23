@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using CsTtt.Editing;
 using CsTtt.Files;
 using CsTtt.Settings;
@@ -37,6 +36,8 @@ sealed partial class Workbench
         Sidebar = new Sidebar(Focus);
         _main = new SplitPane(sideBySide: false, SplitPane.Sizing.Second, 12) { First = Editors };
         _body = new SplitPane(sideBySide: true, SplitPane.Sizing.First, 32) { First = Sidebar, Second = _main };
+        _body.KeyPressed += Commands.EndShortcut;
+        _status.Hint = () => Commands.IsShortcutOpen ? "次のキーを待っています (Esc で取り消し)" : "";
         View = new DockLayout(_menuBar, _body, _status);
         RegisterCommands();
     }
@@ -75,7 +76,7 @@ sealed partial class Workbench
     {
         View.Style(Palette.Theme);
         app.RemoveGlobalCommand(TerminalApp.DefaultQuitCommandId);
-        foreach (var command in Commands.All) if (command.Gesture is not null || command.Sequence is not null) app.AddGlobalCommand(command);
+        foreach (var command in Commands.All) if (command.Gesture is not null) app.AddGlobalCommand(command);
         foreach (var (title, _, ids) in _menus) _menuBar.Items.Add(Commands.Menu(title, [.. ids]));
         BindingManager.Current.ValueChanged += binding =>
         {
@@ -122,15 +123,12 @@ sealed partial class Workbench
         catch (Exception e) { Post(() => Error(e.Message)); }
     }
 
-    /// <summary>Hands in what happened in the background, but not between the two strokes of a shortcut. If the focus moved then, the second stroke would become text.</summary>
-    void Deliver(Action action) => Post(() =>
+    /// <summary>Hands in what happened in the background, but for a few seconds not between the two strokes of a shortcut. If the focus moved then, the second stroke would act on something else.</summary>
+    void Deliver(Action action, int patience = 60) => Post(() =>
     {
-        if (_app is { } app && StrokesOfOpenShortcut(app) > 0) Task.Delay(50).ContinueWith(_ => Deliver(action), TaskScheduler.Default);
+        if (Commands.IsShortcutOpen && patience > 0) Task.Delay(50).ContinueWith(_ => Deliver(action, patience - 1), TaskScheduler.Default);
         else action();
     });
-
-    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_PendingCommandSequenceCount")]
-    static extern int StrokesOfOpenShortcut(TerminalApp app);
 
     public Visual? Focused => _app?.FocusedElement;
 
@@ -156,6 +154,7 @@ sealed partial class Workbench
             if (visual is EditorGroup group) Editors.Active = group;
             if (visual == _body) _lastFocus = Focused;
         }
+        if (Focused != _lastFocus) Commands.EndShortcut();
         // A click on the menu bar gives it the focus, also after the menu closed. Typing must go on where the user was.
         if (Focused == _menuBar) Post(() =>
         {

@@ -23,6 +23,8 @@ sealed class StatusBar : Visual
     public List<StatusItem> Left { get; } = [];
     public List<StatusItem> Right { get; } = [];
     public string Message => _message.Text;
+    /// <summary>Takes the place of the message while it is not empty.</summary>
+    public Func<string> Hint { get; set; } = () => "";
 
     public void Redraw() => _version.Value++;
 
@@ -49,19 +51,20 @@ sealed class StatusBar : Visual
         var style = Palette.PanelBase.WithForeground(Palette.Muted);
         for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y, new Rune(' '), style);
         var left = Bounds.X + 1;
+        var (message, isError) = Hint() is { Length: > 0 } hint ? (hint, false) : _message;
         foreach (var item in Left) left = Draw(item.Text(), item.Click, left, Bounds.Right);
         var right = Bounds.Right;
         foreach (var item in Enumerable.Reverse(Right))
         {
             var text = item.Text();
-            if (item.IsFlexible) text = _message.Text.Length > 0 ? "" : CellText.Fit(text, right - left - 2);
+            if (item.IsFlexible) text = message.Length > 0 ? "" : CellText.Fit(text, right - left - 2);
             var width = CellText.Width(text, 4);
             if (width == 0 || right - width - 2 < left) continue;
             right -= width + 2;
             Draw(text, item.Click, right, Bounds.Right);
         }
-        if (_message.Text.Length > 0 && right - left > 1)
-            buffer.Write(left, Bounds.Y, CellText.Fit(_message.Text, right - left - 1), style.WithForeground(_message.IsError ? Palette.Danger : Palette.Text));
+        if (message.Length > 0 && right - left > 1)
+            buffer.Write(left, Bounds.Y, CellText.Fit(message, right - left - 1), style.WithForeground(isError ? Palette.Danger : Palette.Text));
 
         int Draw(string text, Action? onClick, int x, int limit)
         {
