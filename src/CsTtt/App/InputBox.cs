@@ -14,7 +14,7 @@ namespace CsTtt.App;
 /// <remarks>The framework's TextBox measures half-width kana such as ﾊﾞ differently from terminals, which puts the IME one cell off.</remarks>
 sealed class InputBox : Visual, ICursorProvider
 {
-    readonly TextGate _gate = new();
+    readonly TextGate _gate;
     readonly TextBuffer _buffer;
     readonly State<int> _version = new(0);
     Selection _selection;
@@ -24,6 +24,7 @@ sealed class InputBox : Visual, ICursorProvider
     public InputBox(string placeholder = "", string text = "")
     {
         Placeholder = placeholder;
+        _gate = new TextGate(this, typed => Replace(_selection.Span, typed, typing: true), () => DeleteTo(Left));
         _buffer = new TextBuffer(OneLine(text));
         _selection = Selection.At(_buffer.End);
         Focusable = true;
@@ -71,11 +72,7 @@ sealed class InputBox : Visual, ICursorProvider
         Edited?.Invoke();
     }
 
-    protected override void OnTextInput(TextInputEventArgs e)
-    {
-        if (TextGate.Accepts(e)) Replace(_selection.Span, e.Text, typing: true);
-        e.Handled = true;
-    }
+    protected override void OnTextInput(TextInputEventArgs e) => _gate.OnText(e);
 
     protected override void OnPaste(PasteEventArgs e)
     {
@@ -83,30 +80,33 @@ sealed class InputBox : Visual, ICursorProvider
         e.Handled = true;
     }
 
+    int Left => _selection.Caret.Column is > 0 and var caret ? CellText.Previous(Value, caret) : 0;
+
+    /// <summary>Deletes the selection, or up to a column when there is none.</summary>
+    void DeleteTo(int column) => Replace(_selection.IsEmpty ? TextSpan.Between(_selection.Caret, new(0, column)) : _selection.Span, "", typing: _selection.IsEmpty);
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (_gate.OnKey(e) is { } text) Replace(_selection.Span, text, typing: true);
-        if (e.Handled) return;
+        if (_gate.OnKey(e)) return;
         e.Handled = true;
         if (Intercept?.Invoke(e) == true) return;
         var shift = e.Modifiers.HasFlag(TerminalModifiers.Shift);
         var word = e.Modifiers.HasFlag(TerminalModifiers.Ctrl) || e.Modifiers.HasFlag(TerminalModifiers.Alt);
         var caret = _selection.Caret.Column;
-        var left = word ? CellText.Snap(Value, Words.Previous(Value, caret), forward: false) : caret > 0 ? CellText.Previous(Value, caret) : 0;
+        var left = word ? CellText.Snap(Value, Words.Previous(Value, caret), forward: false) : Left;
         var right = word ? Words.Next(Value, caret) : CellText.Next(Value, caret);
         void MoveTo(int column) => Select(shift ? _selection with { Caret = new(0, column) } : Selection.At(new(0, column)));
-        void Delete(int to) => Replace(_selection.IsEmpty ? TextSpan.Between(_selection.Caret, new(0, to)) : _selection.Span, "", typing: _selection.IsEmpty);
         switch (e.Key, e.Char)
         {
             case (TerminalKey.Left, _): MoveTo(_selection.IsEmpty || shift ? left : _selection.Span.Start.Column); break;
             case (TerminalKey.Right, _): MoveTo(_selection.IsEmpty || shift ? right : _selection.Span.End.Column); break;
             case (TerminalKey.Home, _): MoveTo(0); break;
             case (TerminalKey.End, _): MoveTo(Value.Length); break;
-            case (TerminalKey.Backspace, _): Delete(left); break;
-            case (TerminalKey.Delete, _): Delete(right); break;
+            case (TerminalKey.Backspace, _): DeleteTo(left); break;
+            case (TerminalKey.Delete, _): DeleteTo(right); break;
             case (_, TerminalChar.CtrlA): SelectAll(); break;
             case (_, TerminalChar.CtrlC): if (!_selection.IsEmpty) Clipboard.Copy(App, _buffer.GetText(_selection.Span)); break;
-            case (_, TerminalChar.CtrlX) when !_selection.IsEmpty: Clipboard.Copy(App, _buffer.GetText(_selection.Span)); Delete(0); break;
+            case (_, TerminalChar.CtrlX) when !_selection.IsEmpty: Clipboard.Copy(App, _buffer.GetText(_selection.Span)); DeleteTo(0); break;
             case (_, TerminalChar.CtrlV): Replace(_selection.Span, Clipboard.Text(App).TrimEnd('\n')); break;
             case (_, TerminalChar.CtrlZ): Restore(_buffer.Undo()); break;
             case (_, TerminalChar.CtrlY): Restore(_buffer.Redo()); break;

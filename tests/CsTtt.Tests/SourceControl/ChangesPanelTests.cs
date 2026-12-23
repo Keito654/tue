@@ -157,7 +157,8 @@ public class ChangesPanelTests
         app.Git("add", "staged.txt");
         app.Write("新規.txt", "x\n");
         app.Open("新規.txt");
-        app.OpenChanges("変更 2");
+        app.OpenChanges("U 新規.txt");
+        app.WaitForText("ステージ済み 1");
         app.Type("D");
         app.WaitForText("件はファイルが削除されます");
         app.Press("enter");

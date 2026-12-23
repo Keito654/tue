@@ -36,7 +36,7 @@ class EditorDecorations
 sealed partial class EditorView : Visual, ICursorProvider
 {
     readonly State<int> _version = new(0);
-    readonly TextGate _gate = new();
+    readonly TextGate _gate;
     RowMap? _rows;
     Selection _selection;
     int _desiredCell = -1;
@@ -48,6 +48,7 @@ sealed partial class EditorView : Visual, ICursorProvider
     public EditorView(Document document, Func<EditorSettings> settings)
     {
         (Document, Settings) = (document, settings);
+        _gate = new TextGate(this, Insert, () => DeleteTo(Backward));
         Focusable = true;
         HorizontalAlignment = Align.Stretch;
         VerticalAlignment = Align.Stretch;
