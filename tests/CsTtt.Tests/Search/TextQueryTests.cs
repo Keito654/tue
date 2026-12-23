@@ -22,6 +22,7 @@ public class TextQueryTests
     [DataRow("[𠀀-𪛖]", "x", "𠮟👍叱", "x👍叱")]
     [DataRow("(?<name>𠮟)", "${name}!", "a𠮟", "a𠮟!")]
     [DataRow(@"(\d)(x)?", "$1a$2$$$3", "1", "1a$$3")]
+    [DataRow(@"foo(?<n>\d)", "${n}$1a", "foo1", "11a")]
     public void A_character_of_two_units_counts_as_one(string pattern, string template, string text, string expected)
         => Assert.AreEqual(expected, ReplaceAll(pattern, template, text));
 

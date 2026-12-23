@@ -129,7 +129,7 @@ public class RipgrepTests
     [TestMethod]
     [DataRow(@"foo(\d)", "$HOME/bar$1", "$HOME/bar1")]
     [DataRow(@"foo(\d)", "${name}$2 US$10 $$1 $", "${name}$2 US$10 $1 $")]
-    [DataRow(@"foo(?<n>\d)", "${n}$1a", "11a")]
+    [DataRow(@"foo(\d)", "$1a${1}", "1a1")]
     public async Task Only_references_to_groups_are_replaced_as_in_the_find_bar(string pattern, string template, string expected)
     {
         var query = new TextQuery(pattern, true, true);
