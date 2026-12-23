@@ -83,15 +83,18 @@ public static class TextFile
     }
 
     /// <summary>Returns null when the bytes are binary or in another encoding. Shift_JIS text is almost never valid UTF-8, so trying UTF-8 first tells them apart.</summary>
-    public static (List<string> Lines, TextFormat Format)? Decode(byte[] bytes)
-        => Decode(bytes, bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? TextEncoding.Utf8Bom : TextEncoding.Utf8) ?? Decode(bytes, TextEncoding.ShiftJis);
+    /// <param name="like">Another version of the text. Lines that did not change share its strings, which saves most of the memory for a second version.</param>
+    public static (List<string> Lines, TextFormat Format)? Decode(byte[] bytes, IReadOnlyList<string>? like = null)
+        => Decode(bytes, bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? TextEncoding.Utf8Bom : TextEncoding.Utf8, like) ?? Decode(bytes, TextEncoding.ShiftJis, like);
 
     /// <summary>Returns null when the bytes are not in this encoding.</summary>
-    public static (List<string> Lines, TextFormat Format)? Decode(ReadOnlySpan<byte> bytes, TextEncoding encoding)
+    public static (List<string> Lines, TextFormat Format)? Decode(ReadOnlySpan<byte> bytes, TextEncoding encoding, IReadOnlyList<string>? like = null)
     {
         if (encoding != TextEncoding.ShiftJis && bytes.StartsWith(Encoding.UTF8.Preamble)) bytes = bytes[3..];
         if (bytes.Contains((byte)0) || encoding != TextEncoding.ShiftJis && !System.Text.Unicode.Utf8.IsValid(bytes)) return null;
-        var (lines, breaks, kept) = (new List<string>(), new List<string>(), new Dictionary<int, byte[]>());
+        // Files in conflict are read line by line, so a call for one line allocates no more than it needs.
+        var (lines, breaks, kept) = (new List<string>(1), (List<string>?)null, (Dictionary<int, byte[]>?)null);
+        var known = new KnownLines(like ?? [], bytes.Count((byte)'\n') + 1);
         try
         {
             while (true)
@@ -99,23 +102,51 @@ public static class TextFile
                 // Both encodings use the bytes of line breaks for nothing else.
                 var at = bytes.IndexOfAny((byte)'\r', (byte)'\n');
                 var line = at < 0 ? bytes : bytes[..at];
-                if (encoding != TextEncoding.ShiftJis || IsConflictLabel(line)) lines.Add(line.IsEmpty ? "" : Utf8.GetString(line));
+                if (encoding != TextEncoding.ShiftJis || IsConflictLabel(line)) lines.Add(known.Decode(line, lines.Count));
                 else
                 {
-                    lines.Add(line.IsEmpty ? "" : ShiftJis.Decode(line));
-                    if (!Ascii.IsValid(line) && (IsConflictLabel(lines[^1]) || !line.SequenceEqual(ShiftJis.Encode(lines[^1])))) kept[lines.Count - 1] = line.ToArray();
+                    var text = ShiftJis.Decode(line);
+                    lines.Add(known.Find(text, lines.Count) ?? text);
+                    if (!Ascii.IsValid(line) && (IsConflictLabel(lines[^1]) || !line.SequenceEqual(ShiftJis.Encode(lines[^1])))) (kept ??= [])[lines.Count - 1] = line.ToArray();
                 }
                 if (at < 0) break;
                 bytes = bytes[at..];
-                breaks.Add(bytes.StartsWith("\r\n"u8) ? "\r\n" : bytes[0] == '\n' ? "\n" : "\r");
+                (breaks ??= []).Add(bytes.StartsWith("\r\n"u8) ? "\r\n" : bytes[0] == '\n' ? "\n" : "\r");
                 bytes = bytes[breaks[^1].Length..];
             }
         }
         catch (DecoderFallbackException) { return null; }
-        var (crlf, lf) = (breaks.Count(b => b == "\r\n"), breaks.Count(b => b == "\n"));
-        var newLine = crlf > lf ? "\r\n" : lf == 0 && breaks.Count > 0 ? "\r" : "\n";
-        var isMixed = breaks.Exists(b => b != newLine);
-        return (lines, new TextFormat(newLine, encoding) { Original = isMixed || kept.Count > 0 ? new([.. lines], isMixed ? breaks : null, kept) : null });
+        var newLine = breaks is null ? "\n" : MostUsed(breaks);
+        var isMixed = breaks is not null && breaks.Exists(b => b != newLine);
+        return (lines, new TextFormat(newLine, encoding) { Original = isMixed || kept is not null ? new([.. lines], isMixed ? breaks : null, kept ?? []) : null });
+
+        static string MostUsed(List<string> breaks)
+        {
+            var (crlf, lf) = (breaks.Count(b => b == "\r\n"), breaks.Count(b => b == "\n"));
+            return crlf > lf ? "\r\n" : lf == 0 ? "\r" : "\n";
+        }
+    }
+
+    /// <summary>Finds the string of a line in another version, at the same distance from the start or the end.</summary>
+    struct KnownLines(IReadOnlyList<string> lines, int count)
+    {
+        char[] _buffer = [];
+
+        public string Decode(ReadOnlySpan<byte> utf8, int at)
+        {
+            if (lines.Count == 0) return utf8.IsEmpty ? "" : Utf8.GetString(utf8);
+            if (_buffer.Length < utf8.Length) _buffer = new char[Math.Max(utf8.Length, 256)];
+            var text = _buffer.AsSpan(0, Utf8.GetChars(utf8, _buffer));
+            return Find(text, at) ?? text.ToString();
+        }
+
+        public readonly string? Find(ReadOnlySpan<char> text, int at)
+        {
+            if (text.IsEmpty) return "";
+            var fromEnd = at + lines.Count - count;
+            if (at < lines.Count && text.SequenceEqual(lines[at])) return lines[at];
+            return fromEnd >= 0 && fromEnd < lines.Count && text.SequenceEqual(lines[fromEnd]) ? lines[fromEnd] : null;
+        }
     }
 
     /// <summary>Git writes branch names and commit subjects into conflicts as UTF-8, whatever the encoding of the file.</summary>

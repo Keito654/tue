@@ -250,4 +250,33 @@ public class TextFileTests
         lines[1] = "三";
         CollectionAssert.AreEqual(Sjis("<<<<<<< 作業\n三\n=======\n二\n>>>>>>> 予定\n"), Saved(lines, format));
     }
+
+    [TestMethod]
+    [DataRow(TextEncoding.Utf8)]
+    [DataRow(TextEncoding.Utf8Bom)]
+    [DataRow(TextEncoding.ShiftJis)]
+    public void Reading_a_second_version_gives_the_same_text_and_shares_unchanged_lines(TextEncoding encoding)
+    {
+        string[] pool = ["", "a", "ab", "日本", "日本語", "ﾊﾟ", "表≒", "\t// 行"];
+        var random = new Random(1);
+        for (var round = 0; round < 2000; round++)
+        {
+            var known = Enumerable.Range(0, random.Next(1, 12)).Select(_ => new string(pool[random.Next(pool.Length)])).ToList();
+            var later = known.ToList();
+            for (var edits = random.Next(4); edits > 0; edits--)
+            {
+                var (at, line) = (random.Next(later.Count), pool[random.Next(pool.Length)]);
+                if (random.Next(2) == 0) later.Insert(at, line); else later[at] = line;
+            }
+            var bytes = Saved(later, new(random.Next(2) == 0 ? "\n" : "\r\n", encoding));
+            var (lines, format) = TextFile.Decode(bytes, known)!.Value;
+            var (expected, expectedFormat) = TextFile.Decode(bytes)!.Value;
+            CollectionAssert.AreEqual(expected, lines);
+            Assert.AreEqual((expectedFormat.NewLine, expectedFormat.Encoding), (format.NewLine, format.Encoding));
+        }
+        var first = TextFile.Decode(Saved(["日本", "a", "表"], new("\n", encoding)))!.Value.Lines;
+        var second = TextFile.Decode(Saved(["日本", "new", "a", "表"], new("\n", encoding)), first)!.Value.Lines;
+        Assert.AreSame(first[0], second[0]);
+        Assert.AreSame(first[2], second[3]);
+    }
 }

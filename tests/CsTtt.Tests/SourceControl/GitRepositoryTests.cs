@@ -244,4 +244,19 @@ public class GitRepositoryTests
         await Assert.ThrowsExactlyAsync<IOException>(() => repository.DiscardAsync(deleted));
         Assert.AreEqual("e", new DirectoryInfo(Path.Combine(_root, "d")).LinkTarget);
     }
+
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(65_535)]
+    [DataRow(65_536)]
+    [DataRow(65_537)]
+    [DataRow(1_000_000)]
+    public async Task Output_of_any_length_arrives_whole(int length)
+    {
+        var content = new byte[length];
+        new Random(1).NextBytes(content);
+        File.WriteAllBytes(Path.Combine(_root, "x"), content);
+        var id = TestGit.Run(_root, "hash-object", "-w", "x").Trim();
+        CollectionAssert.AreEqual(content, (await Cli.RunAsync("git", _root, ["cat-file", "blob", id])).Output);
+    }
 }

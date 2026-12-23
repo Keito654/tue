@@ -29,11 +29,11 @@ public sealed class ConflictFile
     public static ConflictFile? From(byte[]? @base, byte[] current, byte[] incoming)
     {
         var known = new HashSet<string>();
-        return Read(current) is { } a && Read(incoming) is { } b && (@base is null ? null : Read(@base)) is var c && (@base is null || c is not null) ? new(c, a, b) : null;
+        return Read(current) is { } a && Read(incoming, a.Lines) is { } b && (@base is null ? null : Read(@base, a.Lines)) is var c && (@base is null || c is not null) ? new(c, a, b) : null;
 
-        Version? Read(byte[] bytes)
+        Version? Read(byte[] bytes, List<string>? like = null)
         {
-            if (TextFile.Decode(bytes) is not var (lines, format)) return null;
+            if (TextFile.Decode(bytes, like) is not var (lines, format)) return null;
             for (var i = 0; i < lines.Count; i++) if (!known.Add(lines[i]) && known.TryGetValue(lines[i], out var line)) lines[i] = line;
             return new(bytes, lines, format);
         }
@@ -51,7 +51,7 @@ public sealed class ConflictFile
         if (file is null) return (null, new(newLine ?? "\n", encoding ?? whenAscii));
         if (Decode(file) is not var (lines, hasOwnLines)) return null;
 
-        if (TextFile.Decode(file) is var (_, stored))
+        if (TextFile.Decode(file, lines) is var (_, stored))
         {
             if (Agree(v => v.NewLine) && lines.Count > 1) (newLine, original) = (stored.NewLine, stored.Original);
             // A conflict in the first line hides the byte order mark.

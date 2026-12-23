@@ -39,7 +39,7 @@ public static class Cli
         using var process = Launch(start, program);
         try
         {
-            var (output, error) = (new MemoryStream(), new MemoryStream());
+            var (output, error) = (new Chunks(), new Chunks());
             var reading = Task.WhenAll(CollectAsync(process.StandardOutput.BaseStream, output), CollectAsync(process.StandardError.BaseStream, error));
             try
             {
@@ -49,7 +49,7 @@ public static class Cli
             catch (IOException) { /* The program ended before it read everything. Its exit code tells why. */ }
             await process.WaitForExitAsync(cancel).ConfigureAwait(false);
             await Task.WhenAny(reading, Task.Delay(LongestDrain, cancel)).ConfigureAwait(false);
-            return new(process.ExitCode, Collected(output), Encoding.UTF8.GetString(Collected(error)));
+            return new(process.ExitCode, output.ToArray(), Encoding.UTF8.GetString(error.ToArray()));
         }
         catch (OperationCanceledException)
         {
@@ -58,20 +58,45 @@ public static class Cli
         }
     }
 
-    static async Task CollectAsync(Stream from, MemoryStream to)
+    static async Task CollectAsync(Stream from, Chunks to)
     {
-        var buffer = new byte[64 * 1024];
         try
         {
-            while (await from.ReadAsync(buffer).ConfigureAwait(false) is > 0 and var read)
-                lock (to) to.Write(buffer, 0, read);
+            while (await from.ReadAsync(to.Free).ConfigureAwait(false) is > 0 and var read) to.Fill(read);
         }
         catch (Exception e) when (e is IOException or ObjectDisposedException) { /* The pipe was closed because nobody waits for the rest. */ }
     }
 
-    static byte[] Collected(MemoryStream stream)
+    /// <summary>Bytes of a length that is not known before the end. A MemoryStream would copy a large file over and over as it grows.</summary>
+    sealed class Chunks
     {
-        lock (stream) return stream.ToArray();
+        const int Size = 64 * 1024;
+        readonly List<byte[]> _full = [];
+        byte[] _last = new byte[Size];
+        int _used;
+
+        public Memory<byte> Free => _last.AsMemory(_used);
+
+        public void Fill(int count)
+        {
+            lock (_full)
+            {
+                if ((_used += count) < Size) return;
+                _full.Add(_last);
+                (_last, _used) = (new byte[Size], 0);
+            }
+        }
+
+        public byte[] ToArray()
+        {
+            lock (_full)
+            {
+                var all = new byte[_full.Count * Size + _used];
+                for (var i = 0; i < _full.Count; i++) _full[i].CopyTo(all, i * Size);
+                _last.AsSpan(0, _used).CopyTo(all.AsSpan(_full.Count * Size));
+                return all;
+            }
+        }
     }
 
     static Process Launch(ProcessStartInfo start, string program)

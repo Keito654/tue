@@ -69,7 +69,7 @@ sealed class ChangeMarks
             var name = "./" + Path.GetFileName(path);
             // A file in conflict has no staged version. Then our side stands in.
             var staged = await Versions.ReadForDiskAsync(folder, GitRepository.Index, name).ConfigureAwait(false) ?? await Versions.ReadForDiskAsync(folder, ":2", name).ConfigureAwait(false);
-            return staged is not null && TextFile.Decode(staged) is var (old, _) ? ToMarks(LineDiff.Compute(old, lines), lines.Length) : null;
+            return staged is not null && TextFile.Decode(staged, lines) is var (old, _) ? ToMarks(LineDiff.Compute(old, lines), lines.Length) : null;
         }
         catch (IOException) { return null; }
     }

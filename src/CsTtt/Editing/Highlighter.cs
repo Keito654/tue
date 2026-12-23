@@ -70,6 +70,7 @@ sealed class Highlighter
     Languages? _languages;
     int _valid;
 
+    bool _wasComplete;
     int _reusableFrom = int.MaxValue;
     int _oldValid;
 
@@ -127,8 +128,10 @@ sealed class Highlighter
         }
         // The regex engine holds native memory until its small managed objects are collected. The collector does not
         // see that memory, so a large file would otherwise grow the process by 100 MB. Objects that were in use during
-        // one collection are in generation 1 by the next.
-        GC.Collect(1);
+        // one collection are in generation 1 by the next. After the first pass, what is left of loading the file goes too.
+        var isLoaded = IsComplete && !_wasComplete;
+        _wasComplete |= isLoaded;
+        GC.Collect(isLoaded ? 2 : 1);
         return !IsComplete;
     }
 

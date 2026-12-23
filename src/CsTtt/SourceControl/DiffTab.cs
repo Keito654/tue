@@ -108,7 +108,8 @@ sealed class DiffTab : Tab, IHasChanges
         _version.Value++;
         if (known) return;
 
-        var (old, @new) = (Decode(versions.Old), Decode(versions.New));
+        var old = Decode(versions.Old);
+        var @new = Decode(versions.New, old?.Lines);
         var problem = versions.Problem
             ?? (versions is (null, null) ? "比べられる内容がありません。もう無いファイルか、サブモジュールです。" : null)
             ?? (old is null || @new is null ? $"中身を表示できません。UTF-8 か Shift_JIS のテキストではありません。\n{Size(versions.Old)} → {Size(versions.New)}" : null);
@@ -131,7 +132,7 @@ sealed class DiffTab : Tab, IHasChanges
     }
 
     static (List<string> Lines, TextFormat Format) Empty => ([""], TextFormat.Default);
-    static (List<string> Lines, TextFormat Format)? Decode(byte[]? bytes) => bytes is null ? Empty : TextFile.Decode(bytes);
+    static (List<string> Lines, TextFormat Format)? Decode(byte[]? bytes, IReadOnlyList<string>? like = null) => bytes is null ? Empty : TextFile.Decode(bytes, like);
     static string Size(byte[]? bytes) => bytes is null ? "なし" : $"{bytes.Length:N0} バイト";
 
     void Swap(DiffView? diff)
