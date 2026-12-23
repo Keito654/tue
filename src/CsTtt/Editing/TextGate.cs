@@ -22,13 +22,14 @@ sealed class TextGate(Visual field, Action<string> insert, Action<KeyEventArgs> 
 
     static readonly TimeSpan LongestWait = TimeSpan.FromMilliseconds(50);
 
-    static char? _shortcutText;
+    static readonly List<(char Letter, bool RanCommand)> _seen = [];
     static List<Input> _waiting = [];
     char _high;
 
     public bool JoinsSurrogateKeys { get; init; } = OperatingSystem.IsWindows();
 
-    public static void DropTextOf(char? key) => _shortcutText = key;
+    /// <summary>Notes a letter that ran a command. The text that follows has it as well.</summary>
+    public static void DropTextOf(char letter) => _seen.Add((letter, true));
 
     public static void InOrder(Visual? focused, Action run)
     {
@@ -67,10 +68,10 @@ sealed class TextGate(Visual field, Action<string> insert, Action<KeyEventArgs> 
 
     public void OnKey(KeyEventArgs e)
     {
-        _shortcutText = null;
-        if (e is not { Key: TerminalKey.Unknown, Char: { } c }) { press(e); return; }
+        if (e is not { Key: TerminalKey.Unknown, Char: { } c }) { _seen.Clear(); press(e); return; }
         if (char.IsControl(c))
         {
+            _seen.Clear();
             var name = Named(c);
             if (_waiting.Count == 0 && name is null) { press(e); return; }
             var key = name is null ? e.RawEvent : new TerminalKeyEvent { Key = name.Value, Char = c };
@@ -87,7 +88,7 @@ sealed class TextGate(Visual field, Action<string> insert, Action<KeyEventArgs> 
         {
             press(e);
             if (e.Handled) DropTextOf(c);
-            else if (e.Modifiers == TerminalModifiers.None) _waiting.Add(new(c));
+            else if (e.Modifiers == TerminalModifiers.None) { _seen.Add((c, false)); _waiting.Add(new(c)); }
         }
     }
 
@@ -99,10 +100,13 @@ sealed class TextGate(Visual field, Action<string> insert, Action<KeyEventArgs> 
     public void OnText(TextInputEventArgs e)
     {
         e.Handled = true;
-        var dropped = _shortcutText is { } key && e.Text.Length == 1 && char.ToLowerInvariant(e.Text[0]) == char.ToLowerInvariant(key);
-        _shortcutText = null;
+        // Older letters may still be there, when their text went to something else.
+        var seen = _seen.TakeLast(e.Text.Length).ToArray();
+        var isSeen = e.Text.Equals(string.Concat(seen.Select(key => key.Letter)), StringComparison.OrdinalIgnoreCase);
+        _seen.Clear();
         if (e.Text.Any(char.IsControl) || _waiting.Any(input => input.Key is not null || input.Run is not null)) { ProcessAll(withLetters: true); return; }
         _waiting = [];
-        if (!dropped) insert(e.Text);
+        var text = isSeen ? string.Concat(e.Text.Where((_, i) => !seen[i].RanCommand)) : e.Text;
+        if (text.Length > 0) insert(text);
     }
 }

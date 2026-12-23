@@ -134,15 +134,21 @@ sealed partial class Workbench
     {
         if (document.IsReadOnly) return;
         if (document.Path is null) SaveAs(document, then);
-        else if (document.ChangedOnDisk) Choose($"{document.Title} はディスク上で変更されています。上書きしますか？", ("上書き", () => Write(document, null, then)));
-        else Write(document, null, then);
+        else WriteBack(document, then);
+    }
+
+    void WriteBack(Document document, Action? then = null, TextEncoding? encoding = null)
+    {
+        if (document.ChangedOnDisk) Choose($"{document.Title} はディスク上で変更されています。上書きしますか？", ("上書き", () => Write(document, null, then, encoding)));
+        else Write(document, null, then, encoding);
     }
 
     public void SaveAs(Document document, Action? then = null, TextEncoding? encoding = null) => Prompt("名前を付けて保存", document.Path is null ? "" : Path.GetRelativePath(Root, document.Path), name =>
     {
         var path = Path.GetFullPath(name, Root);
         if (Directory.Exists(path)) Error($"{name} はフォルダです");
-        else if (File.Exists(path) && path != document.Path) Choose($"{name} は既にあります。上書きしますか？", ("上書き", () => Write(document, path, then, encoding)));
+        else if (path == document.Path) WriteBack(document, then, encoding);
+        else if (File.Exists(path)) Choose($"{name} は既にあります。上書きしますか？", ("上書き", () => Write(document, path, then, encoding)));
         else Write(document, path, then, encoding);
     });
 
@@ -171,7 +177,7 @@ sealed partial class Workbench
     {
         if (ActiveEditor?.Document is not { IsReadOnly: false } document) return;
         Choose($"{document.Title} の文字コードは {document.Format.EncodingName} です", [
-            ("別の文字コードで保存", () => Pick(encoding => { if (document.Path is null) SaveAs(document, encoding: encoding); else Write(document, null, null, encoding); })),
+            ("別の文字コードで保存", () => Pick(encoding => { if (document.Path is null) SaveAs(document, encoding: encoding); else WriteBack(document, encoding: encoding); })),
             .. document.Stamp is null || document.Storage is not null ? Array.Empty<(string, Action)>() : [("別の文字コードで開き直す", () => Pick(Reopen))],
         ]);
 

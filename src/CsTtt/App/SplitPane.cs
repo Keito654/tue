@@ -25,11 +25,13 @@ sealed class SplitPane : Visual
         (_sideBySide, _sizing, _size) = (sideBySide, sizing, new State<double>(size));
         HorizontalAlignment = Align.Stretch;
         VerticalAlignment = Align.Stretch;
-        AddHandler(KeyDownEvent, (_, _) => KeyPressed?.Invoke(), handledEventsToo: true);
+        AddHandler(KeyDownEvent, (_, _) => Used?.Invoke(), handledEventsToo: true);
+        AddHandler(PasteEvent, (_, _) => Used?.Invoke(), handledEventsToo: true);
+        AddHandler(PointerPressedEvent, (_, _) => Used?.Invoke(), handledEventsToo: true);
     }
 
-    /// <summary>A key that is no command was pressed somewhere inside.</summary>
-    public event Action? KeyPressed;
+    /// <summary>Something inside got a click, a paste or a key that is no command.</summary>
+    public event Action? Used;
 
     public Visual? First { get => _first; set { Replace(ref _first, value); _shown.Value++; } }
     public Visual? Second { get => _second; set { Replace(ref _second, value); _shown.Value++; } }

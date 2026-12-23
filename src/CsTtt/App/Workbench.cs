@@ -36,7 +36,7 @@ sealed partial class Workbench
         Sidebar = new Sidebar(Focus);
         _main = new SplitPane(sideBySide: false, SplitPane.Sizing.Second, 12) { First = Editors };
         _body = new SplitPane(sideBySide: true, SplitPane.Sizing.First, 32) { First = Sidebar, Second = _main };
-        _body.KeyPressed += Commands.EndShortcut;
+        _body.Used += Commands.EndShortcut;
         _status.Hint = () => Commands.IsShortcutOpen ? "次のキーを待っています (Esc で取り消し)" : "";
         View = new DockLayout(_menuBar, _body, _status);
         RegisterCommands();

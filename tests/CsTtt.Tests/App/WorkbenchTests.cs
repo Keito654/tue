@@ -57,6 +57,82 @@ public class WorkbenchTests
     }
 
     [TestMethod]
+    [DataRow("k", "two")]
+    [DataRow("kx", "xtwo")]
+    [DataRow("jx", "onex two")]
+    [DataRow("0日本", "日本one\ntwo")]
+    public void Keys_that_arrive_with_the_second_stroke_become_text_without_it(string keys, string expected)
+    {
+        using var app = new TestApp(("a.txt", "one\ntwo"));
+        app.Open("a.txt");
+        app.Press("ctrl+k");
+        app.Type(keys);
+        Assert.AreEqual(expected, app.Text);
+    }
+
+    [TestMethod]
+    public void Keys_that_arrive_with_a_shortcut_go_where_it_moved_the_focus()
+    {
+        using var app = new TestApp(("a.txt", "one"));
+        app.Open("a.txt");
+        app.Press("ctrl+k");
+        app.Type("fabc");
+        Assert.AreEqual("one", app.Text);
+        Assert.Contains("abc", app.Screen);
+        Assert.DoesNotContain("fabc", app.Screen);
+    }
+
+    [TestMethod]
+    public void A_shortcut_whose_text_never_came_does_not_spoil_the_next_one()
+    {
+        using var app = new TestApp(("a.txt", "one"));
+        app.Open("a.txt");
+        CsTtt.Editing.TextGate.DropTextOf('d');
+        app.Press("d", "ctrl+k", "j");
+        CsTtt.Editing.TextGate.DropTextOf('d');
+        app.Press("ctrl+k", "f");
+        app.Type("abc");
+        Assert.AreEqual("done", app.Text);
+        Assert.Contains("abc", app.Screen);
+        Assert.DoesNotContain("fabc", app.Screen);
+    }
+
+    [TestMethod]
+    [DataRow("\e[200~P\e[201~", "Pkone\ntwo")]
+    [DataRow("\e[<0;60;5M\e[<0;60;5m", "one\ntwok")]
+    public void A_paste_or_a_click_ends_a_shortcut(string input, string expected)
+    {
+        using var app = new TestApp(("a.txt", "one\ntwo"));
+        app.Open("a.txt");
+        app.Press("ctrl+k");
+        app.Type(input);
+        app.Type("k");
+        Assert.AreEqual(expected, app.Text);
+    }
+
+    [TestMethod]
+    [DataRow("the same name")]
+    [DataRow("another encoding")]
+    public void Every_way_to_save_asks_before_it_overwrites_a_change_on_disk(string way)
+    {
+        using var app = new TestApp(("a.txt", "one\n"));
+        app.Open("a.txt");
+        app.Type("X");
+        app.Write("a.txt", "somebody else's work\n");
+        if (way == "the same name") app.Press("ctrl+k", "s", "enter");
+        else
+        {
+            app.Workbench.Commands["file.encoding"].Execute(app.Workbench.View);
+            app.Tick();
+            app.Press("enter", "enter");
+        }
+        Assert.AreEqual("somebody else's work\n", app.Read("a.txt"));
+        Assert.Contains("上書きしますか", app.Screen);
+        app.Press("enter");
+        Assert.EndsWith("Xone\n", app.Read("a.txt"));
+    }
+
+    [TestMethod]
     public void Preview_tabs_replace_each_other_until_edited()
     {
         using var app = new TestApp(("a.txt", "a"), ("b.txt", "b"), ("c.txt", "c"));
