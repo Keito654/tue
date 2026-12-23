@@ -206,4 +206,42 @@ public class GitRepositoryTests
     [DataRow(86400 * 800, "2 年前")]
     public void Ages_read_naturally(int seconds, string expected)
         => Assert.AreEqual(expected, RelativeTime.Describe(DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddSeconds(seconds)));
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.OSX)]
+    public async Task Discarding_another_spelling_of_a_tracked_file_keeps_it()
+    {
+        const string tracked = "か\u3099.txt";
+        Write("x", "committed\n");
+        var id = TestGit.Run(_root, "hash-object", "-w", "x").Trim();
+        TestGit.Run(_root, "-c", "core.precomposeunicode=false", "update-index", "--add", "--cacheinfo", $"100644,{id},{tracked}");
+        TestGit.Run(_root, "commit", "--message=x");
+        File.Delete(Path.Combine(_root, "x"));
+        Write(tracked, "my work\n");
+        var repository = new GitRepository(_root);
+        var unstaged = (await repository.StatusAsync()).Unstaged;
+        Assert.HasCount(2, unstaged);
+
+        var refused = await Assert.ThrowsExactlyAsync<IOException>(() => repository.DiscardAsync([.. unstaged.Where(c => c.Kind == ChangeKind.Untracked)]));
+        Assert.Contains("同じファイル", refused.Message);
+        Assert.AreEqual("my work\n", File.ReadAllText(Path.Combine(_root, tracked)));
+
+        await repository.DiscardAsync(unstaged);
+        Assert.AreEqual("committed\n", File.ReadAllText(Path.Combine(_root, tracked)));
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public async Task Discarding_does_not_remove_a_link_in_place_of_a_folder()
+    {
+        Write("d/a.txt", "a");
+        CommitAll();
+        Directory.Move(Path.Combine(_root, "d"), Path.Combine(_root, "e"));
+        Directory.CreateSymbolicLink(Path.Combine(_root, "d"), "e");
+        var repository = new GitRepository(_root);
+        var deleted = (await repository.StatusAsync()).Unstaged.Where(c => c.Kind == ChangeKind.Deleted).ToArray();
+        Assert.HasCount(1, deleted);
+        await Assert.ThrowsExactlyAsync<IOException>(() => repository.DiscardAsync(deleted));
+        Assert.AreEqual("e", new DirectoryInfo(Path.Combine(_root, "d")).LinkTarget);
+    }
 }

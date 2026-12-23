@@ -1,4 +1,5 @@
 using System.Globalization;
+using CsTtt.Files;
 
 namespace CsTtt.Git;
 
@@ -13,7 +14,7 @@ public sealed partial class GitRepository
     public Task UnstageAsync(IEnumerable<Change> changes) => ForPathsAsync(["reset", "--quiet"], changes);
 
     /// <summary>Puts the staged version back into the working tree. Files that git has no copy of are deleted.</summary>
-    /// <exception cref="IOException">A file is no longer in the state that the user agreed to lose, or git would delete another file on the way. Nothing was discarded.</exception>
+    /// <exception cref="IOException">A file is no longer in the state that the user agreed to lose, git would delete another file on the way, or an untracked name leads to a tracked file. That file is as before.</exception>
     public async Task DiscardAsync(IReadOnlyCollection<Change> unstaged)
     {
         if (unstaged.Except((await StatusAsync().ConfigureAwait(false)).Unstaged).FirstOrDefault() is { } outdated) throw new IOException($"{outdated.Path} の状態が変わったため、破棄していません");
@@ -23,7 +24,18 @@ public sealed partial class GitRepository
         await ForPathsAsync(["checkout", "--quiet"], restored).ConfigureAwait(false);
         // An intended addition has an empty entry in the index, which must go as well.
         await UnstageAsync(unstaged.Where(c => c.Kind == ChangeKind.Added)).ConfigureAwait(false);
-        foreach (var path in deleted.Select(Absolute).Where(path => !Directory.Exists(path))) File.Delete(path);
+        var tracked = await TrackedAsAsync(deleted).ConfigureAwait(false);
+        foreach (var path in deleted.Where(path => !tracked.ContainsKey(path)).Select(Absolute).Where(path => !Directory.Exists(path))) File.Delete(path);
+        if (tracked.FirstOrDefault(pair => unstaged.All(c => c.Path != pair.Value)) is { Key: { } kept, Value: var original }) throw new IOException($"{kept} は Git が管理している {original} と同じファイルのため、消していません");
+    }
+
+    /// <summary>Finds untracked paths that are another spelling of a tracked file. On macOS git lists both, when が was committed as か and ゛.</summary>
+    async Task<Dictionary<string, string>> TrackedAsAsync(IReadOnlyCollection<string> untracked)
+    {
+        if (OperatingSystem.IsLinux() || untracked.Count == 0) return [];
+        var spellings = untracked.ToLookup(FileNames.Fold);
+        var tracked = (await CheckAsync(["ls-files", "--full-name", "-z", ":/"]).ConfigureAwait(false)).Text.Split('\0', StringSplitOptions.RemoveEmptyEntries);
+        return tracked.SelectMany(path => spellings[FileNames.Fold(path)].Where(other => other != path && FileNames.IsSame(Absolute(path), Absolute(other))).Select(other => (other, path))).DistinctBy(pair => pair.other).ToDictionary();
     }
 
     /// <summary>Files that git deletes without a word to put a file back: those in a folder of the same name, or a file with the name of a folder above.</summary>
@@ -32,7 +44,7 @@ public sealed partial class GitRepository
         if (new DirectoryInfo(Absolute(path)) is { Exists: true, LinkTarget: null } folder)
             foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories)) yield return Relative(file.FullName);
         for (var end = path.LastIndexOf('/'); end > 0; end = path.LastIndexOf('/', end - 1))
-            if (File.Exists(Absolute(path[..end]))) yield return path[..end];
+            if (new FileInfo(Absolute(path[..end])) is { Exists: true } or { LinkTarget: not null }) yield return path[..end];
     }
 
     async Task ForPathsAsync(string[] command, IEnumerable<Change> changes)
