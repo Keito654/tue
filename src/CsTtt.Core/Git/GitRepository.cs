@@ -7,7 +7,6 @@ public sealed partial class GitRepository(string root)
 {
     public string Root { get; } = root;
 
-    /// <summary>Where git keeps the index and HEAD of this working tree.</summary>
     string GitFolder { get; init; } = Path.Combine(root, ".git");
     /// <summary>Where git keeps the branches. Differs from <see cref="GitFolder"/> in a linked worktree.</summary>
     string CommonFolder { get; init; } = Path.Combine(root, ".git");

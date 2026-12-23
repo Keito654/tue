@@ -197,7 +197,6 @@ public class MergeTabTests
         StringAssert.Contains(string.Join('\n', app.Workbench.ActiveTab!.Document!.Buffer.Lines), "私の行\n");
     }
 
-    /// <summary>Whatever is chosen and typed, the cursor stays on its character and the finished file is what the result showed.</summary>
     [TestMethod]
     public void Random_work_ends_in_the_file_as_shown()
     {
@@ -206,7 +205,6 @@ public class MergeTabTests
             var random = new Random(seed);
             using var app = Repo.Conflict("a.txt", Base + Base, Current + Current, Incoming + Current.Replace("ours", "その他"));
             var tab = app.OpenConflict("a.txt");
-            // Keys must not reach the explorer.
             app.Press("ctrl+b");
             string[] keys = ["space", "f6", "f7", "shift+f7", "up", "down", "left", "right", "home", "end", "enter", "backspace", "delete", "ctrl+z", "ctrl+y", "pagedown", "pageup", "escape"];
             for (var step = 0; step < 150; step++)

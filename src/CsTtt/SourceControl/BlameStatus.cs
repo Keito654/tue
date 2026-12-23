@@ -5,10 +5,8 @@ using CsTtt.Text;
 
 namespace CsTtt.SourceControl;
 
-/// <summary>Tells in the status bar who last changed the line of the caret.</summary>
 sealed class BlameStatus
 {
-    /// <summary>Everything the answer depends on.</summary>
     sealed record Question(Document Document, int Version, int Line, string? Head);
 
     readonly Workbench _workbench;
@@ -34,7 +32,6 @@ sealed class BlameStatus
             ? new Question(document, document.Buffer.Version, editor.Caret.Line, _model.Ready?.Status.Head) : null;
         if (question == _question) return;
         _question = question;
-        // The old answer belongs to another line.
         Show("");
         if (question is null) _pause.Cancel();
         else _pause.Run(() => Ask(question));
@@ -55,7 +52,6 @@ sealed class BlameStatus
     static byte[] Encode(string[] lines, TextFormat format)
     {
         using var contents = new MemoryStream();
-        // What the encoding lacks cannot be in a commit either, so the line numbers are all that matters then.
         try { TextFile.Write(contents, lines, format); }
         catch (NotEncodableException) { return Encode(lines, format with { Encoding = TextEncoding.Utf8 }); }
         return contents.ToArray();

@@ -3,7 +3,6 @@ using CsTtt.Settings;
 
 namespace CsTtt.Tests.App;
 
-/// <summary>Keeps docs/reference.md complete.</summary>
 [TestClass]
 public class ReferenceTests
 {

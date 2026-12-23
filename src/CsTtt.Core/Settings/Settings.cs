@@ -94,7 +94,6 @@ public static class SettingsFile
         }
     }
 
-    /// <summary>Writes the defaults when the file does not exist yet, so there is something to edit.</summary>
     public static void EnsureExists(string path)
     {
         if (File.Exists(path)) return;

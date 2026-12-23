@@ -27,7 +27,6 @@ class Tui:
             if i < 0: break
             part, self.tail = self.tail[:i + len(SYNC_END)], self.tail[i + len(SYNC_END):]
             self._apply(part); self.frames.append((arrived, self.screen.cursor.x, self.screen.cursor.y, self.visible))
-        # Hold back a partial escape sequence or a partial UTF-8 character.
         cut = self.tail.rfind(b"\x1b")
         if b"\x1b[?2026h" not in self.tail and (cut < 0 or len(self.tail) - cut > 64): self._apply(self.tail); self.tail = b""
     def _apply(self, d):

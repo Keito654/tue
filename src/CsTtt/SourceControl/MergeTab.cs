@@ -7,10 +7,8 @@ using XenoAtom.Terminal.UI.Controls;
 
 namespace CsTtt.SourceControl;
 
-/// <summary>Resolves the conflicts of one file: both sides on top, the editable result below.</summary>
 sealed class MergeTab : Tab, IHasChanges
 {
-    /// <summary>The rows of a view, and where each conflict is in them, its heading included.</summary>
     sealed record Placed(RowMap Map, int[] Starts, int[] Ends);
 
     const int Untouched = -1;
@@ -23,11 +21,9 @@ sealed class MergeTab : Tab, IHasChanges
     readonly EditorView _current;
     readonly EditorView _result;
     readonly State<int> _version = new(0);
-    /// <summary>For each line of a side, its conflict, or how it was merged.</summary>
     readonly int[] _incomingLines;
     readonly int[] _currentLines;
     IReadOnlyList<MergeSegment> _segments = [];
-    /// <summary>Rows of the incoming side. The conflicts are on the same rows of the current one.</summary>
     Placed _sources = null!;
     RowMap _currentRows = null!;
     Placed? _resultRows;
@@ -37,13 +33,11 @@ sealed class MergeTab : Tab, IHasChanges
     bool _following;
     bool _closed;
 
-    /// <param name="read">Reads the file in the working tree again.</param>
     public MergeTab(Workbench workbench, Conflict conflict, MergeSession session, TextFormat format, Func<byte[], (List<string>? Lines, TextFormat Format)?> read)
     {
         (_workbench, _conflict, _session) = (workbench, conflict, session);
         (_incomingLines, _currentLines) = (new int[session.Incoming.Count], new int[session.Current.Count]);
         PlaceSources();
-        // The result has to be laid out again before its view asks for rows.
         session.Result.Changed += OnResultChanged;
         var document = Document.ForMerge(conflict.FullPath, session.Result, format, conflict.Stamp, workbench.Settings, workbench.Post, session.ToFile, bytes =>
         {
@@ -87,7 +81,6 @@ sealed class MergeTab : Tab, IHasChanges
     public override string Key => $"conflict:{_conflict.FullPath}";
     public override bool IsDirty => Document.IsDirty;
     public override EditorView Editor => Active;
-    /// <summary>Always the result, so that saving works from every pane.</summary>
     public override Document Document => _result.Document;
     public override IReadOnlyList<Visual> Panes => Views;
 
@@ -100,12 +93,8 @@ sealed class MergeTab : Tab, IHasChanges
         foreach (var view in Views) view.Detach();
     }
 
-    /// <summary>Makes the control that shows a value draw again when decisions change.</summary>
     T Redrawn<T>(T value) { _ = _version.Value; return value; }
 
-    // ---- Rows ----
-
-    /// <summary>Lays out both sides in rows of equal height, so that the same place is level.</summary>
     void PlaceSources()
     {
         _segments = _session.Segments;
@@ -155,7 +144,6 @@ sealed class MergeTab : Tab, IHasChanges
 
     void OnResultChanged(TextChange change) => _resultRows = null;
 
-    /// <summary>Shows decisions that changed, which does not always change the text.</summary>
     void Refresh()
     {
         _shownState = _session.Result.State;
@@ -166,8 +154,6 @@ sealed class MergeTab : Tab, IHasChanges
         RaiseChanged();
     }
 
-    // ---- Moving ----
-
     void OnMoved(EditorView view)
     {
         if (_following) return;
@@ -176,7 +162,6 @@ sealed class MergeTab : Tab, IHasChanges
         Follow(view.IsHovered ? view : Active);
     }
 
-    /// <summary>Brings the other panes to the same place. Conflicts have different heights in the result, so each is lined up on its own.</summary>
     void Follow(EditorView leader)
     {
         _following = true;
@@ -209,7 +194,6 @@ sealed class MergeTab : Tab, IHasChanges
         return at >= 0 ? at : null;
     }
 
-    /// <summary>The first line of a conflict, or the one below when it has no lines here.</summary>
     int Home(EditorView view, int at)
     {
         var line = view == _result ? _session.Blocks[at].Lines.Start : view == _incoming ? _session.ConflictOf(at).Incoming.Start : _session.ConflictOf(at).Current.Start;
@@ -239,9 +223,6 @@ sealed class MergeTab : Tab, IHasChanges
         return true;
     }
 
-    // ---- Deciding ----
-
-    /// <summary>Changes decisions, asking first when text written by hand would go.</summary>
     void Decide(IEnumerable<int> blocks, Action change)
     {
         if (blocks.Any(_session.HasOwnText)) _workbench.Choose("手で直した内容を置き換えますか？", ("置き換える", Apply));
@@ -274,7 +255,6 @@ sealed class MergeTab : Tab, IHasChanges
         _workbench.Info("最初の状態に戻しました。Ctrl+Z で取り消せます");
     }
 
-    /// <summary>Commands for the conflict that the caret was in last.</summary>
     public static void Register(Workbench workbench)
     {
         void Add(string id, string title, Action<MergeTab> run) => workbench.Commands.Add(id, title, null, Scope.App, () => { if (workbench.ActiveTab is MergeTab { _session.Blocks.Count: > 0 } tab) run(tab); });
@@ -292,8 +272,6 @@ sealed class MergeTab : Tab, IHasChanges
 
     IEnumerable<MenuItem> Menu => new[] { "merge.incoming", "merge.current", "merge.swap", "merge.neither", "merge.manual" }.Select(_workbench.Commands.Entry)
         .Append(MenuItem.Separator()).Concat(new[] { "merge.acceptAllIncoming", "merge.acceptAllCurrent" }.Select(_workbench.Commands.Entry));
-
-    // ---- Finishing ----
 
     void Finish()
     {
@@ -326,15 +304,12 @@ sealed class MergeTab : Tab, IHasChanges
         });
     }
 
-    /// <summary>Another program may have resolved the conflict or started the next one.</summary>
     void CloseWhenResolved() => _workbench.Start(() => Conflict.StagesAsync(_conflict.Repository, _conflict.Path), stages =>
     {
         if (_closed || IsDirty || stages == _conflict.Stages) return;
         _workbench.CloseNow(this);
         if (stages.Length > 0) Comparisons.OpenConflict(_workbench, _conflict.Repository, _conflict.Path);
     });
-
-    // ---- Drawing ----
 
     Color ColorOf(int at) => _session.Blocks[at].Choice == Choice.Pending ? Palette.Danger : Palette.Success;
 
@@ -368,7 +343,6 @@ sealed class MergeTab : Tab, IHasChanges
         public override void Activate(int line)
         {
             if (tab._session.Blocks.Count == 0) return;
-            // A side without lines leaves the caret on the line below its conflict.
             var view = isIncoming ? tab._incoming : tab._current;
             if ((tab.ConflictAt(view, line) ?? (line == tab.Home(view, tab._at) ? tab._at : null)) is { } at) tab.Toggle(at, isIncoming);
         }

@@ -10,7 +10,6 @@ using XenoAtom.Terminal.UI.Rendering;
 
 namespace CsTtt.Explorer;
 
-/// <summary>Shows the files of the open folder, opens them and manages them.</summary>
 sealed class ExplorerPanel : IPanel
 {
     readonly Workbench _workbench;
@@ -19,7 +18,6 @@ sealed class ExplorerPanel : IPanel
     readonly DockRow _filterRow;
     FileTree _tree;
     GitStatus _status = new();
-    /// <summary>Changes when a file on screen or the index of git was written.</summary>
     int _seen;
     bool _isAskingGit;
     bool _askGitAgain;
@@ -60,7 +58,6 @@ sealed class ExplorerPanel : IPanel
             || !_workbench.Settings.Explorer.ShowGitIgnored && _status.Of(node.RelativePath) == FileState.Ignored,
     };
 
-    /// <summary>Changes the rows and keeps the same node selected.</summary>
     void Change(Action change)
     {
         var selected = Current;
@@ -68,10 +65,7 @@ sealed class ExplorerPanel : IPanel
         Reselect(selected);
     }
 
-    /// <summary>Selects a node again after the rows changed, or what took its place when it is gone.</summary>
     void Reselect(FileNode? node) => _list.Select(node is not null && _tree.RowOf(node) is >= 0 and var row ? row : _list.Selected, reveal: false);
-
-    // ---- Following changes ----
 
     public void OnShown()
     {
@@ -107,7 +101,6 @@ sealed class ExplorerPanel : IPanel
         if (Refresh() | _seen != (_seen = seen.ToHashCode())) AskGit();
     }
 
-    /// <summary>Reads the git status in the background, one run at a time.</summary>
     void AskGit()
     {
         _askGitAgain = _isAskingGit;
@@ -122,12 +115,9 @@ sealed class ExplorerPanel : IPanel
         });
     }
 
-    // ---- Drawing ----
-
     void Draw(CellBuffer buffer, int row, Rectangle area, Style style)
     {
         var node = _tree.Rows[row];
-        // Names in very deep folders keep half of the panel.
         var x = area.X + 1 + Math.Min(node.Depth * 2, area.Width / 2);
         if (node.IsFolder) buffer.Write(x, area.Y, node.IsExpanded || _tree.Filter.Length > 0 ? "⌄" : "›", style.WithForeground(Palette.Muted));
         var label = CellText.Fit(node.Label, area.Right - x - 2);
@@ -146,8 +136,6 @@ sealed class ExplorerPanel : IPanel
         FileState.Conflicted => Palette.Conflict,
         _ => Palette.Text,
     };
-
-    // ---- Keys and mouse ----
 
     bool OnKey(KeyEventArgs e)
     {
@@ -208,7 +196,6 @@ sealed class ExplorerPanel : IPanel
         else if (_tree.Filter.Length == 0) Toggle(node);
         else
         {
-            // Its files would stay hidden behind the filter.
             CloseFilter();
             Change(() => _tree.Expand(node));
         }
@@ -223,8 +210,6 @@ sealed class ExplorerPanel : IPanel
         else if (e.ClickCount == 1) _workbench.OpenFile(node.Path, preview: true, focus: false);
         else Open(node);
     }
-
-    // ---- Filter ----
 
     void OpenFilter()
     {
@@ -248,7 +233,6 @@ sealed class ExplorerPanel : IPanel
         if (_filter.Value.Length > 0 && Current is { } node && !_tree.IsMatch(node)) SelectMatch(0, 1);
     }
 
-    /// <summary>Selects the first match from a row on. Folders that only lead to a match are passed over.</summary>
     void SelectMatch(int row, int step)
     {
         for (; row >= 0 && row < _tree.Rows.Count; row += step)
@@ -267,8 +251,6 @@ sealed class ExplorerPanel : IPanel
             default: return _list.Move(e.Key);
         }
     }
-
-    // ---- Managing files ----
 
     static MenuItem Item(string name, Action run, string shortcut = "") => new(name, run) { Shortcut = shortcut };
 
@@ -344,15 +326,11 @@ sealed class ExplorerPanel : IPanel
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return e.Message; }
         }, error =>
         {
-            // A folder may be gone in part, so the tree follows after a failure too.
             if (error is null) _workbench.OnPathDeleted(path); else _workbench.NotifyFilesChanged();
             if (error is null) _workbench.Info($"{node.Label} を{success}"); else _workbench.Error($"{node.Label} を{failure}: {error}");
         });
     }
 
-    // ---- Finding a file ----
-
-    /// <summary>Selects a file and opens the folders above it. Returns false when it is not shown.</summary>
     bool Reveal(string path)
     {
         if (_filterRow.IsVisible) CloseFilter();

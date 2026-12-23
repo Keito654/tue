@@ -8,14 +8,10 @@ using XenoAtom.Terminal.UI.Layout;
 
 namespace CsTtt.Editing;
 
-/// <summary>What a diff or merge screen adds to an editor. The default adds nothing but the document's own marks.</summary>
 class EditorDecorations
 {
-    /// <summary>Background of a whole line, or null for the normal one.</summary>
     public virtual Color? LineBackground(int line) => null;
-    /// <summary>Changed parts inside a line, with their background.</summary>
     public virtual IReadOnlyList<(int Start, int End, Color Color)> Emphasis(int line) => [];
-    /// <summary>One cell between the line number and the text.</summary>
     public virtual (string Glyph, Color Color)? Mark(Document document, int line)
         => line >= document.Marks.Count ? null : document.Marks[line] switch
         {
@@ -24,24 +20,16 @@ class EditorDecorations
             LineMark.RemovedAbove => ("▔", Palette.Danger),
             _ => null,
         };
-    /// <summary>Rows to mark beside the scroll bar.</summary>
     public virtual IEnumerable<(int Row, Color Color)> ScrollMarks(Document document, RowMap rows)
         => from line in Enumerable.Range(0, Math.Min(document.Marks.Count, document.Buffer.LineCount)) let mark = Mark(document, line) where mark is not null select (rows.RowOf(line), mark.Value.Color);
-    /// <summary>Text of a row made with <see cref="RowMap.Gap"/>.</summary>
     public virtual string GapText(int id) => "";
-    /// <summary>A gap row was clicked, or Enter was pressed on it.</summary>
     public virtual void OpenGap(int id) { }
-    /// <summary>The mark cell of a line was clicked. Returns true when the click was used.</summary>
     public virtual bool ClickMark(int line) => false;
-    /// <summary>The old text for rows made with <see cref="RowMap.Removed"/>, and how it looks.</summary>
     public virtual (Document Document, EditorDecorations Look)? Removed => null;
-    /// <summary>Enter or space was pressed on a line of a read-only view.</summary>
     public virtual void Activate(int line) { }
-    /// <summary>The view whose edits undo and redo act on while this one is read-only.</summary>
     public virtual EditorView? UndoTarget => null;
 }
 
-/// <summary>Shows and edits one document. Owns caret, selection, folds and scroll position, never the text.</summary>
 sealed partial class EditorView : Visual, ICursorProvider, ITakesText
 {
     readonly State<int> _version = new(0);
@@ -73,10 +61,8 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
     TextBuffer Buffer => Document.Buffer;
     int TabSize => Math.Max(1, Document.Indentation.Size);
 
-    /// <summary>Supplies rows for a diff. Null means the plain lines with folds.</summary>
     public Func<RowMap>? RowSource { get; set; }
 
-    /// <summary>Raised when the caret, selection or scroll position moved.</summary>
     public event Action<EditorView>? Moved;
 
     public Selection Selection => _selection;
@@ -95,7 +81,6 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
         }
     }
 
-    /// <summary>Rows are built again when they are needed. One line holds its place on the screen: the given one, the one with the caret, or the first one.</summary>
     void OutdateRows(int? keep = null)
     {
         if (_rows is not { } rows) return;
@@ -106,10 +91,8 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
 
     public int CaretCell => CellText.CellAt(Buffer[Caret.Line], Caret.Column, TabSize);
 
-    /// <summary>The selected text when it is on one line, used to prefill searches.</summary>
     public string? SelectedWord => !_selection.IsEmpty && _selection.Span is var span && span.Start.Line == span.End.Line ? Buffer.GetText(span) : null;
 
-    /// <summary>Matches to highlight, in order, and the one the search is on.</summary>
     public IReadOnlyList<TextSpan> Matches { get; private set; } = [];
     public int ActiveMatch { get; private set; } = -1;
 
@@ -119,7 +102,6 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
         Redraw();
     }
 
-    /// <summary>Call when the view is closed. The document may live on in other views.</summary>
     public void Detach()
     {
         Buffer.Changed -= OnBufferChanged;
@@ -128,15 +110,12 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
 
     public void Redraw() => _version.Value++;
 
-    /// <summary>Rows must be asked for again, for example after a diff was recomputed.</summary>
-    /// <param name="keep">The line that stays where it is on the screen, normally the one with the caret.</param>
     public void RefreshRows(int? keep = null)
     {
         OutdateRows(keep);
         Redraw();
     }
 
-    /// <summary>The gap that hides a line, or null when the line is visible.</summary>
     int? GapOver(int line) => RowMap.GapId(Rows[Rows.RowOf(line)]);
 
     void ShowLine(int line)
@@ -145,7 +124,6 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
         if (GapOver(line) is { } gap) Decorations.OpenGap(gap);
     }
 
-    /// <param name="onGap">Lets the caret stay on a row that stands for hidden lines.</param>
     public void Select(Selection selection, bool reveal = true, bool keepDesiredCell = false, bool onGap = false)
     {
         selection = new(Whole(selection.Anchor), Whole(selection.Caret));
@@ -161,7 +139,6 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
         Moved?.Invoke(this);
     }
 
-    /// <summary>Jumps to a place and puts it in the middle of the view unless it is already visible.</summary>
     public void GoTo(Position position, Position? selectTo = null)
     {
         Select(new(Buffer.Clamp(position), Buffer.Clamp(selectTo ?? position)), reveal: false);
@@ -173,7 +150,6 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
         Moved?.Invoke(this);
     }
 
-    /// <summary>Keeps carets off the middle of a character, where an edit can leave them by joining two parts.</summary>
     Position Whole(Position p) => Buffer.Clamp(p) is var inside ? inside with { Column = CellText.Snap(Buffer[inside.Line], inside.Column, forward: true) } : p;
 
     public void ScrollTo(int topRow, int leftCell)
@@ -196,7 +172,6 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
         else if (row >= _topRow + TextHeight) _topRow = row - TextHeight + 1;
         _topRow = Math.Clamp(_topRow, 0, MaxTop);
         var cell = CaretCell;
-        // Two spare cells keep a wide character under the caret whole.
         if (cell < _leftCell) _leftCell = Math.Max(0, cell - Math.Min(8, TextWidth / 4));
         else if (cell > _leftCell + TextWidth - 2) _leftCell = cell - TextWidth + 2 + Math.Min(8, TextWidth / 4);
         Redraw();
@@ -211,9 +186,6 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
         Matches = [];
     }
 
-    // ---- Editing ----
-
-    /// <summary>Runs an edit that returns the new selection. Does nothing on read-only text.</summary>
     public void Edit(Func<TextBuffer, Selection, Selection> edit)
     {
         if (Document.IsReadOnly) return;
@@ -245,7 +217,6 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
     }
     public void SelectAll() => Select(new(default, Buffer.End), reveal: false);
 
-    /// <summary>The selected text, or the whole current line when nothing is selected.</summary>
     public string TextToCopy => _selection.IsEmpty ? Buffer[Caret.Line] + "\n" : Buffer.GetText(_selection.Span);
 
     public void DeleteCopied()
@@ -259,8 +230,6 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
         if (Document.LineComment is { } token) Edit((buffer, s) => LineEdits.ToggleComment(buffer, s, token));
     }
 
-    // ---- Folding ----
-
     public void ToggleFold(int line)
     {
         if (RowSource is null && Folds.Toggle(Buffer.Lines, line) is not null) AfterFold();
@@ -272,19 +241,14 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
     void AfterFold()
     {
         _rows = null;
-        // The caret must stay on a visible line, or typing would change text nobody sees.
         if (Folds.Hiding(Caret.Line) is { } region) _selection = Selection.At(Whole(new(region.Start, Caret.Column)));
         Reveal();
         Moved?.Invoke(this);
     }
 
-    // ---- Movement ----
-
-    // The neighbors in the text, for deleting. Lines that are hidden in between must not disappear with them.
     Position Before(Position p) => p.Column > 0 ? p with { Column = CellText.Previous(Buffer[p.Line], p.Column) } : p.Line > 0 ? new(p.Line - 1, Buffer[p.Line - 1].Length) : p;
     Position After(Position p) => p.Column < Buffer[p.Line].Length ? p with { Column = CellText.Next(Buffer[p.Line], p.Column) } : p.Line + 1 < Buffer.LineCount ? new(p.Line + 1, 0) : p;
 
-    // The neighbors on the screen, for moving.
     Position CharLeft(Position p) => p.Column > 0 ? Before(p) : VisibleLine(p.Line, -1) is var line && line < p.Line ? new(line, Buffer[line].Length) : p;
     Position CharRight(Position p) => p.Column < Buffer[p.Line].Length && GapOver(p.Line) is null ? After(p) : VisibleLine(p.Line, 1) is var line && line > p.Line ? new(line, 0) : p;
     Position WordLeft(Position p) => p.Column > 0 ? p with { Column = CellText.Snap(Buffer[p.Line], Words.Previous(Buffer[p.Line], p.Column), forward: false) } : CharLeft(p);
@@ -314,8 +278,6 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
         if (GapOver(caret.Line) is not null) caret = new(Rows.NearestLine(Rows.RowOf(caret.Line), 1), 0);
         Select(extend ? _selection with { Caret = caret } : Selection.At(caret), keepDesiredCell: keepDesiredCell, onGap: true);
     }
-
-    // ---- Layout and cursor ----
 
     int DigitCount => Math.Max(3, Math.Max(Buffer.LineCount, Decorations.Removed?.Document.Buffer.LineCount ?? 0).ToString().Length);
     int GutterWidth => (Settings().LineNumbers ? DigitCount + 1 : 0) + 2;

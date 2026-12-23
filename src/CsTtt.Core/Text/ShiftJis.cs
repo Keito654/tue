@@ -3,13 +3,10 @@ using System.Text;
 
 namespace CsTtt.Text;
 
-/// <summary>Shift_JIS as Windows uses it (code page 932).</summary>
 static class ShiftJis
 {
-    /// <summary>Knows every code, and gives "・" for the ones that do not exist.</summary>
     static readonly Encoding Loose = CodePagesEncodingProvider.Instance.GetEncoding(932)!;
 
-    /// <summary>Fails on bytes and characters that the encoding does not have.</summary>
     static readonly Encoding Strict = CodePagesEncodingProvider.Instance.GetEncoding(932, EncoderFallback.ExceptionFallback, new Alternatives())!;
 
     /// <summary>The same Japanese character has two Unicode values: the first is what macOS and Linux type, the second is what code page 932 knows.</summary>
@@ -28,17 +25,14 @@ static class ShiftJis
     /// <summary>What the code page gives for 0x80, 0xA0, 0xFD, 0xFE and 0xFF. No Japanese text has them, but binary files and other encodings do.</summary>
     static readonly SearchValues<char> Unused = SearchValues.Create("\u0080\uF8F0\uF8F1\uF8F2\uF8F3");
 
-    /// <exception cref="DecoderFallbackException">The bytes are not Shift_JIS.</exception>
     public static string Decode(ReadOnlySpan<byte> bytes)
     {
         var text = Strict.GetString(bytes);
         return text.AsSpan().ContainsAny(Unused) ? throw new DecoderFallbackException() : text;
     }
 
-    /// <summary>For text that may be cut off. Bytes that make no sense become "・".</summary>
     public static string DecodeLoosely(ReadOnlySpan<byte> bytes) => Loose.GetString(bytes);
 
-    /// <exception cref="EncoderFallbackException">Shift_JIS lacks a character of the text.</exception>
     public static byte[] Encode(string text)
     {
         if (text.AsSpan().ContainsAny(Variants)) text = string.Concat(text.Select(c => SameCharacter.GetValueOrDefault(c, c)));

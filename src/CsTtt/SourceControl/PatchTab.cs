@@ -6,7 +6,6 @@ using XenoAtom.Terminal.UI;
 
 namespace CsTtt.SourceControl;
 
-/// <summary>What a commit changed, as read-only text.</summary>
 sealed class PatchTab : Tab
 {
     readonly EditorView _view;
@@ -37,7 +36,6 @@ sealed class PatchTab : Tab
         _view.Detach();
     }
 
-    /// <summary>Tints added and removed lines like the diff views do.</summary>
     sealed class PatchColors : EditorDecorations
     {
         readonly Color?[] _backgrounds;

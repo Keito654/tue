@@ -8,7 +8,6 @@ namespace CsTtt.Tests.Explorer;
 [TestClass]
 public class GitStatusTests
 {
-    /// <summary>Waits without the UI thread, which only runs when a test ticks it.</summary>
     static T Wait<T>(Func<Task<T>> work) => Task.Run(work).GetAwaiter().GetResult();
 
     static GitStatus Status(TestApp app, string folder = "") => Wait(() => GitStatus.ReadAsync(app.PathOf(folder)));

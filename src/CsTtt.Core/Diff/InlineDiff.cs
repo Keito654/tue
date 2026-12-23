@@ -3,7 +3,6 @@ using CsTtt.Text;
 
 namespace CsTtt.Diff;
 
-/// <summary>Finds the parts of a line that changed, in units a reader sees as words.</summary>
 public static class InlineDiff
 {
     const int MaxLength = 2000;
@@ -33,7 +32,6 @@ public static class InlineDiff
         return changed * 5 > (old.Length + @new.Length) * 4 ? ([], []) : (oldParts, newParts);
     }
 
-    /// <summary>Where each word starts, and the end of the line. Blanks and symbols stand alone.</summary>
     static List<int> Split(string line)
     {
         var starts = new List<int> { 0 };
@@ -42,13 +40,11 @@ public static class InlineDiff
         return starts;
     }
 
-    /// <summary>Japanese has no blanks between words, so a run of kana or kanji is narrowed to the characters that differ.</summary>
     static (int, int, int, int) Trim(string old, int a, int aEnd, string @new, int b, int bEnd)
     {
         while (a < aEnd && b < bEnd && StringInfo.GetNextTextElementLength(old, a) is var length && IsJapanese(old[a])
             && length == StringInfo.GetNextTextElementLength(@new, b) && a + length <= aEnd && b + length <= bEnd && string.CompareOrdinal(old, a, @new, b, length) == 0)
             (a, b) = (a + length, b + length);
-        // A combining mark never starts a match from the right, because its base character is compared with it.
         while (a < aEnd && b < bEnd && old[aEnd - 1] == @new[bEnd - 1] && IsJapanese(old[aEnd - 1]) && !IsMark(old[aEnd - 1])) (aEnd, bEnd) = (aEnd - 1, bEnd - 1);
         return (a, aEnd, b, bEnd);
     }

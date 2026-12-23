@@ -10,7 +10,6 @@ using XenoAtom.Terminal.UI.Styling;
 
 namespace CsTtt.App;
 
-/// <summary>A list with one selected row. It asks its owner to draw only the rows on screen, so its length costs nothing.</summary>
 sealed class RowList : Visual, ITakesText
 {
     readonly State<int> _version = new(0);
@@ -28,24 +27,16 @@ sealed class RowList : Visual, ITakesText
 
     public TextGate Gate { get; }
     public required Func<int> Count { get; init; }
-    /// <summary>Draws a row into an area that is already filled with the style.</summary>
     public required Action<CellBuffer, int, Rectangle, Style> Draw { get; init; }
-    /// <summary>A mouse button went down on a row, or on -1 below the last one. A row is selected before this is called.</summary>
     public Action<int, PointerEventArgs>? Pressed { get; init; }
-    /// <summary>Sees each key that does not move the selection, also the up key on the first row. Return true to use it up.</summary>
     public Func<KeyEventArgs, bool>? Key { get; init; }
-    /// <summary>Text was typed while the list has the focus.</summary>
     public Action<string>? Typed { get; init; }
-    /// <summary>What to show instead of rows when there are none.</summary>
     public Func<string> Placeholder { get; init; } = () => "";
 
-    /// <summary>-1 when there are no rows.</summary>
     public int Selected { get; private set; } = -1;
 
-    /// <summary>The rows on screen.</summary>
     public Range Visible => Math.Min(Count(), _top)..Math.Min(Count(), _top + Bounds.Height);
 
-    /// <param name="reveal">False when the user did not ask for it, so that the list does not scroll by itself.</param>
     public void Select(int row, bool reveal = true)
     {
         Selected = Math.Clamp(row, Math.Min(0, Count() - 1), Count() - 1);
@@ -55,7 +46,6 @@ sealed class RowList : Visual, ITakesText
 
     public void Redraw() => _version.Value++;
 
-    /// <summary>Moves the selection when the key does that. Lets a text field above the list pass keys on.</summary>
     public bool Move(TerminalKey key)
     {
         var page = Math.Max(1, Bounds.Height - 1);
@@ -86,10 +76,7 @@ sealed class RowList : Visual, ITakesText
 
     protected override void OnTextInput(TextInputEventArgs e) => Gate.OnText(e);
 
-    // ---- Mouse ----
-
     bool HasScrollBar => Count() > Bounds.Height;
-    /// <summary>The width that <see cref="Draw"/> gets.</summary>
     public int RowWidth => Bounds.Width - (HasScrollBar ? 1 : 0);
 
     protected override void OnPointerPressed(PointerEventArgs e)
@@ -123,8 +110,6 @@ sealed class RowList : Visual, ITakesText
         Redraw();
     }
 
-    // ---- Drawing ----
-
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
         => SizeHints.Flex(Size.Zero, new Size(MinWidth, MinHeight), new Size(int.MaxValue, int.MaxValue), 1, 1, 1, 1);
 
@@ -151,7 +136,6 @@ sealed class RowList : Visual, ITakesText
     }
 }
 
-/// <summary>Muted text above or instead of a list. It wraps at any character, as Japanese has no spaces to wrap at.</summary>
 sealed class Note(Func<string> text) : Visual
 {
     static IEnumerable<string> Wrap(string text, int cells)

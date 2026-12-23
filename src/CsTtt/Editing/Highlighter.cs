@@ -9,10 +9,8 @@ using Theme = TextMateSharp.Themes.Theme;
 
 namespace CsTtt.Editing;
 
-/// <summary>A colored run inside one line, in UTF-16 columns.</summary>
 readonly record struct StyledSpan(int Start, int End, Style Style);
 
-/// <summary>The bundled grammars and theme. Building them is slow, so it happens once, off the UI thread.</summary>
 sealed class Languages
 {
     static readonly Lazy<Languages> Shared = new(() => new Languages());
@@ -34,7 +32,6 @@ sealed class Languages
         var name = Path.GetFileName(path);
         lock (_registry)
         {
-            // Longest suffix first, so "x.d.ts" can win over ".ts". A bare name such as "Dockerfile" counts too.
             for (var at = 0; at >= 0; at = name.IndexOf('.', at + 1))
             {
                 var suffix = name[at..];
@@ -46,7 +43,6 @@ sealed class Languages
         return null;
     }
 
-    /// <summary>Decodes TextMate's packed token attributes into a style without a background.</summary>
     public Style StyleOf(int metadata)
     {
         if (_styles.TryGetValue(metadata, out var style)) return style;
@@ -62,11 +58,6 @@ sealed class Languages
     }
 }
 
-/// <summary>Colors the lines of one buffer. Runs on the UI thread in small slices.</summary>
-/// <remarks>
-/// A grammar needs the state left by every earlier line. States are kept per line, colors only for lines on screen.
-/// After an edit, tokenizing stops as soon as a line ends in the same state as before.
-/// </remarks>
 sealed class Highlighter
 {
     const int MaxLineLength = 5000;
@@ -79,7 +70,6 @@ sealed class Highlighter
     Languages? _languages;
     int _valid;
 
-    /// <summary>Lines from here on kept states that are right again once a recomputed line matches its old state.</summary>
     int _reusable = int.MaxValue;
     int _oldValid;
 
@@ -123,12 +113,10 @@ sealed class Highlighter
         _oldValid = known > last ? known + change.LineDelta : 0;
         _reusable = _reusable == int.MaxValue ? change.NewEnd.Line : Math.Max(_reusable > last ? _reusable + change.LineDelta : 0, change.NewEnd.Line);
         _valid = Math.Min(_valid, first);
-        // Colors below an edit usually survive it, but they may sit on other lines now.
         if (change.LineDelta != 0) _spans.Clear();
         else for (var i = first; i <= change.NewEnd.Line; i++) _spans.Remove(i);
     }
 
-    /// <summary>Continues tokenizing for a few milliseconds. Returns true when there is more to do.</summary>
     public bool Advance(TimeSpan budget)
     {
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -154,12 +142,10 @@ sealed class Highlighter
         if (line <= _valid) state = line == 0 ? null : _states[line - 1];
         else
         {
-            // Far below the known part: guess from nearby lines until the background work arrives.
             for (var i = Math.Max(0, line - 50); i < line; i++) state = Tokenize(i, state).RuleStack;
         }
         var result = Tokenize(line, state);
         spans = ToSpans(result, _buffer[line].Length);
-        // A guess is not kept: it must be redone once the real state is known.
         if (line <= _valid) _spans[line] = spans;
         return spans;
     }

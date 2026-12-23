@@ -7,7 +7,6 @@ using XenoAtom.Terminal.UI.Controls;
 
 namespace CsTtt.Editing;
 
-/// <summary>Find and replace for the active editor of one group.</summary>
 sealed class FindBar
 {
     readonly Func<EditorView?> _editor;
@@ -69,7 +68,6 @@ sealed class FindBar
         _focus(editor);
     }
 
-    /// <summary>Goes to the next (+1) or previous (-1) match, also while the bar is closed.</summary>
     public void Step(int direction)
     {
         if (_editor() is not { } editor || !Scan(editor) || editor.Matches.Count == 0) return;
@@ -88,7 +86,6 @@ sealed class FindBar
         Go(editor, Math.Max(0, next));
     }
 
-    /// <summary>Brings the match list up to date. Returns false when the pattern is empty or not valid.</summary>
     bool Scan(EditorView editor)
     {
         var state = (editor, editor.Document.Buffer.Version, Query);

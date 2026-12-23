@@ -1,5 +1,4 @@
 #!/bin/sh
-# Runs the unit tests: every folder in a process of its own, all at once. The app keeps state per process, so tests cannot share one.
 # usage: unit.sh     Build tests/CsTtt.Tests first.
 cd "$(dirname "$0")/CsTtt.Tests" || exit 1
 logs=$(mktemp -d)

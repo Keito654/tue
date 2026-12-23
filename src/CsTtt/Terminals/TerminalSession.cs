@@ -8,12 +8,8 @@ using Porta.Pty;
 
 namespace CsTtt.Terminals;
 
-/// <summary>A program in a pseudo terminal, and the screen it draws on.</summary>
-/// <remarks>The screen belongs to the UI thread. Reading and writing the pseudo terminal happens in the background.</remarks>
 sealed class TerminalSession
 {
-    // The screen takes in at most one batch per frame, which costs a few milliseconds. Typing stays smooth while a
-    // program floods the terminal, and the program has to wait instead of filling the memory.
     const int BatchBytes = 256 * 1024;
     static readonly TimeSpan Frame = TimeSpan.FromMilliseconds(16);
     // One update of a program often arrives in several pieces. Showing it half done flickers and moves the IME.
@@ -63,10 +59,8 @@ sealed class TerminalSession
     public XTerm.Terminal Screen { get; }
     public string Title { get; private set; }
 
-    /// <summary>The screen should be drawn again.</summary>
     public event Action? Changed;
     public event Action? TitleChanged;
-    /// <summary>The program ended by itself, or could not start. The text tells why when that is a failure.</summary>
     public event Action<string?>? Ended;
 
     static string DefaultShell => OperatingSystem.IsWindows()
@@ -80,7 +74,6 @@ sealed class TerminalSession
         return folders.SelectMany(folder => names.Select(name => Path.Combine(folder, name))).FirstOrDefault(File.Exists);
     }
 
-    /// <summary>Follows the size of the pane. The first call starts the program, so its first output already fits.</summary>
     public void Resize(int columns, int rows)
     {
         if (_stopping is not null || (_starting is not null && (columns, rows) == (Screen.Cols, Screen.Rows))) return;
@@ -145,16 +138,12 @@ sealed class TerminalSession
         return "";
     }
 
-    // ---- Input ----
-
-    /// <summary>Sends what the user typed.</summary>
     public void Type(string text)
     {
         _typed = true;
         Send(text);
     }
 
-    /// <summary>Sends without waiting. A program that does not read its input must not block the UI.</summary>
     public void Send(string text)
     {
         if (text.Length > 0) _input.Writer.TryWrite(text);
@@ -169,8 +158,6 @@ sealed class TerminalSession
         }
         catch (Exception e) when (e is IOException or ObjectDisposedException) { } // The program is gone.
     }
-
-    // ---- Output ----
 
     async Task Read(Stream output)
     {
@@ -211,7 +198,6 @@ sealed class TerminalSession
         return done.Task;
     }
 
-    /// <summary>Returns true when the program is in the middle of a synchronized update, and drawing waits for the rest.</summary>
     bool Apply(ReadOnlySequence<byte> output)
     {
         var (columns, rows) = (Screen.Cols, Screen.Rows);
@@ -228,11 +214,8 @@ sealed class TerminalSession
         return _heldBack;
     }
 
-    // ---- End ----
-
     Task? _stopping;
 
-    /// <summary>Ends the program and what it runs in the foreground.</summary>
     public Task Stop() => _stopping ??= Kill();
 
     async Task Kill()

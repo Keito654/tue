@@ -4,7 +4,6 @@ using CsTtt.Git;
 
 namespace CsTtt.SourceControl;
 
-/// <summary>What is known about the open folder.</summary>
 abstract record RepositoryState
 {
     public sealed record Loading : RepositoryState;
@@ -16,7 +15,6 @@ abstract record RepositoryState
     }
 }
 
-/// <summary>The repository of the open folder: its latest status, and a queue for the commands that change it.</summary>
 sealed class RepositoryModel
 {
     sealed record Operation(string Name, Func<Task> Work, Action? Then);
@@ -41,10 +39,8 @@ sealed class RepositoryModel
     public RepositoryState State { get; private set; } = new RepositoryState.Loading();
     public RepositoryState.Ready? Ready => State as RepositoryState.Ready;
 
-    /// <summary>The state differs from before.</summary>
     public event Action? Changed;
 
-    /// <summary>Reads the status in the background. A request during a read starts one more read after it, so the last result is never older than the last request.</summary>
     public void Refresh()
     {
         if (_reading) { _readAgain = true; return; }
@@ -63,7 +59,6 @@ sealed class RepositoryModel
         try
         {
             if ((known ?? await GitRepository.FindAsync(folder).ConfigureAwait(false)) is not { } repository) return new RepositoryState.NotARepository();
-            // Taken before reading, so that a change during the read is noticed later.
             var stamp = repository.LocalStamp();
             var status = await repository.StatusAsync().ConfigureAwait(false);
             return new RepositoryState.Ready(repository, status, stamp + repository.UpstreamStamp(status.Upstream));
@@ -78,14 +73,9 @@ sealed class RepositoryModel
         if (!same) Changed?.Invoke();
     }
 
-    // ---- Operations ----
-
-    /// <summary>The running operation, once it has taken long enough to be worth showing.</summary>
     public string Progress => _operations.TryPeek(out var running) && Stopwatch.GetElapsedTime(_operationStarted) >= ProgressDelay ? $"{running.Name}を実行中…" : "";
 
     /// <summary>Runs something that changes the repository. Operations run one after another, because git allows only one at a time.</summary>
-    /// <param name="name">Also tells operations apart: the same one is not queued twice.</param>
-    /// <param name="then">Runs on the UI thread after success.</param>
     public void Run(string name, Func<Task> work, Action? then = null)
     {
         if (_operations.Any(o => o.Name == name)) { _workbench.Info($"{name}は実行中です"); return; }

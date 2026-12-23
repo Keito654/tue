@@ -3,10 +3,8 @@ using CsTtt.Text;
 
 namespace CsTtt.Search;
 
-/// <summary>What to look for. Shared by find in file and workspace search.</summary>
 public sealed record TextQuery(string Pattern, bool MatchCase = false, bool IsRegex = false)
 {
-    /// <summary>Builds the matcher, or returns the reason why the pattern is not valid.</summary>
     public (Regex? Regex, string? Error) Compile()
     {
         if (Pattern.Length == 0) return (null, null);

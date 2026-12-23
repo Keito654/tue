@@ -5,7 +5,6 @@ namespace CsTtt.App;
 
 sealed partial class Workbench
 {
-    /// <summary>Adds commands to a menu, after a separator when the menu has entries. Null adds a separator.</summary>
     public void AddMenu(string title, string mnemonic, params string?[] ids)
     {
         var menu = _menus.Find(m => m.Title == title);
@@ -93,7 +92,6 @@ sealed partial class Workbench
         AddStatus(new(() => ActiveEditor is { } e ? $"Ln {e.Caret.Line + 1}, Col {CharacterOf(e) + 1}" : "", () => Commands["editor.goToLine"].Execute(View)), left: false);
     }
 
-    /// <summary>Counts what a reader sees as characters, so 𠮟 and が written with a combining mark are one each.</summary>
     static int CharacterOf(EditorView editor)
     {
         var line = editor.Document.Buffer[editor.Caret.Line];

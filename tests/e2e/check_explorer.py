@@ -47,7 +47,6 @@ def check_deleting_uses_the_trash_and_reports_failure(t):
     t.write("sub/ゴミ.txt", "x")
     t.write("sub/keep.txt", "x")
     mac = sys.platform == "darwin"
-    # Never put anything into the real trash of whoever runs this on a Mac.
     if not mac:
         app = t.start("sub")
         app.press(*EXPLORER, DOWN, DOWN, SHIFT_ENTER)

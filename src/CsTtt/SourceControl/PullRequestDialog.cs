@@ -7,7 +7,6 @@ using XenoAtom.Terminal.UI.Controls;
 
 namespace CsTtt.SourceControl;
 
-/// <summary>Asks which pull request to open: a number, a URL, or one of the open ones of the repository at "origin".</summary>
 static class PullRequestDialog
 {
     public static void Show(Workbench workbench)

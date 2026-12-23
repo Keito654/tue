@@ -6,7 +6,6 @@ using CsTtt.SourceControl;
 
 namespace CsTtt.Tests.SourceControl;
 
-/// <summary>A stand-in for the GitHub CLI answers from files. See tests/e2e/gh.</summary>
 [TestClass]
 public class PullRequestTests
 {
@@ -225,8 +224,6 @@ public class PullRequestTests
         app.Press("end");
         StringAssert.Contains(app.Row("file3000.txt"), "+1 -0");
     }
-
-    // ---- The dialog ----
 
     TestApp Ask(string? origin)
     {

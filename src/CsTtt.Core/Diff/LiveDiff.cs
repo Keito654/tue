@@ -9,13 +9,11 @@ namespace CsTtt.Diff;
 /// </remarks>
 public sealed class LiveDiff
 {
-    /// <summary>Larger edits are first shown as one change, so that they never hold up typing.</summary>
     const int MaxLines = 20_000;
 
     readonly TextBuffer _buffer;
     IReadOnlyList<string> _old;
     List<Hunk> _hunks;
-    // Lines at both ends of the buffer that did not change since _hunks was right for _lines lines.
     int _head;
     int _tail;
     int _lines;
@@ -60,7 +58,6 @@ public sealed class LiveDiff
 
     List<Hunk> Update()
     {
-        // The edited lines and every change that touches them are compared again.
         var (start, end) = (_head, _lines - _tail);
         var before = _hunks.FindIndex(h => h.NewEnd >= start) is >= 0 and var first ? first : _hunks.Count;
         var after = _hunks.FindIndex(before, h => h.NewStart > end) is >= 0 and var next ? next : _hunks.Count;

@@ -2,7 +2,6 @@ using CsTtt.App;
 
 namespace CsTtt.SourceControl;
 
-/// <summary>Runs an action on the UI thread once the calls have stopped for a moment. Only the last one runs.</summary>
 sealed class Debounce(Workbench workbench, int milliseconds)
 {
     int _latest;

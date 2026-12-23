@@ -1,6 +1,5 @@
 namespace CsTtt.Text;
 
-/// <summary>The two ends of a selection. The caret is the end that moves.</summary>
 public readonly record struct Selection(Position Anchor, Position Caret)
 {
     public static Selection At(Position p) => new(p, p);
@@ -32,7 +31,6 @@ public static class LineEdits
         buffer.Edit(selection.Caret, () =>
         {
             caret = buffer.Replace(selection.Span, "\n" + lead + (opens ? indent.Unit : ""));
-            // Between a pair such as {|}, the closing half goes to its own line.
             if (opens && after.TrimStart() is ['}' or ')' or ']', ..]) buffer.Replace(TextSpan.At(caret), "\n" + lead);
         });
         return Selection.At(caret);
@@ -143,7 +141,6 @@ public static class LineEdits
                 var head = buffer[first].TrimEnd();
                 var next = buffer[first + 1].TrimStart();
                 caret = new Position(first, head.Length);
-                // Japanese text has no spaces between words, so joining it must not add one.
                 var gap = head.Length > 0 && next.Length > 0 && head[^1] < 0x2E80 && next[0] < 0x2E80 ? " " : "";
                 buffer.Replace(new TextSpan(caret, new(first + 1, buffer[first + 1].Length - next.Length)), gap);
             }

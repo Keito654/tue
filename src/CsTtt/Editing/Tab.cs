@@ -3,34 +3,24 @@ using XenoAtom.Terminal.UI;
 
 namespace CsTtt.Editing;
 
-/// <summary>Anything that can sit in an editor group: a file, a diff, a merge, a terminal.</summary>
 abstract class Tab
 {
     public abstract string Title { get; }
     public abstract Visual View { get; }
-    /// <summary>Two tabs with the same key show the same thing, so opening it again selects the existing tab.</summary>
     public abstract string Key { get; }
     public virtual bool IsDirty => false;
-    /// <summary>A preview tab is replaced by the next file that is opened.</summary>
     public bool IsPreview { get; set; }
-    /// <summary>The editor that commands such as undo, find and go to line act on.</summary>
     public virtual EditorView? Editor => null;
-    /// <summary>The file that Ctrl+S saves.</summary>
     public virtual Document? Document => Editor?.Document;
     public virtual Visual FocusTarget => Editor ?? View;
-    /// <summary>The views that F6 visits one after the other.</summary>
     public virtual IReadOnlyList<Visual> Panes => [FocusTarget];
-    /// <summary>Releases what the tab holds, such as a process or event handlers.</summary>
     public virtual void OnClosed() { }
-    /// <summary>A second view of the same thing for a split, or null when it cannot be shown twice.</summary>
     public virtual Tab? Duplicate() => null;
 
-    /// <summary>Raised when title, dirty state or active editor changed.</summary>
     public event Action? Changed;
     protected void RaiseChanged() => Changed?.Invoke();
 }
 
-/// <summary>One view of a text file.</summary>
 sealed class FileTab : Tab
 {
     readonly EditorView _view;

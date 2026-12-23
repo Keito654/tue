@@ -10,7 +10,6 @@ using XenoAtom.Terminal.UI.Rendering;
 
 namespace CsTtt.App;
 
-/// <summary>A one-line text field.</summary>
 /// <remarks>The framework's TextBox measures half-width kana such as ﾊﾞ differently from terminals, which puts the IME one cell off.</remarks>
 sealed class InputBox : Visual, ICursorProvider, ITakesText
 {
@@ -34,9 +33,7 @@ sealed class InputBox : Visual, ICursorProvider, ITakesText
     public string Placeholder { get; }
     public string Value => _buffer[0];
 
-    /// <summary>Sees each key before the field does. Return true to use it up.</summary>
     public Func<KeyEventArgs, bool>? Intercept { get; set; }
-    /// <summary>Raised after the user changed the text.</summary>
     public event Action? Edited;
 
     public void SetText(string text)
@@ -80,7 +77,6 @@ sealed class InputBox : Visual, ICursorProvider, ITakesText
         e.Handled = true;
     }
 
-    /// <summary>Deletes the selection, or up to a column when there is none.</summary>
     void DeleteTo(int column) => Replace(_selection.IsEmpty ? TextSpan.Between(_selection.Caret, new(0, column)) : _selection.Span, "", typing: _selection.IsEmpty);
 
     protected override void OnKeyDown(KeyEventArgs e) => Gate.OnKey(e);
@@ -113,8 +109,6 @@ sealed class InputBox : Visual, ICursorProvider, ITakesText
         }
     }
 
-    // ---- Mouse ----
-
     Position At(int localX) => new(0, CellText.ColumnAt(Value, Math.Max(0, localX - 1 + _leftCell), 4, nearest: true));
 
     protected override void OnPointerPressed(PointerEventArgs e)
@@ -133,8 +127,6 @@ sealed class InputBox : Visual, ICursorProvider, ITakesText
 
     protected override void OnPointerReleased(PointerEventArgs e) => _dragging = false;
 
-    // ---- Drawing ----
-
     int CaretCell => CellText.CellAt(Value, _selection.Caret.Column, 4);
 
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
@@ -144,7 +136,6 @@ sealed class InputBox : Visual, ICursorProvider, ITakesText
     void Reveal()
     {
         var room = Math.Max(1, Bounds.Width - 2);
-        // The caret may sit after the last character, and a wide character needs two cells.
         _leftCell = Math.Clamp(_leftCell, Math.Max(0, CaretCell - room + 1), Math.Max(0, CaretCell - Math.Min(4, room / 2)));
         if (CellText.Width(Value, 4) < room) _leftCell = 0;
     }

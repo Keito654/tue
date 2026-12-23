@@ -44,12 +44,9 @@ public class ConflictFileTests
     [TestMethod]
     public void The_file_knows_best_when_the_versions_agree()
     {
-        // The user has already stored the file as UTF-8.
         Assert.AreEqual(TextEncoding.Utf8, Read(Sjis("表"), Sjis("能"), Sjis("力"), Utf8("能力\n")).Format.Encoding);
-        // A label says nothing about the text.
         Assert.AreEqual(TextEncoding.ShiftJis, Read(Sjis("表\nb"), Sjis("表\nc"), Utf8("d"), Utf8("<<<<<<< 機能/表示\nc\n=======\nd\n>>>>>>> 題名")).Format.Encoding);
         Assert.AreEqual(TextEncoding.ShiftJis, Read(null, Utf8("a"), Utf8("b"), Utf8("<<<<<<< 機能\na\n=======\nb\n>>>>>>> 題名"), whenAscii: TextEncoding.ShiftJis).Format.Encoding);
-        // A version without line breaks does not turn the others into LF.
         Assert.AreEqual("\r\n", Read(Utf8("a\r\nb"), Utf8("a\r\nc"), Utf8("d"), null).Format.NewLine);
     }
 

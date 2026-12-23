@@ -1,6 +1,5 @@
 namespace CsTtt.Text;
 
-/// <summary>Which buffer line each row of a view shows. Rows and lines differ when lines are folded or a diff adds spacer rows.</summary>
 public sealed class RowMap
 {
     /// <summary>A blank row that keeps two sides of a diff level.</summary>
@@ -25,7 +24,6 @@ public sealed class RowMap
         }
         Hide(lines, lineOfRow.Length - 1);
 
-        // Hidden lines report the gap that stands for them, or else the visible line above them.
         void Hide(int end, int above)
         {
             if (line >= end) return;

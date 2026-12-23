@@ -8,17 +8,12 @@ using XenoAtom.Terminal.UI.Controls;
 
 namespace CsTtt.SourceControl;
 
-/// <summary>The two versions that a comparison shows. Null stands for a version without the file.</summary>
 sealed record Versions(byte[]? Old, byte[]? New)
 {
-    /// <summary>The new side is the file on disk, which is edited in place.</summary>
     public bool IsWorkingFile { get; init; }
-    /// <summary>Something else to tell about the file, such as its old name.</summary>
     public string Note { get; init; } = "";
-    /// <summary>Why the versions cannot be shown.</summary>
     public string? Problem { get; init; }
 
-    /// <summary>True when a view of these versions also shows the other ones. The working file is watched by its document.</summary>
     public bool LooksLike(Versions other)
         => (IsWorkingFile, Note, Problem) == (other.IsWorkingFile, other.Note, other.Problem) && Same(Old, other.Old) && (New is null) == (other.New is null) && (IsWorkingFile || Same(New, other.New));
 
@@ -33,22 +28,16 @@ sealed record Versions(byte[]? Old, byte[]? New)
     public static bool Same(byte[]? a, byte[]? b) => a is null ? b is null : b is not null && a.AsSpan().SequenceEqual(b);
 }
 
-/// <summary>What a diff tab compares. <paramref name="Load"/> runs again whenever files changed.</summary>
-/// <param name="Path">The absolute path of the file. For a file that is not on this computer, any path with its name.</param>
 sealed record Comparison(string Key, string Title, string Path, string OldName, string NewName, Func<Task<Versions>> Load)
 {
-    /// <summary>Buttons below the texts.</summary>
     public (string Label, Action Run)[] Actions { get; init; } = [];
 }
 
-/// <summary>A tab with changes to walk through.</summary>
 interface IHasChanges
 {
-    /// <summary>Goes to the next (+1) or previous (-1) change. Returns false when there is none.</summary>
     bool Step(int direction);
 }
 
-/// <summary>Shows a comparison beside each other or in one column.</summary>
 sealed class DiffTab : Tab, IHasChanges
 {
     readonly Workbench _workbench;
@@ -81,7 +70,6 @@ sealed class DiffTab : Tab, IHasChanges
     public override string Key => _comparison.Key;
     public override bool IsDirty => Document?.IsDirty == true;
     public override EditorView? Editor => _diff?.Active;
-    /// <summary>Always the new side, so that saving works from the old one too.</summary>
     public override Document? Document => _diff?.New.Document;
     public override Visual FocusTarget => (Visual?)Editor ?? _notice;
     public override IReadOnlyList<Visual> Panes => _diff is null ? [_notice] : IsUnified ? [_diff.New] : [_diff.Old, _diff.New];
@@ -102,8 +90,6 @@ sealed class DiffTab : Tab, IHasChanges
         _diff.Detach();
         _diff = null;
     }
-
-    // ---- Loading ----
 
     void Load()
     {
@@ -126,7 +112,6 @@ sealed class DiffTab : Tab, IHasChanges
         var problem = versions.Problem
             ?? (versions is (null, null) ? "比べられる内容がありません。もう無いファイルか、サブモジュールです。" : null)
             ?? (old is null || @new is null ? $"中身を表示できません。UTF-8 か Shift_JIS のテキストではありません。\n{Size(versions.Old)} → {Size(versions.New)}" : null);
-        // Unsaved text stays, whatever happened to the file.
         var edited = _diff?.New.Document is { IsDirty: true } dirty ? dirty : null;
         if (problem is not null && edited is null)
         {
@@ -165,8 +150,6 @@ sealed class DiffTab : Tab, IHasChanges
         RaiseChanged();
     }
 
-    // ---- Appearance ----
-
     bool IsUnified => _unified ?? _workbench.Settings.Editor.DiffMode == "unified";
     bool IsFull => _full ?? _workbench.Settings.Editor.DiffContext == "full";
 
@@ -201,7 +184,6 @@ sealed class DiffTab : Tab, IHasChanges
         {
             var (old, @new) = (diff.Old.Document, diff.New.Document);
             if (old.Format.NewLine != @new.Format.NewLine) facts.Add($"改行コード {old.Format.NewLineName} → {@new.Format.NewLineName}");
-            // Plain ASCII is the same in UTF-8 and Shift_JIS, only a byte order mark makes a difference.
             if (old.Format.Encoding != @new.Format.Encoding && (HasMark(old) || HasMark(@new) || !IsAscii(old) && !IsAscii(@new))) facts.Add($"文字コード {old.Format.EncodingName} → {@new.Format.EncodingName}");
             if (facts.Count == 0) facts.Add(diff.New.Document.IsDirty || Versions.Same(versions.Old, versions.New) ? "違いはありません" : "見た目に表れない違いがあります (改行コードなど)");
         }

@@ -21,10 +21,8 @@ public readonly record struct TextSpan(Position Start, Position End)
 /// <summary>One replacement: <see cref="Old"/> was replaced and the new text now ends at <see cref="NewEnd"/>.</summary>
 public readonly record struct TextChange(TextSpan Old, Position NewEnd)
 {
-    /// <summary>Number of lines the document grew by, negative when it shrank.</summary>
     public int LineDelta => NewEnd.Line - Old.End.Line;
 
-    /// <summary>Maps a position from before the change to after it.</summary>
     public Position Map(Position p)
     {
         if (p <= Old.Start) return p;
@@ -73,7 +71,6 @@ public sealed class TextBuffer
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
 
-    /// <summary>True when the text differs from the last <see cref="MarkSaved"/>.</summary>
     public bool IsDirty => !_savedReachable || !ReferenceEquals(_undo.Count > 0 ? _undo[^1] : null, _saved);
 
     public void MarkSaved()
@@ -204,7 +201,6 @@ public sealed class TextBuffer
         var (start, removed, inserted) = _undo[^1].Edits[^1];
         if (text.Length > 0)
         {
-            // A new word starts a new undo step.
             var wordStart = text[0] is not (' ' or '\t') && inserted.Length > 0 && inserted[^1] is ' ' or '\t';
             return removed.Length == 0 && span.IsEmpty && !text.Contains('\n') && !wordStart && Advance(start, inserted) == span.Start;
         }
@@ -215,7 +211,6 @@ public sealed class TextBuffer
     {
         _undo.Add(group);
         if (_undo.Count <= MaxUndo) return;
-        // An empty undo stack now means "after the dropped step" instead of "as loaded".
         if (_saved is null) _savedReachable = false;
         else if (ReferenceEquals(_undo[0], _saved)) _saved = null;
         _undo.RemoveAt(0);

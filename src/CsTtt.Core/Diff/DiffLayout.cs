@@ -2,15 +2,12 @@ using CsTtt.Text;
 
 namespace CsTtt.Diff;
 
-/// <summary>Unchanged lines that a diff shows as one row.</summary>
 public readonly record struct DiffGap(int OldStart, int NewStart, int Count);
 
-/// <summary>Arranges two texts in rows, side by side or one below the other.</summary>
 public static class DiffLayout
 {
     const int Context = 3;
 
-    /// <summary>The unchanged lines to hide: all but a few around each change.</summary>
     /// <param name="opened">Ranges of old lines that the user asked to see.</param>
     public static List<DiffGap> Gaps(IReadOnlyList<Hunk> hunks, int oldLines, IReadOnlyList<(int Start, int End)> opened)
     {
@@ -30,7 +27,6 @@ public static class DiffLayout
         }
         return gaps;
 
-        // One hidden line would save no row.
         void Add(int start, int end) { if (end - start > 1) gaps.Add(new(start, newStart + start - oldStart, end - start)); }
     }
 

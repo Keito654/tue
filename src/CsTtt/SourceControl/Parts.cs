@@ -9,7 +9,6 @@ using XenoAtom.Terminal.UI.Styling;
 
 namespace CsTtt.SourceControl;
 
-/// <summary>One row of text in a header. What does not fit is cut.</summary>
 sealed class Label : Visual
 {
     readonly Func<string> _text;
@@ -27,7 +26,6 @@ sealed class Label : Visual
         => buffer.Write(Bounds.X + 1, Bounds.Y, CellText.Fit(_text(), Bounds.Width - 2), Palette.PanelBase);
 }
 
-/// <summary>A message in place of a view that has nothing to show. It can hold the focus until the view is there.</summary>
 sealed class Notice : Visual
 {
     readonly State<string> _text;
@@ -54,7 +52,6 @@ sealed class Notice : Visual
     }
 }
 
-/// <summary>One row of a list: text from the left, text at the right edge, and what Enter or a click does.</summary>
 sealed record ListRow(params (string Text, Color Color)[] Left)
 {
     public (string Text, Color Color)[] Right { get; init; } = [];
@@ -80,7 +77,6 @@ sealed record ListRow(params (string Text, Color Color)[] Left)
 
 static class TextWrap
 {
-    /// <summary>Breaks text to a width: between words, or anywhere between wide characters.</summary>
     public static IEnumerable<string> Lines(string text, int cells)
     {
         foreach (var paragraph in text.ReplaceLineEndings("\n").Split('\n'))
@@ -99,7 +95,6 @@ static class TextWrap
         }
     }
 
-    // "、" and "。" stay with the word before them.
     static bool CanBreak(string text, int at) => text[at - 1] == ' ' || (IsWide(text[at - 1]) || IsWide(text[at])) && text[at] is not ('、' or '。' or '」' or '）' or 'ー') && !char.IsLowSurrogate(text[at]) && CellText.Snap(text, at, forward: true) == at;
     static bool IsWide(char c) => c is >= '\u3000' and <= '\u9FFF' or >= '\uFF00' and <= '\uFF60';
 }

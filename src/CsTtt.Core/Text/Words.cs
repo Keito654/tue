@@ -11,7 +11,6 @@ public static class Words
     {
         ' ' or '\t' or 0x3000 => Kind.Space,
         '_' => Kind.Word,
-        // The long vowel mark and the voicing marks belong to the kana before them.
         >= 0x3041 and <= 0x309F => Kind.Hiragana,
         >= 0x30A0 and <= 0x30FF and not 0x30FB or >= 0xFF66 and <= 0xFF9F => Kind.Katakana,
         >= 0x4E00 and <= 0x9FFF or >= 0x3400 and <= 0x4DBF or >= 0xF900 and <= 0xFAFF or >= 0x20000 and <= 0x3FFFF or 0x3005 or 0x3006 => Kind.Han,

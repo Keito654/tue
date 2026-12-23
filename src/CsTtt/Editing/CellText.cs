@@ -7,10 +7,8 @@ using XenoAtom.Terminal.UI.Styling;
 
 namespace CsTtt.Editing;
 
-/// <summary>Converts between UTF-16 columns and terminal cells. Every caret, click and selection goes through here.</summary>
 static class CellText
 {
-    /// <summary>Walks the characters a reader sees: combining marks and emoji sequences stay in one piece.</summary>
     public ref struct Walker(ReadOnlySpan<char> text, int tabSize)
     {
         readonly ReadOnlySpan<char> _text = text;
@@ -35,7 +33,6 @@ static class CellText
         }
     }
 
-    /// <summary>UTF-16 length of the first character a reader sees.</summary>
     static int LengthAt(ReadOnlySpan<char> text)
     {
         if (text.Length < 2 || text[1] < 0x300) return 1;
@@ -53,7 +50,6 @@ static class CellText
 
     public static int Width(string line, int tabSize) => CellAt(line, line.Length, tabSize);
 
-    /// <summary>The cell where the character at <paramref name="column"/> starts.</summary>
     public static int CellAt(string line, int column, int tabSize)
     {
         if (!line.AsSpan(0, Math.Min(column, line.Length)).ContainsAnyExceptInRange(' ', '~')) return Math.Min(column, line.Length);
@@ -63,8 +59,6 @@ static class CellText
         return walker.Cell + walker.Width;
     }
 
-    /// <summary>The column of the character covering <paramref name="cell"/>.</summary>
-    /// <param name="nearest">Picks the following column when the cell is in the right half of a wide character.</param>
     public static int ColumnAt(string line, int cell, int tabSize, bool nearest = false)
     {
         var walker = new Walker(line, tabSize);
@@ -84,7 +78,6 @@ static class CellText
         return at;
     }
 
-    /// <summary>Moves a column that falls inside a character, such as between a kana and its voicing mark, to the start or end of that character.</summary>
     public static int Snap(string line, int column, bool forward)
     {
         if (column <= 0 || column >= line.Length || line[column] < 0x300) return column;
@@ -114,7 +107,6 @@ static class CellText
 
     static readonly string ControlPictures = string.Concat(Enumerable.Range(0x2400, 32).Select(c => ((char)c).ToString()));
 
-    /// <summary>Shortens text to a number of cells, ending in "…" when something was cut.</summary>
     public static string Fit(string text, int cells)
     {
         if (cells <= 0) return "";

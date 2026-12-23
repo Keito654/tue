@@ -34,7 +34,6 @@ sealed partial class EditorView
         if (gap is { } id) buffer.Write(Bounds.X + GutterWidth, y, CellText.Fit(Decorations.GapText(id), TextWidth), style);
     }
 
-    /// <summary>Draws a line that is only in the old text. It takes no caret, selection or search match.</summary>
     void RenderRemoved(CellBuffer buffer, int y, Document document, EditorDecorations look, int line)
     {
         var plain = Style.None.WithForeground(Palette.Text).WithBackground(look.LineBackground(line) ?? Palette.Background);
@@ -53,12 +52,10 @@ sealed partial class EditorView
         }
     }
 
-    /// <summary>Draws one character at its place in the scrolled view. Returns false when it is past the right edge.</summary>
     bool DrawElement(CellBuffer buffer, int x0, int y, in CellText.Walker walker, string text, Style style)
     {
         var x = x0 + walker.Cell - _leftCell;
         if (x >= x0 + TextWidth) return false;
-        // A tab, or a wide character cut by an edge, is drawn as blanks.
         if (text[walker.Column] == '\t' || x < x0 || x + walker.Width > x0 + TextWidth)
             for (var i = Math.Max(x, x0); i < Math.Min(x + walker.Width, x0 + TextWidth); i++) buffer.SetCell(i, y, new Rune(' '), style);
         else buffer.WriteText(x, y, CellText.Visible(walker.Element), style);
@@ -108,7 +105,6 @@ sealed partial class EditorView
             buffer.Write(Math.Max(x0, endCell + 1), y, CellText.Fit($"⋯ {hiddenEnd - line} 行", x0 + TextWidth - endCell - 1), plain.WithForeground(Palette.Muted).WithBackground(Palette.Border));
     }
 
-    /// <summary>The part of a span on one line. The end is past the text when the line break is included.</summary>
     static (int Start, int End)? Range(TextSpan span, int line, int length)
     {
         if (span.IsEmpty || line < span.Start.Line || line > span.End.Line) return null;

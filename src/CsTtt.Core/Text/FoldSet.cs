@@ -8,7 +8,6 @@ public sealed class FoldSet
 
     public bool IsEmpty => _collapsed.Count == 0;
     public bool IsCollapsed(int line) => _collapsed.ContainsKey(line);
-    /// <summary>The last hidden line of the collapsed region starting at <paramref name="line"/>.</summary>
     public int? EndOf(int line) => _collapsed.TryGetValue(line, out var end) ? end : null;
 
     /// <summary>The last line of the region starting at <paramref name="start"/>, or null when nothing folds there.</summary>
@@ -27,7 +26,6 @@ public sealed class FoldSet
         return end;
     }
 
-    /// <summary>Whether a region starts here. Looks only at the next non-blank line, so it is cheap enough to call while drawing.</summary>
     public static bool CanFold(IReadOnlyList<string> lines, int start)
     {
         var level = Indentation.Level(lines[start]);
@@ -57,7 +55,6 @@ public sealed class FoldSet
     public void CollapseAll(IReadOnlyList<string> lines)
     {
         _collapsed.Clear();
-        // One pass: each open line closes at the first line indented no deeper than it.
         var open = new Stack<(int Line, int Level)>();
         var last = -1;
         for (var i = 0; i < lines.Count; i++)

@@ -1,7 +1,6 @@
 import os
 
 CHANGES, UP, DOWN, ESC, ENTER = ("\x0b", "c"), "\x1b[A", "\x1b[B", "\x1b", "\r"
-# Cuts git off from the settings of the machine.
 ENV = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "山田 太郎", "GIT_AUTHOR_EMAIL": "t@example.com",
        "GIT_COMMITTER_NAME": "山田 太郎", "GIT_COMMITTER_EMAIL": "t@example.com"}
 
@@ -50,7 +49,6 @@ def check_discard_and_new_branch(t):
     app.press(ENTER)
     app.wait("変更はありません")
     assert t.read("議事録 ぎ.txt") == "一\n二\n三\n"
-    # The right-click menu opens the same question, and it must keep the keyboard.
     t.write("消える.txt", "x\n")
     app.wait("変更 1")
     app.click("U 消える.txt", button=2)
@@ -86,7 +84,6 @@ def check_push_and_pull_with_a_remote(t):
     choose(app, "pull")
     app.wait("pull しました")
     app.wait("他の人の変更")
-    # Both sides change the same line, so the pull ends in a conflict and git's own words must reach the user.
     for folder, text in ((other, "甲\n"), (t.root, "乙\n")):
         with open(folder + "/議事録 ぎ.txt", "w") as f: f.write(text)
         t.git("-C", folder, "commit", "-am", text.strip())

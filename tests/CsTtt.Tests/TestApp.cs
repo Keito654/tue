@@ -9,7 +9,6 @@ using XenoAtom.Terminal.UI.Testing;
 
 namespace CsTtt.Tests;
 
-/// <summary>The whole app on a virtual screen, working in its own temporary folder.</summary>
 sealed class TestApp : IDisposable
 {
     readonly TerminalInstance _terminal;
@@ -17,7 +16,6 @@ sealed class TestApp : IDisposable
     public TestApp(params (string Path, string Text)[] files) : this(100, 30, _ => { }, files) { }
     public TestApp(int columns, int rows, params (string Path, string Text)[] files) : this(columns, rows, _ => { }, files) { }
 
-    /// <param name="prepare">Works on the folder before the app starts.</param>
     public TestApp(int columns, int rows, Action<string> prepare, params (string Path, string Text)[] files)
     {
         Root = Directory.CreateTempSubdirectory("cs-ttt-").FullName;
@@ -65,7 +63,6 @@ sealed class TestApp : IDisposable
         for (var i = 0; i < 3; i++) Driver.Tick();
     }
 
-    /// <summary>Waits for background work such as git or a search.</summary>
     public void WaitFor(Func<bool> condition, string what)
     {
         for (var end = DateTime.UtcNow.AddSeconds(15); !condition(); Thread.Sleep(5))
@@ -76,14 +73,12 @@ sealed class TestApp : IDisposable
         Tick();
     }
 
-    /// <summary>Types text the way a terminal delivers it: as UTF-8 characters, or as the committed text of an IME.</summary>
     public void Type(string text)
     {
         Driver.SendRaw(text);
         Tick();
     }
 
-    /// <summary>Presses keys written as in the command table, such as "ctrl+k e" or "shift+down".</summary>
     public void Press(params string[] keys)
     {
         foreach (var stroke in keys.SelectMany(k => k.Split(' ')))
@@ -116,10 +111,8 @@ sealed class TestApp : IDisposable
         };
     }
 
-    /// <summary>The screen cell of the real terminal cursor, where an IME shows its composing text.</summary>
     public (int X, int Y)? Cursor => Workbench.Focused is ICursorProvider provider && provider.TryGetCursorCell(out var x, out var y) ? (x, y) : null;
 
-    /// <summary>Finds text on the screen. Wide characters count two cells.</summary>
     public (int X, int Y) Find(string text)
     {
         for (var y = 0; y < Driver.Screen.Height; y++)

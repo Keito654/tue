@@ -140,7 +140,6 @@ public class MergeSessionTests
             Parallel.For(0, 400, round =>
             {
                 var random = new Random(round);
-                // Few distinct lines, so that they can be matched in many ways. Added lines are unique.
                 string[] Side(string[] text, string name)
                 {
                     var lines = text.ToList();
@@ -184,7 +183,6 @@ public class MergeSessionTests
         finally { Directory.Delete(folder, true); }
     }
 
-    /// <summary>Whatever was decided or typed, storing the file and opening it again shows the same text with the same open conflicts.</summary>
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = false)]
     public void Stored_work_opens_unchanged()
@@ -213,7 +211,6 @@ public class MergeSessionTests
             var context = $"round {round}\nbase {string.Join(' ', @base)}\ncurrent {string.Join(' ', current)}\nincoming {string.Join(' ', incoming)}\nfile {string.Join(' ', file)}";
             if (file.SequenceEqual(current)) continue;
             CollectionAssert.AreEqual(session.Result.Lines.ToList(), again.Result.Lines.ToList(), context);
-            // An undecided conflict whose text was typed to equal the incoming side has nothing left to decide.
             string[] IncomingOf(MergeSession merge, int block) => incoming[merge.ConflictOf(block).Incoming.Start..merge.ConflictOf(block).Incoming.End];
             var pending = Enumerable.Range(0, session.Blocks.Count).Where(i => session.Blocks[i] is (var lines, Choice.Pending)
                 && !session.Result.Lines.Skip(lines.Start).Take(lines.Count).SequenceEqual(IncomingOf(session, i))).ToList();

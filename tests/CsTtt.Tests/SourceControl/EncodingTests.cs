@@ -5,7 +5,6 @@ using static CsTtt.Tests.TestApp;
 
 namespace CsTtt.Tests.SourceControl;
 
-/// <summary>Files in other encodings than plain UTF-8, in diffs, conflicts and the index. The bytes are compared, because wrong text can look right.</summary>
 [TestClass]
 public class EncodingTests
 {
@@ -13,7 +12,6 @@ public class EncodingTests
     static byte[] Bytes(TestApp app, string path = "a.txt") => File.ReadAllBytes(app.PathOf(path));
     static byte[] Staged(TestApp app, string path = "a.txt") => app.TryGit("cat-file", "blob", $":{path}").Output;
 
-    /// <summary>Changes the committed file, in bytes.</summary>
     static TestApp Changed(byte[] old, byte[] @new, string attributes = "")
     {
         var app = Repo.Create((".gitattributes", attributes));

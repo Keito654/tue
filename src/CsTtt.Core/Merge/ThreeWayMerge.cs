@@ -9,11 +9,8 @@ public readonly record struct LineRange(int Start, int End)
 
 public enum MergeKind
 {
-    /// <summary>Both sides have the same lines.</summary>
     Same,
-    /// <summary>Only the current side changed these lines.</summary>
     Current,
-    /// <summary>Only the incoming side changed these lines.</summary>
     Incoming,
     /// <summary>The sides differ, but git or the user has already merged these lines.</summary>
     Merged,
@@ -23,7 +20,6 @@ public enum MergeKind
 /// <summary>A run of lines of a merge. The runs of one merge cover each side completely and in order.</summary>
 public readonly record struct MergeSegment(MergeKind Kind, LineRange Current, LineRange Incoming);
 
-/// <summary>Combines two versions of a text that share an ancestor.</summary>
 public static class ThreeWayMerge
 {
     /// <summary>Conflicts with no more equal lines than this between them are shown as one, as git does.</summary>
@@ -36,7 +32,6 @@ public static class ThreeWayMerge
         var (i, j, inCurrent, inIncoming, inBase) = (0, 0, 0, 0, 0);
         while (i < ours.Count || j < theirs.Count)
         {
-            // Changes that overlap or touch in the base belong together.
             var (i0, j0) = (i, j);
             var start = Math.Min(i < ours.Count ? ours[i].OldStart : int.MaxValue, j < theirs.Count ? theirs[j].OldStart : int.MaxValue);
             var end = start;
@@ -69,7 +64,6 @@ public static class ThreeWayMerge
         return growth;
     }
 
-    /// <summary>Both sides changed the same place. Only the lines where they disagree are a conflict.</summary>
     static void Compare(IReadOnlyList<string> current, IReadOnlyList<string> incoming, LineRange a, LineRange b, List<MergeSegment> segments)
     {
         var (atA, atB) = (a.Start, b.Start);

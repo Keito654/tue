@@ -9,10 +9,8 @@ using XenoAtom.Terminal.UI.Input;
 
 namespace CsTtt.SourceControl;
 
-/// <summary>Shows what one pull request says and which files it changes. It is in the sidebar only while one is open.</summary>
 sealed partial class PullRequestPanel : IPanel
 {
-    /// <summary>Rows of a longer description that are visible at first.</summary>
     const int ShortBody = 6;
 
     readonly Workbench _workbench;
@@ -77,12 +75,9 @@ sealed partial class PullRequestPanel : IPanel
             var isFirst = _request is null;
             (_request, _message, _failed) = (result.Request ?? _request, result.Error, result.Request is null);
             Refresh();
-            // The files are the last rows. Without a request, the last row tries again.
             if (isFirst) _list.Select(Rows.Count - (_request?.Files.Count ?? 1));
         });
     }
-
-    // ---- Rows ----
 
     List<ListRow> Rows
     {
@@ -90,7 +85,6 @@ sealed partial class PullRequestPanel : IPanel
         {
             var width = Math.Max(10, _list.Bounds.Width - 3);
             if (_rows is not null && width == _width) return _rows;
-            // Text above the files wraps differently in another width. The selection stays on its file.
             var before = _rows?.Count;
             (_width, _rows) = (width, Build(width));
             if (_rows.Count - before is { } added and not 0) _workbench.Post(() => _list.Select(_list.Selected + added));
@@ -98,7 +92,6 @@ sealed partial class PullRequestPanel : IPanel
         }
     }
 
-    /// <summary>Builds the rows again. The selection stays on its file, because the files are the last rows.</summary>
     void Refresh()
     {
         var fromEnd = Rows.Count - _list.Selected;
@@ -182,12 +175,9 @@ sealed partial class PullRequestPanel : IPanel
     [GeneratedRegex("<!--.*?-->", RegexOptions.Singleline)]
     private static partial Regex Comment();
 
-    // ---- Files ----
-
     void Compare(PullRequest request, ChangedFile file)
     {
         var address = _address;
-        // Commits never change, so one answer is enough. A failed one is asked for again.
         Task<Versions>? loaded = null;
         _workbench.OpenTab(new DiffTab(_workbench, new($"pr:{address.Url}:{request.HeadRefOid}:{file.Path}", $"{Path.GetFileName(file.Path)} (#{address.Number})", file.Path,
             request.BaseRefName, request.HeadRefName, () => loaded is null or { IsFaulted: true } ? loaded = Read() : loaded)) { IsPreview = true });

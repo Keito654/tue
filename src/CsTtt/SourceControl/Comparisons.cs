@@ -6,7 +6,6 @@ using CsTtt.PullRequests;
 
 namespace CsTtt.SourceControl;
 
-/// <summary>Opens the screens that compare or merge versions of a file. Paths are relative to the repository.</summary>
 static class Comparisons
 {
     public static void Register(Workbench workbench)
@@ -24,10 +23,8 @@ static class Comparisons
             null, "merge.incoming", "merge.current", "merge.swap", "merge.neither", "merge.manual", "merge.reset", "merge.complete", null, "pr.openDiff");
     }
 
-    /// <summary>Compares the file of the active tab with the staged version, or opens its conflicts.</summary>
     static void OpenActive(Workbench workbench)
     {
-        // A file of a pull request has no place on this computer.
         if (workbench.ActiveTab?.Document?.Path is not { } file || !Path.IsPathRooted(file)) return;
         workbench.Start(async () =>
         {
@@ -42,14 +39,12 @@ static class Comparisons
         });
     }
 
-    /// <summary>The staged version beside the working file, which stays editable.</summary>
     public static void OpenUnstaged(Workbench workbench, GitRepository repository, string path)
     {
         var file = repository.Absolute(path);
         Open(workbench, new($"diff:unstaged:{file}", $"{Path.GetFileName(file)} (差分)", file, "ステージ", "作業ツリー", () => ReadUnstaged(repository, path)));
     }
 
-    /// <summary>The last commit beside the staged version.</summary>
     public static void OpenStaged(Workbench workbench, GitRepository repository, string path)
     {
         var file = repository.Absolute(path);
@@ -80,22 +75,18 @@ static class Comparisons
         return new(null, @new);
     }
 
-    /// <summary>Goes to the next (+1) or previous (-1) change of a diff or a merge.</summary>
     public static void Step(Workbench workbench, Tab? tab, int direction)
     {
         if (tab is IHasChanges changes && !changes.Step(direction)) workbench.Info(direction > 0 ? "これより下に変更はありません" : "これより上に変更はありません");
     }
 
-    /// <summary>Incoming, current and result of a file with merge conflicts.</summary>
     public static void OpenConflict(Workbench workbench, GitRepository repository, string path)
     {
-        // The merge works on the file on disk and would not see text that is only in the editor.
         if (workbench.FindDocument(repository.Absolute(path)) is { IsDirty: true } edited)
             workbench.Choose($"{edited.Title} に保存していない変更があります。競合の画面は保存した内容から始めます。", ("保存して開く", () => workbench.Save(edited, () => OpenConflict(workbench, repository, path))));
         else workbench.Start(() => Conflict.ReadAsync(repository, path), conflict => workbench.OpenTab(conflict.Open(workbench)));
     }
 
-    /// <summary>Opens "https://github.com/owner/repo/pull/1". Returns false for anything else.</summary>
     public static bool TryOpenPullRequest(Workbench workbench, string target)
     {
         if (PullRequestAddress.Parse(target) is not { } address) return false;

@@ -6,7 +6,6 @@ using XenoAtom.Terminal.UI;
 
 namespace CsTtt.SourceControl;
 
-/// <summary>Two versions of a text in rows that belong together. The new one may be edited, and the rows follow.</summary>
 sealed class DiffView
 {
     const int Context = 3;
@@ -16,7 +15,6 @@ sealed class DiffView
     readonly Workbench _workbench;
     readonly Action _changed;
     readonly LiveDiff _diff;
-    /// <summary>Unchanged lines that stay visible, as ranges of old lines.</summary>
     readonly List<(int Start, int End)> _opened = [];
     readonly Dictionary<int, (List<(int, int, Color)> Old, List<(int, int, Color)> New)> _emphasis = [];
     Layout? _layout;
@@ -27,14 +25,11 @@ sealed class DiffView
     bool _following;
     bool _closed;
 
-    /// <param name="changed">Called when the caret or the differences changed.</param>
     public DiffView(Workbench workbench, Document old, Document @new, Action changed)
     {
         (_workbench, _changed) = (workbench, changed);
-        // Equal tab widths keep both sides in line.
         old.Indentation = @new.Indentation;
         string[] lines = [.. old.Buffer.Lines];
-        // The differences have to follow an edit before the view asks for its rows.
         _diff = new LiveDiff(lines, @new.Buffer, LineDiff.Compute(lines, @new.Buffer.Lines));
         old.Buffer.Changed += OnOldChanged;
         @new.Buffer.Changed += OnNewChanged;
@@ -47,7 +42,6 @@ sealed class DiffView
     public EditorView Old { get; }
     public EditorView New { get; }
 
-    /// <summary>The side that has the focus or had it last.</summary>
     public EditorView Active => _active = Old.HasFocus ? Old : New.HasFocus ? New : _active;
 
     public IReadOnlyList<Hunk> Hunks => Rows.Hunks;
@@ -62,8 +56,6 @@ sealed class DiffView
         New.Detach();
     }
 
-    // ---- Rows ----
-
     Layout Rows
     {
         get
@@ -72,7 +64,6 @@ sealed class DiffView
             var hunks = _diff.Hunks;
             var (oldLines, newLines) = (Old.Document.Buffer.LineCount, New.Document.Buffer.LineCount);
             var gaps = Gaps();
-            // Undoing the only change of a place must not fold the text away under the caret.
             if (_edited && gaps.FindIndex(g => New.Caret.Line >= g.NewStart && New.Caret.Line < g.NewStart + g.Count) is >= 0 and var over)
             {
                 var line = gaps[over].OldStart + New.Caret.Line - gaps[over].NewStart;
@@ -120,8 +111,6 @@ sealed class DiffView
         Rebuild();
     }
 
-    // ---- Following changes ----
-
     void OnOldChanged(TextChange change)
     {
         for (var i = 0; i < _opened.Count; i++) _opened[i] = (change.Map(new(_opened[i].Start, 0)).Line, change.Map(new(_opened[i].End, 0)).Line);
@@ -135,7 +124,6 @@ sealed class DiffView
         _changed();
     }
 
-    /// <summary>Compares the whole texts once typing pauses. Until then the differences are exact, but may pair moved lines less well.</summary>
     void Refine()
     {
         var (buffer, old, version) = (New.Document.Buffer, _diff.Old, New.Document.Buffer.Version);
@@ -153,8 +141,6 @@ sealed class DiffView
         });
     }
 
-    /// <summary>Takes over other versions. Carets, scroll position and opened lines stay where they are.</summary>
-    /// <param name="new">Null when the new side is a file that is open for editing.</param>
     public void Update((List<string> Lines, TextFormat Format) old, (List<string> Lines, TextFormat Format)? @new)
     {
         Old.Document.Replace(old.Lines, old.Format);
@@ -163,12 +149,9 @@ sealed class DiffView
         Rebuild();
     }
 
-    // ---- Moving ----
-
     void OnMoved(EditorView view)
     {
         if (_following) return;
-        // Both sides report a move while they are laid out. Only the one in use leads.
         Follow(view.IsHovered ? view : Active);
         _changed();
     }
@@ -183,13 +166,10 @@ sealed class DiffView
         _following = false;
     }
 
-    /// <summary>Where the caret goes for a change: its first line, or the line below removed ones.</summary>
     int Home(Hunk hunk) => Math.Min(Active == Old ? hunk.OldStart : hunk.NewStart, Active.Document.Buffer.LineCount - 1);
 
-    /// <summary>The number of changes down to the caret.</summary>
     public int Reached => Hunks.Count(h => Home(h) <= Active.Caret.Line);
 
-    /// <summary>Goes to the next or previous change. Returns false when there is none.</summary>
     public bool Step(int direction)
     {
         var hunks = Hunks.ToList();
@@ -202,7 +182,6 @@ sealed class DiffView
     public void GoTo(Hunk hunk)
     {
         Active.GoTo(new(Home(hunk), 0));
-        // Removed lines are above the caret.
         if (RowOf(hunk) < Active.TopRow) Active.ScrollTo(RowOf(hunk), Active.LeftCell);
     }
 
@@ -211,8 +190,6 @@ sealed class DiffView
         if (!_unified) return hunk.NewCount > 0 ? Rows.New.RowOf(hunk.NewStart) : Rows.Old.RowOf(hunk.OldStart);
         return (hunk.NewStart < New.Document.Buffer.LineCount ? Rows.New.RowOf(hunk.NewStart) : Rows.New.Count) - hunk.OldCount;
     }
-
-    // ---- Drawing ----
 
     Hunk? HunkAt(bool isOld, int line)
     {

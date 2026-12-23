@@ -24,7 +24,6 @@ public static class FileNames
         return text.ToString();
     }
 
-    /// <summary>The form in which names are compared while filtering.</summary>
     public static string Fold(string name) => Compose(name).ToLowerInvariant();
 
     /// <summary>Whether two absolute paths lead to one file. macOS and Windows find a file under other spellings than the stored one, and git reports が in another form than macOS stores it.</summary>

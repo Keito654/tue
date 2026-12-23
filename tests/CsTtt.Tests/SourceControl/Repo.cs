@@ -6,10 +6,8 @@ using CsTtt.SourceControl;
 
 namespace CsTtt.Tests.SourceControl;
 
-/// <summary>The app in a folder that is a git repository.</summary>
 static class Repo
 {
-    /// <summary>A repository whose files are all committed.</summary>
     public static TestApp Create(params (string Path, string Text)[] files) => Create(100, 30, files);
 
     public static TestApp Create(int columns, int rows, params (string Path, string Text)[] files) => new(columns, rows, root =>
@@ -27,7 +25,6 @@ static class Repo
     public static DiffTab Unstaged(this TestApp app, string path) => Open(app, () => Comparisons.OpenUnstaged(app.Workbench, new GitRepository(app.Root), path));
     public static DiffTab Staged(this TestApp app, string path) => Open(app, () => Comparisons.OpenStaged(app.Workbench, new GitRepository(app.Root), path));
 
-    /// <summary>A repository in the middle of a merge. Null stands for a side that deleted the file, or a base without it.</summary>
     public static TestApp Conflict(string path, string? @base, string? current, string? incoming, string operation = "merge")
     {
         static byte[]? Bytes(string? text) => text is null ? null : Encoding.UTF8.GetBytes(text);
@@ -72,7 +69,6 @@ static class Repo
         return (DiffTab)app.Workbench.ActiveTab!;
     }
 
-    /// <summary>The rows of the screen below the tabs, without the blanks at their ends.</summary>
     public static string[] Rows(this TestApp app) => [.. app.Screen.Split('\n').Skip(2).Select(row => row.TrimEnd())];
     public static string Row(this TestApp app, string text) => app.Rows().First(row => row.Contains(text));
 }

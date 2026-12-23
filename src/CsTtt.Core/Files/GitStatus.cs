@@ -9,7 +9,6 @@ public enum FileState { Unchanged, Ignored, Added, Modified, Conflicted }
 public sealed class GitStatus
 {
     readonly Dictionary<string, FileState> _states = [];
-    /// <summary>Folders that git reports as a whole instead of listing their files.</summary>
     readonly HashSet<string> _whole = [];
 
     /// <summary>The folder with the index and HEAD, or null outside of git.</summary>
@@ -33,7 +32,6 @@ public sealed class GitStatus
     void Add(RepositoryStatus status, string prefix)
     {
         prefix = FileNames.Compose(prefix);
-        // A new file stays a new file when it is edited after staging.
         var added = status.Staged.Concat(status.Unstaged).Where(c => c.Kind is ChangeKind.Added or ChangeKind.Untracked).Select(c => c.Path).ToHashSet();
         foreach (var path in status.Ignored) AddPath(path, FileState.Ignored);
         foreach (var change in status.Staged.Concat(status.Unstaged)) AddPath(change.Path, added.Contains(change.Path) ? FileState.Added : FileState.Modified);

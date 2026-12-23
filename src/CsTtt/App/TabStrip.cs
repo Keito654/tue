@@ -13,7 +13,6 @@ namespace CsTtt.App;
 
 readonly record struct TabLabel(string Text, bool IsDirty = false, bool IsPreview = false, bool CanClose = true);
 
-/// <summary>One row of tabs. It only draws and reports clicks. The owner keeps the list and the selection.</summary>
 sealed class TabStrip : Visual
 {
     readonly Func<(IReadOnlyList<TabLabel> Tabs, int Selected, bool Active)> _state;
@@ -45,7 +44,6 @@ sealed class TabStrip : Visual
         for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y, new Rune(' '), Palette.PanelBase);
         _hits.Clear();
         var texts = tabs.Select(t => $" {(t.IsDirty ? "● " : "")}{CellText.Fit(t.Text, 28)} {(t.CanClose ? "✕ " : "")}").ToArray();
-        // Skip leading tabs until the selected one fits.
         var first = 0;
         var width = texts.Take(selected + 1).Sum(t => CellText.Width(t, 4));
         while (first < selected && width > Bounds.Width - 2) width -= CellText.Width(texts[first++], 4);

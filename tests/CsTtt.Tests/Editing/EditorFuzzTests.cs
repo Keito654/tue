@@ -26,7 +26,6 @@ public class EditorFuzzTests
     public void The_cursor_always_sits_on_the_caret_character(int seed)
     {
         var random = new Random(seed);
-        // A narrow and low screen makes both scroll directions work all the time.
         using var app = new TestApp(48, 14, ("a.cs", "class 日本\n{\n    // とても長い行 with ﾊﾟﾝ and 𠮟る and 👨‍👩‍👧 family\n\tvoid M()\n\t{\n\t\tf(\"が\");\n\t}\n}\n"));
         app.Workbench.ShowSidebar(false);
         app.Open("a.cs");
@@ -44,7 +43,6 @@ public class EditorFuzzTests
             var expected = column < line.Length ? CellText.Visible(line.AsSpan(column, CellText.Next(line, column) - column)).ToString() : null;
             var shown = app.Driver.Screen[x, y].Text;
             if (expected is null or "\t" or "␉") continue;
-            // The last cell may be too narrow for a wide character.
             if (x + CellText.WidthOf(expected) >= app.Editor.Bounds.Right) continue;
             Assert.AreEqual(expected, shown, $"After: {trail}\n{app.Screen}");
         }

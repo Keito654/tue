@@ -12,12 +12,9 @@ using XenoAtom.Terminal.UI.Rendering;
 
 namespace CsTtt.Search;
 
-/// <summary>Searches the files of the open folder, shows the matches by file and replaces them.</summary>
 sealed class SearchPanel : IPanel
 {
-    /// <summary>The search stops here. Nobody reads more, and the list has to fit in memory.</summary>
     const int MaxMatches = 10_000;
-    /// <summary>Cells at the end of a row for the replace button.</summary>
     const int ButtonWidth = 3;
 
     readonly Workbench _workbench;
@@ -33,19 +30,14 @@ sealed class SearchPanel : IPanel
     bool _isRegex;
 
     readonly List<FileMatches> _files = [];
-    /// <summary>The visible rows. Match is -1 on the row of the file itself.</summary>
     readonly List<(int File, int Match)> _rows = [];
     readonly HashSet<string> _collapsed = [];
     string _error = "";
-    /// <summary>True when the search stopped at <see cref="MaxMatches"/>.</summary>
     bool _isCut;
-    /// <summary>The query that found the list, or null while the list is not complete.</summary>
     FileQuery? _found;
     CancellationTokenSource _run = new();
-    /// <summary>Files changed while the panel was not in view.</summary>
     bool _isOutdated;
     bool _isReplacing;
-    /// <summary>What opening a match selected in the editor. It must not come back as the next search text.</summary>
     Selection? _opened;
 
     public SearchPanel(Workbench workbench)
@@ -66,7 +58,6 @@ sealed class SearchPanel : IPanel
         View = new DockLayout(top, _list, null);
         workbench.RootChanged += SearchNow;
         workbench.FilesChanged += () => { if (IsShown) SearchAgain(); else _isOutdated = true; };
-        // Showing the whole sidebar again does not call OnShown.
         workbench.Tick += () => { if (IsShown) OnShown(); };
         workbench.Closing += () => _run.Cancel();
     }
@@ -105,11 +96,8 @@ sealed class SearchPanel : IPanel
     void ToggleCase() { _matchCase = !_matchCase; SearchNow(); }
     void ToggleRegex() { _isRegex = !_isRegex; SearchNow(); }
 
-    // ---- Searching ----
-
     void SearchNow() => Search(0);
 
-    /// <summary>Follows changed files. The list stays as it is until the new one is complete.</summary>
     void SearchAgain() => Search(_workbench.Settings.Search.Debounce, keep: true);
 
     async void Search(int delay, bool keep = false)
@@ -132,7 +120,6 @@ sealed class SearchPanel : IPanel
         });
     }
 
-    /// <summary>Runs in the background and hands over what was found in short intervals, or at the end when the old list is kept.</summary>
     async Task Collect(string root, FileQuery query, Dictionary<string, string> unsaved, bool keep, CancellationTokenSource run)
     {
         var (batch, count, error) = (new List<FileMatches>(), 0, "");
@@ -184,8 +171,6 @@ sealed class SearchPanel : IPanel
         return _error.Length > 0 ? $"{text}\n{_error}" : text;
     }
 
-    // ---- Rows ----
-
     void Clear()
     {
         _files.Clear();
@@ -201,7 +186,6 @@ sealed class SearchPanel : IPanel
         for (var i = 0; i < _files[file].Matches.Count; i++) _rows.Add((file, i));
     }
 
-    /// <summary>The row of a match, or the last row of its file when there are fewer matches now. -1 when the file has none.</summary>
     int RowOf(string? path, int match) => _rows.FindLastIndex(r => r.Match <= match && _files[r.File].Path == path);
 
     void Toggle(int file)
@@ -244,7 +228,6 @@ sealed class SearchPanel : IPanel
         var room = area.Right - x;
         if (room <= 0) return;
         var (text, start, end) = (match.Preview, match.PreviewStart, match.PreviewEnd);
-        // In a narrow panel the text in front makes way for the match.
         if (CellText.CellAt(text, end, 4) > room && CellText.ColumnAt(text, Math.Max(0, CellText.CellAt(text, start, 4) - room / 3), 4) is > 0 and var cut)
             (text, start, end) = ("…" + text[cut..], start - cut + 1, end - cut + 1);
         text = CellText.Fit(text, room);
@@ -252,9 +235,6 @@ sealed class SearchPanel : IPanel
         if (start < text.Length) buffer.Write(x + CellText.CellAt(text, start, 4), area.Y, text[start..Math.Min(end, text.Length)], style.WithBackground(Palette.Match));
     }
 
-    // ---- Keys and mouse ----
-
-    /// <summary>Keys that work in the fields and in the list.</summary>
     bool OnKey(Visual from, KeyEventArgs e)
     {
         var alt = e.Modifiers.HasFlag(TerminalModifiers.Alt);
@@ -319,9 +299,6 @@ sealed class SearchPanel : IPanel
         _opened = _workbench.OpenFile(file.Path, new(match.Line, match.Start), new(match.Line, match.End), preview: true, focus)?.Selection;
     }
 
-    // ---- Replacing ----
-
-    /// <summary>Replaces one match, or all matches of a file on the row of the file.</summary>
     void Replace(int row)
     {
         var (file, match) = _rows[row];
@@ -339,7 +316,6 @@ sealed class SearchPanel : IPanel
         _workbench.Choose(message, ("すべて置換", () => Replace(files, null)));
     }
 
-    /// <summary>Only a complete list says what a replacement would change.</summary>
     bool CanReplace()
     {
         if (_found is not null && _found == Query && !_isReplacing) return true;

@@ -8,10 +8,8 @@ using XenoAtom.Terminal.UI.Rendering;
 
 namespace CsTtt.App;
 
-/// <summary>Two panes with a divider that can be dragged. A missing or hidden pane gives all room to the other one.</summary>
 sealed class SplitPane : Visual
 {
-    /// <summary>Which pane keeps its size when the window changes. The other one takes the rest.</summary>
     public enum Sizing { Ratio, First, Second }
 
     readonly State<double> _size;
@@ -22,7 +20,6 @@ sealed class SplitPane : Visual
     Visual? _second;
     bool _dragging;
 
-    /// <param name="size">A ratio from 0 to 1, or the number of cells of the pane that keeps its size.</param>
     public SplitPane(bool sideBySide, Sizing sizing, double size)
     {
         (_sideBySide, _sizing, _size) = (sideBySide, sizing, new State<double>(size));

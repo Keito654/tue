@@ -41,7 +41,6 @@ public static class FileOperations
         return target;
     }
 
-    /// <summary>"a.txt" becomes "a copy.txt", then "a copy 2.txt".</summary>
     static string FreeCopyName(string path)
     {
         var (folder, name) = (Path.GetDirectoryName(path)!, Path.GetFileName(path));
@@ -56,7 +55,6 @@ public static class FileOperations
         if (new FileInfo(from).LinkTarget is { } link) File.CreateSymbolicLink(to, link);
         else if (Directory.Exists(from))
         {
-            // Listed first: a new folder inside its own source would otherwise be copied without end.
             var entries = Directory.GetFileSystemEntries(from);
             Directory.CreateDirectory(to);
             foreach (var entry in entries) Copy(entry, Path.Combine(to, Path.GetFileName(entry)));
@@ -65,7 +63,6 @@ public static class FileOperations
         else File.Copy(from, to);
     }
 
-    /// <summary>Deletes for good.</summary>
     public static void Delete(string path)
     {
         if (IsRealFolder(path)) Directory.Delete(path, recursive: true);

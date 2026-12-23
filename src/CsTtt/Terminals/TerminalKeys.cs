@@ -4,7 +4,6 @@ using XTerm.Input;
 
 namespace CsTtt.Terminals;
 
-/// <summary>Turns keys into the bytes that programs expect from an xterm.</summary>
 static class TerminalKeys
 {
     /// <summary>What a key sends, or null when it also arrives as text.</summary>

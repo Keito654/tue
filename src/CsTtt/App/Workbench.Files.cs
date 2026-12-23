@@ -13,20 +13,14 @@ sealed partial class Workbench
 
     IEnumerable<Document> Documents => Editors.Tabs.Select(t => t.Document).OfType<Document>().Distinct();
 
-    /// <summary>The document of an open file, or null. Paths must be absolute.</summary>
     public Document? FindDocument(string path) => Documents.FirstOrDefault(d => !d.IsReadOnly && d.Storage is null && d.Path is { } open && FileNames.IsSame(open, path));
 
-    /// <summary>The shared document of a file, so that edits show in every view of it.</summary>
-    /// <exception cref="NotTextException">The file is binary or in an encoding that is not supported.</exception>
     public Document GetDocument(string path)
     {
         path = Path.GetFullPath(path);
         return FindDocument(path) ?? Document.Open(FileNames.AsStored(path), Settings, Post);
     }
 
-    /// <summary>Opens a file in the active group, or selects its tab there.</summary>
-    /// <param name="preview">True for a tab that the next preview replaces.</param>
-    /// <param name="focus">False keeps the focus where it is, such as in the explorer.</param>
     public EditorView? OpenFile(string path, Position? at = null, Position? selectTo = null, bool preview = false, bool focus = true)
     {
         path = Path.GetFullPath(path);
@@ -46,7 +40,6 @@ sealed partial class Workbench
         }
     }
 
-    /// <summary>Shows a tab in the active group. A tab with the same key is selected instead, and the new one is dropped.</summary>
     public Tab OpenTab(Tab tab, bool focus = true)
     {
         var group = Editors.Active;
@@ -64,7 +57,6 @@ sealed partial class Workbench
         return group.Current!;
     }
 
-    /// <summary>Reports caret moves of an editor to the status bar and to <see cref="CaretMoved"/>.</summary>
     public void Watch(EditorView editor) => editor.Moved += moved =>
     {
         if (moved != ActiveEditor) return;
@@ -80,9 +72,6 @@ sealed partial class Workbench
         else Editors.FocusActive();
     }
 
-    // ---- Closing ----
-
-    /// <summary>Closes a tab, asking first when that would lose changes.</summary>
     public void Close(EditorGroup group, Tab tab)
     {
         var shownElsewhere = tab.Document is { } document && Editors.Tabs.Any(t => t != tab && t.Document == document);
@@ -100,7 +89,6 @@ sealed partial class Workbench
         if (hadFocus) Editors.FocusActive();
     }
 
-    /// <summary>Closes a tab wherever it is, without asking.</summary>
     public void CloseNow(Tab tab)
     {
         if (Editors.Groups.FirstOrDefault(g => g.Tabs.Contains(tab)) is { } group) CloseNow(group, tab);
@@ -140,12 +128,8 @@ sealed partial class Workbench
         _app?.Stop();
     }
 
-    /// <summary>The app is about to end. Stop child programs here.</summary>
     public event Action? Closing;
 
-    // ---- Saving ----
-
-    /// <summary>Saves a document and then runs <paramref name="then"/>. Nothing runs when the user cancels or saving fails.</summary>
     public void Save(Document document, Action? then = null)
     {
         if (document.IsReadOnly) return;
@@ -177,7 +161,6 @@ sealed partial class Workbench
         then?.Invoke();
     }
 
-    /// <summary>Lets the user store the active file in another encoding, or read it again when the detected one is wrong.</summary>
     void ChangeEncoding()
     {
         if (ActiveEditor?.Document is not { IsReadOnly: false } document) return;
@@ -213,28 +196,22 @@ sealed partial class Workbench
         OpenFile(SettingsPath);
     }
 
-    /// <summary>Writes unsaved text to the temporary folder after a crash and returns the paths.</summary>
     public IEnumerable<string> SaveRecovery()
     {
         foreach (var document in Documents.Where(d => d.IsDirty))
         {
             var path = Path.Combine(Path.GetTempPath(), $"cs-ttt-{DateTime.Now:yyyyMMdd-HHmmss}-{document.Title}");
-            // UTF-8 has every character, so this cannot fail over one.
             TextFile.Save(path, document.FileLines, document.Format with { Encoding = TextEncoding.Utf8 });
             yield return path;
         }
     }
 
-    // ---- Changes made elsewhere ----
-
-    /// <summary>Call after changing files outside the editor, so that open files, explorer and git status follow.</summary>
     public void NotifyFilesChanged()
     {
         ReloadChangedFiles();
         FilesChanged?.Invoke();
     }
 
-    /// <summary>Takes over text that other programs wrote. Files with unsaved changes are kept and reported.</summary>
     void ReloadChangedFiles()
     {
         foreach (var document in Documents.Where(d => d.ChangedOnDisk).ToArray())
@@ -251,7 +228,6 @@ sealed partial class Workbench
         }
     }
 
-    /// <summary>Open files follow a renamed file or folder.</summary>
     public void OnPathRenamed(string from, string to)
     {
         foreach (var document in Documents)
@@ -262,7 +238,6 @@ sealed partial class Workbench
         FilesChanged?.Invoke();
     }
 
-    /// <summary>Closes the tabs of a deleted file or folder. Tabs with unsaved changes stay open.</summary>
     public void OnPathDeleted(string path)
     {
         foreach (var tab in Editors.Tabs.Where(t => !t.IsDirty && t.Document?.Path is { } p && (p == path || p.StartsWith(path + Path.DirectorySeparatorChar, StringComparison.Ordinal))).ToArray()) CloseNow(tab);

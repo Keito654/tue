@@ -3,19 +3,16 @@ using CsTtt.Git;
 
 namespace CsTtt.SourceControl;
 
-/// <summary>The commits at the end of the changes panel. A commit opens to its files, and a file opens its patch.</summary>
 sealed class CommitHistory(Workbench workbench, Action changed)
 {
     const int PageSize = 10;
 
     readonly HashSet<string> _open = [];
-    /// <summary>Files of the commits that were opened. A commit never changes, so they stay valid.</summary>
     readonly Dictionary<string, List<Change>> _files = [];
     int _wanted = PageSize;
     (GitRepository Repository, string Head, int Count) _requested;
     List<Commit> _commits = [];
 
-    /// <summary>The rows to show now. Anything missing is read in the background, and <c>changed</c> runs when it has arrived.</summary>
     public IEnumerable<Row> Rows(string group, GitRepository repository, string? head)
     {
         if (head is null) return [Text("empty", "まだコミットがありません")];

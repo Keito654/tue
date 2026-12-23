@@ -5,7 +5,6 @@ namespace CsTtt.Editing;
 
 enum LineMark : byte { None, Added, Modified, RemovedAbove }
 
-/// <summary>An open text and where it is stored. Every view of the same file shares one document.</summary>
 sealed class Document
 {
     static int _untitled;
@@ -28,20 +27,14 @@ sealed class Document
     public TextFormat Format { get; private set; }
     public Highlighter Highlighter { get; private set; }
     public Indentation Indentation { get; set; }
-    /// <summary>State of the file when it was last read or written, null when it is not on disk.</summary>
     public FileStamp? Stamp { get; private set; }
-    /// <summary>True for text that must not be edited, such as an old version in a diff.</summary>
     public bool IsReadOnly { get; init; }
-    /// <summary>Set when the file differs from the text on the screen, such as a merge that stores open conflicts with markers. Such a document is not shared.</summary>
     public (Func<IReadOnlyList<string>> Save, Func<byte[], TextFormat> Load)? Storage { get; init; }
-    /// <summary>The lines as they are written to the file.</summary>
     public IReadOnlyList<string> FileLines => Storage?.Save() ?? Buffer.Lines;
     public bool IsDirty => !IsReadOnly && Buffer.IsDirty;
 
-    /// <summary>Raised on the UI thread when text, colors, marks, name or saved state changed. Views redraw on it.</summary>
     public event Action? Changed;
 
-    /// <summary>One mark per line against the staged version, shown in the gutter. Set by source control.</summary>
     public IReadOnlyList<LineMark> Marks { get; private set; } = [];
 
     public void SetMarks(IReadOnlyList<LineMark> marks)
@@ -50,7 +43,6 @@ sealed class Document
         Changed?.Invoke();
     }
 
-    /// <exception cref="NotTextException">The file is binary or in an encoding that is not supported.</exception>
     public static Document Open(string path, AppSettings settings, Action<Action> post)
     {
         path = System.IO.Path.GetFullPath(path);
@@ -64,15 +56,12 @@ sealed class Document
 
     static TextFormat NewFormat(AppSettings settings) => TextFormat.Default with { Encoding = settings.Editor.Encoding };
 
-    /// <summary>Text that is not a file of its own, such as one side of a diff. <paramref name="path"/> only picks the language.</summary>
     public static Document FromText(string title, string path, IEnumerable<string> lines, AppSettings settings, Action<Action> post, TextFormat? format = null)
         => new(path, title, new TextBuffer([.. lines]), format ?? TextFormat.Default, null, settings, post) { IsReadOnly = true };
 
-    /// <summary>The result of a merge. The file is written exactly as <paramref name="save"/> returns it, and <paramref name="load"/> takes over a file that another program wrote.</summary>
     public static Document ForMerge(string path, TextBuffer buffer, TextFormat format, FileStamp? stamp, AppSettings settings, Action<Action> post, Func<IReadOnlyList<string>> save, Func<byte[], TextFormat> load)
         => new(path, System.IO.Path.GetFileName(path), buffer, format, stamp, settings, post) { Storage = (save, load) };
 
-    /// <summary>Shows another version of a read-only text. Carets stay beside the lines that both have.</summary>
     public void Replace(IReadOnlyList<string> lines, TextFormat format)
     {
         Format = format;
@@ -80,9 +69,6 @@ sealed class Document
         Changed?.Invoke();
     }
 
-    /// <summary>Writes the text, first applying the clean-ups chosen in settings.</summary>
-    /// <param name="encoding">Changes how the file is stored from now on.</param>
-    /// <exception cref="NotEncodableException">The encoding lacks a character. The file is as before.</exception>
     public void Save(EditorSettings settings, string? newPath = null, TextEncoding? encoding = null)
     {
         var path = newPath ?? Path ?? throw new InvalidOperationException("The document has no path.");
@@ -100,7 +86,6 @@ sealed class Document
         Changed?.Invoke();
     }
 
-    /// <summary>Follows a file that was renamed or saved elsewhere.</summary>
     public void Rename(string path)
     {
         var language = System.IO.Path.GetExtension(Path) != System.IO.Path.GetExtension(path);
@@ -112,8 +97,6 @@ sealed class Document
 
     public bool ChangedOnDisk => Path is not null && !IsReadOnly && FileStamp.Of(Path) is { } now && now != Stamp;
 
-    /// <summary>Takes over the text on disk as an undoable edit.</summary>
-    /// <param name="encoding">How to read it. Null detects the encoding.</param>
     public void Reload(EditorSettings settings, TextEncoding? encoding = null)
     {
         if (Storage is { } storage)
@@ -131,7 +114,6 @@ sealed class Document
         Changed?.Invoke();
     }
 
-    /// <summary>Keeps the text in the editor although the file differs, until the file changes again.</summary>
     public void IgnoreDiskChange() => Stamp = FileStamp.Of(Path!);
 
     void LoadLanguage()
@@ -139,7 +121,6 @@ sealed class Document
         if (Path is not null) _ = Highlighter.LoadAsync(Path, _post, () => { Pump(); Changed?.Invoke(); });
     }
 
-    /// <summary>Colors the rest of the text in the background without ever holding the UI for long.</summary>
     void Pump()
     {
         if (_pumping || Highlighter.IsComplete) return;
@@ -152,7 +133,6 @@ sealed class Document
         }), TaskScheduler.Default);
     }
 
-    /// <summary>The token that starts a line comment, or null when the language has none.</summary>
     public string? LineComment => System.IO.Path.GetExtension(Path)?.ToLowerInvariant() switch
     {
         ".py" or ".rb" or ".sh" or ".bash" or ".zsh" or ".fish" or ".yml" or ".yaml" or ".toml" or ".ps1" or ".psm1" or ".pl" or ".r" or ".mk" or ".conf" or ".tf" or ".nix" or ".ex" or ".exs" => "#",

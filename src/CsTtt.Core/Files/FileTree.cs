@@ -14,10 +14,8 @@ public sealed class FileNode
     public bool IsFolder { get; }
     public int Depth { get; }
     public bool IsExpanded { get; internal set; }
-    /// <summary>Why the folder could not be read, or null.</summary>
     public string? Error { get; internal set; }
     internal List<FileNode>? Children { get; set; }
-    /// <summary>Time of the last change that <see cref="Children"/> includes.</summary>
     internal DateTime Stamp { get; set; }
 
     public string Path => Parent is null ? Name : System.IO.Path.Combine(Parent.Path, Name);
@@ -27,7 +25,6 @@ public sealed class FileNode
     public string Label => FileNames.Compose(Parent is null && System.IO.Path.GetFileName(Name) is { Length: > 0 } last ? last : Name);
 }
 
-/// <summary>The folders that were opened below one root, and the rows they make. Folders are read when they are opened.</summary>
 public sealed class FileTree
 {
     static readonly EnumerationOptions All = new() { AttributesToSkip = 0, IgnoreInaccessible = false };
@@ -55,7 +52,6 @@ public sealed class FileTree
 
     public bool IsMatch(FileNode node) => node != Root && FileNames.Fold(node.Name).Contains(_filter, StringComparison.Ordinal);
 
-    /// <summary>The visible nodes from top to bottom.</summary>
     public IReadOnlyList<FileNode> Rows => CurrentRows;
 
     List<FileNode> CurrentRows
@@ -161,7 +157,6 @@ public sealed class FileTree
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return DateTime.UnixEpoch; }
     }
 
-    /// <returns>True when the folder has other files than last time.</returns>
     static bool Read(FileNode folder)
     {
         var (children, error) = (folder.Children, folder.Error);

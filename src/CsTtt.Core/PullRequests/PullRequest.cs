@@ -24,7 +24,6 @@ public sealed partial record PullRequestAddress(string Repository, int Number)
 
 public sealed record Author(string Login);
 
-/// <summary>An entry of the list of open pull requests.</summary>
 public sealed record OpenPullRequest(int Number, string Title, Author? Author, bool IsDraft);
 
 /// <param name="Status">A word of GitHub, such as "added" or "renamed".</param>

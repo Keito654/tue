@@ -8,7 +8,6 @@ public sealed record CliResult(int ExitCode, byte[] Output, string Error)
 {
     public bool Ok => ExitCode == 0;
     public string Text => Encoding.UTF8.GetString(Output);
-    /// <summary>What to tell the user after a failure.</summary>
     public string Message => (Error.Trim().Length > 0 ? Error : Text).Trim();
 }
 

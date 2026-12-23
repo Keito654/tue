@@ -4,7 +4,6 @@ namespace CsTtt.Git;
 
 public enum ChangeKind { Modified, Added, Deleted, Renamed, Copied, TypeChanged, Untracked, Conflicted }
 
-/// <summary>One changed file.</summary>
 /// <param name="Path">Relative to the repository. A trailing "/" marks another repository inside this one.</param>
 /// <param name="OldPath">Where a renamed or copied file came from.</param>
 public sealed record Change(string Path, ChangeKind Kind, string? OldPath = null)
@@ -19,7 +18,6 @@ public sealed record Change(string Path, ChangeKind Kind, string? OldPath = null
     };
 }
 
-/// <summary>What "git status" says about a working tree.</summary>
 public sealed class RepositoryStatus
 {
     /// <summary>The text this was read from. Equal texts mean that nothing changed, staged contents included.</summary>

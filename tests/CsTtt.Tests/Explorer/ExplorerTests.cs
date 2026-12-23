@@ -25,7 +25,6 @@ public class ExplorerTests
 
     static bool Shows(TestApp app, string name) => Panel(app).Contains(name);
 
-    /// <summary>The names in the panel, one per line without indentation.</summary>
     static string[] Panel(TestApp app)
         => [.. app.Screen.Split('\n').Skip(2).Select(l => l.Split('│')[0].Trim(' ', '›', '⌄')).TakeWhile(l => l.Length > 0)];
 

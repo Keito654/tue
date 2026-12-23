@@ -16,10 +16,8 @@ using XTerm.Selection;
 
 namespace CsTtt.Terminals;
 
-/// <summary>Shows a terminal session and sends it keys, text and mouse events.</summary>
 sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
 {
-    // The dark colors of VS Code. The outer terminal's own colors may not be readable on this background.
     static readonly Color[] Ansi = [.. ((uint[])[0x000000, 0xCD3131, 0x0DBC79, 0xE5E510, 0x2472C8, 0xBC3FBC, 0x11A8CD, 0xE5E5E5, 0x666666, 0xF14C4C, 0x23D18B, 0xF5F543, 0x3B8EEA, 0xD670D6, 0x29B8DB, 0xFFFFFF]).Select(Rgb)];
 
     readonly Workbench _workbench;
@@ -44,14 +42,10 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
 
     public TextGate Gate { get; }
     public string Title => _session.Title;
-    /// <summary>Told when the title changed. Belongs to the panel or tab that shows this pane.</summary>
     public Action? Retitled { get; set; }
-    /// <summary>Told when the program ended. Belongs to the panel or tab that shows this pane.</summary>
     public Action? Ended { get; set; }
-    /// <summary>Entries of the owner for the menu of the right mouse button.</summary>
     public Func<IEnumerable<MenuItem>> OwnerMenu { get; set; } = () => [];
 
-    /// <summary>Ends the program. The app does not exit before that is done.</summary>
     public async void Stop()
     {
         await _session.Stop().ConfigureAwait(false);
@@ -62,8 +56,6 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
 
     XTerm.Terminal Screen => _session.Screen;
     void Redraw() => _version.Value++;
-
-    // ---- Keyboard ----
 
     protected override void OnTextInput(TextInputEventArgs e) => Gate.OnText(e);
 
@@ -84,7 +76,6 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
             case (TerminalKey.PageUp, _) when shift && !Screen.IsAlternateBufferActive: Scroll(-Screen.Rows / 2); break;
             case (TerminalKey.PageDown, _) when shift && !Screen.IsAlternateBufferActive: Scroll(Screen.Rows / 2); break;
             case (_, TerminalChar.CtrlC) when Screen.Selection.HasSelection: CopySelection(); break;
-            // Ctrl+Shift+C with nothing selected must not interrupt the program.
             case (_, TerminalChar.CtrlC) when shift: break;
             case (_, TerminalChar.CtrlV) when shift || _workbench.Settings.Terminal.CtrlVPastes: Paste(_workbench.Copied); break;
             default:
@@ -106,7 +97,6 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
         Screen.Paste(text);
     }
 
-    /// <summary>Goes back to the place where typed text appears.</summary>
     void ShowInput()
     {
         if (Screen.Buffer.IsAtBottom && !Screen.Selection.HasSelection) return;
@@ -129,9 +119,6 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
         Redraw();
     }
 
-    // ---- Mouse ----
-
-    /// <summary>Gives a mouse event to a program that asked for it. Shift keeps the mouse for selecting text.</summary>
     bool Report(PointerEventArgs e, MouseButton button, MouseEventType type)
     {
         if (Screen.MouseTrackingMode == MouseTrackingMode.None || e.Modifiers.HasFlag(TerminalModifiers.Shift)) return false;
@@ -175,7 +162,6 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
             return;
         }
         e.Handled = true;
-        // Dragging past an edge scrolls.
         if (e.LocalY < 0) Scroll(-1);
         else if (e.LocalY >= Screen.Rows) Scroll(1);
         var (x, y) = CellAt(e);
@@ -204,15 +190,12 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
         else if (Screen.AlternateScroll) _session.Send(string.Concat(Enumerable.Repeat(Screen.GenerateKeyInput(up ? Key.UpArrow : Key.DownArrow), 3)));
     }
 
-    // ---- Drawing ----
-
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
         => SizeHints.Flex(Size.Zero, Size.Zero, new Size(int.MaxValue, int.MaxValue), 1, 1, 1, 1);
 
     protected override void ArrangeCore(in Rectangle r)
     {
         base.ArrangeCore(r);
-        // Parents arrange their children with a temporary size first. The program must see only the final one.
         _workbench.Post(Fit);
     }
 
@@ -279,7 +262,6 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
 
     static Color Rgb(uint rgb) => Color.Rgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
 
-    /// <summary>Shown only while looking at older lines, so programs keep the full width.</summary>
     void DrawScrollBar(CellBuffer buffer)
     {
         var (height, total) = (Bounds.Height, Screen.Buffer.Lines.Length);

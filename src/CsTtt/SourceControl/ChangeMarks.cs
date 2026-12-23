@@ -7,12 +7,10 @@ using CsTtt.Text;
 
 namespace CsTtt.SourceControl;
 
-/// <summary>Marks the lines of open files that differ from the staged version.</summary>
 sealed class ChangeMarks
 {
     sealed class Entry(Workbench workbench)
     {
-        /// <summary>Whether git knows the file. Null until the first answer.</summary>
         public bool? IsTracked;
         public int Latest;
         public readonly Debounce Typing = new(workbench, 200);
@@ -28,7 +26,6 @@ sealed class ChangeMarks
         workbench.ActiveEditorChanged += UpdateVisible;
     }
 
-    /// <summary>It became known whether git tracks a file.</summary>
     public event Action? TrackingChanged;
 
     public bool IsTracked(Document document) => _entries.TryGetValue(document, out var entry) && entry.IsTracked == true;
@@ -48,7 +45,6 @@ sealed class ChangeMarks
             if (request != entry.Latest) return;
             var wasTracked = entry.IsTracked;
             entry.IsTracked = marks is not null;
-            // Typing during the work made the result old.
             if (version != document.Buffer.Version) entry.Typing.Run(() => Update(document));
             else if (!document.Marks.SequenceEqual(marks ?? [])) document.SetMarks(marks ?? []);
             if (wasTracked != entry.IsTracked) TrackingChanged?.Invoke();
@@ -62,7 +58,6 @@ sealed class ChangeMarks
         return entry;
     }
 
-    /// <summary>Null when the file is not in the index.</summary>
     static async Task<LineMark[]?> ComputeAsync(string path, string[] lines)
     {
         // Asking from the file's own folder also finds the right repository for submodules and files outside the open folder.
@@ -88,7 +83,6 @@ sealed class ChangeMarks
         return marks;
     }
 
-    /// <summary>Moves the caret to the start of the next or previous change.</summary>
     public void Step(int direction)
     {
         if (_workbench.ActiveEditor is not { } editor) return;
@@ -102,7 +96,6 @@ sealed class ChangeMarks
         _workbench.Info(marks.All(m => m == LineMark.None) ? "このファイルに変更はありません" : direction > 0 ? "これより下に変更はありません" : "これより上に変更はありません");
     }
 
-    // A removal is a change of its own even right next to another one.
     static bool StartsChange(IReadOnlyList<LineMark> marks, int line)
         => marks[line] != LineMark.None && (line == 0 || marks[line - 1] is LineMark.None or LineMark.RemovedAbove || marks[line] == LineMark.RemovedAbove);
 }

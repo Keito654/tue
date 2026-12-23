@@ -10,11 +10,8 @@ using XenoAtom.Terminal.UI.Input;
 
 namespace CsTtt.App;
 
-/// <summary>Marks a control that sends keys to a program, so only <see cref="Scope.Global"/> commands work there.</summary>
 interface ITakesRawKeys;
 
-/// <summary>The whole window, and the services that features use: opening files, dialogs, messages, focus and events.</summary>
-/// <remarks>Everything here runs on the UI thread. Background work comes back through <see cref="Post"/>.</remarks>
 sealed partial class Workbench
 {
     static readonly TimeSpan TickInterval = TimeSpan.FromSeconds(2);
@@ -50,21 +47,14 @@ sealed partial class Workbench
     public AppSettings Settings { get; private set; }
     public string SettingsPath { get; }
 
-    /// <summary>The open folder. Explorer, search, git and new terminals work here.</summary>
     public string Root { get; private set; }
 
     public event Action? RootChanged;
     public event Action? SettingsChanged;
-    /// <summary>The active tab, group or editor changed.</summary>
     public event Action? ActiveEditorChanged;
-    /// <summary>The caret of the active editor moved.</summary>
     public event Action? CaretMoved;
-    /// <summary>Files under the root changed: saved here, or changed by git, a rename or a replace.</summary>
     public event Action? FilesChanged;
-    /// <summary>Fires every two seconds, for cheap checks such as "did the file change on disk".</summary>
     public event Action? Tick;
-
-    // ---- Running ----
 
     public void Run()
     {
@@ -80,7 +70,6 @@ sealed partial class Workbench
         ToggleDebugOverlayGesture = new KeyGesture(TerminalKey.F12, TerminalModifiers.Ctrl | TerminalModifiers.Alt | TerminalModifiers.Shift),
     };
 
-    /// <summary>Connects to the app that shows <see cref="View"/>. Tests call this with their own app.</summary>
     public void Attach(TerminalApp app)
     {
         View.Style(Palette.Theme);
@@ -107,7 +96,6 @@ sealed partial class Workbench
         while (await timer.WaitForNextTickAsync().ConfigureAwait(false)) Deliver(() => { ReloadChangedFiles(); Tick?.Invoke(); });
     }
 
-    /// <summary>Runs an action on the UI thread. Safe to call from any thread.</summary>
     public void Post(Action action)
     {
         void Guarded()
@@ -122,7 +110,6 @@ sealed partial class Workbench
         }
     }
 
-    /// <summary>Runs work in the background and hands the result to <paramref name="then"/> on the UI thread. Failures show as messages.</summary>
     public async void Start<T>(Func<Task<T>> work, Action<T> then)
     {
         try
@@ -166,19 +153,15 @@ sealed partial class Workbench
         _status.Redraw();
     }
 
-    // ---- Messages and dialogs ----
-
     public void Info(string message) => _status.Show(message, false, Post);
     public void Error(string message) => _status.Show(message, true, Post);
 
-    /// <summary>Adds a status bar entry. Call <see cref="RedrawStatus"/> when its text changes.</summary>
     public void AddStatus(StatusItem item, bool left)
     {
         if (left) _status.Left.Add(item); else _status.Right.Insert(0, item);
     }
     public void RedrawStatus() => _status.Redraw();
 
-    /// <summary>Asks the user to pick one action. Escape cancels. The first choice has the focus.</summary>
     public void Choose(string message, params (string Label, Action Run)[] choices)
     {
         Dialog dialog = null!;
@@ -201,7 +184,6 @@ sealed partial class Workbench
         Focus(buttons[0]);
     }
 
-    /// <summary>Asks for one line of text. Escape cancels, an empty answer is ignored.</summary>
     public void Prompt(string title, string initial, Action<string> then)
     {
         Dialog dialog = null!;
@@ -218,7 +200,6 @@ sealed partial class Workbench
         input.SelectAll();
     }
 
-    /// <summary>Shows a text that is too long for the status bar, such as the output of a failed command.</summary>
     public void Report(string title, string text)
     {
         const int maxLines = 15;
@@ -230,7 +211,6 @@ sealed partial class Workbench
         Focus(close);
     }
 
-    /// <summary>Opens a dialog that Escape closes. Prefer <see cref="Choose"/> or <see cref="Prompt"/> when they are enough.</summary>
     public Dialog Show(string title, Visual content)
     {
         var dialog = new Dialog(title, content) { IsModal = true };
@@ -244,11 +224,8 @@ sealed partial class Workbench
         return dialog;
     }
 
-    // ---- Layout ----
-
     IPanel? _bottom;
 
-    /// <summary>The panel below the editors. The terminal feature sets it.</summary>
     public IPanel? BottomPanel
     {
         get => _bottom;
@@ -272,7 +249,6 @@ sealed partial class Workbench
         else if (hadFocus) Editors.FocusActive();
     }
 
-    /// <summary>Gives the bottom panel the room of the editors, or gives it back.</summary>
     public void MaximizeBottomPanel()
     {
         if (!IsBottomPanelVisible) ShowBottomPanel(true);
@@ -287,7 +263,6 @@ sealed partial class Workbench
         if (!visible && hadFocus) Editors.FocusActive();
     }
 
-    /// <summary>Opens a sidebar panel and moves the focus there.</summary>
     public void ShowPanel(IPanel panel)
     {
         Sidebar.IsVisible = true;
@@ -305,13 +280,11 @@ sealed partial class Workbench
                 {
                     Editors.Active = group;
                     Focus(pane);
-                    // The caret may be outside of the view after scrolling along with another pane.
                     if (pane is EditorView view) view.Select(view.Selection, onGap: true);
                 }));
         if (IsBottomPanelVisible) areas.Add((_bottom!.View, _bottom.View, () => Focus(_bottom.FocusTarget)));
         if (areas.Count == 0) return;
         var at = areas.FindIndex(a => a.Pane.HasFocus || a.Pane.HasFocusWithin);
-        // The focus may be beside the panes, such as in the find bar.
         if (at < 0) at = areas.FindIndex(a => a.Area.HasFocusWithin);
         areas[(at + step + areas.Count) % areas.Count].Enter();
     }

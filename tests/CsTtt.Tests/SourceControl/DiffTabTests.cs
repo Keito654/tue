@@ -298,7 +298,6 @@ public class DiffTabTests
         StringAssert.Contains(app.Screen, "保存しますか");
     }
 
-    /// <summary>Whatever is typed or opened, the rows of both sides match the texts and the cursor stays on its character.</summary>
     [TestMethod]
     public void Random_edits_keep_rows_and_cursor_right()
     {

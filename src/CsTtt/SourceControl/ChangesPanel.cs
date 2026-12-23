@@ -8,7 +8,6 @@ using XenoAtom.Terminal.UI.Input;
 
 namespace CsTtt.SourceControl;
 
-/// <summary>The sidebar panel "変更": commit message, conflicts, staged and unstaged files, and the commit history.</summary>
 sealed class ChangesPanel : IPanel
 {
     const string Conflicts = "競合", Staged = "ステージ済み", Unstaged = "変更", History = "コミットの履歴";
@@ -43,7 +42,6 @@ sealed class ChangesPanel : IPanel
     public string Title => "変更";
     public Visual View { get; }
     public Visual FocusTarget => _list.FocusTarget;
-    /// <summary>The panel stays current while the sidebar is hidden, and must be up to date when it comes back.</summary>
     bool IsCurrent => _workbench.Sidebar.Current == this;
 
     public void OnShown()
@@ -97,8 +95,6 @@ sealed class ChangesPanel : IPanel
             default: return false;
         }
     }
-
-    // ---- Rows ----
 
     void Render()
     {
@@ -172,7 +168,6 @@ sealed class ChangesPanel : IPanel
         };
     }
 
-    /// <summary>A file with its state. The name comes first, because the folder may be cut off.</summary>
     public static Row ChangeRow(string group, string key, Change change, Action open)
     {
         var name = change.Path.TrimEnd('/');
@@ -195,8 +190,6 @@ sealed class ChangesPanel : IPanel
         };
     }
 
-    // ---- Actions ----
-
     static string Describe(IReadOnlyCollection<Change> changes) => changes.Count == 1 ? changes.First().Path : $"{changes.Count} 件";
 
     void Stage(GitRepository repository, IReadOnlyCollection<Change> changes)
@@ -209,7 +202,6 @@ sealed class ChangesPanel : IPanel
         if (changes.Count > 0) _model.Run($"{Describe(changes)} のステージ解除", () => repository.UnstageAsync(changes));
     }
 
-    /// <summary>Staging tells git that a conflict is solved, so markers left in the file are worth a question.</summary>
     void StageResolved(GitRepository repository, Change change)
     {
         var file = repository.Absolute(change.Path);

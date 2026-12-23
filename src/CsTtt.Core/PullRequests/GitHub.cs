@@ -32,7 +32,6 @@ public static class GitHub
 
     static async Task<CliResult> RunAsync(params string[] args)
     {
-        // Every call names its repository, so any folder will do.
         try { return await Cli.RunAsync("gh", Path.GetTempPath(), args).ConfigureAwait(false); }
         catch (IOException e) { throw new IOException("GitHub の CLI (gh) を実行できません。https://cli.github.com からインストールし、端末で gh auth login を実行してください。", e); }
     }

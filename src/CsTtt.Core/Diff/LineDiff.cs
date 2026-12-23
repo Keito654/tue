@@ -9,13 +9,11 @@ public readonly record struct Hunk(int OldStart, int OldCount, int NewStart, int
 
 public static class LineDiff
 {
-    /// <summary>Beyond this many edits between two anchors, the part is reported as one hunk instead of being refined.</summary>
     const int MaxEdits = 800;
 
     /// <summary>Finds what changed, as hunks in ascending order with at least one common line between them.</summary>
     public static List<Hunk> Compute(IReadOnlyList<string> old, IReadOnlyList<string> @new)
     {
-        // Equal lines get equal numbers, so the rest compares integers.
         var ids = new Dictionary<string, int>(old.Count + 16, StringComparer.Ordinal);
         int[] Number(IReadOnlyList<string> lines)
         {
@@ -33,10 +31,6 @@ public static class LineDiff
         return hunks;
     }
 
-    /// <summary>
-    /// Which of several equal neighbors was added or removed is a guess. Always taking the last one shows the same edit at the
-    /// same place in every comparison. Otherwise, a merge would remove two lines when both sides removed one of "x x x".
-    /// </summary>
     static void Slide(List<Hunk> hunks, int[] old, int[] @new)
     {
         for (var i = hunks.Count - 1; i >= 0; i--)
@@ -70,7 +64,6 @@ public static class LineDiff
         if (aStart == aEnd && bStart == bEnd) return;
         if (aStart == aEnd || bStart == bEnd) { Add(hunks, new(aStart, aEnd - aStart, bStart, bEnd - bStart)); return; }
 
-        // Lines that occur once on both sides are reliable anchors. They keep the work small on large files.
         var anchors = Anchors(a, b, aStart, aEnd, bStart, bEnd);
         if (anchors.Count == 0) { Myers(a, b, aStart, aEnd, bStart, bEnd, hunks); return; }
         foreach (var (x, y) in anchors)
@@ -89,7 +82,6 @@ public static class LineDiff
         var unique = seen.Values.Where(s => s is { CountA: 1, CountB: 1 }).OrderBy(s => s.X).ToArray();
         if (unique.Length == 0) return [];
 
-        // Longest run of anchors in the same order on both sides.
         var tails = new List<int>();
         var previous = new int[unique.Length];
         for (var i = 0; i < unique.Length; i++)

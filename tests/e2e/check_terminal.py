@@ -87,7 +87,6 @@ os.write(1, b"\x1b[?25l\x1b[2J")
 while b"\x03" not in text:
     n += 1
     shown = text.decode(errors="ignore")
-    # Several writes for one frame, and the cursor passes over the whole screen.
     for part in (f"\x1b[1;1Hspinner {n}", f"\x1b[8;20Htokens {n * 7}", f"\x1b[4;1H\x1b[KIME>{shown}"): os.write(1, part.encode())
     if select.select([0], [], [], 0.03)[0]: text += os.read(0, 4096)
 """
@@ -112,7 +111,6 @@ def check_nothing_survives_the_editor(t):
     app.press("echo $$ > shell1; sleep 1000 & echo $! > background; sh -c 'echo $$ > foreground; exec sleep 1000'\r")
     app.click("表示(V)")
     app.click("ターミナルを右に分割して開く")
-    # This shell ignores the first request to end.
     app.press("trap '' HUP; echo $$ > shell2\r")
     files = ["shell1", "background", "foreground", "shell2"]
     wait_for(lambda: all(os.path.exists(t.path(f)) and t.read(f).endswith("\n") for f in files), "the programs to start", app)

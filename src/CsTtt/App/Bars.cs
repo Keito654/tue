@@ -9,11 +9,8 @@ using XenoAtom.Terminal.UI.Rendering;
 
 namespace CsTtt.App;
 
-/// <summary>One entry of the status bar. It is hidden while the text is empty.</summary>
-/// <param name="IsFlexible">For a long text on the right: it is cut to the free room, and gives way to a message.</param>
 sealed record StatusItem(Func<string> Text, Action? Click = null, bool IsFlexible = false);
 
-/// <summary>The bottom row: items on the left, a passing message, items on the right.</summary>
 sealed class StatusBar : Visual
 {
     readonly State<int> _version = new(0);
@@ -29,7 +26,6 @@ sealed class StatusBar : Visual
 
     public void Redraw() => _version.Value++;
 
-    /// <summary>Shows a message. It goes away after a few seconds, errors stay longer.</summary>
     public void Show(string text, bool isError, Action<Action> post)
     {
         _message = (text.ReplaceLineEndings(" "), isError);
@@ -86,20 +82,15 @@ sealed class StatusBar : Visual
     }
 }
 
-/// <summary>A tool that lives in the sidebar or in the bottom panel.</summary>
 interface IPanel
 {
     string Title { get; }
     Visual View { get; }
-    /// <summary>What gets the focus when the panel is opened by key.</summary>
     Visual FocusTarget { get; }
-    /// <summary>Called each time the panel comes into view, a good moment to refresh.</summary>
     void OnShown() { }
-    /// <summary>Entries of the "⋮" menu.</summary>
     IEnumerable<XenoAtom.Terminal.UI.Controls.MenuItem> Menu => [];
 }
 
-/// <summary>The left pane: one row of panel names and the selected panel.</summary>
 sealed class Sidebar : Visual
 {
     readonly TabStrip _strip;

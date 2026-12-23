@@ -81,7 +81,6 @@ public class TextBufferTests
         for (var round = 0; round < 2000; round++)
         {
             var buffer = new TextBuffer("ab\ncd\n\nef");
-            // A mark that appears once shows where its position went.
             var mark = RandomPosition(buffer, random);
             buffer.Replace(TextSpan.At(mark), "@");
             var span = TextSpan.Between(RandomPosition(buffer, random), RandomPosition(buffer, random));

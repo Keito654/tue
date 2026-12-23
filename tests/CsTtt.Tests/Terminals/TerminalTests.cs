@@ -8,14 +8,12 @@ using XenoAtom.Terminal.UI.Styling;
 
 namespace CsTtt.Tests.Terminals;
 
-/// <summary>Runs real programs in a real pseudo terminal, below the editor on the virtual screen.</summary>
 [TestClass]
 [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
 public class TerminalTests
 {
     TestApp _app = null!;
 
-    /// <summary>Opens the panel with bash, which shows a prompt or runs a script.</summary>
     void Start(string? script = null, string settings = "")
     {
         script ??= "export PS1='> ' BASH_SILENCE_DEPRECATION_WARNING=1; exec /bin/bash --norc --noprofile";
@@ -24,7 +22,6 @@ public class TerminalTests
         if (script.EndsWith("noprofile")) WaitFor("│>");
     }
 
-    /// <summary>Shows every byte that a program receives, the way <c>cat -vet</c> writes it.</summary>
     void StartKeyViewer(string modes = "") => Start($"stty raw -echo; printf '{modes}ready>'; exec cat -vet");
 
     [TestCleanup]
@@ -47,8 +44,6 @@ public class TerminalTests
 
         static int Wait(Process process) { process.WaitForExit(); return process.ExitCode; }
     }
-
-    // ---- Panel and tabs ----
 
     [TestMethod]
     public void Ctrl_t_opens_a_shell_in_the_folder_and_exit_closes_the_panel()
@@ -94,7 +89,6 @@ public class TerminalTests
         WaitFor("focus is here\n");
     }
 
-    // Keys typed quickly, or while the app is busy, are read at once.
     [TestMethod]
     [DataRow("日本語\u007f\u007f𠮟👍\u007f")]
     [DataRow("\u007f\u007f\u007f")]
@@ -247,8 +241,6 @@ public class TerminalTests
         WaitFor("設定が壊れています");
     }
 
-    // ---- Keys ----
-
     [TestMethod]
     [DataRow("\x0b", "^K")]
     [DataRow("\x01\x03\x04\x05\x06\x07\x08\x0c\x0e\x0f\x10", "^A^C^D^E^F^G^?^L^N^O^P")]
@@ -305,8 +297,6 @@ public class TerminalTests
         _app.Press("ctrl+v");
         WaitFor("ready>" + received);
     }
-
-    // ---- Mouse ----
 
     [TestMethod]
     public void Programs_receive_the_mouse_when_they_ask_for_it()
@@ -387,8 +377,6 @@ public class TerminalTests
         _app.Press("ctrl+c");
         Assert.AreEqual("/usr/日本語.txt", _app.Workbench.Copied);
     }
-
-    // ---- Screen ----
 
     [TestMethod]
     public void The_cursor_follows_text_of_every_width()

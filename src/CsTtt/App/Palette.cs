@@ -3,7 +3,6 @@ using XenoAtom.Terminal.UI.Styling;
 
 namespace CsTtt.App;
 
-/// <summary>Every color the app draws with. Matches the bundled Dark+ syntax colors.</summary>
 static class Palette
 {
     static Color Hex(uint rgb) => Color.Rgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);

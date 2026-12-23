@@ -3,7 +3,6 @@ using CsTtt.Text;
 
 namespace CsTtt.App;
 
-/// <summary>Plugs the features into the workbench. The order here is the order of panels and menu entries.</summary>
 static partial class Features
 {
     public static void Register(Workbench workbench)
@@ -14,7 +13,6 @@ static partial class Features
         Terminals.TerminalFeature.Register(workbench);
     }
 
-    /// <summary>Opens a command line argument: a file, a file with a position, or a pull request.</summary>
     public static void Open(Workbench workbench, string target)
     {
         if (SourceControl.Comparisons.TryOpenPullRequest(workbench, target)) return;

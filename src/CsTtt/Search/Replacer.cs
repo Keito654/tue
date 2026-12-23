@@ -5,13 +5,10 @@ using CsTtt.Text;
 
 namespace CsTtt.Search;
 
-/// <summary>Replaces matches in files. Open files are changed in the editor, so that the change can be undone there.</summary>
 sealed class Replacer(Workbench workbench)
 {
     const string Changed = "検索後に変更されています";
 
-    /// <summary>Replaces what a search found and reports the outcome.</summary>
-    /// <param name="only">Replaces just this match instead of the whole files.</param>
     public async void Run(TextQuery query, string template, IReadOnlyList<FileMatches> files, LineMatch? only, Action then)
     {
         var (count, changed, unsaved, skipped) = (0, 0, 0, new List<string>());
@@ -43,7 +40,6 @@ sealed class Replacer(Workbench workbench)
             var (format, stamp) = (TextFormat.Default, default(FileStamp?));
             if (document is null) (lines, format, stamp) = TextFile.Load(file.Path, workbench.Settings.Editor.Encoding);
 
-            // Asking again on the text at hand is what keeps files safe that changed since the search.
             var found = await Ripgrep.ReplacementsAsync(query, template, lines).ConfigureAwait(false);
             var isAsShown = found.Take(file.Matches.Count).Select(r => r.Match).SequenceEqual(file.Matches) && (file.IsCut || found.Count == file.Matches.Count);
             if (only is not null) isAsShown = (found = found.FindAll(r => r.Match == only)).Count == 1;
@@ -60,13 +56,11 @@ sealed class Replacer(Workbench workbench)
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return (0, true, e.Message); }
     }
 
-    /// <summary>Changes an open file as one undo step. It is saved too, unless it already had changes the user has not saved.</summary>
     static (int Count, bool IsSaved, string? Problem) Apply(Document document, int version, List<LineEdit> edits, int count)
     {
         var save = !document.IsDirty;
         if (document.Buffer.Version != version || save && document.ChangedOnDisk) return (0, true, Changed);
         document.Buffer.Edit(edits[0].Span.Start, () => { foreach (var edit in edits) document.Buffer.Replace(edit.Span, edit.Text); });
-        // Only the matches may change, not the end of the file.
         try { if (save) document.Save(new EditorSettings { InsertFinalNewline = false, TrimTrailingWhitespace = false }); }
         catch (NotEncodableException) { save = false; }
         return (count, save, null);

@@ -9,7 +9,6 @@ using XenoAtom.Terminal.UI.Rendering;
 
 namespace CsTtt.App;
 
-/// <summary>One pane of the split editor: tabs, a find bar and the view of the selected tab.</summary>
 sealed class EditorGroup : Visual
 {
     readonly EditorArea _area;
@@ -144,7 +143,6 @@ sealed class EditorGroup : Visual
     protected override void OnPointerPressed(PointerEventArgs e) => _area.Active = this;
 }
 
-/// <summary>The editor groups and how they split the screen.</summary>
 sealed class EditorArea : Visual
 {
     const int MaxGroups = 16;
@@ -163,13 +161,10 @@ sealed class EditorArea : Visual
         AttachChild(_root);
     }
 
-    /// <summary>Asked when the user closes a tab. The workbench decides whether to save first.</summary>
     public required Action<EditorGroup, Tab> RequestClose { get; init; }
     public required Func<EditorGroup, IEnumerable<MenuItem>> TabMenu { get; init; }
-    /// <summary>Raised when another tab or group became the active one.</summary>
     public event Action? ActiveChanged;
 
-    /// <summary>Raised when the text, name or language of a shown document changed.</summary>
     public event Action? TabChanged;
     public void OnTabChanged() => TabChanged?.Invoke();
 
@@ -187,7 +182,6 @@ sealed class EditorArea : Visual
         }
     }
 
-    /// <summary>Groups from left to right and top to bottom.</summary>
     public IReadOnlyList<EditorGroup> Groups => [.. Leaves(_root)];
 
     static IEnumerable<EditorGroup> Leaves(Visual node) => node switch
@@ -206,7 +200,6 @@ sealed class EditorArea : Visual
         if (group == Active) ActiveChanged?.Invoke();
     }
 
-    /// <summary>Splits the active group. The new group is on the right or below and becomes active.</summary>
     public EditorGroup? Split(bool sideBySide)
     {
         if (Groups.Count >= MaxGroups) return null;
@@ -219,7 +212,6 @@ sealed class EditorArea : Visual
         return added;
     }
 
-    /// <summary>Removes an empty group and gives its room to the neighbor. The last group stays.</summary>
     public void Collapse(EditorGroup group)
     {
         if (group.Tabs.Count > 0 || group.Parent is not SplitPane split) return;
@@ -242,7 +234,6 @@ sealed class EditorArea : Visual
         _version.Value++;
     }
 
-    /// <summary>The nearest group in a direction, or null at the edge.</summary>
     public EditorGroup? Neighbor(int dx, int dy)
     {
         var from = Active.Bounds;

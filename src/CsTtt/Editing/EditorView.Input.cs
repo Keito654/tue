@@ -75,7 +75,6 @@ sealed partial class EditorView
         return indent.UseTabs ? "\t" : new string(' ', indent.Size - CellText.CellAt(Buffer[_selection.Span.Start.Line], _selection.Span.Start.Column, TabSize) % indent.Size);
     }
 
-    /// <summary>Backspace inside space indentation removes one whole level.</summary>
     Position Backward(Position p)
     {
         var indent = Document.Indentation;
@@ -90,8 +89,6 @@ sealed partial class EditorView
         _topRow = Math.Clamp(_topRow + direction * rows, 0, MaxTop);
         MoveTo(caret, extend, keepDesiredCell: true);
     }
-
-    // ---- Mouse ----
 
     Position PositionAt(int localX, int localY)
     {
@@ -136,7 +133,6 @@ sealed partial class EditorView
         if (_drag == Drag.None) return;
         e.Handled = true;
         if (_drag == Drag.ScrollBar) { DragScrollBar(e.LocalY); return; }
-        // Dragging past an edge scrolls.
         if (e.LocalY < 0) ScrollTo(_topRow - 1, _leftCell);
         else if (e.LocalY >= TextHeight) ScrollTo(_topRow + 1, _leftCell);
         var at = PositionAt(e.LocalX, Math.Clamp(e.LocalY, 0, Math.Max(0, TextHeight - 1)));

@@ -18,22 +18,17 @@ public sealed record LineMatch(int Line, int Start, int End, string Preview, int
     public int PreviewEnd => Math.Min(Preview.Length, PreviewStart + End - Start);
 }
 
-/// <summary>The matches in one file.</summary>
 /// <param name="IsCut">True when the file has more matches than were kept.</param>
 public sealed record FileMatches(string Path, IReadOnlyList<LineMatch> Matches, bool IsCut);
 
-/// <summary>The part of a line that a replacement changes, and its new text.</summary>
 public readonly record struct LineEdit(int Line, int Start, int End, string Text)
 {
     public TextSpan Span => new(new(Line, Start), new(Line, End));
 }
 
-/// <summary>Searches with ripgrep. Replacing also asks ripgrep, so it changes exactly what a search finds.</summary>
 public static partial class Ripgrep
 {
-    /// <summary>A search keeps this many matching lines of each file, as ttt does.</summary>
     const int MaxLines = 100;
-    /// <summary>One line with very many matches must not fill the list either.</summary>
     const int MaxMatches = 1000;
     /// <summary>Output lines are cut at this length. ripgrep repeats the whole line of a match, which can be a minified bundle.</summary>
     const int MaxRecord = 16 << 20;
@@ -42,7 +37,6 @@ public static partial class Ripgrep
 
     public const string NotInstalled = "ripgrep (rg) が見つかりません。検索には ripgrep が必要です。\n\nmacOS:\n  brew install ripgrep\nUbuntu / Debian:\n  sudo apt install ripgrep\nWindows:\n  winget install BurntSushi.ripgrep.MSVC";
 
-    /// <summary>The message when the search went on without some files.</summary>
     public const string Unreadable = "読めないファイルがありました";
 
     /// <summary>Searches a folder and returns each file as soon as it is done. Stop enumerating to stop ripgrep.</summary>
@@ -53,7 +47,6 @@ public static partial class Ripgrep
         string[] globs = [.. Globs.Split(query.Include).SelectMany(g => new[] { "--glob", g }), .. Globs.Split(query.Exclude).SelectMany(g => new[] { "--glob", "!" + g })];
         if (unsaved.Count > 0)
         {
-            // ripgrep decides whether a file belongs to the search. The text it then searches is the unsaved one.
             foreach (var path in (await ListAsync("--files").ConfigureAwait(false)).Select(name => Path.GetFullPath(name, folder)).Where(unsaved.ContainsKey))
                 await foreach (var file in FindAsync(folder, query.Text, [], ["-"], unsaved[path], MaxLines, cancel).ConfigureAwait(false))
                     if (file.Matches.Count > 0 || file.IsCut) yield return file with { Path = path };
@@ -123,7 +116,6 @@ public static partial class Ripgrep
 
     static async IAsyncEnumerable<FileMatches> FindAsync(string folder, TextQuery query, string[] options, string[] targets, string? input, int? maxLines, [EnumeratorCancellation] CancellationToken cancel)
     {
-        // One line more than wanted tells whether the file goes on.
         string[] limit = maxLines is { } max ? ["--max-count", (max + 1).ToString()] : [];
         var (matches, lines, isCut) = (new List<LineMatch>(), 0, false);
         await foreach (var record in RunAsync(folder, ["--json", .. limit, .. options, .. Arguments(query), .. targets], input, cancel).ConfigureAwait(false))
@@ -141,7 +133,6 @@ public static partial class Ripgrep
         }
     }
 
-    /// <summary>Adds the matches of one line. Returns false when the list is full.</summary>
     static bool TryAdd(List<LineMatch> matches, RgData data, int max)
     {
         var line = data.Lines.AsSpan().TrimEnd("\r\n"u8);
@@ -159,7 +150,6 @@ public static partial class Ripgrep
         return true;
     }
 
-    /// <summary>Cuts out the match and some text around it, so that long lines cost nothing.</summary>
     static (string Text, int MatchStart) Preview(ReadOnlySpan<byte> line, int indent, int start, int end)
     {
         const int lead = 60, tail = 200;
@@ -181,7 +171,6 @@ public static partial class Ripgrep
 
     static bool IsInsideCharacter(byte b) => (b & 0xC0) == 0x80;
 
-    /// <summary>Runs ripgrep and returns its output line by line. A line is only valid until the next one is asked for. One of <see cref="MaxRecord"/> bytes is cut.</summary>
     static async IAsyncEnumerable<ReadOnlyMemory<byte>> RunAsync(string folder, string[] args, string? input, [EnumeratorCancellation] CancellationToken cancel)
     {
         // The user's ripgrep config could change what is found or how it is printed.

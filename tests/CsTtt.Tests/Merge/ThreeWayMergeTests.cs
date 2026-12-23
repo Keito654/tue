@@ -16,7 +16,6 @@ public class ThreeWayMergeTests
 
     static MergeSession Open(string[] @base, string[] current, string[] incoming) => new(@base, current, incoming, null);
 
-    /// <summary>Changes some places of a text. Few distinct lines make matches ambiguous, many make them certain.</summary>
     public static string[] Edit(string[] text, Random random, int distinct, string name)
     {
         var lines = text.ToList();
@@ -105,7 +104,6 @@ public class ThreeWayMergeTests
                 string[] End(string[] text) => [.. text, ""];
                 var text = Text(random, 0);
                 var (@base, current, incoming) = (End(text), End(Edit(text, random, 0, "c")), End(Edit(text, random, 0, "i")));
-                // Some edits are made on both sides.
                 if (round % 3 == 0) (current, incoming) = (End(Edit(current[..^1], new Random(-round), 0, "both")), End(Edit(incoming[..^1], new Random(-round), 0, "both")));
                 string[] paths = [.. ((string[])["current", "base", "incoming"]).Select(name => Path.Combine(folder, $"{round}-{name}"))];
                 foreach (var (path, lines) in paths.Zip((string[][])[current, @base, incoming])) File.WriteAllText(path, string.Join('\n', lines));

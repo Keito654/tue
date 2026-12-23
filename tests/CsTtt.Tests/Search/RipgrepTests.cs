@@ -81,7 +81,6 @@ public class RipgrepTests
         var match = (await Search("needle")).Single().Matches.Single();
         Assert.AreEqual(2_000_000, match.Start);
         Assert.IsLessThan(500, match.Preview.Length);
-        // More matches in one line than are worth reading still show that the file has some.
         Assert.IsTrue((await Search("猫")).Single().IsCut);
         Write("min.js", new string('a', 5000));
         Assert.HasCount(1000, (await Search("a")).Single().Matches);

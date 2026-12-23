@@ -6,7 +6,6 @@ namespace CsTtt.Text;
 
 public sealed class NotTextException(string path) : IOException($"{Path.GetFileName(path)} は UTF-8 か Shift_JIS のテキストではないため開けません");
 
-/// <summary>The text has a character that its encoding lacks. Nothing was written.</summary>
 public sealed class NotEncodableException(int line, string character) : IOException($"{line + 1} 行目の「{character}」は Shift_JIS にない文字です");
 
 public enum TextEncoding
@@ -16,7 +15,6 @@ public enum TextEncoding
     [JsonStringEnumMemberName("shift_jis")] ShiftJis,
 }
 
-/// <summary>How a text file is stored: everything needed to write it back unchanged.</summary>
 public sealed record TextFormat(string NewLine, TextEncoding Encoding)
 {
     public static TextFormat Default { get; } = new("\n", TextEncoding.Utf8);
@@ -25,7 +23,6 @@ public sealed record TextFormat(string NewLine, TextEncoding Encoding)
     public static string NameOf(TextEncoding encoding) => encoding switch { TextEncoding.Utf8Bom => "UTF-8 BOM", TextEncoding.ShiftJis => "Shift_JIS", _ => "UTF-8" };
 }
 
-/// <summary>Identifies one state of a file on disk, to notice changes made by other programs.</summary>
 public readonly record struct FileStamp(DateTime Written, long Size)
 {
     public static FileStamp? Of(string path) => new FileInfo(path) is { Exists: true } info ? new(info.LastWriteTimeUtc, info.Length) : null;
@@ -35,7 +32,6 @@ public static class TextFile
 {
     static readonly UTF8Encoding Utf8 = new(false, throwOnInvalidBytes: true);
 
-    /// <summary>Reads a file and detects how it is stored.</summary>
     /// <param name="whenAscii">Files with only ASCII are the same in every encoding. This one is used once other characters are added.</param>
     /// <exception cref="NotTextException">The file is binary or in another encoding.</exception>
     public static (List<string> Lines, TextFormat Format, FileStamp? Stamp) Load(string path, TextEncoding whenAscii)
@@ -96,7 +92,6 @@ public static class TextFile
     public static bool IsConflictLabel(string line)
         => line.StartsWith("<<<<<<< ", StringComparison.Ordinal) || line.StartsWith(">>>>>>> ", StringComparison.Ordinal) || line.StartsWith("||||||| ", StringComparison.Ordinal);
 
-    /// <summary>The labels of complete conflicts. They stay in UTF-8, while other text that starts like a label, such as a quoted mail, does not.</summary>
     static HashSet<int> ConflictLabels(IReadOnlyList<string> lines)
     {
         var labels = new HashSet<int>();
@@ -114,7 +109,6 @@ public static class TextFile
         return labels;
     }
 
-    /// <summary>Writes text in its format.</summary>
     /// <exception cref="NotEncodableException">The encoding lacks a character.</exception>
     public static void Write(Stream stream, IReadOnlyList<string> lines, TextFormat format)
     {

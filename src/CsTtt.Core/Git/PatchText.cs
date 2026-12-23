@@ -25,7 +25,6 @@ public static class PatchText
 
         void Flush()
         {
-            // A commit can convert a file, so the old and the new lines may differ in their encoding.
             var (old, @new) = (IsShiftJis((byte)'-'), IsShiftJis((byte)'+'));
             foreach (var range in file)
                 text.Append((patch[range.Start.Value] == '-' ? old : @new) ? ShiftJis.DecodeLoosely(patch.AsSpan(range)) : Encoding.UTF8.GetString(patch.AsSpan(range))).Append('\n');

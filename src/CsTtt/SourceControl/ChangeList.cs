@@ -10,28 +10,20 @@ using XenoAtom.Terminal.UI.Styling;
 
 namespace CsTtt.SourceControl;
 
-/// <summary>One line of a <see cref="ChangeList"/> and what can be done with it.</summary>
-/// <param name="Group">Rows of one group follow each other. When a row disappears, the selection stays in its group.</param>
-/// <param name="Key">Finds the row again after a refresh. Unique within the group.</param>
 sealed record Row(string Group, string Key, string Text, Action? Open = null)
 {
     public int Indent { get; init; }
     public string Badge { get; init; } = "";
     public Color Color { get; init; } = Palette.Muted;
     public bool IsHeader { get; init; }
-    /// <summary>Muted text after <see cref="Text"/>.</summary>
     public string Detail { get; init; } = "";
-    /// <summary>One-cell symbols at the right edge.</summary>
     public (string Glyph, Action Click)[] Buttons { get; init; } = [];
-    /// <summary>What the space bar does.</summary>
     public Action? Toggle { get; init; }
     public Action? Discard { get; init; }
-    /// <summary>Opens the file itself instead of its changes.</summary>
     public Action? OpenFile { get; init; }
     public IReadOnlyList<MenuItem> Menu { get; init; } = [];
 }
 
-/// <summary>The rows of the changes panel with a notice above them. The selection stays on its row when the rows change.</summary>
 sealed class ChangeList
 {
     readonly State<string> _notice = new("");
@@ -39,8 +31,6 @@ sealed class ChangeList
     readonly RowList _list;
     IReadOnlyList<Row> _rows = [];
 
-    /// <param name="key">Sees the keys that the list has no use for.</param>
-    /// <param name="menu">Entries below those of the clicked row.</param>
     public ChangeList(Func<KeyEventArgs, bool> key, Func<IEnumerable<MenuItem>> menu)
     {
         _menu = menu;
@@ -63,11 +53,9 @@ sealed class ChangeList
         _list.Select(now, reveal: now != before);
     }
 
-    /// <summary>The place of the selected row in new rows. When it is gone, a neighbor from its group stands in, so that several files can be staged in a row.</summary>
     int Follow(IReadOnlyList<Row> rows)
     {
         var selected = _list.Selected;
-        // The first row stays the first one, so that rows which arrive above it later do not move a selection that nobody made.
         if (selected <= 0) return 0;
         var old = _rows[selected];
         var places = new Dictionary<(string, string), int>();

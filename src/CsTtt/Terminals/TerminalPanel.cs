@@ -8,7 +8,6 @@ using XenoAtom.Terminal.UI.Rendering;
 
 namespace CsTtt.Terminals;
 
-/// <summary>The bottom panel: a row of terminal tabs and the selected terminal.</summary>
 sealed class TerminalPanel : Visual, IPanel
 {
     readonly Workbench _workbench;
@@ -72,7 +71,6 @@ sealed class TerminalPanel : Visual, IPanel
         pane.Stop();
     }
 
-    /// <summary>Takes a terminal out without ending its program. The panel hides with the last one.</summary>
     public void Remove(TerminalPane pane)
     {
         if (_panes.IndexOf(pane) is not (>= 0 and var at)) return;

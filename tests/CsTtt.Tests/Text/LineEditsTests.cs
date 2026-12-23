@@ -7,7 +7,6 @@ public class LineEditsTests
 {
     static readonly Indentation Four = new(false, 4);
 
-    /// <summary>Reads "|" as the caret and "^" as the other end of the selection.</summary>
     static (TextBuffer, Selection) Parse(string text)
     {
         Position Take(ref string s, char mark)

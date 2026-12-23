@@ -15,7 +15,6 @@ public class TextGateTests
         return app;
     }
 
-    // Keys typed quickly, or while the app is busy, are read at once.
     [TestMethod]
     [DataRow("\x7f\x7f\x7f", "日")]
     [DataRow("\x7f\x7f\x7f語", "日語")]

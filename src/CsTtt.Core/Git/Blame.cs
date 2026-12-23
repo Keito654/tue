@@ -2,10 +2,8 @@ using System.Globalization;
 
 namespace CsTtt.Git;
 
-/// <summary>Who last changed a line.</summary>
 public sealed record Blame(string Author, DateTimeOffset Time, string Subject)
 {
-    /// <summary>Stands for a line that is not in any commit yet.</summary>
     public static readonly Blame Uncommitted = new("", default, "");
 
     /// <param name="line">Counted from 1.</param>
@@ -34,7 +32,6 @@ public sealed record Blame(string Author, DateTimeOffset Time, string Subject)
 
 public static class RelativeTime
 {
-    /// <summary>Such as "3 日前".</summary>
     public static string Describe(DateTimeOffset time, DateTimeOffset now) => (now - time) switch
     {
         { TotalMinutes: < 1 } => "たった今",

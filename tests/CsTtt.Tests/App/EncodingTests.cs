@@ -3,7 +3,6 @@ using static CsTtt.Tests.TestApp;
 
 namespace CsTtt.Tests.App;
 
-/// <summary>Shift_JIS files through every feature that reads or writes text.</summary>
 [TestClass]
 public class EncodingTests
 {

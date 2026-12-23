@@ -4,7 +4,6 @@ public readonly record struct Indentation(bool UseTabs, int Size)
 {
     public string Unit => UseTabs ? "\t" : new string(' ', Size);
 
-    /// <summary>Guesses the indentation a file already uses, or returns <paramref name="fallback"/>.</summary>
     public static Indentation Detect(IReadOnlyList<string> lines, Indentation fallback)
     {
         var tabs = 0;
@@ -17,7 +16,6 @@ public readonly record struct Indentation(bool UseTabs, int Size)
             if (line[0] == '\t') { tabs++; continue; }
             var spaces = line.AsSpan().IndexOfAnyExcept(' ');
             if (spaces < 0) continue;
-            // Lines inside block comments are indented by one extra space.
             if (line[spaces] == '*') continue;
             if (spaces - previous is >= 2 and <= 8 and var step) steps[step]++;
             previous = spaces;

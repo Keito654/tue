@@ -7,17 +7,14 @@ using XenoAtom.Terminal.UI;
 
 namespace CsTtt.SourceControl;
 
-/// <summary>A file that git could not merge: the three versions in the index, and what is in the working tree.</summary>
 sealed record Conflict(GitRepository Repository, string Path, string Stages, byte[]? Base, byte[]? Current, byte[]? Incoming, byte[]? File, FileStamp? Stamp)
 {
     public string FullPath => Repository.Absolute(Path);
     string Name => System.IO.Path.GetFileName(Path);
 
-    /// <summary>Git's list of the versions. It changes whenever one of them does, and is empty once the conflict is resolved.</summary>
     public static async Task<string> StagesAsync(GitRepository repository, string path)
         => (await repository.CheckAsync(["--literal-pathspecs", "ls-files", "-u", "-z", "--", path]).ConfigureAwait(false)).Text;
 
-    /// <exception cref="IOException">The file has no conflict.</exception>
     public static async Task<Conflict> ReadAsync(GitRepository repository, string path)
     {
         var stages = await StagesAsync(repository, path).ConfigureAwait(false);
@@ -32,17 +29,13 @@ sealed record Conflict(GitRepository Repository, string Path, string Stages, byt
     // Entries are "100644 <hash> <stage>\t<path>". Links have the mode 120000 and submodules 160000.
     bool HasMode(string mode) => Stages.Split('\0').Any(entry => entry.StartsWith(mode, StringComparison.Ordinal));
 
-    /// <summary>The screen that fits the conflict: line by line for texts, one choice for everything else.</summary>
     public Tab Open(Workbench workbench)
     {
         var whenAscii = workbench.Settings.Editor.Encoding;
         if (Current is null || Incoming is null || HasMode("120000") || HasMode("160000")
             || ConflictFile.From(Base, Current, Incoming) is not { } texts || texts.Read(File, whenAscii) is not var (lines, format)) return OpenWhole(workbench);
-        // The tab stays open for long and does not need the bytes, which are as large as its texts.
         return new MergeTab(workbench, this with { Base = null, Current = null, Incoming = null, File = null }, new MergeSession(texts.Base, texts.Current, texts.Incoming, lines), format, file => texts.Read(file, whenAscii));
     }
-
-    // ---- Files that are taken as a whole ----
 
     Tab OpenWhole(Workbench workbench)
     {
@@ -66,7 +59,6 @@ sealed record Conflict(GitRepository Repository, string Path, string Stages, byt
         if (Current is null || Incoming is null) yield return ("削除する", () => Confirm(workbench, () => Resolve(workbench, ["rm", "-q", "-f", "--", Path])));
     }
 
-    /// <summary>The file in the working tree is none of the versions, so somebody worked on it.</summary>
     bool IsFileOwn => File is not null && !Versions.Same(File, Current) && !Versions.Same(File, Incoming);
 
     void Confirm(Workbench workbench, Action then)

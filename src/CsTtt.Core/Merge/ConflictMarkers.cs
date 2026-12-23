@@ -1,6 +1,5 @@
 namespace CsTtt.Merge;
 
-/// <summary>Reads and writes the "&lt;&lt;&lt;&lt;&lt;&lt;&lt;" blocks that git leaves in a file with conflicts.</summary>
 public static class ConflictMarkers
 {
     const int Size = 7;
@@ -8,7 +7,6 @@ public static class ConflictMarkers
     /// <summary>Whether a line looks like the first or last line of a block.</summary>
     public static bool IsEdge(string line) => WidthOf(line, '<') >= Size || WidthOf(line, '>') >= Size;
 
-    /// <summary>The number of markers at the start of a line, or 0 when the line is ordinary text.</summary>
     static int WidthOf(string line, char marker)
     {
         var width = line.AsSpan().IndexOfAnyExcept(marker);

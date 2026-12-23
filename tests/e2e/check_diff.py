@@ -57,13 +57,11 @@ def check_diff_fits_a_small_screen(t):
     app = open_diff(t, l20="20 行目でした。とても長い行なので右に続きます。\n")
     app.press(CTRL_B)
     app.wait(f"{NAME} (差分)")
-    # The caret leaves the visible part, so both sides scroll sideways.
     app.press(END)
     app.type_japanese("scrolled sideways")
     app.press(SHIFT_F6, HOME)
     x, y = app.cursor()
     assert x < 40 and "20 行目です" in app.text().split("\n")[y], (x, y)
-    # The old side is read-only.
     app.press("x", "\x7f", CTRL_S, F6)
     app.type_japanese("back on the new side")
 

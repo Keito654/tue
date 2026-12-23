@@ -9,15 +9,11 @@ namespace CsTtt.App;
 
 enum Scope
 {
-    /// <summary>Works wherever the focus is, the integrated terminal included.</summary>
     Global,
-    /// <summary>Works everywhere except in the integrated terminal, where the key goes to the shell.</summary>
     App,
-    /// <summary>Works only while an editor has the focus. Elsewhere the key goes to the focused control.</summary>
     Editor,
 }
 
-/// <summary>Every action a key or menu can run, by id. Ids and default keys follow ttt.</summary>
 sealed class CommandTable
 {
     readonly Dictionary<string, Command> _commands = [];
@@ -30,7 +26,6 @@ sealed class CommandTable
     public IEnumerable<Command> All => _commands.Values;
     public Command this[string id] => _commands[id];
 
-    /// <param name="keys">One stroke such as "ctrl+s", or two separated by a space such as "ctrl+k e". Several bindings are separated by "|".</param>
     public void Add(string id, string title, string? keys, Scope scope, Action run)
     {
         var bindings = keys?.Split('|') ?? [];
@@ -71,7 +66,6 @@ sealed class CommandTable
         return KeyGesture.TryParse(stroke, out var gesture) ? gesture : throw new FormatException($"Unknown key: {stroke}");
     }
 
-    /// <summary>A menu of command ids. Null adds a separator.</summary>
     public MenuItem Menu(string title, params string?[] ids)
     {
         var menu = new MenuItem(title);
@@ -88,7 +82,6 @@ sealed class CommandTable
         return item;
     }
 
-    /// <summary>The keys of a command as people read them, such as "Ctrl+K E".</summary>
     public string? ShortcutOf(string id) => _keys.GetValueOrDefault(id) is not { } keys ? null : string.Join(' ', keys.Split(' ').Select(stroke => string.Join('+', stroke.Split('+').Select(part => char.ToUpperInvariant(part[0]) + part[1..]))));
 }
 

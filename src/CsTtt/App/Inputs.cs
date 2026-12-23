@@ -10,7 +10,6 @@ using XenoAtom.Terminal.UI.Text;
 
 namespace CsTtt.App;
 
-/// <summary>One row: the first child takes all the room the others leave.</summary>
 sealed class DockRow : Visual
 {
     readonly Visual[] _children;
@@ -50,7 +49,6 @@ sealed class DockRow : Visual
     }
 }
 
-/// <summary>A clickable word or symbol, one row high. Lit while <c>isOn</c> returns true.</summary>
 sealed class Chip : Visual
 {
     readonly Func<string> _text;

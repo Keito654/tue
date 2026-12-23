@@ -3,7 +3,6 @@ using CsTtt.Text;
 
 namespace CsTtt.Merge;
 
-/// <summary>What was decided about a conflict.</summary>
 public enum Choice
 {
     /// <summary>Not looked at yet. The result shows the current side for the time being.</summary>
@@ -17,13 +16,11 @@ public enum Choice
     Edited,
 }
 
-/// <summary>The lines of the result that stand for one conflict.</summary>
 public readonly record struct MergeBlock(LineRange Lines, Choice Choice);
 
 /// <summary>Resolves the conflicts of one file. <see cref="Result"/> can be edited freely, and undo also restores the decisions.</summary>
 public sealed class MergeSession
 {
-    /// <summary>Everything besides the text. Kept in <see cref="TextBuffer.State"/> and never changed in place.</summary>
     sealed record State(IReadOnlyList<MergeSegment> Segments, IReadOnlyList<MergeBlock> Blocks);
 
     readonly IReadOnlyList<string> _base;
@@ -50,14 +47,11 @@ public sealed class MergeSession
     public MergeSegment ConflictOf(int block) => Segments.Where(s => s.Kind == MergeKind.Conflict).ElementAt(block);
     public int Confirmed => Blocks.Count(b => b.Choice != Choice.Pending);
 
-    // ---- Opening ----
-
     (List<string> Lines, State State) Open(IReadOnlyList<string>? file)
     {
         // Git leaves the current version untouched when it does not merge a file itself. That says nothing about the conflicts.
         if (file is null || file.SequenceEqual(Current)) return Merge();
 
-        // What git or the user wrote is final outside of the marked blocks, and choosing a side gives exactly the text of its block.
         var (ours, theirs, open, currentName, incomingName) = ConflictMarkers.Parse(file, Current, Incoming);
         (CurrentName, IncomingName) = (currentName, incomingName);
         var (toOurs, toTheirs) = (LineDiff.Compute(Current, ours), LineDiff.Compute(Incoming, theirs));
@@ -73,7 +67,6 @@ public sealed class MergeSession
         return (ours, new(segments, [.. open.Select(block => new MergeBlock(block.Ours, Choice.Pending))]));
     }
 
-    /// <summary>Merges the three versions from scratch.</summary>
     (List<string> Lines, State State) Merge()
     {
         var segments = ThreeWayMerge.Compute(_base, Current, Incoming);
@@ -87,8 +80,6 @@ public sealed class MergeSession
         return (lines, new(segments, blocks));
     }
 
-    /// <summary>Finds the lines of a block in the version they came from: the same lines nearest to where a comparison puts them.</summary>
-    /// <param name="edits">How <paramref name="side"/> became <paramref name="text"/>.</param>
     static LineRange Find(IReadOnlyList<string> side, int from, IReadOnlyList<string> text, LineRange block, List<Hunk> edits)
     {
         var expected = new LineRange(Math.Max(from, Origin(block.Start, edits, last: false)), Math.Max(from, Origin(block.End, edits, last: true)));
@@ -99,11 +90,9 @@ public sealed class MergeSession
             if (found is { } known && Math.Abs(at - expected.Start) >= Math.Abs(known.Start - expected.Start)) continue;
             if (Enumerable.Range(0, block.Count).All(i => side[at + i] == text[block.Start + i])) found = new(at, at + block.Count);
         }
-        // Nothing is found when somebody edited the text between the markers.
         return found ?? expected;
     }
 
-    /// <summary>The line before some edits that a line after them came from. Inside an edit, its first or last line.</summary>
     static int Origin(int line, List<Hunk> edits, bool last)
     {
         var shift = 0;
@@ -116,7 +105,6 @@ public sealed class MergeSession
         return line + shift;
     }
 
-    /// <summary>Adds the lines between two conflicts, only to show them level.</summary>
     void AddMerged(List<MergeSegment> segments, LineRange current, LineRange incoming)
     {
         var (a, b) = (current.Start, incoming.Start);
@@ -129,8 +117,6 @@ public sealed class MergeSession
         }
         segments.Add(new(MergeKind.Same, new(a, current.End), new(b, incoming.End)));
     }
-
-    // ---- Text of a choice ----
 
     static MergeSegment ConflictOf(IReadOnlyList<MergeSegment> segments, int block) => segments.Where(s => s.Kind == MergeKind.Conflict).ElementAt(block);
     static List<string> Text(IReadOnlyList<string> side, LineRange range) => [.. side.Skip(range.Start).Take(range.Count)];
@@ -163,8 +149,6 @@ public sealed class MergeSession
     /// <summary>True when the conflict holds text that is in neither version, so replacing it needs a question first.</summary>
     public bool HasOwnText(int block) => ChoiceOf(ConflictOf(block), LinesOf(Blocks[block])) == Choice.Edited;
 
-    // ---- Decisions ----
-
     /// <summary>Includes or leaves out one side. Both sides start with the incoming one. Neither side means undecided.</summary>
     public void Toggle(int block, bool incoming)
     {
@@ -191,13 +175,11 @@ public sealed class MergeSession
 
     public void ChooseAll(Choice choice) => Change(0, () => { for (var i = 0; i < Blocks.Count; i++) Replace(i, choice); });
 
-    /// <summary>Accepts the text that the result shows for a conflict.</summary>
     public void Confirm(int block) => Change(block, () => Set(block, Blocks[block] with { Choice = ChoiceOf(ConflictOf(block), LinesOf(Blocks[block])) }));
 
     /// <summary>Goes back to the plain merge of the three versions, dropping edits anywhere in the file.</summary>
     public void Reset() => Load(null);
 
-    /// <summary>Takes over a file that another program wrote.</summary>
     public void Load(IReadOnlyList<string>? file) => Change(0, () =>
     {
         var (lines, state) = Open(file);
@@ -221,13 +203,11 @@ public sealed class MergeSession
     {
         var (start, end) = (Blocks[block].Lines.Start, Blocks[block].Lines.End);
         var lines = TextOf(ConflictOf(block), choice);
-        // The empty line that a text always has belongs to the conflict when there is nothing else.
         if (lines.Count == 0 && start == 0 && end == Result.LineCount) lines = [""];
         Result.ReplaceLines(start, end, lines);
         Set(block, new(new(start, start + lines.Count), choice), lines.Count - (end - start));
     }
 
-    /// <summary>Moves the conflicts along with an edit. Text typed into a decided conflict keeps it decided.</summary>
     void Follow(TextChange change)
     {
         if (_choosing) return;
@@ -235,7 +215,6 @@ public sealed class MergeSession
         foreach (var (lines, choice) in Blocks)
         {
             var (from, to) = (change.Map(new(lines.Start, 0)), change.Map(new(lines.End, 0)));
-            // A conflict that was joined with a neighboring line takes that line in.
             var start = Math.Max(from.Line, blocks.Count > 0 ? blocks[^1].Lines.End : 0);
             var end = Math.Max(start, to.Column > 0 ? to.Line + 1 : to.Line);
             var touched = change.Old.Start.Line < lines.End && change.Old.End.Line >= lines.Start;
@@ -243,8 +222,6 @@ public sealed class MergeSession
         }
         Result.State = Now with { Blocks = blocks };
     }
-
-    // ---- Saving ----
 
     /// <summary>The file to store. Undecided conflicts keep their markers, so that git and other editors still see them.</summary>
     public IReadOnlyList<string> ToFile()

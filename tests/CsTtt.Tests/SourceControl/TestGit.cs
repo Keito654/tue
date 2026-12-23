@@ -2,7 +2,6 @@ using CsTtt.Git;
 
 namespace CsTtt.Tests.SourceControl;
 
-/// <summary>Real git for tests, cut off from the settings of the person who runs them.</summary>
 static class TestGit
 {
     static TestGit()
@@ -25,7 +24,6 @@ static class TestGit
 
     public static string Git(this TestApp app, params string[] args) => Run(app.Root, args);
 
-    /// <summary>An app whose folder is a repository with these files committed.</summary>
     public static TestApp AppWithCommit(params (string Path, string Text)[] files) => new(100, 30, root =>
     {
         Run(root, "init", "--initial-branch=main");
@@ -33,7 +31,6 @@ static class TestGit
         Run(root, "commit", "--allow-empty", "--message=最初");
     }, files);
 
-    /// <summary>Opens the changes panel and waits for the text to appear in it.</summary>
     public static void OpenChanges(this TestApp app, string waitFor)
     {
         app.Press("ctrl+k c");

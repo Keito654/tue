@@ -3,7 +3,6 @@ using CsTtt.Git;
 
 namespace CsTtt.SourceControl;
 
-/// <summary>Git: the changes panel, the marks beside changed lines, and the status bar entries.</summary>
 static class SourceControlFeature
 {
     public static void Register(Workbench workbench)

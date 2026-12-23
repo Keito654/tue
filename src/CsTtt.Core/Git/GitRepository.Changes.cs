@@ -9,8 +9,6 @@ public sealed partial class GitRepository
     public async Task<RepositoryStatus> StatusAsync(CancellationToken cancel = default)
         => RepositoryStatus.Parse((await CheckAsync(["status", "--porcelain=v2", "--branch", "--untracked-files=all", "-z"], cancel: cancel).ConfigureAwait(false)).Text);
 
-    // ---- Changing the index ----
-
     public Task StageAsync(IEnumerable<Change> changes) => ForPathsAsync(["add", "--all"], changes);
     public Task UnstageAsync(IEnumerable<Change> changes) => ForPathsAsync(["reset", "--quiet"], changes);
 
@@ -25,15 +23,12 @@ public sealed partial class GitRepository
         foreach (var change in unstaged.Where(c => c.IsOnlyOnDisk)) File.Delete(Absolute(change.Path));
     }
 
-    /// <summary>Hands the paths over on standard input, where neither their number nor characters such as "-" and "*" matter.</summary>
     async Task ForPathsAsync(string[] command, IEnumerable<Change> changes)
     {
         // A rename is two entries for git: the new path, and the removal of the old one.
         var paths = changes.SelectMany(c => c is { Kind: ChangeKind.Renamed, OldPath: { } old } ? [old, c.Path] : new[] { c.Path }).ToArray();
         if (paths.Length > 0) await CheckAsync(["--literal-pathspecs", .. command, "--pathspec-from-file=-", "--pathspec-file-nul"], string.Join('\0', paths)).ConfigureAwait(false);
     }
-
-    // ---- Commits, branches and remotes ----
 
     public Task CommitAsync(string message) => CheckAsync(["-c", "i18n.commitEncoding=UTF-8", "commit", "--file=-"], message);
     public Task CreateBranchAsync(string name) => CheckAsync(["checkout", "-b", name]);
@@ -50,14 +45,11 @@ public sealed partial class GitRepository
         await CheckAsync(["push", "--set-upstream", remotes.Contains("origin") ? "origin" : remotes[0], "HEAD"]).ConfigureAwait(false);
     }
 
-    /// <summary>Pulls, then pushes.</summary>
     public async Task SyncAsync()
     {
         if ((await StatusAsync().ConfigureAwait(false)).Upstream is not null) await PullAsync().ConfigureAwait(false);
         await PushAsync().ConfigureAwait(false);
     }
-
-    // ---- History ----
 
     public async Task<List<Commit>> LogAsync(string head, int count)
     {

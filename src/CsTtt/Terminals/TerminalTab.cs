@@ -4,7 +4,6 @@ using XenoAtom.Terminal.UI;
 
 namespace CsTtt.Terminals;
 
-/// <summary>A terminal in an editor group. Closing the tab ends the program, and the other way around.</summary>
 sealed class TerminalTab : Tab
 {
     static int _count;
@@ -23,7 +22,6 @@ sealed class TerminalTab : Tab
     public override Visual View => Pane;
     public override string Key { get; } = $"terminal:{++_count}";
 
-    /// <summary>Lets the program live on when this tab closes.</summary>
     public void Release() => _released = true;
 
     public override void OnClosed()
