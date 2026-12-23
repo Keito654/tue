@@ -136,10 +136,22 @@ sealed partial class Workbench
     public Visual? Focused => _app?.FocusedElement;
     public void Focus(Visual visual) => _app?.Focus(visual);
 
+    Visual? _lastFocus;
+
     void OnFocusChanged()
     {
         for (var visual = Focused; visual is not null; visual = visual.Parent)
-            if (visual is EditorGroup group) { Editors.Active = group; break; }
+        {
+            if (visual is EditorGroup group) Editors.Active = group;
+            if (visual == _body) _lastFocus = Focused;
+        }
+        // A click on the menu bar gives it the focus, also after the menu closed. Typing must go on where the user was.
+        if (Focused == _menuBar) Post(() =>
+        {
+            if (Focused != _menuBar) return;
+            if (_lastFocus is { App: not null } last) Focus(last);
+            else Editors.FocusActive();
+        });
         _status.Redraw();
     }
 
