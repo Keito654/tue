@@ -11,11 +11,7 @@ sealed partial class EditorView
     Drag _drag;
     TextSpan _dragOrigin;
 
-    protected override void OnTextInput(TextInputEventArgs e)
-    {
-        if (TextGate.Accepts(e)) Insert(e.Text);
-        e.Handled = true;
-    }
+    protected override void OnTextInput(TextInputEventArgs e) => _gate.OnText(e);
 
     protected override void OnPaste(PasteEventArgs e)
     {
@@ -32,8 +28,7 @@ sealed partial class EditorView
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (_gate.OnKey(e) is { } text) Insert(text);
-        if (e.Handled) return;
+        if (_gate.OnKey(e)) return;
         var shift = e.Modifiers.HasFlag(TerminalModifiers.Shift);
         var word = e.Modifiers.HasFlag(TerminalModifiers.Ctrl) || e.Modifiers.HasFlag(TerminalModifiers.Alt);
         e.Handled = true;

@@ -9,12 +9,12 @@ public sealed record Blame(string Author, DateTimeOffset Time, string Subject)
     public static readonly Blame Uncommitted = new("", default, "");
 
     /// <param name="line">Counted from 1.</param>
-    /// <param name="text">The text in the editor when it differs from the file.</param>
+    /// <param name="contents">What the file would be if the editor saved it now. Null when the file itself is up to date.</param>
     /// <returns>Null when git knows nothing about the line.</returns>
-    public static async Task<Blame?> ReadAsync(string file, int line, string? text)
+    public static async Task<Blame?> ReadAsync(string file, int line, byte[]? contents)
     {
-        string[] contents = text is null ? [] : ["--contents", "-"];
-        var result = await Cli.RunAsync("git", Path.GetDirectoryName(file)!, ["blame", "--porcelain", "--encoding=UTF-8", "-L", $"{line},{line}", .. contents, "--", Path.GetFileName(file)], text).ConfigureAwait(false);
+        string[] from = contents is null ? [] : ["--contents", "-"];
+        var result = await Cli.RunAsync("git", Path.GetDirectoryName(file)!, ["blame", "--porcelain", "--encoding=UTF-8", "-L", $"{line},{line}", .. from, "--", Path.GetFileName(file)], contents ?? []).ConfigureAwait(false);
         return result.Ok ? Parse(result.Text) : null;
     }
 

@@ -14,13 +14,14 @@ namespace CsTtt.App;
 sealed class RowList : Visual
 {
     readonly State<int> _version = new(0);
-    readonly TextGate _gate = new();
+    readonly TextGate _gate;
     int _top;
     bool _reveal;
     bool _dragging;
 
     public RowList()
     {
+        _gate = new TextGate(this, text => Typed?.Invoke(text), () => { });
         Focusable = true;
         HorizontalAlignment = Align.Stretch;
         VerticalAlignment = Align.Stretch;
@@ -73,8 +74,7 @@ sealed class RowList : Visual
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        _gate.OnKey(e);
-        if (e.Handled) return;
+        if (_gate.OnKey(e)) return;
         e.Handled = true;
         if (Move(e.Key)) return;
         if (e.Key == TerminalKey.Home) Select(0);
@@ -82,11 +82,7 @@ sealed class RowList : Visual
         else e.Handled = Key?.Invoke(e) == true;
     }
 
-    protected override void OnTextInput(TextInputEventArgs e)
-    {
-        e.Handled = true;
-        if (TextGate.Accepts(e)) Typed?.Invoke(e.Text);
-    }
+    protected override void OnTextInput(TextInputEventArgs e) => _gate.OnText(e);
 
     // ---- Mouse ----
 

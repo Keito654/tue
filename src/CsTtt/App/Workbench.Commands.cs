@@ -28,6 +28,7 @@ sealed partial class Workbench
         App("workspace.openFolder", "フォルダを開く…", "ctrl+o", () => Prompt("フォルダを開く", Root, OpenFolder));
         App("file.save", "保存", "ctrl+s", () => { if (ActiveTab?.Document is { } document) Save(document); });
         App("file.saveAs", "名前を付けて保存…", "ctrl+k s", () => { if (ActiveTab?.Document is { IsReadOnly: false } document) SaveAs(document); });
+        App("file.encoding", "文字コード…", null, ChangeEncoding);
         App("settings.open", "設定", "ctrl+k ,", OpenSettings);
         Global("editor.quit", "終了", "ctrl+q", Quit);
 
@@ -79,7 +80,7 @@ sealed partial class Workbench
                 Editors.FocusActive();
             });
 
-        AddMenu("ファイル(F)", "f", "file.new", "workspace.openFolder", null, "file.save", "file.saveAs", null, "tab.close", "editor.quit");
+        AddMenu("ファイル(F)", "f", "file.new", "workspace.openFolder", null, "file.save", "file.saveAs", "file.encoding", null, "tab.close", "editor.quit");
         AddMenu("編集(E)", "e", "editor.undo", "editor.redo", null, "editor.cut", "editor.copy", "editor.paste", null, "search.find", "search.replace", "editor.goToLine", null, "editor.toggleComment", "editor.moveLineUp", "editor.moveLineDown", "editor.deleteLine", "editor.insertLineBelow", "editor.joinLines", "editor.sortLinesAsc");
         AddMenu("選択(S)", "s", "editor.selectAll", "editor.goToMatchingBracket");
         AddMenu("表示(V)", "v", "sidebar.toggle", "tab.splitRight", "tab.splitDown", "focus.nextGroup", null, "fold.toggle", "fold.collapseAll", "fold.expandAll");
@@ -87,7 +88,7 @@ sealed partial class Workbench
 
         AddStatus(new(() => ActiveEditor?.Document.Highlighter.LanguageName ?? ""), left: false);
         AddStatus(new(() => ActiveEditor?.Document.Format is { } f ? f.NewLineName : ""), left: false);
-        AddStatus(new(() => ActiveEditor?.Document.Format is { } f ? f.HasBom ? "UTF-8 BOM" : "UTF-8" : ""), left: false);
+        AddStatus(new(() => ActiveEditor?.Document.Format.EncodingName ?? "", ChangeEncoding), left: false);
         AddStatus(new(() => ActiveEditor?.Document.Indentation is { } i ? i.UseTabs ? "Tabs" : $"Spaces: {i.Size}" : ""), left: false);
         AddStatus(new(() => ActiveEditor is { } e ? $"Ln {e.Caret.Line + 1}, Col {CharacterOf(e) + 1}" : "", () => Commands["editor.goToLine"].Execute(View)), left: false);
     }

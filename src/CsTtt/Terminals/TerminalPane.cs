@@ -24,7 +24,7 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys
 
     readonly Workbench _workbench;
     readonly TerminalSession _session;
-    readonly TextGate _gate = new();
+    readonly TextGate _gate;
     readonly State<int> _version = new(0);
     (int X, int Y)? _pressed;
     bool _reportedFocus;
@@ -32,6 +32,7 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys
     public TerminalPane(Workbench workbench)
     {
         _workbench = workbench;
+        _gate = new TextGate(this, Type, () => Type("\x7f"));
         _session = new TerminalSession(workbench.Settings.Terminal, workbench.Root, workbench.Post);
         _session.Changed += Redraw;
         _session.TitleChanged += () => Retitled?.Invoke();
@@ -64,10 +65,36 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys
 
     // ---- Keyboard ----
 
+    // Keys that are read together arrive one by one, and then again as one text: "あ", Ctrl+U and "い" end with "あ\x15い".
+    // A control character after a letter waits here for that text, so that it is sent once and in its place.
+    readonly StringBuilder _together = new();
+
     protected override void OnTextInput(TextInputEventArgs e)
     {
-        if (TextGate.Accepts(e)) Type(e.Text);
+        var text = e.Text;
+        // The text also has the keys that ran a command. Those never came here.
+        if (text.Any(char.IsControl)) text = _together.Length > 0 ? _together.ToString() : string.Concat(text.Where(c => !char.IsControl(c)));
+        _together.Clear();
+        _gate.OnText(new TextInputEventArgs { Text = text });
         e.Handled = true;
+    }
+
+    bool WaitsForText(KeyEventArgs e)
+    {
+        if (e is not { Key: TerminalKey.Unknown, Char: { } c }) return false;
+        var isControl = char.IsControl(c);
+        if (isControl ? _together.Length == 0 : e.Modifiers != TerminalModifiers.None) return false;
+        if (_together.Length == 0) _workbench.Post(SendWaiting);
+        _together.Append(c);
+        return isControl;
+    }
+
+    /// <summary>The text did not come, for example because a command moved the focus.</summary>
+    void SendWaiting()
+    {
+        var keys = string.Concat(_together.ToString().Where(char.IsControl));
+        _together.Clear();
+        if (keys.Length > 0) Type(keys);
     }
 
     protected override void OnPaste(PasteEventArgs e)
@@ -78,8 +105,8 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (_gate.OnKey(e) is { } text) Type(text);
-        if (e.Handled) return;
+        // Backspace keeps its place among the other control characters, which the gate does not know.
+        if (e.Char != '\x7f' && _gate.OnKey(e)) return;
         e.Handled = true;
         var shift = e.Modifiers.HasFlag(TerminalModifiers.Shift);
         switch (e.Key, e.Char)
@@ -91,6 +118,7 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys
             case (_, TerminalChar.CtrlC) when shift: break;
             case (_, TerminalChar.CtrlV) when shift || _workbench.Settings.Terminal.CtrlVPastes: Paste(_workbench.Copied); break;
             default:
+                if (WaitsForText(e)) break;
                 if (TerminalKeys.Encode(e, Screen) is { } keys) Type(keys);
                 else e.Handled = false;
                 break;

@@ -1,3 +1,4 @@
+using System.Text;
 using CsTtt.App;
 using CsTtt.Editing;
 using XenoAtom.Terminal;
@@ -48,6 +49,9 @@ sealed class TestApp : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(PathOf(path))!);
         File.WriteAllText(PathOf(path), text);
     }
+
+    public static byte[] Sjis(string text) => CodePagesEncodingProvider.Instance.GetEncoding("shift_jis", EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback)!.GetBytes(text);
+    public void WriteSjis(string path, string text) => File.WriteAllBytes(PathOf(path), Sjis(text));
 
     public EditorView Open(string path)
     {

@@ -94,6 +94,26 @@ public class TerminalTests
         WaitFor("focus is here\n");
     }
 
+    // Keys typed quickly, or while the app is busy, are read at once.
+    [TestMethod]
+    [DataRow("日本語\u007f\u007f𠮟👍\u007f")]
+    [DataRow("\u007f\u007f\u007f")]
+    [DataRow("\u007f語")]
+    [DataRow("ﾊﾞﾅﾅ\u007f\u007f\r")]
+    [DataRow("日\u0015本\u007f\t語\u0003")]
+    [DataRow("\u0015日\u0015\u007f本")]
+    [DataRow("\u007f\u0015日")]
+    [DataRow("日\e[A本\u007f\e[3~語")]
+    [DataRow("a\u001c\u007fb\u0000\u007f")]
+    public void Keys_that_arrive_together_reach_the_program_in_their_order(string keys)
+    {
+        Start("stty raw -echo; printf 'ready>'; exec cat > out.txt");
+        WaitFor("ready>");
+        _app.Type(keys + "終");
+        _app.WaitFor(() => _app.Read("out.txt").Contains('終'), "the keys");
+        Assert.AreEqual(keys + "終", _app.Read("out.txt"));
+    }
+
     [TestMethod]
     public void The_shortcut_for_a_new_terminal_types_nothing_into_it()
     {
@@ -102,6 +122,12 @@ public class TerminalTests
         WaitFor("ready>");
         _app.Type("x");
         WaitFor("ready>x");
+        _app.Workbench.Commands["terminal.close"].Execute(_app.Workbench.View);
+        _app.Tick();
+        _app.Driver.SendRaw("\u000bt"); // Both strokes in one read.
+        WaitFor("ready>");
+        _app.Type("y");
+        WaitFor("ready>y");
     }
 
     [TestMethod]

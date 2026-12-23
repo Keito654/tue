@@ -27,6 +27,12 @@ class Context:
     def read(self, name):
         with open(self.path(name), encoding="utf-8", newline="") as f: return f.read()
 
+    def write_bytes(self, name, data):
+        with open(self.path(name), "wb") as f: f.write(data)
+
+    def read_bytes(self, name):
+        with open(self.path(name), "rb") as f: return f.read()
+
     def git(self, *args, check=True):
         config = ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main"]
         return subprocess.run(["git", *config, *args], cwd=self.root, check=check, capture_output=True, text=True).stdout
@@ -36,6 +42,8 @@ class Context:
         app = Tui([self.binary, *args], self.base + "/home", cwd=self.root, env=env)
         self.apps.append(app)
         app.wait(wait_for)
+        # The framework reports the size of the terminal once more after 0.3 seconds, which breaks off a shortcut of two keys.
+        app.settle(0.3)
         return app
 
     def close(self):

@@ -16,7 +16,7 @@ sealed partial class Workbench
     public Document? FindDocument(string path) => Documents.FirstOrDefault(d => d.Path == path && !d.IsReadOnly);
 
     /// <summary>The shared document of a file, so that edits show in every view of it.</summary>
-    /// <exception cref="NotTextException">The file is not UTF-8 text.</exception>
+    /// <exception cref="NotTextException">The file is binary or in an encoding that is not supported.</exception>
     public Document GetDocument(string path) => FindDocument(Path.GetFullPath(path)) ?? Document.Open(path, Settings, Post);
 
     /// <summary>Opens a file in the active group, or selects its tab there.</summary>
@@ -148,22 +148,47 @@ sealed partial class Workbench
         else Write(document, null, then);
     }
 
-    public void SaveAs(Document document, Action? then = null) => Prompt("名前を付けて保存", document.Path is null ? "" : Path.GetRelativePath(Root, document.Path), name =>
+    public void SaveAs(Document document, Action? then = null, TextEncoding? encoding = null) => Prompt("名前を付けて保存", document.Path is null ? "" : Path.GetRelativePath(Root, document.Path), name =>
     {
         var path = Path.GetFullPath(name, Root);
         if (Directory.Exists(path)) Error($"{name} はフォルダです");
-        else if (File.Exists(path) && path != document.Path) Choose($"{name} は既にあります。上書きしますか？", ("上書き", () => Write(document, path, then)));
-        else Write(document, path, then);
+        else if (File.Exists(path) && path != document.Path) Choose($"{name} は既にあります。上書きしますか？", ("上書き", () => Write(document, path, then, encoding)));
+        else Write(document, path, then, encoding);
     });
 
-    void Write(Document document, string? newPath, Action? then)
+    void Write(Document document, string? newPath, Action? then, TextEncoding? encoding = null)
     {
-        try { document.Save(Settings.Editor, newPath); }
+        try { document.Save(Settings.Editor, newPath, encoding); }
+        catch (NotEncodableException e)
+        {
+            Choose($"{e.Message}。このファイルを UTF-8 で保存しますか？", ("UTF-8 で保存", () => Write(document, newPath, then, TextEncoding.Utf8)));
+            return;
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error($"保存できません: {e.Message}"); return; }
         Info($"{document.Title} を保存しました");
         if (document.Path == SettingsPath) ReloadSettings();
         FilesChanged?.Invoke();
         then?.Invoke();
+    }
+
+    /// <summary>Lets the user store the active file in another encoding, or read it again when the detected one is wrong.</summary>
+    void ChangeEncoding()
+    {
+        if (ActiveEditor?.Document is not { IsReadOnly: false } document) return;
+        Choose($"{document.Title} の文字コードは {document.Format.EncodingName} です", [
+            ("別の文字コードで保存", () => Pick(encoding => { if (document.Path is null) SaveAs(document, encoding: encoding); else Write(document, null, null, encoding); })),
+            .. document.Stamp is null ? Array.Empty<(string, Action)>() : [("別の文字コードで開き直す", () => Pick(Reopen))],
+        ]);
+
+        void Pick(Action<TextEncoding> then)
+            => Choose("文字コードを選んでください", [.. Enum.GetValues<TextEncoding>().Where(e => e != document.Format.Encoding).Select(e => (TextFormat.NameOf(e), (Action)(() => then(e))))]);
+
+        void Reopen(TextEncoding encoding)
+        {
+            if (document.IsDirty) { Error($"{document.Title} には保存していない変更があります。先に保存するか、元に戻してください"); return; }
+            try { document.Reload(Settings.Editor, encoding); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error($"{document.Title} は {TextFormat.NameOf(encoding)} として読めません"); }
+        }
     }
 
     void ReloadSettings()
@@ -188,7 +213,8 @@ sealed partial class Workbench
         foreach (var document in Documents.Where(d => d.IsDirty))
         {
             var path = Path.Combine(Path.GetTempPath(), $"cs-ttt-{DateTime.Now:yyyyMMdd-HHmmss}-{document.Title}");
-            TextFile.Save(path, document.Buffer.Lines, document.Format);
+            // UTF-8 has every character, so this cannot fail over one.
+            TextFile.Save(path, document.Buffer.Lines, document.Format with { Encoding = TextEncoding.Utf8 });
             yield return path;
         }
     }
@@ -213,7 +239,7 @@ sealed partial class Workbench
                 document.IgnoreDiskChange();
                 continue;
             }
-            try { document.Reload(); }
+            try { document.Reload(Settings.Editor); }
             catch (IOException e) { Error(e.Message); document.IgnoreDiskChange(); }
             if (document.Path == SettingsPath) ReloadSettings();
         }

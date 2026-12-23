@@ -47,6 +47,13 @@ def check_japanese_reaches_a_program(t):
     assert t.read("out.txt") == f"{typed} {KANA}か\u3099👨‍👩‍👧\n", t.read("out.txt")
 
 
+def check_keys_typed_at_once_keep_their_order(t):
+    app = start(t)
+    app.send("消える\x15echo 日本語\x7f\x7f𠮟👍\x7f ﾊﾞﾅﾅ\x7f > out.txt\r")
+    wait_for(lambda: os.path.exists(t.path("out.txt")) and t.read("out.txt"), "the file", app)
+    assert t.read("out.txt") == "日𠮟 ﾊﾞﾅ\n", t.read("out.txt")
+
+
 def check_japanese_at_the_zsh_prompt(t):
     if not shutil.which("zsh"): return
     app = start(t, "PS1='> ' exec zsh -f")

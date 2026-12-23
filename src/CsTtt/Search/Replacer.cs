@@ -41,7 +41,7 @@ sealed class Replacer(Workbench workbench)
         {
             var (document, lines, version) = await OnUi(() => workbench.FindDocument(file.Path) is { } d ? (d, d.Buffer.Lines.ToList(), d.Buffer.Version) : (null, [], 0)).ConfigureAwait(false);
             var (format, stamp) = (TextFormat.Default, default(FileStamp?));
-            if (document is null) (lines, format, stamp) = TextFile.Load(file.Path);
+            if (document is null) (lines, format, stamp) = TextFile.Load(file.Path, workbench.Settings.Editor.Encoding);
 
             // Asking again on the text at hand is what keeps files safe that changed since the search.
             var found = await Ripgrep.ReplacementsAsync(query, template, lines).ConfigureAwait(false);
@@ -56,7 +56,7 @@ sealed class Replacer(Workbench workbench)
             TextFile.Save(file.Path, lines, format);
             return (found.Count, true, null);
         }
-        catch (NotTextException) { return (0, true, "UTF-8 ではありません"); }
+        catch (NotTextException) { return (0, true, "対応していない文字コードです"); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return (0, true, e.Message); }
     }
 
@@ -67,7 +67,8 @@ sealed class Replacer(Workbench workbench)
         if (document.Buffer.Version != version || save && document.ChangedOnDisk) return (0, true, Changed);
         document.Buffer.Edit(edits[0].Span.Start, () => { foreach (var edit in edits) document.Buffer.Replace(edit.Span, edit.Text); });
         // Only the matches may change, not the end of the file.
-        if (save) document.Save(new EditorSettings { InsertFinalNewline = false, TrimTrailingWhitespace = false });
+        try { if (save) document.Save(new EditorSettings { InsertFinalNewline = false, TrimTrailingWhitespace = false }); }
+        catch (NotEncodableException) { save = false; }
         return (count, save, null);
     }
 

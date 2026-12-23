@@ -83,13 +83,13 @@ class Tui:
         """Clicks the last cell of a text on the screen. Button 2 is the right one."""
         x, y = self.wait(text)
         self.send(f"\x1b[<{button};{x};{y + 1}M\x1b[<{button};{x};{y + 1}m"); self.settle(0.06)
-    def type_japanese(self, field="here"):
+    def type_japanese(self, field="here", parts=("日本語", "𠮟る", "👍", "ﾊﾞﾅﾅ", "が")):
         """Types what an IME commits and checks that the text shows and the cursor stays right after it."""
-        for part in ["日本語", "𠮟る", "👍", "ﾊﾞﾅﾅ", "が"]:
+        for part in parts:
             self.send(part)
             end = self.wait(part)
             assert self.cursor() == end, f"{field}: cursor {self.cursor()} is not after {part!r} at {end}"
-        return "日本語𠮟る👍ﾊﾞﾅﾅが"
+        return "".join(parts)
     def cpu_seconds(self):
         t = subprocess.run(["ps", "-o", "time=", "-p", str(self.pid)], capture_output=True, text=True).stdout.strip()
         p = [float(x) for x in t.replace("-", ":").split(":")]; return sum(v * 60 ** i for i, v in enumerate(reversed(p)))
