@@ -76,7 +76,7 @@ sealed class TabStrip : Visual
         var tab = HitTest(e.UiX);
         if (tab < 0) return;
         e.Handled = true;
-        if (e.Button == TerminalMouseButton.Right) { if (Menu is not null) ContextMenuService.Show(this, Menu(tab), e.UiX, e.UiY); }
+        if (e.Button == TerminalMouseButton.Right) { if (Menu is not null) ContextMenu.Show(this, Menu(tab), e.UiX, e.UiY); }
         else if (e.Button == TerminalMouseButton.Middle || e.UiX == _hits[tab].Close) { if (_hits[tab].Close >= 0) Close?.Invoke(tab); }
         else if (e.ClickCount == 2) Pin?.Invoke(tab);
         else { _pressed = tab; Select?.Invoke(tab); }

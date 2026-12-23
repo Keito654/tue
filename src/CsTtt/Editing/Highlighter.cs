@@ -51,7 +51,8 @@ sealed class Languages
     {
         if (_styles.TryGetValue(metadata, out var style)) return style;
         style = Style.None;
-        if (EncodedTokenAttributes.GetForeground(metadata) is var id and not 0 && _theme.GetColor(id) is ['#', .. var hex] && uint.TryParse(hex.AsSpan(0, 6), System.Globalization.NumberStyles.HexNumber, null, out var rgb))
+        // TextMate's default foreground is black, which stands for "no color of its own".
+        if (EncodedTokenAttributes.GetForeground(metadata) is var id and not 0 && _theme.GetColor(id) is ['#', .. var hex] and not "#000000" && uint.TryParse(hex.AsSpan(0, 6), System.Globalization.NumberStyles.HexNumber, null, out var rgb))
             style = style.WithForeground(Color.Rgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
         var font = EncodedTokenAttributes.GetFontStyle(metadata);
         if (font > 0 && font.HasFlag(FontStyle.Bold)) style |= TextStyle.Bold;
@@ -134,9 +135,12 @@ sealed class Highlighter
         while (!IsComplete)
         {
             Step(_valid);
-            if (System.Diagnostics.Stopwatch.GetElapsedTime(start) > budget) return !IsComplete;
+            if (System.Diagnostics.Stopwatch.GetElapsedTime(start) > budget) break;
         }
-        return false;
+        // The regex engine holds native memory until its small managed objects are collected. The collector does not
+        // see that memory, so a large file would otherwise grow the process by 100 MB.
+        GC.Collect(0);
+        return !IsComplete;
     }
 
     public ReadOnlySpan<StyledSpan> SpansOf(int line)

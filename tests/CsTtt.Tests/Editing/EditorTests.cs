@@ -1,4 +1,5 @@
 using CsTtt.Text;
+using XenoAtom.Terminal.UI;
 
 namespace CsTtt.Tests.Editing;
 
@@ -99,6 +100,17 @@ public class EditorTests
         app.Tick();
         Assert.AreEqual("def f():\n    a\n    bend\n", app.Text);
         StringAssert.Contains(app.Screen, "bend");
+    }
+
+    [TestMethod]
+    public void Code_is_colored_and_stays_readable()
+    {
+        using var app = new TestApp(("a.cs", "class A { int 値 = 1; } // メモ"));
+        app.Open("a.cs");
+        var (x, y) = app.Find("class");
+        Color ColorAt(int cell) => app.Driver.Screen[cell, y].Style.TryGetForeground(out var color) ? color : default;
+        app.WaitFor(() => ColorAt(app.Find("class").X) != ColorAt(app.Find("値").X), "colors");
+        for (; x < app.Find("メモ").X; x++) Assert.AreNotEqual(Color.Rgb(0, 0, 0), ColorAt(x), $"Black text at {x}");
     }
 
     [TestMethod]

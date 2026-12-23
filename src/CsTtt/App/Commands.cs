@@ -23,8 +23,9 @@ sealed class CommandTable
     readonly Dictionary<string, Command> _commands = [];
     readonly Dictionary<string, string?> _keys = [];
     readonly Func<Visual?> _focus;
+    readonly Action<Action> _post;
 
-    public CommandTable(Func<Visual?> focus) => _focus = focus;
+    public CommandTable(Func<Visual?> focus, Action<Action> post) => (_focus, _post) = (focus, post);
 
     public IEnumerable<Command> All => _commands.Values;
     public Command this[string id] => _commands[id];
@@ -77,15 +78,29 @@ sealed class CommandTable
         return menu;
     }
 
-    /// <summary>A menu entry. It runs the command even when the focus is in the menu instead of the editor.</summary>
+    /// <summary>A menu entry. The command runs once the menu has closed, because closing moves the focus back to where it was.</summary>
     public MenuItem Entry(string id)
     {
         var command = _commands[id];
-        var item = new MenuItem(command.LabelMarkup, () => command.Execute(_focus()!));
+        var item = new MenuItem(command.LabelMarkup, () => _post(() => command.Execute(_focus()!)));
         if (_keys[id] is { } keys) item.Shortcut = Describe(keys);
         return item;
     }
 
     /// <summary>"ctrl+k e" becomes "Ctrl+K E".</summary>
     static string Describe(string keys) => string.Join(' ', keys.Split(' ').Select(stroke => string.Join('+', stroke.Split('+').Select(part => char.ToUpperInvariant(part[0]) + part[1..]))));
+}
+
+static class ContextMenu
+{
+    /// <summary>Opens a menu at a screen cell. Use this instead of <see cref="ContextMenuService"/>, whose actions run before the menu gives the focus back.</summary>
+    public static void Show(Visual target, IEnumerable<MenuItem> items, int x, int y)
+        => ContextMenuService.Show(target, items.Select(item => Deferred(item, target.App!)).ToArray(), x, y);
+
+    static MenuItem Deferred(MenuItem item, TerminalApp app)
+    {
+        if (item.Action.Invoke is { } run) item.Action = new Action(() => app.Post(run));
+        foreach (var child in item.Items) Deferred(child, app);
+        return item;
+    }
 }

@@ -112,7 +112,7 @@ sealed class Sidebar : Visual
         {
             Select = i => { Show(_panels[i]); focus(_panels[i].FocusTarget); },
         };
-        _menu = new Chip("⋮", () => { if (_current?.Menu.ToArray() is { Length: > 0 } items) XenoAtom.Terminal.UI.Controls.ContextMenuService.Show(this, items, Bounds.Right - 2, Bounds.Y + 1); });
+        _menu = new Chip("⋮", () => { if (_current?.Menu.ToArray() is { Length: > 0 } items) ContextMenu.Show(this, items, Bounds.Right - 2, Bounds.Y + 1); });
         HorizontalAlignment = Align.Stretch;
         VerticalAlignment = Align.Stretch;
         AttachChild(_strip);

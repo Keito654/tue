@@ -51,7 +51,8 @@ sealed class InputBox : Visual, ICursorProvider
 
     void Select(Selection selection)
     {
-        _selection = selection;
+        int Whole(Position p) => CellText.Snap(Value, p.Column, forward: true);
+        _selection = new(new(0, Whole(selection.Anchor)), new(0, Whole(selection.Caret)));
         _version.Value++;
     }
 
@@ -91,7 +92,7 @@ sealed class InputBox : Visual, ICursorProvider
         var shift = e.Modifiers.HasFlag(TerminalModifiers.Shift);
         var word = e.Modifiers.HasFlag(TerminalModifiers.Ctrl) || e.Modifiers.HasFlag(TerminalModifiers.Alt);
         var caret = _selection.Caret.Column;
-        var left = word ? Words.Previous(Value, caret) : caret > 0 ? CellText.Previous(Value, caret) : 0;
+        var left = word ? CellText.Snap(Value, Words.Previous(Value, caret), forward: false) : caret > 0 ? CellText.Previous(Value, caret) : 0;
         var right = word ? Words.Next(Value, caret) : CellText.Next(Value, caret);
         void MoveTo(int column) => Select(shift ? _selection with { Caret = new(0, column) } : Selection.At(new(0, column)));
         void Delete(int to) => Replace(_selection.IsEmpty ? TextSpan.Between(_selection.Caret, new(0, to)) : _selection.Span, "", typing: _selection.IsEmpty);
