@@ -47,6 +47,7 @@ cs-ttt                    # 現在のフォルダを開く
 cs-ttt ~/src/app          # フォルダを開く
 cs-ttt main.cs:10:5       # ファイルの10行目、5文字目を開く
 cs-ttt --config team.json # 設定ファイルを指定する
+cs-ttt https://github.com/<所有者>/<リポジトリ>/pull/<番号>  # プルリクエストを開く
 ```
 
 キー操作、settings.jsonの項目、文字コードの扱いは [docs/reference.md](docs/reference.md) にあります。
