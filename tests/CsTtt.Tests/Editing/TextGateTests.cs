@@ -60,6 +60,19 @@ public class TextGateTests
         Assert.AreEqual("本文\n", app.Read("メモ.txt"));
     }
 
+    [TestMethod]
+    public void A_letter_that_opens_something_is_not_typed_into_it()
+    {
+        using var app = Started();
+        var used = "";
+        var list = new RowList { Count = () => 0, Draw = (_, _, _, _) => { }, Key = e => { used += e.Char; app.Workbench.Focus(app.Editor); return true; } };
+        list.Gate.OnKey(new KeyEventArgs { RawEvent = new TerminalKeyEvent { Key = TerminalKey.Unknown, Char = 'd' } });
+        app.Editor.Gate.OnText(new TextInputEventArgs { Text = "d" });
+        app.Type("日本");
+        Assert.AreEqual("d", used);
+        Assert.AreEqual("日本", app.Text);
+    }
+
     string _typed = "";
     TextGate Gate() => new(new RowList { Count = () => 0, Draw = (_, _, _, _) => { } }, text => _typed += text, _ => { }) { JoinsSurrogateKeys = true };
 

@@ -83,10 +83,7 @@ sealed class InputBox : Visual, ICursorProvider, ITakesText
     /// <summary>Deletes the selection, or up to a column when there is none.</summary>
     void DeleteTo(int column) => Replace(_selection.IsEmpty ? TextSpan.Between(_selection.Caret, new(0, column)) : _selection.Span, "", typing: _selection.IsEmpty);
 
-    protected override void OnKeyDown(KeyEventArgs e)
-    {
-        if (!Gate.OnKey(e)) OnKey(e);
-    }
+    protected override void OnKeyDown(KeyEventArgs e) => Gate.OnKey(e);
 
     void OnKey(KeyEventArgs e)
     {
