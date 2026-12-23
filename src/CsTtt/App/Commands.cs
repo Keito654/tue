@@ -84,12 +84,12 @@ sealed class CommandTable
     {
         var command = _commands[id];
         var item = new MenuItem(command.LabelMarkup, () => _post(() => command.Execute(_focus()!)));
-        if (_keys[id] is { } keys) item.Shortcut = Describe(keys);
+        if (ShortcutOf(id) is { } shortcut) item.Shortcut = shortcut;
         return item;
     }
 
-    /// <summary>"ctrl+k e" becomes "Ctrl+K E".</summary>
-    static string Describe(string keys) => string.Join(' ', keys.Split(' ').Select(stroke => string.Join('+', stroke.Split('+').Select(part => char.ToUpperInvariant(part[0]) + part[1..]))));
+    /// <summary>The keys of a command as people read them, such as "Ctrl+K E".</summary>
+    public string? ShortcutOf(string id) => _keys.GetValueOrDefault(id) is not { } keys ? null : string.Join(' ', keys.Split(' ').Select(stroke => string.Join('+', stroke.Split('+').Select(part => char.ToUpperInvariant(part[0]) + part[1..]))));
 }
 
 static class ContextMenu

@@ -11,11 +11,45 @@
 ## インストール
 
 ビルドしたバイナリを任意のパスに配置し実行してください。
+`cs-ttt` と `libporta_pty` (Linux は `.so`、macOS は `.dylib`) は同じフォルダに置いてください。`libporta_pty` はターミナルに使います。
 
 ### 依存ソフト
 
 - git: Git統合に必要
 - **ripgrep (rg): 検索に必要**
+- gh: GitHubのプルリクエストの確認に必要。先に `gh auth login` を実行してください。
+- gio: Linuxでファイルをゴミ箱に移すために必要。ない環境では、設定 `explorer.useTrash` を `false` にすると完全に削除できます。
+
+### ビルド
+
+.NET SDK 11とC/C++のリンカ (macOSはXcode Command Line Tools、Linuxはclangとzlib1g-dev) が必要です。
+
+```sh
+dotnet publish src/CsTtt -c Release -o out
+```
+
+macOSではMicrosoft公式の.NET SDKを使ってください。
+HomebrewのSDKで作ったバイナリはHomebrewのOpenSSL、Brotli、Zstandardを必要とし、それらがないMacでは起動しません。
+
+### テスト
+
+```sh
+dotnet build tests/CsTtt.Tests && tests/unit.sh   # 単体テスト
+tests/e2e/linux.sh                                # Linuxでの全テスト (Dockerを使用)
+```
+
+macOSのe2eテストは、`tests/e2e/requirements.txt` を入れたPythonで `tests/e2e/run.py <バイナリ>` を実行します。
+
+## 使い方
+
+```sh
+cs-ttt                    # 現在のフォルダを開く
+cs-ttt ~/src/app          # フォルダを開く
+cs-ttt main.cs:10:5       # ファイルの10行目、5文字目を開く
+cs-ttt --config team.json # 設定ファイルを指定する
+```
+
+キー操作、settings.jsonの項目、文字コードの扱いは [docs/reference.md](docs/reference.md) にあります。
 
 ## 機能概要
 

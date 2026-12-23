@@ -127,7 +127,7 @@ sealed class TerminalSession
         }
         catch (Exception e)
         {
-            _post(() => Ended?.Invoke($"ターミナルを開始できません: {e.Message}"));
+            _post(() => Ended?.Invoke($"ターミナルを開始できません: {(e is DllNotFoundException ? "libporta_pty を cs-ttt と同じフォルダに置いてください" : e.Message)}"));
         }
     }
 
