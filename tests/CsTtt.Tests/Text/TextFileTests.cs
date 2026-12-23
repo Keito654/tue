@@ -210,4 +210,44 @@ public class TextFileTests
         foreach (var path in (string[])[pipe, "/dev/zero"])
             StringAssert.Contains(Assert.ThrowsExactly<IOException>(() => TextFile.Load(path, TextEncoding.Utf8)).Message, "通常のファイルではない");
     }
+
+    static byte[] Saved(IReadOnlyList<string> lines, TextFormat format)
+    {
+        using var saved = new MemoryStream();
+        TextFile.Write(saved, lines, format);
+        return saved.ToArray();
+    }
+
+    [TestMethod]
+    [DataRow("10%\rdone\nnext\nlast\n", 0, 3, 0, 3, "\n")]
+    [DataRow("10%\r20%\ndone\nnext\n", 1, 0, 1, 3, "")]
+    public void A_blank_line_behind_a_lone_CR_is_still_there_after_saving(string before, int line, int start, int endLine, int end, string typed)
+    {
+        var (lines, format) = TextFile.Decode(Encoding.UTF8.GetBytes(before))!.Value;
+        var buffer = new TextBuffer(lines);
+        buffer.Replace(new(new(line, start), new(endLine, end)), typed);
+        CollectionAssert.AreEqual(buffer.Lines.ToArray(), TextFile.Decode(Saved(buffer.Lines, format))!.Value.Lines);
+    }
+
+    [TestMethod]
+    [DataRow("y≒y", "79 8790 79")]
+    [DataRow("y≒", "79 8790")]
+    [DataRow("≒yy", "8790 79 79")]
+    [DataRow("y≒≒y", "79 81E0 81E0 79")]
+    [DataRow("y", "79")]
+    public void A_character_between_two_edits_keeps_its_Shift_JIS_code(string line, string expected)
+    {
+        var (_, format) = TextFile.Decode([(byte)'x', 0x87, 0x90, (byte)'x', (byte)'\n'])!.Value;
+        Assert.AreEqual(expected.Replace(" ", "") + "0A", Convert.ToHexString(Saved([line, ""], format)));
+    }
+
+    [TestMethod]
+    public void Conflict_labels_keep_the_encoding_that_they_had()
+    {
+        var text = Sjis("<<<<<<< 作業\n一\n=======\n二\n>>>>>>> 予定\n");
+        var (lines, format) = TextFile.Decode(text)!.Value;
+        CollectionAssert.AreEqual(text, Saved(lines, format));
+        lines[1] = "三";
+        CollectionAssert.AreEqual(Sjis("<<<<<<< 作業\n三\n=======\n二\n>>>>>>> 予定\n"), Saved(lines, format));
+    }
 }

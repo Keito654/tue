@@ -38,21 +38,31 @@ static class ShiftJis
 
     public static byte[] Encode(string text) => Strict.GetBytes(AsStored(text));
 
-    /// <summary>Encodes an edited line but takes over the bytes in front of the edit and behind it.</summary>
-    public static byte[] EncodeLike(string text, string before, ReadOnlySpan<byte> bytesBefore)
+    /// <summary>Encodes an edited line but takes over the codes of characters that were there before.</summary>
+    public static byte[] EncodeLike(string text, string before, byte[] bytesBefore)
     {
         var head = text.AsSpan().CommonPrefixLength(before);
         var tail = 0;
         while (tail < Math.Min(text.Length, before.Length) - head && text[^(tail + 1)] == before[^(tail + 1)]) tail++;
-        return [.. bytesBefore[..BytesOf(bytesBefore, head)], .. Encode(text[head..^tail]), .. bytesBefore[BytesOf(bytesBefore, before.Length - tail)..]];
+        var (middle, old) = (AsStored(text[head..^tail]), CodesOf(before, bytesBefore));
+        var bytes = Encode(middle);
+        // Several edits can lie in between. A character that occurs there as often as before is taken for the same one.
+        var places = old[head..(before.Length - tail)].ToLookup(code => code.Character, code => code.At);
+        foreach (var same in CodesOf(middle, bytes).SkipLast(1).GroupBy(code => code.Character, code => code.At).Where(g => g.Count() == places[g.Key].Count()))
+            foreach (var (to, from) in same.Zip(places[same.Key])) bytesBefore.AsSpan(from, SizeOf(bytesBefore[from])).CopyTo(bytes.AsSpan(to));
+        return [.. bytesBefore[..old[head].At], .. bytes, .. bytesBefore[old[before.Length - tail].At..]];
     }
 
-    static int BytesOf(ReadOnlySpan<byte> bytes, int characters)
+    /// <summary>Where the code of each character starts, and at last the end.</summary>
+    static (char Character, int At)[] CodesOf(string text, byte[] bytes)
     {
-        var at = 0;
-        for (; characters > 0; characters--) at += bytes[at] is >= 0x81 and <= 0x9F or >= 0xE0 and <= 0xFC ? 2 : 1;
-        return at;
+        var (codes, at) = (new (char, int)[text.Length + 1], 0);
+        for (var i = 0; i < text.Length; at += SizeOf(bytes[at]), i++) codes[i] = (text[i], at);
+        codes[^1] = ('\0', bytes.Length);
+        return codes;
     }
+
+    static int SizeOf(byte first) => first is >= 0x81 and <= 0x9F or >= 0xE0 and <= 0xFC ? 2 : 1;
 
     /// <summary>Some characters have a second code, such as ≒ in 0x8790. The strict decoder refuses it because writing gives the first code.</summary>
     sealed class Alternatives : DecoderFallback

@@ -103,7 +103,7 @@ public static class TextFile
                 else
                 {
                     lines.Add(line.IsEmpty ? "" : ShiftJis.Decode(line));
-                    if (!Ascii.IsValid(line) && !line.SequenceEqual(ShiftJis.Encode(lines[^1]))) kept[lines.Count - 1] = line.ToArray();
+                    if (!Ascii.IsValid(line) && (IsConflictLabel(lines[^1]) || !line.SequenceEqual(ShiftJis.Encode(lines[^1])))) kept[lines.Count - 1] = line.ToArray();
                 }
                 if (at < 0) break;
                 bytes = bytes[at..];
@@ -148,11 +148,18 @@ public static class TextFile
         if (format.Encoding == TextEncoding.Utf8Bom) stream.Write(Encoding.UTF8.Preamble);
         var (original, sources) = (format.Original, format.Original?.SourcesOf(lines));
         var labels = format.Encoding == TextEncoding.ShiftJis ? ConflictLabels(lines) : [];
+        var last = "";
         for (var i = 0; i < lines.Count; i++)
         {
-            try { stream.Write(format.Encoding == TextEncoding.ShiftJis && !labels.Contains(i) ? InShiftJis(i) : Encoding.UTF8.GetBytes(lines[i])); }
+            var isUtf8 = format.Encoding != TextEncoding.ShiftJis || labels.Contains(i) && !(sources is not null && original!.Bytes.ContainsKey(sources[i]));
+            try { stream.Write(isUtf8 ? Encoding.UTF8.GetBytes(lines[i]) : InShiftJis(i)); }
             catch (EncoderFallbackException e) { throw new NotEncodableException(i, e.CharUnknownHigh != 0 ? new string([e.CharUnknownHigh, e.CharUnknownLow]) : e.CharUnknown.ToString()); }
-            if (i < lines.Count - 1) stream.Write(Encoding.UTF8.GetBytes(sources is not null && original!.Breaks is { } breaks && sources[i] >= 0 && sources[i] < breaks.Count ? breaks[sources[i]] : format.NewLine));
+            if (i == lines.Count - 1) break;
+            var next = sources is not null && original!.Breaks is { } breaks && sources[i] >= 0 && sources[i] < breaks.Count ? breaks[sources[i]] : format.NewLine;
+            // Behind a lone \r, the \n of a blank line would read as the second half of one line break.
+            if (last == "\r" && next == "\n" && lines[i].Length == 0) next = "\r\n";
+            stream.Write(Encoding.UTF8.GetBytes(next));
+            last = next;
         }
 
         byte[] InShiftJis(int line)
@@ -208,10 +215,14 @@ public static class TextFile
     static string SaveCopy(MemoryStream content)
     {
         var path = Path.Combine(Path.GetTempPath(), $"cs-ttt-{Guid.NewGuid():N}");
-        using var file = CreatePrivate(path);
-        content.WriteTo(file);
-        file.Flush(flushToDisk: true);
-        return path;
+        try
+        {
+            using var file = CreatePrivate(path);
+            content.WriteTo(file);
+            file.Flush(flushToDisk: true);
+            return path;
+        }
+        catch (IOException) { File.Delete(path); throw; }
     }
 
     /// <summary>A new file that other users cannot read, for the folder of temporary files that they may share.</summary>
