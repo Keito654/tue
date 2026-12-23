@@ -90,6 +90,6 @@ public sealed partial class GitRepository
             { OldPath: { } old } => ["--format=", commit.Id, "--", old, file.Path],
             _ => ["--format=", commit.Id, "--", file.Path],
         };
-        return (await CheckAsync([.. Show, .. rest]).ConfigureAwait(false)).Text;
+        return PatchText.Decode((await CheckAsync([.. Show, .. rest]).ConfigureAwait(false)).Output);
     }
 }

@@ -16,12 +16,16 @@ public sealed record CliResult(int ExitCode, byte[] Output, string Error)
 public static class Cli
 {
     /// <exception cref="IOException">The program is not installed.</exception>
-    public static async Task<CliResult> RunAsync(string program, string folder, IEnumerable<string> args, string? input = null, CancellationToken cancel = default)
+    public static Task<CliResult> RunAsync(string program, string folder, IEnumerable<string> args, string? input = null, CancellationToken cancel = default)
+        => RunAsync(program, folder, args, Encoding.UTF8.GetBytes(input ?? ""), cancel);
+
+    /// <exception cref="IOException">The program is not installed.</exception>
+    public static async Task<CliResult> RunAsync(string program, string folder, IEnumerable<string> args, byte[] input, CancellationToken cancel = default)
     {
         var start = new ProcessStartInfo(program, args)
         {
             WorkingDirectory = folder, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
-            StandardInputEncoding = new UTF8Encoding(false), StandardErrorEncoding = Encoding.UTF8, UseShellExecute = false, CreateNoWindow = true,
+            StandardErrorEncoding = Encoding.UTF8, UseShellExecute = false, CreateNoWindow = true,
         };
         // Never let a child ask for a password on the screen that the editor draws on.
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";
@@ -38,8 +42,8 @@ public static class Cli
             var errors = process.StandardError.ReadToEndAsync(cancel);
             try
             {
-                if (input is not null) await process.StandardInput.WriteAsync(input.AsMemory(), cancel).ConfigureAwait(false);
-                process.StandardInput.Close();
+                await using var stdin = process.StandardInput.BaseStream;
+                await stdin.WriteAsync(input, cancel).ConfigureAwait(false);
             }
             catch (IOException) { /* The program ended before it read everything. Its exit code tells why. */ }
             await reading.ConfigureAwait(false);

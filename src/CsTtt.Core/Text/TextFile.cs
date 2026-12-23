@@ -1,14 +1,28 @@
 using System.Text;
+using System.Text.Json.Serialization;
+using System.Text.Unicode;
 
 namespace CsTtt.Text;
 
-public sealed class NotTextException(string path) : IOException($"{Path.GetFileName(path)} は UTF-8 のテキストではないため開けません");
+public sealed class NotTextException(string path) : IOException($"{Path.GetFileName(path)} は UTF-8 か Shift_JIS のテキストではないため開けません");
+
+/// <summary>The text has a character that its encoding lacks. Nothing was written.</summary>
+public sealed class NotEncodableException(int line, string character) : IOException($"{line + 1} 行目の「{character}」は Shift_JIS にない文字です");
+
+public enum TextEncoding
+{
+    [JsonStringEnumMemberName("utf-8")] Utf8,
+    [JsonStringEnumMemberName("utf-8-bom")] Utf8Bom,
+    [JsonStringEnumMemberName("shift_jis")] ShiftJis,
+}
 
 /// <summary>How a text file is stored: everything needed to write it back unchanged.</summary>
-public sealed record TextFormat(string NewLine, bool HasBom)
+public sealed record TextFormat(string NewLine, TextEncoding Encoding)
 {
-    public static TextFormat Default { get; } = new("\n", false);
+    public static TextFormat Default { get; } = new("\n", TextEncoding.Utf8);
     public string NewLineName => NewLine == "\r\n" ? "CRLF" : "LF";
+    public string EncodingName => NameOf(Encoding);
+    public static string NameOf(TextEncoding encoding) => encoding switch { TextEncoding.Utf8Bom => "UTF-8 BOM", TextEncoding.ShiftJis => "Shift_JIS", _ => "UTF-8" };
 }
 
 /// <summary>Identifies one state of a file on disk, to notice changes made by other programs.</summary>
@@ -19,22 +33,32 @@ public readonly record struct FileStamp(DateTime Written, long Size)
 
 public static class TextFile
 {
-    static readonly UTF8Encoding Strict = new(false, throwOnInvalidBytes: true);
+    static readonly UTF8Encoding Utf8 = new(false, throwOnInvalidBytes: true);
 
-    /// <exception cref="NotTextException">The file is binary or not UTF-8.</exception>
-    public static (List<string> Lines, TextFormat Format, FileStamp? Stamp) Load(string path)
+    /// <summary>Reads a file and detects how it is stored.</summary>
+    /// <param name="whenAscii">Files with only ASCII are the same in every encoding. This one is used once other characters are added.</param>
+    /// <exception cref="NotTextException">The file is binary or in another encoding.</exception>
+    public static (List<string> Lines, TextFormat Format, FileStamp? Stamp) Load(string path, TextEncoding whenAscii)
+        => Load(path, bytes => whenAscii == TextEncoding.ShiftJis && Ascii.IsValid(bytes) ? Decode(bytes, whenAscii) : Decode(bytes));
+
+    /// <summary>Reads a file whose encoding is known, for text that looks like more than one.</summary>
+    /// <exception cref="NotTextException">The file is not in this encoding.</exception>
+    public static (List<string> Lines, TextFormat Format, FileStamp? Stamp) LoadAs(string path, TextEncoding encoding) => Load(path, bytes => Decode(bytes, encoding));
+
+    static (List<string> Lines, TextFormat Format, FileStamp? Stamp) Load(string path, Func<byte[], (List<string> Lines, TextFormat Format)?> decode)
     {
         var stamp = FileStamp.Of(path);
-        var bytes = File.ReadAllBytes(path);
-        var (lines, format) = Decode(bytes) ?? throw new NotTextException(path);
+        var (lines, format) = decode(File.ReadAllBytes(path)) ?? throw new NotTextException(path);
         return (lines, format, stamp);
     }
 
-    /// <summary>Returns null when the bytes are binary or not UTF-8.</summary>
-    public static (List<string> Lines, TextFormat Format)? Decode(ReadOnlySpan<byte> bytes)
+    /// <summary>Returns null when the bytes are binary or in another encoding. Shift_JIS text is almost never valid UTF-8, so trying UTF-8 first tells them apart.</summary>
+    public static (List<string> Lines, TextFormat Format)? Decode(byte[] bytes)
+        => Decode(bytes, bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? TextEncoding.Utf8Bom : TextEncoding.Utf8) ?? Decode(bytes, TextEncoding.ShiftJis);
+
+    static (List<string> Lines, TextFormat Format)? Decode(ReadOnlySpan<byte> bytes, TextEncoding encoding)
     {
-        var hasBom = bytes.StartsWith(Encoding.UTF8.Preamble);
-        if (hasBom) bytes = bytes[3..];
+        if (encoding != TextEncoding.ShiftJis && bytes.StartsWith(Encoding.UTF8.Preamble)) bytes = bytes[3..];
         if (bytes.Contains((byte)0)) return null;
         var lines = new List<string>();
         var (crlf, lf) = (0, 0);
@@ -42,27 +66,48 @@ public static class TextFile
         {
             while (true)
             {
+                // Both encodings use the bytes of line breaks for nothing else.
                 var at = bytes.IndexOf((byte)'\n');
                 if (at < 0) break;
                 var line = bytes[..at];
                 if (line.EndsWith("\r"u8)) { crlf++; line = line[..^1]; } else lf++;
-                AddLine(lines, line);
+                AddLine(lines, line, encoding);
                 bytes = bytes[(at + 1)..];
             }
-            AddLine(lines, bytes);
+            AddLine(lines, bytes, encoding);
         }
         catch (DecoderFallbackException) { return null; }
-        return (lines, new TextFormat(crlf > lf ? "\r\n" : "\n", hasBom));
+        return (lines, new TextFormat(crlf > lf ? "\r\n" : "\n", encoding));
     }
 
-    // A lone CR is an old Mac line break. Kept inside a line it would corrupt the screen.
-    static void AddLine(List<string> lines, ReadOnlySpan<byte> bytes)
+    static void AddLine(List<string> lines, ReadOnlySpan<byte> bytes, TextEncoding encoding)
     {
-        if (bytes.Contains((byte)'\r')) lines.AddRange(Strict.GetString(bytes).Split('\r'));
-        else lines.Add(bytes.IsEmpty ? "" : Strict.GetString(bytes));
+        var text = bytes.IsEmpty ? "" : encoding == TextEncoding.ShiftJis && !IsConflictLabel(bytes) ? ShiftJis.Decode(bytes) : Utf8.GetString(bytes);
+        // A lone CR is an old Mac line break. Kept inside a line it would corrupt the screen.
+        if (text.Contains('\r')) lines.AddRange(text.Split('\r'));
+        else lines.Add(text);
+    }
+
+    /// <summary>Git writes branch names and commit subjects into conflicts as UTF-8, whatever the encoding of the file.</summary>
+    static bool IsConflictLabel(ReadOnlySpan<byte> line)
+        => (line.StartsWith("<<<<<<< "u8) || line.StartsWith(">>>>>>> "u8) || line.StartsWith("||||||| "u8)) && System.Text.Unicode.Utf8.IsValid(line);
+
+    /// <summary>Writes text in its format.</summary>
+    /// <exception cref="NotEncodableException">The encoding lacks a character.</exception>
+    public static void Write(Stream stream, IReadOnlyList<string> lines, TextFormat format)
+    {
+        if (format.Encoding == TextEncoding.Utf8Bom) stream.Write(Encoding.UTF8.Preamble);
+        var newLine = Encoding.UTF8.GetBytes(format.NewLine);
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (i > 0) stream.Write(newLine);
+            try { stream.Write(format.Encoding == TextEncoding.ShiftJis ? ShiftJis.Encode(lines[i]) : Encoding.UTF8.GetBytes(lines[i])); }
+            catch (EncoderFallbackException e) { throw new NotEncodableException(i, e.CharUnknownHigh != 0 ? new string([e.CharUnknownHigh, e.CharUnknownLow]) : e.CharUnknown.ToString()); }
+        }
     }
 
     /// <summary>Writes atomically: readers see either the old file or the whole new one.</summary>
+    /// <exception cref="NotEncodableException">The encoding lacks a character. The file is as before.</exception>
     public static FileStamp? Save(string path, IReadOnlyList<string> lines, TextFormat format)
     {
         // Write through a link instead of replacing it with a regular file.
@@ -71,15 +116,9 @@ public static class TextFile
         var temp = Path.Combine(Path.GetDirectoryName(target)!, $".{Path.GetFileName(target)}.{Guid.NewGuid():N}.tmp");
         try
         {
-            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
+            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 64 * 1024))
             {
-                using var writer = new StreamWriter(stream, new UTF8Encoding(format.HasBom), 64 * 1024, leaveOpen: true) { NewLine = format.NewLine };
-                for (var i = 0; i < lines.Count; i++)
-                {
-                    if (i > 0) writer.WriteLine();
-                    writer.Write(lines[i]);
-                }
-                writer.Flush();
+                Write(stream, lines, format);
                 stream.Flush(flushToDisk: true);
             }
             if (!OperatingSystem.IsWindows() && File.Exists(target)) File.SetUnixFileMode(temp, File.GetUnixFileMode(target));

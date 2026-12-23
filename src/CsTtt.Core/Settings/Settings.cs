@@ -22,6 +22,8 @@ public sealed record EditorSettings
     public bool AutoDedent { get; init; } = true;
     public bool LineNumbers { get; init; } = true;
     public bool SyntaxHighlighting { get; init; } = true;
+    /// <summary>Encoding of new files, and of files with only ASCII, where it cannot be detected: "utf-8", "utf-8-bom" or "shift_jis".</summary>
+    public TextEncoding Encoding { get; init; } = TextEncoding.Utf8;
     public bool InsertFinalNewline { get; init; } = true;
     public bool TrimTrailingWhitespace { get; init; }
     /// <summary>"split" or "unified".</summary>
@@ -63,7 +65,7 @@ public sealed record TerminalSettings
 }
 
 [JsonSerializable(typeof(AppSettings))]
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true)]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, UseStringEnumConverter = true)]
 sealed partial class SettingsJson : JsonSerializerContext;
 
 public static class SettingsFile

@@ -119,12 +119,12 @@ public class SearchPanelTests
     public void Files_in_another_encoding_are_skipped_and_named()
     {
         using var app = Start(("a.txt", "foo"));
-        byte[] shiftJis = [0x93, 0xFA, 0x96, 0x7B, .. " foo"u8];
-        File.WriteAllBytes(app.PathOf("sjis.txt"), shiftJis);
+        byte[] latin1 = [.. "foo caf"u8, 0xE9];
+        File.WriteAllBytes(app.PathOf("latin1.txt"), latin1);
         Search(app, "foo", "2 個のファイルに 2 件");
-        ReplaceAll(app, "猫", "sjis.txt (UTF-8 ではありません)");
+        ReplaceAll(app, "猫", "latin1.txt (対応していない文字コードです)");
         Assert.AreEqual("猫", app.Read("a.txt"));
-        CollectionAssert.AreEqual(shiftJis, File.ReadAllBytes(app.PathOf("sjis.txt")));
+        CollectionAssert.AreEqual(latin1, File.ReadAllBytes(app.PathOf("latin1.txt")));
     }
 
     [TestMethod]

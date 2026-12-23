@@ -37,6 +37,8 @@ public static partial class Ripgrep
     const int MaxMatches = 1000;
     /// <summary>Output lines are cut at this length. ripgrep repeats the whole line of a match, which can be a minified bundle.</summary>
     const int MaxRecord = 16 << 20;
+    /// <summary>File names given to ripgrep at a time. Windows allows 32K characters in all.</summary>
+    const int MaxArguments = 100;
 
     public const string NotInstalled = "ripgrep (rg) が見つかりません。検索には ripgrep が必要です。\n\nmacOS:\n  brew install ripgrep\nUbuntu / Debian:\n  sudo apt install ripgrep\nWindows:\n  winget install BurntSushi.ripgrep.MSVC";
 
@@ -52,17 +54,28 @@ public static partial class Ripgrep
         if (unsaved.Count > 0)
         {
             // ripgrep decides whether a file belongs to the search. The text it then searches is the unsaved one.
-            var listed = new List<string>();
-            await foreach (var name in RunAsync(folder, ["--files", .. globs, "./"], null, cancel).ConfigureAwait(false))
-                if (Absolute(name.Span) is var path && unsaved.ContainsKey(path)) listed.Add(path);
-            foreach (var path in listed)
-                await foreach (var file in FindAsync(folder, query.Text, [], "-", unsaved[path], MaxLines, cancel).ConfigureAwait(false))
+            foreach (var path in (await ListAsync("--files").ConfigureAwait(false)).Select(name => Path.GetFullPath(name, folder)).Where(unsaved.ContainsKey))
+                await foreach (var file in FindAsync(folder, query.Text, [], ["-"], unsaved[path], MaxLines, cancel).ConfigureAwait(false))
                     if (file.Matches.Count > 0 || file.IsCut) yield return file with { Path = path };
         }
-        await foreach (var file in FindAsync(folder, query.Text, globs, "./", null, MaxLines, cancel).ConfigureAwait(false))
-            if (Absolute(Encoding.UTF8.GetBytes(file.Path)) is var path && !unsaved.ContainsKey(path) && (file.Matches.Count > 0 || file.IsCut)) yield return file with { Path = path };
+        // ripgrep takes text for UTF-8 unless told otherwise. What is not UTF-8 is searched again as Shift_JIS.
+        var others = Task.Run(() => ListAsync("--files-with-matches", "--encoding=none", "--line-regexp", "--invert-match", "--regexp=.*"), cancel);
+        await foreach (var file in FindAsync(folder, query.Text, globs, ["./"], null, MaxLines, cancel).ConfigureAwait(false))
+            if (!(await others.ConfigureAwait(false)).Contains(file.Path) && Accept(file) is { } found) yield return found;
+        foreach (var some in (await others.ConfigureAwait(false)).Chunk(MaxArguments))
+            await foreach (var file in FindAsync(folder, query.Text, ["--encoding=shift_jis"], some, null, MaxLines, cancel).ConfigureAwait(false))
+                if (Accept(file) is { } found) yield return found;
 
-        string Absolute(ReadOnlySpan<byte> path) => Path.GetFullPath(Encoding.UTF8.GetString(path).TrimEnd('\r'), folder);
+        async Task<HashSet<string>> ListAsync(params string[] options)
+        {
+            var names = new HashSet<string>();
+            try { await foreach (var name in RunAsync(folder, [.. options, .. globs, "./"], null, cancel).ConfigureAwait(false)) names.Add(Encoding.UTF8.GetString(name.Span).TrimEnd('\r')); }
+            catch (IOException) { /* The search itself runs into the same problem and reports it. */ }
+            return names;
+        }
+
+        FileMatches? Accept(FileMatches file)
+            => Path.GetFullPath(file.Path, folder) is var path && !unsaved.ContainsKey(path) && (file.Matches.Count > 0 || file.IsCut) ? file with { Path = path } : null;
     }
 
     /// <summary>Works out how to replace every match in a text.</summary>
@@ -72,7 +85,7 @@ public static partial class Ripgrep
     {
         var (folder, text) = (Path.GetTempPath(), string.Join('\n', lines));
         List<LineMatch> matches = [];
-        await foreach (var file in FindAsync(folder, query, [], "-", text, null, cancel).ConfigureAwait(false)) matches.AddRange(file.Matches);
+        await foreach (var file in FindAsync(folder, query, [], ["-"], text, null, cancel).ConfigureAwait(false)) matches.AddRange(file.Matches);
         if (matches.Count == 0 || !query.IsRegex) return [.. matches.Select(m => (m, template))];
 
         // With both options ripgrep prints the replacement of each match on a line of its own, and nothing else.
@@ -108,12 +121,12 @@ public static partial class Ripgrep
     // --crlf keeps "$" in front of the whole line break and "\r" out of matches, as the editor shows no "\r" either.
     static string[] Arguments(TextQuery query) => ["--crlf", query.MatchCase ? "--case-sensitive" : "--ignore-case", .. query.IsRegex ? Array.Empty<string>() : ["--fixed-strings"], "--regexp", query.Pattern];
 
-    static async IAsyncEnumerable<FileMatches> FindAsync(string folder, TextQuery query, string[] globs, string target, string? input, int? maxLines, [EnumeratorCancellation] CancellationToken cancel)
+    static async IAsyncEnumerable<FileMatches> FindAsync(string folder, TextQuery query, string[] options, string[] targets, string? input, int? maxLines, [EnumeratorCancellation] CancellationToken cancel)
     {
         // One line more than wanted tells whether the file goes on.
         string[] limit = maxLines is { } max ? ["--max-count", (max + 1).ToString()] : [];
         var (matches, lines, isCut) = (new List<LineMatch>(), 0, false);
-        await foreach (var record in RunAsync(folder, ["--json", .. limit, .. globs, .. Arguments(query), target], input, cancel).ConfigureAwait(false))
+        await foreach (var record in RunAsync(folder, ["--json", .. limit, .. options, .. Arguments(query), .. targets], input, cancel).ConfigureAwait(false))
         {
             if (record.Length == MaxRecord)
             {

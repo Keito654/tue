@@ -46,24 +46,28 @@ sealed class Document
         Changed?.Invoke();
     }
 
-    /// <exception cref="NotTextException">The file is not UTF-8 text.</exception>
+    /// <exception cref="NotTextException">The file is binary or in an encoding that is not supported.</exception>
     public static Document Open(string path, AppSettings settings, Action<Action> post)
     {
         path = System.IO.Path.GetFullPath(path);
-        if (!File.Exists(path)) return new(path, System.IO.Path.GetFileName(path), new TextBuffer(), TextFormat.Default, null, settings, post);
-        var (lines, format, stamp) = TextFile.Load(path);
+        if (!File.Exists(path)) return new(path, System.IO.Path.GetFileName(path), new TextBuffer(), NewFormat(settings), null, settings, post);
+        var (lines, format, stamp) = TextFile.Load(path, settings.Editor.Encoding);
         return new(path, System.IO.Path.GetFileName(path), new TextBuffer(lines), format, stamp, settings, post);
     }
 
     public static Document Untitled(AppSettings settings, Action<Action> post)
-        => new(null, $"untitled{(++_untitled == 1 ? "" : $"-{_untitled}")}", new TextBuffer(), TextFormat.Default, null, settings, post);
+        => new(null, $"untitled{(++_untitled == 1 ? "" : $"-{_untitled}")}", new TextBuffer(), NewFormat(settings), null, settings, post);
+
+    static TextFormat NewFormat(AppSettings settings) => TextFormat.Default with { Encoding = settings.Editor.Encoding };
 
     /// <summary>Text that is not a file of its own, such as one side of a diff. <paramref name="path"/> only picks the language.</summary>
     public static Document FromText(string title, string path, IEnumerable<string> lines, AppSettings settings, Action<Action> post)
         => new(path, title, new TextBuffer([.. lines]), TextFormat.Default, null, settings, post) { IsReadOnly = true };
 
     /// <summary>Writes the text, first applying the clean-ups chosen in settings.</summary>
-    public void Save(EditorSettings settings, string? newPath = null)
+    /// <param name="encoding">Changes how the file is stored from now on.</param>
+    /// <exception cref="NotEncodableException">The encoding lacks a character. The file is as before.</exception>
+    public void Save(EditorSettings settings, string? newPath = null, TextEncoding? encoding = null)
     {
         var path = newPath ?? Path ?? throw new InvalidOperationException("The document has no path.");
         if (settings.TrimTrailingWhitespace)
@@ -73,7 +77,8 @@ sealed class Document
                     if (Buffer[i].TrimEnd(' ', '\t').Length is var kept && kept < Buffer[i].Length) Buffer.Replace(new TextSpan(new(i, kept), new(i, Buffer[i].Length)), "");
             });
         if (settings.InsertFinalNewline && Buffer[Buffer.LineCount - 1].Length > 0) Buffer.Replace(TextSpan.At(Buffer.End), "\n");
-        Stamp = TextFile.Save(path, Buffer.Lines, Format);
+        var format = Format with { Encoding = encoding ?? Format.Encoding };
+        (Stamp, Format) = (TextFile.Save(path, Buffer.Lines, format), format);
         if (newPath is not null) Rename(newPath);
         Buffer.MarkSaved();
         Changed?.Invoke();
@@ -92,9 +97,10 @@ sealed class Document
     public bool ChangedOnDisk => Path is not null && !IsReadOnly && FileStamp.Of(Path) is { } now && now != Stamp;
 
     /// <summary>Takes over the text on disk as an undoable edit.</summary>
-    public void Reload()
+    /// <param name="encoding">How to read it. Null detects the encoding.</param>
+    public void Reload(EditorSettings settings, TextEncoding? encoding = null)
     {
-        var (lines, format, stamp) = TextFile.Load(Path!);
+        var (lines, format, stamp) = encoding is { } known ? TextFile.LoadAs(Path!, known) : TextFile.Load(Path!, settings.Encoding);
         (Format, Stamp) = (format, stamp);
         Buffer.Edit(Buffer.End, () => Buffer.SetLines(lines));
         Buffer.MarkSaved();

@@ -171,7 +171,7 @@ public class ChangesPanelTests
         using var app = TestGit.AppWithCommit();
         app.Write("inner/x.txt", "x\n");
         TestGit.Run(app.PathOf("inner"), "init");
-        app.OpenChanges("変更 1");
+        app.OpenChanges("U inner/");
         app.Type("D");
         app.WaitForText("別のリポジトリ");
         Assert.AreEqual("x\n", app.Read("inner/x.txt"));
