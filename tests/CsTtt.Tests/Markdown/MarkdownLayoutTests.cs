@@ -15,6 +15,7 @@ public class MarkdownLayoutTests
     [DataRow("", "", DisplayName = "Empty")]
     [DataRow("# 題\n本文\n## 次\n本文", "題\n\n本文\n\n次\n\n本文", DisplayName = "Headings have blank lines around them")]
     [DataRow("*a* **b** ~~c~~ `d` \\*e\\* &amp; &copy;", "a b c d *e* & ©", DisplayName = "Inline marks go")]
+    [DataRow("**「強調」**です。**注意！**必ず*（読）*む。", "「強調」です。注意！必ず（読）む。", DisplayName = "Marks next to Japanese punctuation go")]
     [DataRow("a * b, x_y_z, [ ] | c", "a * b, x_y_z, [ ] | c", DisplayName = "What only looks like marks stays")]
     [DataRow("a [b *c* ![d | **e ~~f", "a [b c ![d | **e ~~f", DisplayName = "Marks without an end stay")]
     [DataRow("日本語の\n続き", "日本語の続き", DisplayName = "A line break in Japanese adds no space")]

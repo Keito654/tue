@@ -20,7 +20,7 @@ sealed record MarkdownRow(string Text, StyledSpan[] Spans, int Source, bool IsCo
 static class MarkdownLayout
 {
     static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
-        .UsePipeTables().UseTaskLists().UseEmphasisExtras(EmphasisExtraOptions.Strikethrough).UseAutoLinks().UseYamlFrontMatter().Build();
+        .UsePipeTables().UseTaskLists().UseEmphasisExtras(EmphasisExtraOptions.Strikethrough).UseCjkFriendlyEmphasis().UseAutoLinks().UseYamlFrontMatter().Build();
 
     /// <summary>Lays out Markdown as rows of text. Prose wraps at <paramref name="width"/> cells. Tables, code and HTML do not wrap.</summary>
     public static IReadOnlyList<MarkdownRow> Render(string text, int width)
