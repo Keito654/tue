@@ -141,8 +141,18 @@ sealed class InputBox : Visual, ICursorProvider
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
         => SizeHints.Flex(new Size(3, 1), new Size(20, 1), new Size(int.MaxValue, 1), 1, 0, 1, 0);
 
+    /// <summary>Scrolls to the caret. The framework asks for the cursor before it draws, so both need this.</summary>
+    void Reveal()
+    {
+        var room = Math.Max(1, Bounds.Width - 2);
+        // The caret may sit after the last character, and a wide character needs two cells.
+        _leftCell = Math.Clamp(_leftCell, Math.Max(0, CaretCell - room + 1), Math.Max(0, CaretCell - Math.Min(4, room / 2)));
+        if (CellText.Width(Value, 4) < room) _leftCell = 0;
+    }
+
     public bool TryGetCursorCell(out int x, out int y)
     {
+        Reveal();
         (x, y) = (Bounds.X + 1 + CaretCell - _leftCell, Bounds.Y);
         return HasFocus && x >= Bounds.X && x < Bounds.Right;
     }
@@ -150,13 +160,10 @@ sealed class InputBox : Visual, ICursorProvider
     protected override void RenderOverride(CellBuffer buffer)
     {
         _ = _version.Value;
-        var room = Math.Max(1, Bounds.Width - 2);
-        // The caret may sit after the last character, and a wide character needs two cells.
-        _leftCell = Math.Clamp(_leftCell, Math.Max(0, CaretCell - room + 1), Math.Max(0, CaretCell - Math.Min(4, room / 2)));
-        if (CellText.Width(Value, 4) < room) _leftCell = 0;
+        Reveal();
         var style = Palette.Base.WithBackground(Palette.Border);
         for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y, new Rune(' '), style);
-        if (Value.Length == 0) { buffer.Write(Bounds.X + 1, Bounds.Y, CellText.Fit(Placeholder, room), style.WithForeground(Palette.Muted)); return; }
+        if (Value.Length == 0) { buffer.Write(Bounds.X + 1, Bounds.Y, CellText.Fit(Placeholder, Math.Max(1, Bounds.Width - 2)), style.WithForeground(Palette.Muted)); return; }
         var selected = _selection.Span;
         var walker = new CellText.Walker(Value, 4);
         while (walker.MoveNext())
