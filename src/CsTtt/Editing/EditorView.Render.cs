@@ -152,10 +152,9 @@ sealed partial class EditorView
         for (var i = 0; i < height; i++)
             buffer.SetCell(x, Bounds.Y + i, new Rune(' '), Palette.Base.WithBackground(scrolls && i >= top && i < top + size ? Palette.Muted : Palette.Background));
         if (!scrolls) return;
-        for (var line = 0; line < Document.Marks.Count && line < Buffer.LineCount; line++)
+        foreach (var (row, color) in Decorations.ScrollMarks(Document, Rows))
         {
-            if (Document.Marks[line] == LineMark.None || Decorations.Mark(Document, line) is not var (_, color)) continue;
-            var at = (int)((long)Rows.RowOf(line) * height / total);
+            var at = (int)((long)row * height / total);
             var thumb = at >= top && at < top + size;
             buffer.SetCell(x, Bounds.Y + at, new Rune('▐'), Palette.Base.WithForeground(color).WithBackground(thumb ? Palette.Muted : Palette.Background));
         }

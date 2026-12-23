@@ -59,8 +59,16 @@ sealed class Document
         => new(null, $"untitled{(++_untitled == 1 ? "" : $"-{_untitled}")}", new TextBuffer(), TextFormat.Default, null, settings, post);
 
     /// <summary>Text that is not a file of its own, such as one side of a diff. <paramref name="path"/> only picks the language.</summary>
-    public static Document FromText(string title, string path, IEnumerable<string> lines, AppSettings settings, Action<Action> post)
-        => new(path, title, new TextBuffer([.. lines]), TextFormat.Default, null, settings, post) { IsReadOnly = true };
+    public static Document FromText(string title, string path, IEnumerable<string> lines, AppSettings settings, Action<Action> post, TextFormat? format = null)
+        => new(path, title, new TextBuffer([.. lines]), format ?? TextFormat.Default, null, settings, post) { IsReadOnly = true };
+
+    /// <summary>Shows another version of a read-only text. Carets stay beside the lines that both have.</summary>
+    public void Replace(IReadOnlyList<string> lines, TextFormat format)
+    {
+        Format = format;
+        Buffer.SetLines(lines);
+        Changed?.Invoke();
+    }
 
     /// <summary>Writes the text, first applying the clean-ups chosen in settings.</summary>
     public void Save(EditorSettings settings, string? newPath = null)

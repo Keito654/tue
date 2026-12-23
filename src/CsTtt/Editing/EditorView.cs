@@ -24,6 +24,9 @@ class EditorDecorations
             LineMark.RemovedAbove => ("▔", Palette.Danger),
             _ => null,
         };
+    /// <summary>Rows to mark beside the scroll bar.</summary>
+    public virtual IEnumerable<(int Row, Color Color)> ScrollMarks(Document document, RowMap rows)
+        => from line in Enumerable.Range(0, Math.Min(document.Marks.Count, document.Buffer.LineCount)) let mark = Mark(document, line) where mark is not null select (rows.RowOf(line), mark.Value.Color);
     /// <summary>Text of a row made with <see cref="RowMap.Gap"/>.</summary>
     public virtual string GapText(int id) => "";
     /// <summary>A gap row was clicked, or Enter was pressed on it.</summary>
@@ -89,12 +92,12 @@ sealed partial class EditorView : Visual, ICursorProvider
         }
     }
 
-    /// <summary>Rows are built again when they are needed. Until then the line with the caret, or else the first one on the screen, holds its place.</summary>
-    void OutdateRows()
+    /// <summary>Rows are built again when they are needed. One line holds its place on the screen: the given one, the one with the caret, or the first one.</summary>
+    void OutdateRows(int? keep = null)
     {
         if (_rows is not { } rows) return;
         var caret = rows.RowOf(Caret.Line);
-        var line = caret >= _topRow && caret < _topRow + TextHeight ? Caret.Line : rows.NearestLine(_topRow, 1);
+        var line = keep ?? (caret >= _topRow && caret < _topRow + TextHeight ? Caret.Line : rows.NearestLine(_topRow, 1));
         (_rows, _anchor) = (null, (line, rows.RowOf(line)));
     }
 
@@ -123,9 +126,10 @@ sealed partial class EditorView : Visual, ICursorProvider
     public void Redraw() => _version.Value++;
 
     /// <summary>Rows must be asked for again, for example after a diff was recomputed.</summary>
-    public void RefreshRows()
+    /// <param name="keep">The line that stays where it is on the screen, normally the one with the caret.</param>
+    public void RefreshRows(int? keep = null)
     {
-        OutdateRows();
+        OutdateRows(keep);
         Redraw();
     }
 
