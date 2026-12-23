@@ -30,6 +30,10 @@ class EditorDecorations
     public virtual void OpenGap(int id) { }
     /// <summary>The mark cell of a line was clicked. Returns true when the click was used.</summary>
     public virtual bool ClickMark(int line) => false;
+    /// <summary>The old text for rows made with <see cref="RowMap.Removed"/>, and how it looks.</summary>
+    public virtual (Document Document, EditorDecorations Look)? Removed => null;
+    /// <summary>Enter or space was pressed on a line of a read-only view.</summary>
+    public virtual void Activate(int line) { }
 }
 
 /// <summary>Shows and edits one document. Owns caret, selection, folds and scroll position, never the text.</summary>
@@ -38,6 +42,7 @@ sealed partial class EditorView : Visual, ICursorProvider
     readonly State<int> _version = new(0);
     readonly TextGate _gate = new();
     RowMap? _rows;
+    (int Line, int Row)? _anchor;
     Selection _selection;
     int _desiredCell = -1;
     int _topRow;
@@ -70,9 +75,29 @@ sealed partial class EditorView : Visual, ICursorProvider
 
     public Selection Selection => _selection;
     public Position Caret => _selection.Caret;
-    public int TopRow => _topRow;
+    public int TopRow { get { _ = Rows; return _topRow; } }
     public int LeftCell => _leftCell;
-    public RowMap Rows => _rows ??= RowSource?.Invoke() ?? RowMap.Folded(Folds, Buffer.LineCount);
+    public RowMap Rows
+    {
+        get
+        {
+            if (_rows is not null) return _rows;
+            _rows = RowSource?.Invoke() ?? RowMap.Folded(Folds, Buffer.LineCount);
+            if (_anchor is var (line, row)) _topRow = Math.Clamp(_topRow + _rows.RowOf(line) - row, 0, Math.Max(0, _rows.Count - 1));
+            _anchor = null;
+            return _rows;
+        }
+    }
+
+    /// <summary>Rows are built again when they are needed. Until then the line with the caret, or else the first one on the screen, holds its place.</summary>
+    void OutdateRows()
+    {
+        if (_rows is not { } rows) return;
+        var caret = rows.RowOf(Caret.Line);
+        var line = caret >= _topRow && caret < _topRow + TextHeight ? Caret.Line : rows.NearestLine(_topRow, 1);
+        (_rows, _anchor) = (null, (line, rows.RowOf(line)));
+    }
+
     public int CaretCell => CellText.CellAt(Buffer[Caret.Line], Caret.Column, TabSize);
 
     /// <summary>The selected text when it is on one line, used to prefill searches.</summary>
@@ -100,12 +125,21 @@ sealed partial class EditorView : Visual, ICursorProvider
     /// <summary>Rows must be asked for again, for example after a diff was recomputed.</summary>
     public void RefreshRows()
     {
-        _rows = null;
-        _topRow = Math.Clamp(_topRow, 0, Math.Max(0, Rows.Count - 1));
+        OutdateRows();
         Redraw();
     }
 
-    public void Select(Selection selection, bool reveal = true, bool keepDesiredCell = false)
+    /// <summary>The gap that hides a line, or null when the line is visible.</summary>
+    int? GapOver(int line) => RowMap.GapId(Rows[Rows.RowOf(line)]);
+
+    void ShowLine(int line)
+    {
+        if (Folds.Reveal(line)) _rows = null;
+        if (GapOver(line) is { } gap) Decorations.OpenGap(gap);
+    }
+
+    /// <param name="onGap">Lets the caret stay on a row that stands for hidden lines.</param>
+    public void Select(Selection selection, bool reveal = true, bool keepDesiredCell = false, bool onGap = false)
     {
         selection = new(Buffer.Clamp(selection.Anchor), Buffer.Clamp(selection.Caret));
         if (selection != _selection && !_editing) Buffer.SealTyping();
@@ -113,7 +147,7 @@ sealed partial class EditorView : Visual, ICursorProvider
         if (!keepDesiredCell) _desiredCell = -1;
         if (reveal)
         {
-            if (Folds.Reveal(Caret.Line)) _rows = null;
+            if (!onGap) ShowLine(Caret.Line);
             Reveal();
         }
         Redraw();
@@ -124,7 +158,7 @@ sealed partial class EditorView : Visual, ICursorProvider
     public void GoTo(Position position, Position? selectTo = null)
     {
         Select(new(Buffer.Clamp(position), Buffer.Clamp(selectTo ?? position)), reveal: false);
-        if (Folds.Reveal(Caret.Line)) _rows = null;
+        ShowLine(Caret.Line);
         var row = Rows.RowOf(Caret.Line);
         if (TextHeight > 0 && (row < _topRow || row >= _topRow + TextHeight)) _topRow = Math.Clamp(row - TextHeight / 2, 0, MaxTop);
         _revealAfterLayout |= TextHeight == 0;
@@ -161,7 +195,8 @@ sealed partial class EditorView : Visual, ICursorProvider
     void OnBufferChanged(TextChange change)
     {
         Folds.Apply(change);
-        _rows = null;
+        OutdateRows();
+        if (_anchor is var (line, row)) _anchor = (change.Map(new(line, 0)).Line, row);
         _selection = new(change.Map(_selection.Anchor), change.Map(_selection.Caret));
         Matches = [];
     }
@@ -172,6 +207,7 @@ sealed partial class EditorView : Visual, ICursorProvider
     public void Edit(Func<TextBuffer, Selection, Selection> edit)
     {
         if (Document.IsReadOnly) return;
+        ShowLine(Caret.Line);
         _editing = true;
         try { Select(edit(Buffer, _selection)); }
         finally { _editing = false; }
@@ -185,8 +221,8 @@ sealed partial class EditorView : Visual, ICursorProvider
         return Selection.At(buffer.Replace(span, "", typing: s.IsEmpty));
     });
 
-    public void DeleteWordLeft() => DeleteTo(WordLeft);
-    public void DeleteWordRight() => DeleteTo(WordRight);
+    public void DeleteWordLeft() => DeleteTo(p => p.Column > 0 ? WordLeft(p) : Before(p));
+    public void DeleteWordRight() => DeleteTo(p => p.Column < Buffer[p.Line].Length ? WordRight(p) : After(p));
     public void Undo() { if (!Document.IsReadOnly && Buffer.Undo() is { } caret) Select(Selection.At(caret)); }
     public void Redo() { if (!Document.IsReadOnly && Buffer.Redo() is { } caret) Select(Selection.At(caret)); }
     public void SelectAll() => Select(new(default, Buffer.End), reveal: false);
@@ -228,10 +264,13 @@ sealed partial class EditorView : Visual, ICursorProvider
 
     // ---- Movement ----
 
-    Position CharLeft(Position p) => p.Column > 0 ? p with { Column = CellText.Previous(Buffer[p.Line], p.Column) }
-        : p.Line > 0 && VisibleLine(p.Line, -1) is var line && line != p.Line ? new(line, Buffer[line].Length) : p;
-    Position CharRight(Position p) => p.Column < Buffer[p.Line].Length ? p with { Column = CellText.Next(Buffer[p.Line], p.Column) }
-        : VisibleLine(p.Line, 1) is var line && line != p.Line ? new(line, 0) : p;
+    // The neighbors in the text, for deleting. Lines that are hidden in between must not disappear with them.
+    Position Before(Position p) => p.Column > 0 ? p with { Column = CellText.Previous(Buffer[p.Line], p.Column) } : p.Line > 0 ? new(p.Line - 1, Buffer[p.Line - 1].Length) : p;
+    Position After(Position p) => p.Column < Buffer[p.Line].Length ? p with { Column = CellText.Next(Buffer[p.Line], p.Column) } : p.Line + 1 < Buffer.LineCount ? new(p.Line + 1, 0) : p;
+
+    // The neighbors on the screen, for moving.
+    Position CharLeft(Position p) => p.Column > 0 ? Before(p) : VisibleLine(p.Line, -1) is var line && line < p.Line ? new(line, Buffer[line].Length) : p;
+    Position CharRight(Position p) => p.Column < Buffer[p.Line].Length && GapOver(p.Line) is null ? After(p) : VisibleLine(p.Line, 1) is var line && line > p.Line ? new(line, 0) : p;
     Position WordLeft(Position p) => p.Column > 0 ? p with { Column = Words.Previous(Buffer[p.Line], p.Column) } : CharLeft(p);
     Position WordRight(Position p) => p.Column < Buffer[p.Line].Length ? p with { Column = Words.Next(Buffer[p.Line], p.Column) } : CharRight(p);
 
@@ -255,11 +294,14 @@ sealed partial class EditorView : Visual, ICursorProvider
     }
 
     void MoveTo(Position caret, bool extend, bool keepDesiredCell = false)
-        => Select(extend ? _selection with { Caret = caret } : Selection.At(caret), keepDesiredCell: keepDesiredCell);
+    {
+        if (GapOver(caret.Line) is not null) caret = new(Rows.NearestLine(Rows.RowOf(caret.Line), 1), 0);
+        Select(extend ? _selection with { Caret = caret } : Selection.At(caret), keepDesiredCell: keepDesiredCell, onGap: true);
+    }
 
     // ---- Layout and cursor ----
 
-    int DigitCount => Math.Max(3, Buffer.LineCount.ToString().Length);
+    int DigitCount => Math.Max(3, Math.Max(Buffer.LineCount, Decorations.Removed?.Document.Buffer.LineCount ?? 0).ToString().Length);
     int GutterWidth => (Settings().LineNumbers ? DigitCount + 1 : 0) + 2;
     int TextWidth => Math.Max(0, Bounds.Width - GutterWidth - 1);
     int TextHeight => Bounds.Height;

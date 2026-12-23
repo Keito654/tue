@@ -168,26 +168,25 @@ public sealed class TextBuffer
     }
 
     /// <summary>Replaces only the lines that differ, so carets and folds outside them survive a reload.</summary>
-    public void SetLines(IReadOnlyList<string> lines)
+    public void SetLines(IReadOnlyList<string> lines) => Edit(End, () =>
     {
-        var head = 0;
-        var shared = Math.Min(lines.Count, _lines.Count);
-        while (head < shared && lines[head] == _lines[head]) head++;
-        var tail = 0;
-        while (tail < shared - head && lines[^(tail + 1)] == _lines[^(tail + 1)]) tail++;
-        if (head == lines.Count && head == _lines.Count) return;
+        var hunks = Diff.LineDiff.Compute(_lines, lines);
+        for (var i = hunks.Count - 1; i >= 0; i--) ReplaceLines(hunks[i].OldStart, hunks[i].OldEnd, [.. lines.Skip(hunks[i].NewStart).Take(hunks[i].NewCount)]);
+    });
 
-        var inserted = string.Join('\n', lines.Skip(head).Take(lines.Count - head - tail));
-        var oldCount = _lines.Count - head - tail;
-        var newCount = lines.Count - head - tail;
-        if (oldCount > 0 && newCount > 0)
-            Replace(new TextSpan(new(head, 0), new(head + oldCount - 1, _lines[head + oldCount - 1].Length)), inserted);
-        else if (newCount == 0)
-            Replace(head > 0
-                ? new TextSpan(new(head - 1, _lines[head - 1].Length), new(head + oldCount - 1, _lines[head + oldCount - 1].Length))
-                : new TextSpan(default, new(oldCount, 0)), "");
-        else if (head > 0) Replace(TextSpan.At(new(head - 1, _lines[head - 1].Length)), "\n" + inserted);
-        else Replace(TextSpan.At(default), inserted + "\n");
+    /// <summary>Replaces whole lines. The text keeps one empty line when all of them are removed.</summary>
+    public void ReplaceLines(int start, int end, IReadOnlyList<string> lines)
+    {
+        var inserted = string.Join('\n', lines);
+        if (start == end)
+        {
+            if (lines.Count == 0) return;
+            if (start < _lines.Count) Replace(TextSpan.At(new(start, 0)), inserted + "\n");
+            else Replace(TextSpan.At(End), "\n" + inserted);
+        }
+        else if (lines.Count > 0 || start == 0 && end == _lines.Count) Replace(new(new(start, 0), new(end - 1, _lines[end - 1].Length)), inserted);
+        else if (end < _lines.Count) Replace(new(new(start, 0), new(end, 0)), "");
+        else Replace(new(new(start - 1, _lines[start - 1].Length), End), "");
     }
 
     /// <summary>The position reached after inserting <paramref name="text"/> at <paramref name="start"/>.</summary>

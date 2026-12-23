@@ -87,6 +87,21 @@ public class EditorTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void Deleting_below_a_fold_keeps_the_hidden_lines(bool word)
+    {
+        using var app = new TestApp(("a.py", "def f():\n    a\n    b\nend\n"));
+        app.Open("a.py");
+        app.Press("ctrl+k [", "down");
+        Assert.AreEqual(3, app.Editor.Caret.Line);
+        if (word) app.Editor.DeleteWordLeft(); else app.Press("backspace");
+        app.Tick();
+        Assert.AreEqual("def f():\n    a\n    bend\n", app.Text);
+        StringAssert.Contains(app.Screen, "bend");
+    }
+
+    [TestMethod]
     public void Splitting_shares_the_text()
     {
         using var app = new TestApp(("a.txt", "one"));

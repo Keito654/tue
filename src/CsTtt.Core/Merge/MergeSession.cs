@@ -249,12 +249,9 @@ public sealed class MergeSession
     {
         var (start, end) = (Blocks[block].Lines.Start, Blocks[block].Lines.End);
         var lines = TextOf(ConflictOf(block), choice);
-        var before = Result.LineCount;
-        if (lines.Count == 0 && start == 0 && end == before) lines = [""];
-        var text = string.Join('\n', lines);
-        if (lines.Count > 0 && end > start) Result.Replace(new(new(start, 0), new(end - 1, Result[end - 1].Length)), text);
-        else if (lines.Count > 0) Result.Replace(TextSpan.At(start < before ? new(start, 0) : Result.End), start < before ? text + "\n" : "\n" + text);
-        else if (end > start) Result.Replace(end < before ? new(new(start, 0), new(end, 0)) : new(new(start - 1, Result[start - 1].Length), Result.End), "");
+        // The empty line that a text always has belongs to the conflict when there is nothing else.
+        if (lines.Count == 0 && start == 0 && end == Result.LineCount) lines = [""];
+        Result.ReplaceLines(start, end, lines);
         Set(block, new(new(start, start + lines.Count), choice), lines.Count - (end - start));
     }
 
