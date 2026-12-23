@@ -159,7 +159,7 @@ public static class TextFile
             => sources is not null && original!.Bytes.TryGetValue(sources[line], out var bytes) ? ShiftJis.EncodeLike(lines[line], original.Lines[sources[line]], bytes) : ShiftJis.Encode(lines[line]);
     }
 
-    /// <summary>Writes into the existing file, so that hard links, the owner and extended attributes stay.</summary>
+    /// <summary>Writes into the existing file, so that hard links, the owner and extended attributes stay. The file is as before if it has no room to grow.</summary>
     /// <exception cref="NotEncodableException">The encoding lacks a character. The file is as before.</exception>
     public static FileStamp? Save(string path, IReadOnlyList<string> lines, TextFormat format)
     {
@@ -170,15 +170,30 @@ public static class TextFile
         RequireRegular(target);
         using (var file = OpenForWriting(target))
         {
-            // A crash or a full disk in the middle of writing would leave neither the old nor the new text.
-            var copy = file.Length > 0 ? SaveCopy(content) : null;
+            var before = (file.Length, Written: File.GetLastWriteTimeUtc(file.SafeFileHandle));
+            var text = content.GetBuffer().AsSpan(0, (int)content.Length);
+            // A crash in the middle of writing would leave neither the old nor the new text.
+            var copy = before.Length > 0 ? SaveCopy(content) : null;
+            if (text.Length > before.Length)
+            {
+                file.Position = before.Length;
+                try { file.Write(text[(int)before.Length..]); }
+                catch (IOException)
+                {
+                    file.SetLength(before.Length);
+                    File.SetLastWriteTimeUtc(file.SafeFileHandle, before.Written);
+                    if (copy is not null) File.Delete(copy);
+                    throw;
+                }
+            }
             try
             {
-                content.WriteTo(file);
-                file.SetLength(content.Length);
+                file.Position = 0;
+                file.Write(text[..(int)Math.Min(before.Length, text.Length)]);
+                file.SetLength(text.Length);
                 file.Flush(flushToDisk: true);
             }
-            catch (IOException e) when (copy is not null) { throw new IOException($"{e.Message} 書き込もうとした内容は {copy} にあります", e); }
+            catch (IOException e) when (copy is not null) { throw new IOException($"途中で失敗しました。内容の写しは {copy} にあります。{e.Message}", e); }
             if (copy is not null) File.Delete(copy);
         }
         return FileStamp.Of(target);

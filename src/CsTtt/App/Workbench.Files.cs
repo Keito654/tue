@@ -154,7 +154,13 @@ sealed partial class Workbench
             Choose($"{e.Message}。このファイルを UTF-8 で保存しますか？", ("UTF-8 で保存", () => Write(document, newPath, then, TextEncoding.Utf8)));
             return;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error($"保存できません: {e.Message}"); return; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Error($"保存できません: {e.Message}");
+            // What a failed attempt left on the disk is no news, and would replace the message.
+            if (document.Path is not null) document.IgnoreDiskChange();
+            return;
+        }
         Info($"{document.Title} を保存しました");
         if (document.Path == SettingsPath) ReloadSettings();
         FilesChanged?.Invoke();
