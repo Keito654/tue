@@ -31,7 +31,7 @@ sealed partial class Workbench
         (Root, SettingsPath) = (Path.GetFullPath(root), Path.GetFullPath(settingsPath));
         (Settings, var error) = SettingsFile.Load(SettingsPath);
         if (error is not null) _status.Show(error, true, Post);
-        Commands = new CommandTable(() => Focused);
+        Commands = new CommandTable(() => Focused, Post);
         Editors = new EditorArea(Focus) { RequestClose = Close, TabMenu = TabMenu };
         Editors.ActiveChanged += () => { ActiveEditorChanged?.Invoke(); _status.Redraw(); };
         Editors.TabChanged += _status.Redraw;
