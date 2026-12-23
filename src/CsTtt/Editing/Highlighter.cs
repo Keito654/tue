@@ -134,9 +134,12 @@ sealed class Highlighter
         while (!IsComplete)
         {
             Step(_valid);
-            if (System.Diagnostics.Stopwatch.GetElapsedTime(start) > budget) return !IsComplete;
+            if (System.Diagnostics.Stopwatch.GetElapsedTime(start) > budget) break;
         }
-        return false;
+        // The regex engine holds native memory until its small managed objects are collected. The collector does not
+        // see that memory, so a large file would otherwise grow the process by 100 MB.
+        GC.Collect(0);
+        return !IsComplete;
     }
 
     public ReadOnlySpan<StyledSpan> SpansOf(int line)
