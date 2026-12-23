@@ -10,7 +10,7 @@ docker run --rm --init -v "$root":/src:ro -v "$root/artifacts/linux":/out -v cs-
   dotnet publish src/CsTtt -c Release -o /out -v q --nologo 2>&1 | grep -E "error|warn" | sort -u || true
   tests/unit.sh > /tmp/unit 2>&1 & unit=$!
   status=0
-  /venv/bin/python tests/e2e/run.py /out/cs-ttt "$0" || status=1
+  for keys in xterm kitty; do echo "== keys as in $keys"; KEYS=$keys /venv/bin/python tests/e2e/run.py /out/cs-ttt "$0" || status=1; done
   wait $unit || status=1
   tail -n 60 /tmp/unit
   exit $status' "${1:-}"

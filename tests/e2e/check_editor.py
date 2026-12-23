@@ -1,3 +1,5 @@
+import subprocess
+
 CTRL_S, CTRL_W, CTRL_Q, CTRL_Z, END = "\x13", "\x17", "\x11", "\x1a", "\x1b[F"
 
 
@@ -66,3 +68,12 @@ def check_idle_editor_uses_almost_no_cpu(t):
     app.pump(6)
     used = app.cpu_seconds() - before
     assert used < 0.15, f"{used:.2f}s of CPU in 6s"
+
+
+def check_a_start_that_cannot_work_is_explained(t):
+    def start(*args): return subprocess.run(args, cwd=t.root, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=10)
+
+    empty = start(t.binary, "")
+    assert empty.returncode == 2 and "ファイル名が空です" in empty.stderr, empty
+    gone = start("/bin/sh", "-c", 'mkdir gone; cd gone; rmdir ../gone; exec "$0"', t.binary)
+    assert gone.returncode == 1 and "現在のフォルダを開けません" in gone.stderr, gone

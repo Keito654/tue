@@ -4,6 +4,23 @@ import pyte
 COLS, ROWS = 120, 40
 STRIP = re.compile(rb"\x1b\[[<>=?][0-9;]*[umpqn]|\x1bP.*?\x1b\\|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;]* q|\x1b\[\?[0-9;]*\$p|\x1b_.*?\x1b\\", re.S)
 SYNC_END = b"\x1b[?2026l"
+
+# Terminals such as kitty and Ghostty report keys in another form to programs that ask for it. KEYS=kitty runs the checks as if in one of them.
+IS_KITTY = os.environ.get("KEYS") == "kitty"
+KEY = re.compile(r"\x1b\[200~.*?\x1b\[201~|\x1b\[[0-9;<?]*[A-Za-z~]|\x1bO[A-Z]|\x1b[^\x1b]|[\x00-\x1f]", re.S)
+KITTY_KEYS = {"\x1b": "\x1b[27u", "\x1b[Z": "\x1b[9;2u", "\x1bOR": "\x1b[13~", "\x1b[1;2R": "\x1b[13;2~", "\x00": "\x1b[32;5u", "\x1f": "\x1b[47;5u", "\r": "\r", "\t": "\t"}
+
+
+def as_kitty_reports(keys):
+    def report(match):
+        key = match.group()
+        if key in KITTY_KEYS: return KITTY_KEYS[key]
+        if len(key) == 1: return f"\x1b[{ord(key) + 0x60};5u"
+        if len(key) == 2: return f"\x1b[{ord(key[1])};3u"
+        return key
+    return KEY.sub(report, keys)
+
+
 class Tui:
     def __init__(self, cmd, home, cwd=None, env=None):
         extra = env or {}
@@ -18,7 +35,7 @@ class Tui:
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLS, 0, 0))
         self.t0 = time.perf_counter() + 0.05
         self.screen = pyte.Screen(COLS, ROWS); self.stream = pyte.ByteStream(self.screen)
-        self.tail = b""; self.frames = []; self.visible = True; self.bytes = 0; self.alive = True
+        self.tail = b""; self.frames = []; self.visible = True; self.bytes = 0; self.alive = True; self.reports_keys = False
     def _feed(self, data):
         arrived = time.perf_counter()  # before the slow Python screen model runs
         self.bytes += len(data); self.tail += data
@@ -40,11 +57,14 @@ class Tui:
             except OSError: self.alive = False; return None
             if not d: self.alive = False; return None
             if b"\x1b[6n" in d: os.write(self.fd, b"\x1b[%d;%dR" % (self.screen.cursor.y + 1, self.screen.cursor.x + 1))
+            # The answer about keys has to come before the one about the kind of terminal, which every terminal gives.
+            if IS_KITTY and b"\x1b[?u" in d: os.write(self.fd, b"\x1b[?0u")
             if re.search(rb"\x1b\[0?c", d): os.write(self.fd, b"\x1b[?62;22c")
+            if b"\x1b[>1u" in d: self.reports_keys = True
             self._feed(d)
             if until and until(self): return self.frames[-1][0] if self.frames else time.perf_counter()
         return None
-    def send(self, s): os.write(self.fd, s.encode() if isinstance(s, str) else s)
+    def send(self, s): os.write(self.fd, (as_kitty_reports(s) if self.reports_keys else s).encode() if isinstance(s, str) else s)
     def find(self, text):
         """Cell position just after `text`, or None."""
         for y in range(ROWS):

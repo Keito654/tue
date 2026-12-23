@@ -1,6 +1,6 @@
 """Runs every check_*.py against a built binary, each check in its own process, folder and pseudo-terminal.
 
-    python run.py <path to cs-ttt> [name filter]
+    [KEYS=kitty] python run.py <path to cs-ttt> [name filter]
 """
 import concurrent.futures, glob, importlib, os, shutil, subprocess, sys, tempfile, time, traceback
 
@@ -38,12 +38,13 @@ class Context:
         return subprocess.run(["git", *config, *args], cwd=self.root, check=check, capture_output=True, text=True).stdout
 
     def start(self, *args, wait_for="ファイル(F)", env=None):
-        from tui import Tui
+        from tui import IS_KITTY, Tui
         app = Tui([self.binary, *args], self.base + "/home", cwd=self.root, env=env)
         self.apps.append(app)
         app.wait(wait_for)
         # The framework reports the size of the terminal once more after 0.3 seconds, which breaks off a shortcut of two keys.
         app.settle(0.3)
+        assert app.reports_keys == IS_KITTY, "the editor did not ask for the other form of keys"
         return app
 
     def close(self):
