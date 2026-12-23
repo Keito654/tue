@@ -173,6 +173,8 @@ sealed partial class Workbench
         if (left) _status.Left.Add(item); else _status.Right.Insert(0, item);
     }
     public void RedrawStatus() => _status.Redraw();
+    public Func<Document, string> DescribeLanguage { get; set; } = document => document.Highlighter.LanguageName;
+    public event Action? LanguageClicked;
 
     public void Choose(string message, params (string Label, Action Run)[] choices)
     {
@@ -192,7 +194,7 @@ sealed partial class Workbench
                 e.Handled = true;
             });
         }
-        dialog = Show("確認", new VStack(new TextBlock(message) { Wrap = true, MaxWidth = 70 }, new HStack(buttons).Spacing(1)).Spacing(1));
+        dialog = Show("確認", new VStack(Paragraphs(message), new HStack(buttons).Spacing(1)).Spacing(1));
         Focus(buttons[0]);
     }
 
@@ -216,12 +218,13 @@ sealed partial class Workbench
     {
         const int maxLines = 15;
         Dialog dialog = null!;
-        var lines = text.ReplaceLineEndings("\n").Split('\n');
-        var shown = string.Join('\n', lines.TakeLast(maxLines).Select(line => CellText.Fit(line, 200)));
         var close = new Button("閉じる").Click((_, _) => dialog.Close());
-        dialog = Show(title, new VStack(new TextBlock(shown) { Wrap = true, MaxWidth = 70 }, close).Spacing(1));
+        dialog = Show(title, new VStack(Paragraphs(text, maxLines), close).Spacing(1));
         Focus(close);
     }
+
+    /// <remarks>A TextBlock draws a line break as a space.</remarks>
+    static VStack Paragraphs(string text, int maxLines = int.MaxValue) => new([.. SourceControl.TextWrap.Lines(text, 70).TakeLast(maxLines).Select(line => new TextBlock(line))]);
 
     public Dialog Show(string title, Visual content)
     {

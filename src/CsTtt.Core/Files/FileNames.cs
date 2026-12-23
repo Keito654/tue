@@ -40,14 +40,17 @@ public static class FileNames
     public static string Real(string path)
     {
         path = Path.TrimEndingDirectorySeparator(path);
-        if (Path.GetDirectoryName(path) is not { } folder) return path;
+        if (Path.GetDirectoryName(path) is not { } folder) return Drive(path);
         path = Spelled(Real(folder), Path.GetFileName(path));
         try { return Directory.ResolveLinkTarget(path, returnFinalTarget: true) is { } target ? Real(target.FullName) : path; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return path; }
     }
 
     /// <summary>An absolute path in the spelling that the file system lists.</summary>
-    public static string AsStored(string path) => Path.GetDirectoryName(path) is { } folder ? Spelled(AsStored(folder), Path.GetFileName(path)) : path;
+    public static string AsStored(string path) => Path.GetDirectoryName(path) is { } folder ? Spelled(AsStored(folder), Path.GetFileName(path)) : Drive(path);
+
+    /// <summary>Windows takes c: and C: for the same drive, and programs report both.</summary>
+    static string Drive(string root) => root is [var letter, ':', ..] ? char.ToUpperInvariant(letter) + root[1..] : root;
 
     static string Spelled(string folder, string name)
     {

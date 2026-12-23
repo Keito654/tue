@@ -86,7 +86,7 @@ sealed partial class Workbench
         AddMenu("表示(V)", "v", "command.palette", null, "sidebar.toggle", "tab.splitRight", "tab.splitDown", "focus.nextGroup", null, "fold.toggle", "fold.collapseAll", "fold.expandAll");
         AddMenu("オプション(O)", "o", "settings.open");
 
-        AddStatus(new(() => ActiveEditor?.Document.Highlighter.LanguageName ?? ""), left: false);
+        AddStatus(new(() => ActiveEditor is { } e ? DescribeLanguage(e.Document) : "", () => LanguageClicked?.Invoke()), left: false);
         AddStatus(new(() => ActiveEditor?.Document.Format is { } f ? f.NewLineName : ""), left: false);
         AddStatus(new(() => ActiveEditor?.Document.Format.EncodingName ?? "", ChangeEncoding), left: false);
         AddStatus(new(() => ActiveEditor?.Document.Indentation is { } i ? i.UseTabs ? "Tabs" : $"Spaces: {i.Size}" : ""), left: false);

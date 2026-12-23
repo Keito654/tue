@@ -1,3 +1,4 @@
+using CsTtt.Lsp;
 using CsTtt.Settings;
 using CsTtt.Text;
 
@@ -18,7 +19,12 @@ sealed class Document
         Indentation = Indentation.Detect(buffer.Lines, settings.Editor.Indentation);
         Highlighter = new Highlighter(buffer);
         if (settings.Editor.SyntaxHighlighting) LoadLanguage();
-        buffer.Changed += _ => { Pump(); Changed?.Invoke(); };
+        buffer.Changed += change =>
+        {
+            if (Problems.Count > 0) Problems = [.. Problems.Select(p => p with { Span = new(change.Map(p.Span.Start), change.Map(p.Span.End)) })];
+            Pump();
+            Changed?.Invoke();
+        };
     }
 
     public string? Path { get; private set; }
@@ -40,6 +46,15 @@ sealed class Document
     public void SetMarks(IReadOnlyList<LineMark> marks)
     {
         Marks = marks;
+        Changed?.Invoke();
+    }
+
+    /// <summary>What a language server found, from the top to the bottom.</summary>
+    public IReadOnlyList<Diagnostic> Problems { get; private set; } = [];
+
+    public void SetProblems(IEnumerable<Diagnostic> problems)
+    {
+        Problems = [.. problems.OrderBy(p => p.Span.Start)];
         Changed?.Invoke();
     }
 

@@ -198,6 +198,7 @@ sealed class EditorArea : Visual
     public void OnSelectionChanged(EditorGroup group)
     {
         if (group == Active) ActiveChanged?.Invoke();
+        else TabChanged?.Invoke();
     }
 
     public EditorGroup? Split(bool sideBySide)
