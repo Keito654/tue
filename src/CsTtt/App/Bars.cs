@@ -10,7 +10,8 @@ using XenoAtom.Terminal.UI.Rendering;
 namespace CsTtt.App;
 
 /// <summary>One entry of the status bar. It is hidden while the text is empty.</summary>
-sealed record StatusItem(Func<string> Text, Action? Click = null);
+/// <param name="IsFlexible">For a long text on the right: it is cut to the free room, and gives way to a message.</param>
+sealed record StatusItem(Func<string> Text, Action? Click = null, bool IsFlexible = false);
 
 /// <summary>The bottom row: items on the left, a passing message, items on the right.</summary>
 sealed class StatusBar : Visual
@@ -52,26 +53,27 @@ sealed class StatusBar : Visual
         var style = Palette.PanelBase.WithForeground(Palette.Muted);
         for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y, new Rune(' '), style);
         var left = Bounds.X + 1;
-        foreach (var item in Left) left = Draw(item, left, Bounds.Right);
+        foreach (var item in Left) left = Draw(item.Text(), item.Click, left, Bounds.Right);
         var right = Bounds.Right;
         foreach (var item in Enumerable.Reverse(Right))
         {
-            var width = CellText.Width(item.Text(), 4);
+            var text = item.Text();
+            if (item.IsFlexible) text = _message.Text.Length > 0 ? "" : CellText.Fit(text, right - left - 2);
+            var width = CellText.Width(text, 4);
             if (width == 0 || right - width - 2 < left) continue;
             right -= width + 2;
-            Draw(item, right, Bounds.Right);
+            Draw(text, item.Click, right, Bounds.Right);
         }
         if (_message.Text.Length > 0 && right - left > 1)
             buffer.Write(left, Bounds.Y, CellText.Fit(_message.Text, right - left - 1), style.WithForeground(_message.IsError ? Palette.Danger : Palette.Text));
 
-        int Draw(StatusItem item, int x, int limit)
+        int Draw(string text, Action? onClick, int x, int limit)
         {
-            var text = item.Text();
             if (text.Length == 0 || x >= limit) return x;
             text = CellText.Fit(text, limit - x);
             buffer.Write(x, Bounds.Y, text, style);
             var end = x + CellText.Width(text, 4);
-            if (item.Click is { } click) _hits.Add((x, end, click));
+            if (onClick is { } click) _hits.Add((x, end, click));
             return end + 2;
         }
     }

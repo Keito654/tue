@@ -195,6 +195,18 @@ sealed partial class Workbench
         input.SelectAll();
     }
 
+    /// <summary>Shows a text that is too long for the status bar, such as the output of a failed command.</summary>
+    public void Report(string title, string text)
+    {
+        const int maxLines = 15;
+        Dialog dialog = null!;
+        var lines = text.ReplaceLineEndings("\n").Split('\n');
+        var shown = string.Join('\n', lines.TakeLast(maxLines).Select(line => CellText.Fit(line, 200)));
+        var close = new Button("閉じる").Click((_, _) => dialog.Close());
+        dialog = Show(title, new VStack(new TextBlock(shown) { Wrap = true, MaxWidth = 70 }, close).Spacing(1));
+        Focus(close);
+    }
+
     Dialog Show(string title, Visual content)
     {
         var dialog = new Dialog(title, content) { IsModal = true };
