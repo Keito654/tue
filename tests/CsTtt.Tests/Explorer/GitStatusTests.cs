@@ -28,6 +28,9 @@ public class GitStatusTests
         app.Write("a.log", "1");
         File.Delete(app.PathOf("gone/old.cs"));
         Git(app, "mv", "名前.txt", "改名.txt");
+        app.Write("staged.txt", "new");
+        Git(app, "add", "staged.txt");
+        app.Write("staged.txt", "2");
         return app;
     }
 
@@ -40,6 +43,7 @@ public class GitStatusTests
         Assert.AreEqual(FileState.Modified, status.Of("src"));
         Assert.AreEqual(FileState.Modified, status.Of("gone"));
         Assert.AreEqual(FileState.Modified, status.Of("改名.txt"));
+        Assert.AreEqual(FileState.Added, status.Of("staged.txt"));
         Assert.AreEqual(FileState.Unchanged, status.Of("src/same.cs"));
         Assert.AreEqual(FileState.Added, status.Of("new/か\u3099.txt"));
         Assert.AreEqual(FileState.Added, status.Of("new"));

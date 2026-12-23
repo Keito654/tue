@@ -49,7 +49,8 @@ sealed class CommandTable
             Gesture = strokes.Length == 1 ? strokes[0] : null,
             Sequence = strokes.Length > 1 ? new KeySequence(strokes) : null,
             ConsumesGestureWhenUnavailable = false,
-            CanExecute = scope switch
+            // Not CanExecute: for keys of two strokes the framework looks only at IsVisible, and would take Ctrl+K away from the shell.
+            IsVisible = scope switch
             {
                 Scope.Editor => _ => _focus() is EditorView,
                 Scope.App => _ => _focus() is not ITakesRawKeys,
@@ -58,7 +59,7 @@ sealed class CommandTable
             Execute = _ =>
             {
                 if (strokes is [_, .., { Char: { } c }] && !char.IsControl(c)) TextGate.DropTextOf(c);
-                run();
+                TextGate.InOrder(_focus(), run);
             },
         };
     }

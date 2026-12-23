@@ -1,4 +1,3 @@
-using System.Text;
 using CsTtt.Git;
 
 namespace CsTtt.Files;
@@ -24,36 +23,31 @@ public sealed class GitStatus
             var place = await Cli.RunAsync("git", folder, ["rev-parse", "--absolute-git-dir", "--show-prefix"]).ConfigureAwait(false);
             if (!place.Ok || place.Text.Split('\n') is not [var git, var prefix, ..]) return new();
             var status = new GitStatus { GitFolder = git };
-            var result = await Cli.RunAsync("git", folder, ["status", "--porcelain=v1", "-z", "--ignored", "--", "."]).ConfigureAwait(false);
-            if (result.Ok) status.Add(result.Text, prefix);
+            var result = await Cli.RunAsync("git", folder, ["status", "--porcelain=v2", "-z", "--ignored", "--", "."]).ConfigureAwait(false);
+            if (result.Ok) status.Add(RepositoryStatus.Parse(result.Text), prefix);
             return status;
         }
         catch (IOException) { return new(); }
     }
 
-    void Add(string porcelain, string prefix)
+    void Add(RepositoryStatus status, string prefix)
     {
         prefix = FileNames.Compose(prefix);
-        var entries = porcelain.Split('\0');
-        for (var i = 0; i < entries.Length; i++)
+        // A new file stays a new file when it is edited after staging.
+        var added = status.Staged.Concat(status.Unstaged).Where(c => c.Kind is ChangeKind.Added or ChangeKind.Untracked).Select(c => c.Path).ToHashSet();
+        foreach (var path in status.Ignored) AddPath(path, FileState.Ignored);
+        foreach (var change in status.Staged.Concat(status.Unstaged)) AddPath(change.Path, added.Contains(change.Path) ? FileState.Added : FileState.Modified);
+        foreach (var change in status.Conflicts) AddPath(change.Path, FileState.Conflicted);
+
+        void AddPath(string path, FileState state)
         {
-            if (entries[i].Length < 4) continue;
-            var (code, path) = (entries[i][..2], FileNames.Compose(entries[i][3..]));
-            // A rename or copy is followed by the old path.
-            if (code.AsSpan().ContainsAny('R', 'C')) i++;
+            path = FileNames.Compose(path);
             // The whole root lies in a folder that git ignores or does not know.
             if (path.EndsWith('/') && prefix.StartsWith(path, StringComparison.Ordinal)) path = "";
             else if (path.StartsWith(prefix, StringComparison.Ordinal)) path = path[prefix.Length..];
-            else continue;
+            else return;
             if (path.EndsWith('/') || path.Length == 0) _whole.Add(path = path.TrimEnd('/'));
-            Mark(path, code switch
-            {
-                "!!" => FileState.Ignored,
-                "??" => FileState.Added,
-                "DD" or "AA" or ['U', _] or [_, 'U'] => FileState.Conflicted,
-                ['A', _] or [_, 'A'] => FileState.Added,
-                _ => FileState.Modified,
-            });
+            Mark(path, state);
         }
     }
 

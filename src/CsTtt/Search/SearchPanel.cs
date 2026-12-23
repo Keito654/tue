@@ -77,8 +77,7 @@ sealed class SearchPanel : IPanel
     public IEnumerable<MenuItem> Menu =>
     [
         new MenuItem(_replaceRow.IsVisible ? "置換欄を閉じる" : "置換欄を開く", () => _replaceRow.IsVisible = !_replaceRow.IsVisible),
-        // Posted, because the menu closes after the action and would take the focus from the dialog's caller.
-        new MenuItem("すべて置換…", () => _workbench.Post(ReplaceAll)) { Shortcut = "Alt+A" },
+        new MenuItem("すべて置換…", ReplaceAll) { Shortcut = "Alt+A" },
         MenuItem.Separator(),
         new MenuItem("もう一度検索", SearchNow),
     ];

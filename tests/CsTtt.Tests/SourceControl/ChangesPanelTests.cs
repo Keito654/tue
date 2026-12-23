@@ -158,6 +158,7 @@ public class ChangesPanelTests
         app.Write("新規.txt", "x\n");
         app.Open("新規.txt");
         app.OpenChanges("U 新規.txt");
+        app.WaitForText("ステージ済み 1");
         app.Type("D");
         app.WaitForText("件はファイルが削除されます");
         app.Press("enter");

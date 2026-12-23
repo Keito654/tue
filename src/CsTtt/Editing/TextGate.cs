@@ -1,40 +1,113 @@
+using XenoAtom.Terminal;
+using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Input;
 
 namespace CsTtt.Editing;
 
-/// <summary>Repairs text input before a text field sees it. Every field that takes text must use one.</summary>
+/// <summary>Every control that takes typed text is one of these.</summary>
+interface ITakesText
+{
+    TextGate Gate { get; }
+}
+
+/// <summary>Repairs keyboard input before a field sees it.</summary>
+/// <param name="insert">Takes typed text.</param>
+/// <param name="press">Takes a key that does not type text.</param>
 /// <remarks>
-/// Two gaps are covered. A shortcut such as Ctrl+K E still delivers the text "e" after its command ran.
+/// Three gaps are covered. A shortcut such as Ctrl+K E still delivers the text "e" after its command ran.
+/// Keys that are read together, such as "あ", Backspace, Ctrl+A and "い", arrive one by one without a name, and then
+/// again as one text with everything in it. Whatever follows a letter has to wait here until that text comes.
 /// Windows delivers characters outside the BMP (𠮟, emoji) as two key events and no text at all. Other systems
 /// send the same two key events but the text as well, so there the keys must be ignored.
 /// </remarks>
-sealed class TextGate(bool joinSurrogateKeys)
+sealed class TextGate(Visual field, Action<string> insert, Action<KeyEventArgs> press)
 {
-    public TextGate() : this(OperatingSystem.IsWindows()) { }
+    /// <summary>A letter, a key that types nothing, or a command.</summary>
+    readonly record struct Input(char Letter, TerminalKeyEvent? Key = null, Action? Run = null);
+
+    static readonly TimeSpan LongestWait = TimeSpan.FromMilliseconds(50);
 
     static char? _shortcutText;
+    /// <summary>What came since the last text. There is one keyboard, so all fields share it.</summary>
+    static List<Input> _waiting = [];
     char _high;
+
+    public bool JoinsSurrogateKeys { get; init; } = OperatingSystem.IsWindows();
 
     /// <summary>Drops the text that belongs to the key which just completed a shortcut.</summary>
     public static void DropTextOf(char? key) => _shortcutText = key;
 
-    /// <summary>Call first for every key. Returns text when the key completed a surrogate pair.</summary>
-    public string? OnKey(KeyEventArgs e)
+    /// <summary>Runs a command now, or after the letters that were typed before it.</summary>
+    public static void InOrder(Visual? focused, Action run)
     {
-        _shortcutText = null;
-        if (!joinSurrogateKeys || e.Char is not { } c || !char.IsSurrogate(c)) return null;
-        e.Handled = true;
-        if (char.IsHighSurrogate(c)) { _high = c; return null; }
-        var text = _high == 0 ? null : new string([_high, c]);
-        _high = '\0';
-        return text;
+        if (focused is ITakesText { Gate: var gate } && _waiting.Count > 0) gate.Wait(new('\0', Run: run));
+        else run();
     }
 
-    /// <summary>Whether this text was typed for the field.</summary>
-    public static bool Accepts(TextInputEventArgs e)
+    void Wait(Input input)
     {
+        var batch = _waiting;
+        batch.Add(input);
+        // The text could go to something else, when the focus moves at this very moment.
+        Task.Delay(LongestWait).ContinueWith(_ => field.App?.Post(() => { if (_waiting == batch) ProcessAll(withLetters: false); }), TaskScheduler.Default);
+    }
+
+    void ProcessAll(bool withLetters)
+    {
+        var batch = _waiting;
+        _waiting = [];
+        for (var i = 0; i < batch.Count; i++)
+        {
+            // A command may have moved the focus, and what was typed after it belongs there.
+            var gate = (field.App?.FocusedElement as ITakesText)?.Gate ?? this;
+            if (batch[i].Run is { } run) run();
+            else if (batch[i].Key is { } key) gate.Press(key);
+            else
+            {
+                var start = i;
+                while (i + 1 < batch.Count && batch[i + 1] is { Key: null, Run: null }) i++;
+                if (withLetters) gate.Insert(string.Concat(batch[start..(i + 1)].Select(input => input.Letter)));
+            }
+        }
+    }
+
+    void Insert(string text) => insert(text);
+    void Press(TerminalKeyEvent key) => press(new KeyEventArgs { RawEvent = key });
+
+    /// <summary>Call first for every key. True means that the key needs nothing more.</summary>
+    public bool OnKey(KeyEventArgs e)
+    {
+        _shortcutText = null;
+        if (e is not { Key: TerminalKey.Unknown, Char: { } c }) return e.Handled;
+        if (char.IsControl(c))
+        {
+            var name = Named(c);
+            if (_waiting.Count == 0 && name is null) return e.Handled;
+            var key = name is null ? e.RawEvent : new TerminalKeyEvent { Key = name.Value, Char = c };
+            if (_waiting.Count > 0) Wait(new('\0', key)); else Press(key);
+            return e.Handled = true;
+        }
+        if (e.Modifiers != TerminalModifiers.None) return e.Handled;
+        if (!JoinsSurrogateKeys || !char.IsSurrogate(c)) { _waiting.Add(new(c)); return e.Handled; }
+        if (char.IsHighSurrogate(c)) _high = c;
+        else if (_high != 0) { insert(new string([_high, c])); _high = '\0'; }
+        return e.Handled = true;
+    }
+
+    /// <summary>The names that these keys have when they arrive alone.</summary>
+    static TerminalKey? Named(char c) => c switch
+    {
+        '\r' or '\n' => TerminalKey.Enter, '\t' => TerminalKey.Tab, '\b' or '\x7f' => TerminalKey.Backspace, _ => null,
+    };
+
+    public void OnText(TextInputEventArgs e)
+    {
+        e.Handled = true;
         var dropped = _shortcutText is { } key && e.Text.Length == 1 && char.ToLowerInvariant(e.Text[0]) == char.ToLowerInvariant(key);
         _shortcutText = null;
-        return !dropped;
+        // The text also has the keys of commands, which never came here.
+        if (e.Text.Any(char.IsControl) || _waiting.Any(input => input.Key is not null || input.Run is not null)) { ProcessAll(withLetters: true); return; }
+        _waiting = [];
+        if (!dropped) insert(e.Text);
     }
 }
