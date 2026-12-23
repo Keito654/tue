@@ -33,10 +33,9 @@ class EditorDecorations
 }
 
 /// <summary>Shows and edits one document. Owns caret, selection, folds and scroll position, never the text.</summary>
-sealed partial class EditorView : Visual, ICursorProvider
+sealed partial class EditorView : Visual, ICursorProvider, ITakesText
 {
     readonly State<int> _version = new(0);
-    readonly TextGate _gate;
     RowMap? _rows;
     Selection _selection;
     int _desiredCell = -1;
@@ -48,7 +47,7 @@ sealed partial class EditorView : Visual, ICursorProvider
     public EditorView(Document document, Func<EditorSettings> settings)
     {
         (Document, Settings) = (document, settings);
-        _gate = new TextGate(this, Insert, () => DeleteTo(Backward));
+        Gate = new TextGate(this, Insert, OnKey);
         Focusable = true;
         HorizontalAlignment = Align.Stretch;
         VerticalAlignment = Align.Stretch;
@@ -57,6 +56,7 @@ sealed partial class EditorView : Visual, ICursorProvider
     }
 
     public Document Document { get; }
+    public TextGate Gate { get; }
     public Func<EditorSettings> Settings { get; }
     public EditorDecorations Decorations { get; set; } = new();
     public FoldSet Folds { get; } = new();

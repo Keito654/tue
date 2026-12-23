@@ -35,8 +35,33 @@ public class TextGateTests
         Assert.AreEqual(expected, app.Workbench.Copied);
     }
 
+    [TestMethod]
+    [DataRow("日\u0013本", "日本\n", "日\n")]
+    [DataRow("語\u0001猫\r犬\t!", "猫\n犬  !", "")]
+    [DataRow("語\u000bfの中", "語", "")]
+    public void Shortcuts_wait_for_the_letters_before_them(string keys, string text, string saved)
+    {
+        using var app = new TestApp(("a.txt", ""));
+        app.Open("a.txt");
+        app.Type(keys);
+        Assert.AreEqual(text, app.Text);
+        Assert.AreEqual(saved, app.Read("a.txt"));
+        if (keys.EndsWith("の中")) StringAssert.Contains(app.Screen, "の中");
+    }
+
+    [TestMethod]
+    public void A_name_and_enter_can_arrive_together()
+    {
+        using var app = new TestApp(("a.txt", "1"));
+        app.Press("ctrl+n");
+        app.Type("本文");
+        app.Press("ctrl+s", "ctrl+a");
+        app.Type("メモ.txt\r");
+        Assert.AreEqual("本文\n", app.Read("メモ.txt"));
+    }
+
     string _typed = "";
-    TextGate Gate() => new(new RowList { Count = () => 0, Draw = (_, _, _, _) => { } }, text => _typed += text, () => { }) { JoinsSurrogateKeys = true };
+    TextGate Gate() => new(new RowList { Count = () => 0, Draw = (_, _, _, _) => { } }, text => _typed += text, _ => { }) { JoinsSurrogateKeys = true };
 
     // Windows Terminal reports such a character as two keys, one for each half.
     [TestMethod]

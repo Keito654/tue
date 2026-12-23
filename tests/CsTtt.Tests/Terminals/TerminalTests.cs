@@ -251,7 +251,7 @@ public class TerminalTests
 
     [TestMethod]
     [DataRow("\x0b", "^K")]
-    [DataRow("\x01\x03\x04\x05\x06\x07\x08\x0c\x0e\x0f\x10", "^A^C^D^E^F^G^H^L^N^O^P")]
+    [DataRow("\x01\x03\x04\x05\x06\x07\x08\x0c\x0e\x0f\x10", "^A^C^D^E^F^G^?^L^N^O^P")]
     [DataRow("\x12\x13\x15\x17\x18\x19\x1a\x1c\x1d\x1e", "^R^S^U^W^X^Y^Z^\\^]^^")]
     [DataRow("\0", "^@")]
     [DataRow("\x1f", "^_")]

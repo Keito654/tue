@@ -12,9 +12,8 @@ namespace CsTtt.App;
 
 /// <summary>A one-line text field.</summary>
 /// <remarks>The framework's TextBox measures half-width kana such as ﾊﾞ differently from terminals, which puts the IME one cell off.</remarks>
-sealed class InputBox : Visual, ICursorProvider
+sealed class InputBox : Visual, ICursorProvider, ITakesText
 {
-    readonly TextGate _gate;
     readonly TextBuffer _buffer;
     readonly State<int> _version = new(0);
     Selection _selection;
@@ -24,13 +23,14 @@ sealed class InputBox : Visual, ICursorProvider
     public InputBox(string placeholder = "", string text = "")
     {
         Placeholder = placeholder;
-        _gate = new TextGate(this, typed => Replace(_selection.Span, typed, typing: true), () => DeleteTo(Left));
+        Gate = new TextGate(this, typed => Replace(_selection.Span, typed, typing: true), OnKey);
         _buffer = new TextBuffer(OneLine(text));
         _selection = Selection.At(_buffer.End);
         Focusable = true;
         HorizontalAlignment = Align.Stretch;
     }
 
+    public TextGate Gate { get; }
     public string Placeholder { get; }
     public string Value => _buffer[0];
 
@@ -72,7 +72,7 @@ sealed class InputBox : Visual, ICursorProvider
         Edited?.Invoke();
     }
 
-    protected override void OnTextInput(TextInputEventArgs e) => _gate.OnText(e);
+    protected override void OnTextInput(TextInputEventArgs e) => Gate.OnText(e);
 
     protected override void OnPaste(PasteEventArgs e)
     {
@@ -80,20 +80,22 @@ sealed class InputBox : Visual, ICursorProvider
         e.Handled = true;
     }
 
-    int Left => _selection.Caret.Column is > 0 and var caret ? CellText.Previous(Value, caret) : 0;
-
     /// <summary>Deletes the selection, or up to a column when there is none.</summary>
     void DeleteTo(int column) => Replace(_selection.IsEmpty ? TextSpan.Between(_selection.Caret, new(0, column)) : _selection.Span, "", typing: _selection.IsEmpty);
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (_gate.OnKey(e)) return;
+        if (!Gate.OnKey(e)) OnKey(e);
+    }
+
+    void OnKey(KeyEventArgs e)
+    {
         e.Handled = true;
         if (Intercept?.Invoke(e) == true) return;
         var shift = e.Modifiers.HasFlag(TerminalModifiers.Shift);
         var word = e.Modifiers.HasFlag(TerminalModifiers.Ctrl) || e.Modifiers.HasFlag(TerminalModifiers.Alt);
         var caret = _selection.Caret.Column;
-        var left = word ? CellText.Snap(Value, Words.Previous(Value, caret), forward: false) : Left;
+        var left = word ? CellText.Snap(Value, Words.Previous(Value, caret), forward: false) : caret > 0 ? CellText.Previous(Value, caret) : 0;
         var right = word ? Words.Next(Value, caret) : CellText.Next(Value, caret);
         void MoveTo(int column) => Select(shift ? _selection with { Caret = new(0, column) } : Selection.At(new(0, column)));
         switch (e.Key, e.Char)

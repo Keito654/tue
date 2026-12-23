@@ -59,7 +59,7 @@ sealed class CommandTable
             Execute = _ =>
             {
                 if (strokes is [_, .., { Char: { } c }] && !char.IsControl(c)) TextGate.DropTextOf(c);
-                run();
+                TextGate.InOrder(_focus(), run);
             },
         };
     }

@@ -11,22 +11,22 @@ using XenoAtom.Terminal.UI.Styling;
 namespace CsTtt.App;
 
 /// <summary>A list with one selected row. It asks its owner to draw only the rows on screen, so its length costs nothing.</summary>
-sealed class RowList : Visual
+sealed class RowList : Visual, ITakesText
 {
     readonly State<int> _version = new(0);
-    readonly TextGate _gate;
     int _top;
     bool _reveal;
     bool _dragging;
 
     public RowList()
     {
-        _gate = new TextGate(this, text => Typed?.Invoke(text), () => { });
+        Gate = new TextGate(this, text => Typed?.Invoke(text), OnKey);
         Focusable = true;
         HorizontalAlignment = Align.Stretch;
         VerticalAlignment = Align.Stretch;
     }
 
+    public TextGate Gate { get; }
     public required Func<int> Count { get; init; }
     /// <summary>Draws a row into an area that is already filled with the style.</summary>
     public required Action<CellBuffer, int, Rectangle, Style> Draw { get; init; }
@@ -74,7 +74,11 @@ sealed class RowList : Visual
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (_gate.OnKey(e)) return;
+        if (!Gate.OnKey(e)) OnKey(e);
+    }
+
+    void OnKey(KeyEventArgs e)
+    {
         e.Handled = true;
         if (Move(e.Key)) return;
         if (e.Key == TerminalKey.Home) Select(0);
@@ -82,7 +86,7 @@ sealed class RowList : Visual
         else e.Handled = Key?.Invoke(e) == true;
     }
 
-    protected override void OnTextInput(TextInputEventArgs e) => _gate.OnText(e);
+    protected override void OnTextInput(TextInputEventArgs e) => Gate.OnText(e);
 
     // ---- Mouse ----
 
