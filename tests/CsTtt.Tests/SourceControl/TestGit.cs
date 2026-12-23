@@ -26,15 +26,12 @@ static class TestGit
     public static string Git(this TestApp app, params string[] args) => Run(app.Root, args);
 
     /// <summary>An app whose folder is a repository with these files committed.</summary>
-    public static TestApp AppWithCommit(params (string Path, string Text)[] files)
+    public static TestApp AppWithCommit(params (string Path, string Text)[] files) => new(100, 30, root =>
     {
-        var app = new TestApp(files);
-        app.Git("init", "--initial-branch=main");
-        app.Git("add", "--all");
-        app.Git("commit", "--allow-empty", "--message=最初");
-        app.Workbench.NotifyFilesChanged();
-        return app;
-    }
+        Run(root, "init", "--initial-branch=main");
+        Run(root, "add", "--all");
+        Run(root, "commit", "--allow-empty", "--message=最初");
+    }, files);
 
     /// <summary>Opens the changes panel and waits for the text to appear in it.</summary>
     public static void OpenChanges(this TestApp app, string waitFor)

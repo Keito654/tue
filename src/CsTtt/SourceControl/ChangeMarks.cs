@@ -45,11 +45,12 @@ sealed class ChangeMarks
         var (request, version, lines) = (++entry.Latest, document.Buffer.Version, document.Buffer.Lines.ToArray());
         _workbench.Start(() => ComputeAsync(path, lines), marks =>
         {
-            // A newer request, or the pause after the typing that made this result old, brings the right one.
-            if (request != entry.Latest || version != document.Buffer.Version) return;
+            if (request != entry.Latest) return;
             var wasTracked = entry.IsTracked;
             entry.IsTracked = marks is not null;
-            if (!document.Marks.SequenceEqual(marks ?? [])) document.SetMarks(marks ?? []);
+            // Typing during the work made the result old.
+            if (version != document.Buffer.Version) entry.Typing.Run(() => Update(document));
+            else if (!document.Marks.SequenceEqual(marks ?? [])) document.SetMarks(marks ?? []);
             if (wasTracked != entry.IsTracked) TrackingChanged?.Invoke();
         });
     }

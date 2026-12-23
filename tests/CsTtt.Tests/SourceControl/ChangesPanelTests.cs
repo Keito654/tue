@@ -117,12 +117,27 @@ public class ChangesPanelTests
     }
 
     [TestMethod]
+    public void Nothing_is_deleted_when_the_file_was_committed_while_the_question_was_open()
+    {
+        using var app = TestGit.AppWithCommit(("a.txt", "1\n"));
+        app.Write("new.txt", "1\n");
+        app.OpenChanges("U new.txt");
+        app.Press("down", "d");
+        app.WaitForText("元に戻せません");
+        app.Git("add", "--all");
+        app.Git("commit", "--message=外で");
+        app.Press("enter");
+        app.WaitForText("破棄していません");
+        Assert.AreEqual("1\n", app.Read("new.txt"));
+    }
+
+    [TestMethod]
     public void Discarding_asks_first()
     {
         using var app = TestGit.AppWithCommit(("a.txt", "1\n"));
         app.Open("a.txt");
         app.Write("a.txt", "2\n");
-        app.OpenChanges("変更 1");
+        app.OpenChanges("M a.txt");
         app.Press("down", "d");
         app.WaitForText("元に戻せません");
         app.Press("escape");

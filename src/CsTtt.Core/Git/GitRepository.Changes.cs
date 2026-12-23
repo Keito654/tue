@@ -15,8 +15,10 @@ public sealed partial class GitRepository
     public Task UnstageAsync(IEnumerable<Change> changes) => ForPathsAsync(["reset", "--quiet"], changes);
 
     /// <summary>Puts the staged version back into the working tree. Files that git has no copy of are deleted.</summary>
+    /// <exception cref="IOException">A file is no longer in the state that the user agreed to lose. Nothing was discarded.</exception>
     public async Task DiscardAsync(IReadOnlyCollection<Change> unstaged)
     {
+        if (unstaged.Except((await StatusAsync().ConfigureAwait(false)).Unstaged).FirstOrDefault() is { } outdated) throw new IOException($"{outdated.Path} の状態が変わったため、破棄していません");
         await ForPathsAsync(["checkout", "--quiet"], unstaged.Where(c => !c.IsOnlyOnDisk)).ConfigureAwait(false);
         // An intended addition has an empty entry in the index, which must go as well.
         await UnstageAsync(unstaged.Where(c => c.Kind == ChangeKind.Added)).ConfigureAwait(false);

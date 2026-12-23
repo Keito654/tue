@@ -70,7 +70,8 @@ sealed class RowList : Visual
     /// <summary>The place of the selected row in new rows. When it is gone, a neighbor from its group stands in, so that several files can be staged in a row.</summary>
     int Follow(IReadOnlyList<Row> rows)
     {
-        if (Selected is not { } old) return 0;
+        // The first row stays the first one, so that rows which arrive above it later do not move a selection that nobody made.
+        if (_selected == 0 || Selected is not { } old) return 0;
         var places = new Dictionary<(string, string), int>();
         for (var i = 0; i < rows.Count; i++) places.TryAdd((rows[i].Group, rows[i].Key), i);
         if (places.TryGetValue((old.Group, old.Key), out var at)) return at;
