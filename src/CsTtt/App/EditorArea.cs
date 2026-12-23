@@ -150,6 +150,7 @@ sealed class EditorArea : Visual
     const int MaxGroups = 16;
 
     readonly Action<Visual> _focus;
+    readonly State<int> _version = new(0);
     Visual _root;
     EditorGroup _active;
 
@@ -230,6 +231,7 @@ sealed class EditorArea : Visual
 
     void Swap(Visual old, Visual replacement)
     {
+        _version.Value++;
         if (old.Parent is SplitPane parent)
         {
             if (parent.First == old) parent.First = replacement; else parent.Second = replacement;
@@ -253,6 +255,7 @@ sealed class EditorArea : Visual
 
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
     {
+        _ = _version.Value;
         _root.Measure(constraints);
         return SizeHints.Flex(Size.Zero, Size.Zero, new Size(int.MaxValue, int.MaxValue), 1, 1, 1, 1);
     }

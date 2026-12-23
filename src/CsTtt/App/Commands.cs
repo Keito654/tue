@@ -23,8 +23,9 @@ sealed class CommandTable
     readonly Dictionary<string, Command> _commands = [];
     readonly Dictionary<string, string?> _keys = [];
     readonly Func<Visual?> _focus;
+    readonly Action<Action> _post;
 
-    public CommandTable(Func<Visual?> focus) => _focus = focus;
+    public CommandTable(Func<Visual?> focus, Action<Action> post) => (_focus, _post) = (focus, post);
 
     public IEnumerable<Command> All => _commands.Values;
     public Command this[string id] => _commands[id];
@@ -48,7 +49,8 @@ sealed class CommandTable
             Gesture = strokes.Length == 1 ? strokes[0] : null,
             Sequence = strokes.Length > 1 ? new KeySequence(strokes) : null,
             ConsumesGestureWhenUnavailable = false,
-            CanExecute = scope switch
+            // Not CanExecute: for keys of two strokes the framework looks only at IsVisible, and would take Ctrl+K away from the shell.
+            IsVisible = scope switch
             {
                 Scope.Editor => _ => _focus() is EditorView,
                 Scope.App => _ => _focus() is not ITakesRawKeys,
@@ -78,10 +80,11 @@ sealed class CommandTable
     }
 
     /// <summary>A menu entry. It runs the command even when the focus is in the menu instead of the editor.</summary>
+    /// <remarks>A closing menu moves the focus back, so the command waits for that. Otherwise it could not move the focus itself.</remarks>
     public MenuItem Entry(string id)
     {
         var command = _commands[id];
-        var item = new MenuItem(command.LabelMarkup, () => command.Execute(_focus()!));
+        var item = new MenuItem(command.LabelMarkup, () => _post(() => command.Execute(_focus()!)));
         if (_keys[id] is { } keys) item.Shortcut = Describe(keys);
         return item;
     }
