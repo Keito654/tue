@@ -1,0 +1,188 @@
+using CsTtt.Text;
+using TextMateSharp.Grammars;
+using TextMateSharp.Internal.Grammars;
+using TextMateSharp.Registry;
+using TextMateSharp.Themes;
+using XenoAtom.Terminal.UI;
+using XenoAtom.Terminal.UI.Styling;
+using Theme = TextMateSharp.Themes.Theme;
+
+namespace CsTtt.Editing;
+
+readonly record struct StyledSpan(int Start, int End, Style Style);
+
+sealed class Languages
+{
+    static readonly Lazy<Languages> Shared = new(() => new Languages());
+    readonly RegistryOptions _options = new(ThemeName.DarkPlus);
+    readonly Registry _registry;
+    readonly Theme _theme;
+    readonly Dictionary<int, Style> _styles = [];
+
+    Languages()
+    {
+        _registry = new Registry(_options);
+        _theme = _registry.GetTheme();
+    }
+
+    public static Task<(IGrammar Grammar, string Name, Languages Languages)?> LoadAsync(string path) => Task.Run(() => Shared.Value.Load(path));
+
+    (IGrammar, string, Languages)? Load(string path)
+    {
+        var name = Path.GetFileName(path);
+        lock (_registry)
+        {
+            for (var at = 0; at >= 0; at = name.IndexOf('.', at + 1))
+            {
+                var suffix = name[at..];
+                if (_options.GetLanguageByExtension(at == 0 && suffix[0] != '.' ? "." + suffix.ToLowerInvariant() : suffix) is not { } language) continue;
+                if (_registry.LoadGrammar(_options.GetScopeByLanguageId(language.Id)) is { } grammar)
+                    return (grammar, language.Aliases is [var alias, ..] ? alias : language.Id, this);
+            }
+        }
+        return null;
+    }
+
+    public Style StyleOf(int metadata)
+    {
+        if (_styles.TryGetValue(metadata, out var style)) return style;
+        style = Style.None;
+        // TextMate's default foreground is black, which stands for "no color of its own".
+        if (EncodedTokenAttributes.GetForeground(metadata) is var id and not 0 && _theme.GetColor(id) is ['#', .. var hex] and not "#000000" && uint.TryParse(hex.AsSpan(0, 6), System.Globalization.NumberStyles.HexNumber, null, out var rgb))
+            style = style.WithForeground(Color.Rgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
+        var font = EncodedTokenAttributes.GetFontStyle(metadata);
+        if (font > 0 && font.HasFlag(FontStyle.Bold)) style |= TextStyle.Bold;
+        if (font > 0 && font.HasFlag(FontStyle.Italic)) style |= TextStyle.Italic;
+        if (font > 0 && font.HasFlag(FontStyle.Underline)) style |= TextStyle.Underline;
+        return _styles[metadata] = style;
+    }
+}
+
+sealed class Highlighter
+{
+    const int MaxLineLength = 5000;
+    const int GuessLines = 200;
+
+    readonly TextBuffer _buffer;
+    readonly List<IStateStack?> _states = [];
+    readonly Dictionary<int, StyledSpan[]> _spans = [];
+    IGrammar? _grammar;
+    Languages? _languages;
+    int _valid;
+
+    bool _wasComplete;
+    int _reusableFrom = int.MaxValue;
+    int _oldValid;
+
+    public Highlighter(TextBuffer buffer)
+    {
+        _buffer = buffer;
+        buffer.Changed += OnChanged;
+    }
+
+    public string LanguageName { get; private set; } = "Plain Text";
+    public bool IsComplete => _grammar is null || _valid >= _buffer.LineCount;
+
+    public async Task LoadAsync(string? path, Action<Action> post, Action loaded)
+    {
+        if (path is null || await Languages.LoadAsync(path).ConfigureAwait(false) is not { } found) return;
+        post(() =>
+        {
+            (_grammar, LanguageName, _languages) = found;
+            Reset();
+            loaded();
+        });
+    }
+
+    void Reset()
+    {
+        _states.Clear();
+        _spans.Clear();
+        (_valid, _oldValid, _reusableFrom) = (0, 0, int.MaxValue);
+    }
+
+    void OnChanged(TextChange change)
+    {
+        var (first, last) = (change.Old.Start.Line, change.Old.End.Line);
+        if (first < _states.Count)
+        {
+            var removed = Math.Min(last, _states.Count - 1) - first + 1;
+            _states.RemoveRange(first, removed);
+            _states.InsertRange(first, new IStateStack?[change.NewEnd.Line - first + 1]);
+        }
+        var known = Math.Max(_valid, _oldValid);
+        _oldValid = known > last ? known + change.LineDelta : 0;
+        _reusableFrom = _reusableFrom == int.MaxValue ? change.NewEnd.Line : Math.Max(_reusableFrom > last ? _reusableFrom + change.LineDelta : 0, change.NewEnd.Line);
+        _valid = Math.Min(_valid, first);
+        if (change.LineDelta != 0) _spans.Clear();
+        else for (var i = first; i <= change.NewEnd.Line; i++) _spans.Remove(i);
+    }
+
+    public bool Advance(TimeSpan budget)
+    {
+        var start = System.Diagnostics.Stopwatch.GetTimestamp();
+        while (!IsComplete)
+        {
+            Step(_valid);
+            if (System.Diagnostics.Stopwatch.GetElapsedTime(start) > budget) break;
+        }
+        // The regex engine holds native memory until its small managed objects are collected. The collector does not
+        // see that memory, so a large file would otherwise grow the process by 100 MB. Objects that were in use during
+        // one collection are in generation 1 by the next. After the first pass, what is left of loading the file goes too.
+        var isLoaded = IsComplete && !_wasComplete;
+        _wasComplete |= isLoaded;
+        GC.Collect(isLoaded ? 2 : 1);
+        return !IsComplete;
+    }
+
+    public ReadOnlySpan<StyledSpan> SpansOf(int line)
+    {
+        if (_grammar is null || line >= _buffer.LineCount) return [];
+        if (_valid < line && line - _valid <= GuessLines) while (_valid < line) Step(_valid);
+        if (_spans.TryGetValue(line, out var spans)) return spans;
+        if (_spans.Count > 1000) _spans.Clear();
+
+        IStateStack? state = null;
+        if (line <= _valid) state = line == 0 ? null : _states[line - 1];
+        else
+        {
+            for (var i = Math.Max(0, line - 50); i < line; i++) state = Tokenize(i, state).RuleStack;
+        }
+        var result = Tokenize(line, state);
+        spans = ToSpans(result, _buffer[line].Length);
+        if (line <= _valid) _spans[line] = spans;
+        return spans;
+    }
+
+    void Step(int line)
+    {
+        var end = Tokenize(line, line == 0 ? null : _states[line - 1]).RuleStack;
+        while (_states.Count <= line) _states.Add(null);
+        var same = line >= _reusableFrom && _states[line] is { } old && old.Equals(end);
+        if (!same) _spans.Remove(line + 1);
+        _states[line] = end;
+        _valid = line + 1;
+        if (!same) return;
+        _valid = Math.Max(_valid, Math.Min(_oldValid, _states.Count));
+        (_oldValid, _reusableFrom) = (0, int.MaxValue);
+    }
+
+    ITokenizeLineResult2 Tokenize(int line, IStateStack? state)
+    {
+        var text = _buffer[line];
+        return _grammar!.TokenizeLine2(text.Length > MaxLineLength ? text[..MaxLineLength] : text, state, TimeSpan.FromMilliseconds(200));
+    }
+
+    StyledSpan[] ToSpans(ITokenizeLineResult2 result, int length)
+    {
+        var tokens = result.Tokens;
+        var spans = new List<StyledSpan>(tokens.Length / 2);
+        for (var i = 0; i < tokens.Length; i += 2)
+        {
+            var end = i + 2 < tokens.Length ? tokens[i + 2] : length;
+            var style = _languages!.StyleOf(tokens[i + 1]);
+            if (end > tokens[i] && style != Style.None) spans.Add(new StyledSpan(tokens[i], Math.Min(end, length), style));
+        }
+        return [.. spans];
+    }
+}

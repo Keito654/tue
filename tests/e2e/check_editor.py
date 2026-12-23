@@ -1,0 +1,171 @@
+import contextlib, errno, os, random, subprocess, sys
+
+CTRL_S, CTRL_W, CTRL_Q, CTRL_Z, END = "\x13", "\x17", "\x11", "\x1a", "\x1b[F"
+
+
+def check_japanese_is_typed_saved_and_undone(t):
+    t.write("a.cs", "class 日本\n{\n}\n")
+    app = t.start("a.cs", wait_for="class 日本")
+    app.press(END)
+    typed = app.type_japanese("editor")
+    app.press(CTRL_S)
+    app.wait("保存しました")
+    assert t.read("a.cs") == f"class 日本{typed}\n{{\n}}\n", t.read("a.cs")
+    app.press(CTRL_Z, CTRL_S)
+    assert t.read("a.cs") == "class 日本\n{\n}\n", t.read("a.cs")
+
+
+def check_quit_asks_about_unsaved_text(t):
+    t.write("a.txt", "one\n")
+    app = t.start("a.txt", wait_for="one")
+    app.press("日", CTRL_Q)
+    app.wait("保存していないファイル")
+    app.press("\r")
+    app.pump(3)
+    assert not app.alive and t.read("a.txt") == "日one\n"
+
+
+def check_text_fields_accept_japanese(t):
+    t.write("a.txt", "本文\n")
+    app = t.start("a.txt", wait_for="本文")
+    app.press("\x06")
+    app.type_japanese("find bar")
+    app.press("\x1b", "\x0b", "s")
+    app.wait("名前を付けて保存")
+    app.press("\x7f" * 5)
+    name = app.type_japanese("save as")
+    app.press("\r")
+    app.wait("保存しました")
+    assert t.read(name) == "本文\n"
+
+
+def check_replace_and_open_folder_accept_japanese(t):
+    t.write("a.txt", "本文\n")
+    name = "日本語𠮟る👍ﾊﾞﾅﾅが"
+    t.write(f"sub/{name}/中のファイル.txt", "")
+    app = t.start("a.txt", wait_for="本文")
+    app.press("\x12", "本文", "\t")
+    text = app.type_japanese("replacement")
+    app.press("\r", "\x1b", CTRL_S)
+    app.wait("a.txt を保存しました")
+    assert t.read("a.txt") == text + "\n", t.read("a.txt")
+    app.press(CTRL_W, "\x0f", "\x01", t.path("sub") + "/")
+    assert app.type_japanese("open folder") == name
+    app.press("\r")
+    app.wait("中のファイル.txt")
+
+
+def check_split_panes_show_the_same_text(t):
+    t.write("a.txt", "本文\n")
+    app = t.start("a.txt", wait_for="本文")
+    app.press("\x1bv")
+    app.click("右に分割")
+    app.press("\x1b[F")
+    app.type_japanese("right pane")
+    row = next(line for line in app.text().splitlines() if "本文" in line)
+    assert row.count("本文日本語") == 2, app.text()
+
+
+def check_folding_hides_lines(t):
+    t.write("a.cs", "class A\n{\n    int 値;\n}\nclass B;\n")
+    app = t.start("a.cs", wait_for="int 値")
+    app.press("\x1b[B", "\x0b", "[")
+    app.wait_gone("int 値")
+    app.click("⋯ 1 行")
+    app.press("\x0b", "9")
+    app.wait("int 値")
+
+
+def check_idle_editor_uses_almost_no_cpu(t):
+    t.write("a.cs", "class A { }\n" * 2000)
+    app = t.start("a.cs", wait_for="class A")
+    app.settle(1)
+    before = app.cpu_seconds()
+    app.pump(6)
+    used = app.cpu_seconds() - before
+    assert used < 0.15, f"{used:.2f}s of CPU in 6s"
+
+
+def check_a_start_that_cannot_work_is_explained(t):
+    def start(*args): return subprocess.run(args, cwd=t.root, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=10)
+
+    empty = start(t.binary, "")
+    assert empty.returncode == 2 and "ファイル名が空です" in empty.stderr, empty
+    gone = start("/bin/sh", "-c", 'mkdir gone; cd gone; rmdir ../gone; exec "$0"', t.binary)
+    assert gone.returncode == 1 and "現在のフォルダを開けません" in gone.stderr, gone
+
+
+def check_letters_and_keys_typed_at_once_keep_their_order(t):
+    t.write("a.txt", "")
+    app, dice = t.start("a.txt"), random.Random(1)
+    typed, after = "", ""
+    for _ in range(300):
+        burst = ""
+        for _ in range(dice.randint(1, 6)):
+            key = dice.choice([*"日本語あいう𠮟👍ab", "\x7f", "\x7f", "\r", "\r", "\x13"])
+            burst += key
+            if key == "\x7f": typed = typed[:-1]
+            elif key == "\r": typed += "\n"
+            elif key != "\x13": typed += key
+            elif typed + after and not (typed + after).endswith("\n"): after = "\n"  # Saving ends the last line. The cursor stays before that.
+        app.send(burst); app.pump(dice.choice([0, 0.002, 0.01]))
+    app.send("\x13")
+    want = (typed + after).rstrip("\n")
+    app.pump(20, until=lambda _: t.read("a.txt").rstrip("\n") == want)
+    got = t.read("a.txt").rstrip("\n")
+    assert got == want, f"\n got {got!r}\nwant {want!r}"
+
+
+def check_a_full_disk_keeps_the_old_file(t):
+    with small_disk(t) as disk:
+        path, filler, old = disk + "/日本語.txt", disk + "/filler", "元の行\n" * 100
+        with open(path, "w", encoding="utf-8") as f: f.write(old)
+        before = os.stat(path).st_mtime_ns
+        fill(filler)
+        os.makedirs(t.path("tmp"))
+        app = t.start(path, env={"TMPDIR": t.path("tmp")})
+        app.press("\x1b[200~" + "新しい行\n" * 3000 + "\x1b[201~", "\x13")
+        app.wait("保存できません")
+        app.settle(2.5)
+        app.wait("保存できません")
+        with open(path, encoding="utf-8") as f: assert f.read() == old
+        assert os.stat(path).st_mtime_ns // 100 == before // 100, (os.stat(path).st_mtime_ns, before)  # .NET counts in 100 ns.
+        os.remove(filler)
+        app.press("\x13")
+        app.wait("日本語.txt を保存しました")
+        with open(path, encoding="utf-8") as f: assert f.read() == "新しい行\n" * 3000 + old
+        assert os.listdir(t.path("tmp")) == []
+        t.apps.remove(app)
+        app.close()
+
+
+@contextlib.contextmanager
+def small_disk(t):
+    if sys.platform != "darwin":
+        yield "/small"  # linux.sh provides it.
+        return
+    image, disk = t.base + "/small.dmg", t.base + "/small"
+    subprocess.run(["hdiutil", "create", "-quiet", "-size", "1m", "-fs", "HFS+", image], check=True)
+    subprocess.run(["hdiutil", "attach", "-quiet", "-nobrowse", "-mountpoint", disk, image], check=True)
+    try: yield disk
+    finally: subprocess.run(["hdiutil", "detach", "-quiet", "-force", disk], check=True)
+
+
+def fill(path):
+    file = os.open(path, os.O_WRONLY | os.O_CREAT)
+    for size in (65536, 4096, 512):
+        try:
+            while True: os.write(file, b"x" * size)
+        except OSError as e: assert e.errno == errno.ENOSPC, e
+    os.close(file)
+
+
+def check_a_shortcut_waits_for_its_second_key(t):
+    t.write("a.txt", "1行目\n2行目\n3行目\n4行目\n")
+    app = t.start("a.txt")
+    for between in (lambda: app.send("\x1b[<35;60;10M"), lambda: app.resize(39, 120), lambda: app.settle(2)):
+        app.press("\x0b"); app.wait("次のキーを待っています")
+        between(); app.settle(0.1)
+        app.press("k"); app.wait_gone("次のキーを待っています")
+    app.press("\x13"); app.wait("a.txt を保存しました")
+    assert t.read("a.txt") == "4行目\n", t.read("a.txt")

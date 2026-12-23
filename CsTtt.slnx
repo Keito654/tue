@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/CsTtt.Core/CsTtt.Core.csproj" />
+  <Project Path="src/CsTtt/CsTtt.csproj" />
+  <Project Path="tests/CsTtt.Tests/CsTtt.Tests.csproj" />
+</Solution>
