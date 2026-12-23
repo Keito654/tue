@@ -38,6 +38,7 @@ public class MarkdownLayoutTests
     [DataRow("a\n\n***\n\nb", "a\n\n────────────────────────────────────────\n\nb", DisplayName = "A rule")]
     [DataRow("[a]: b\n\nc\n\n[d]: e\n", "c", DisplayName = "Definitions leave no gap")]
     [DataRow("a&#10;b&#13;c <a\nb>", "a b c <a b>", DisplayName = "A row is one line")]
+    [DataRow("a  \n|b|\n|-|\n|c|", "a\n\nb\n─\nc", DisplayName = "A table right after a hard line break")]
     [DataRow("a\r\nb\r\n\r\n```\r\nc\r\nd\r\n```", "a b\n\nc\nd", DisplayName = "Windows line ends")]
     public void Renders(string text, string expected) => Assert.AreEqual(expected, Rows(text));
 
@@ -107,6 +108,35 @@ public class MarkdownLayoutTests
         CollectionAssert.AreEqual(new[] { "t: 1:1:True", ":1:False", "a:3:False", ":3:False", "b ccc:5:False", "ddd:6:False", ":6:False", "e:9:True", ":9:False", "f:11:False", "─:11:False", "g:13:False" },
             rows.Select(row => $"{row.Text}:{row.Source}:{row.IsCode}").ToArray());
     }
+
+    [TestMethod]
+    public void Any_text_becomes_whole_rows_with_spans_in_order()
+    {
+        string[] pieces = ["a", "日本", "ﾊﾞ", "👍", " ", "  ", "\t", "\n", "\n\n", "\r\n", "# ", "- ", "1. ", "> ", "*", "**", "~~", "`", "```", "[", "](b)", "![", "|", "\n|-|-|\n", "---\n", "<b>", "<!--", "&#10;", "\\", "http://a.b", "[x] ", "=", "\0", "\u2028", "\uD800"];
+        for (var seed = 0; seed < 3000; seed++)
+        {
+            var random = new Random(seed);
+            var text = string.Concat(random.GetItems(pieces, random.Next(40)));
+            var lines = text.Split('\n').Length;
+            foreach (var row in MarkdownLayout.Render(text, random.Next(30)))
+            {
+                Assert.AreEqual(-1, row.Text.AsSpan().IndexOfAny('\n', '\r'), $"Seed {seed}: a row holds a line break");
+                Assert.IsInRange(0, lines - 1, row.Source, $"Seed {seed}: the source is no line of the text");
+                var end = 0;
+                foreach (var span in row.Spans)
+                {
+                    Assert.IsTrue(end <= span.Start && span.Start < span.End && span.End <= row.Text.Length, $"Seed {seed}: {span} in \"{row.Text}\"");
+                    end = span.End;
+                }
+            }
+        }
+    }
+
+    [TestMethod]
+    [DataRow("a\n\n[b] c", 2)]
+    [DataRow("a\n\nb\n===", 2)]
+    [DataRow("a\n\nb\nc\n---", 2)]
+    public void The_last_block_knows_where_it_starts(string text, int line) => Assert.AreEqual(line, MarkdownLayout.Render(text, 1)[2].Source);
 
     [TestMethod]
     [DataRow(">", "a")]

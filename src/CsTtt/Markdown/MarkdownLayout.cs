@@ -80,10 +80,18 @@ sealed class MarkdownRenderer(int width)
             case ThematicBreakBlock: AddRow(new('─', ProseWidth), [new(0, ProseWidth, Palette.Dim)], block.Line); break;
             case HtmlBlock html: AddLines(html, Palette.Dim, isCode: false); break;
             case CodeBlock code: AddLines(code, Style.None, isCode: true); break;
-            case HeadingBlock heading: AddProse(RunsOf(heading.Inline, Heading), ProseWidth); break;
-            case LeafBlock { Inline: { } text }: AddProse(RunsOf(text, Style.None), ProseWidth); break;
+            case HeadingBlock heading: AddHeading(heading); break;
+            case LeafBlock { Inline: { } text }: AddProse(RunsOf(text, Style.None, block.Line), ProseWidth); break;
             case ContainerBlock container: AddBlocks(container, isSpaced: true); break;
         }
+    }
+
+    void AddHeading(HeadingBlock heading)
+    {
+        var runs = RunsOf(heading.Inline, Heading, heading.Line);
+        // The parser counts the lines of an underlined heading from the underline.
+        var late = heading.IsSetext && runs.Count > 0 ? runs[^1].Line - heading.Line + 1 : 0;
+        AddProse([.. runs.Select(run => run with { Line = run.Line - late })], ProseWidth);
     }
 
     void AddNested(ContainerBlock container, string lead, string indent, bool isSpaced)
@@ -111,7 +119,7 @@ sealed class MarkdownRenderer(int width)
     void AddTable(Table table)
     {
         var rows = table.OfType<TableRow>().Select(row => (row.Line, row.IsHeader,
-            Cells: row.OfType<TableCell>().Select(cell => cell.OfType<LeafBlock>().SelectMany(text => RunsOf(text.Inline, row.IsHeader ? Heading : Style.None)).ToList()).ToList())).ToList();
+            Cells: row.OfType<TableCell>().Select(cell => cell.OfType<LeafBlock>().SelectMany(text => RunsOf(text.Inline, row.IsHeader ? Heading : Style.None, row.Line)).ToList()).ToList())).ToList();
         var widths = Enumerable.Range(0, rows.Max(row => row.Cells.Count)).Select(column => rows.Max(row => column < row.Cells.Count ? WidthOf(row.Cells[column]) : 0)).ToList();
         foreach (var (line, isHeader, cells) in rows)
         {
@@ -136,7 +144,7 @@ sealed class MarkdownRenderer(int width)
         foreach (var line in block.Lines.Lines.AsSpan(0, block.Lines.Count))
         {
             var text = line.Slice.ToString();
-            AddRow(text, style == Style.None ? [] : [new(0, text.Length, style)], line.Line, isCode);
+            AddRow(text, style == Style.None || text.Length == 0 ? [] : [new(0, text.Length, style)], line.Line, isCode);
         }
     }
 
@@ -169,11 +177,13 @@ sealed class MarkdownRenderer(int width)
         _rows.Add(new(prefix + text, [.. spans], line, isCode));
     }
 
-    static List<Run> RunsOf(ContainerInline? content, Style style)
+    /// <param name="line">Where the text starts. The parser leaves the line of some parts at 0.</param>
+    static List<Run> RunsOf(ContainerInline? content, Style style, int line)
     {
         var runs = new List<Run>();
         Run? softBreak = null;
         if (content is not null) AddAll(content, style);
+        if (runs is [.., { Text: "\n" }]) runs.RemoveAt(runs.Count - 1);
         return runs;
 
         void AddAll(ContainerInline container, Style style)
@@ -184,21 +194,22 @@ sealed class MarkdownRenderer(int width)
 
         void Add(Inline inline, Style style)
         {
+            line = Math.Max(line, inline.Line);
             switch (inline)
             {
-                case LiteralInline literal: Say(literal.Content.ToString(), style, inline.Line); break;
-                case HtmlEntityInline entity: Say(entity.Transcoded.ToString(), style, inline.Line); break;
-                case CodeInline code: Say(code.Content, style | Code, inline.Line); break;
-                case HtmlInline html: Say(html.Tag, style | Palette.Dim, inline.Line); break;
-                case AutolinkInline link: Say(link.Url, style | Link, inline.Line); break;
-                case TaskList task: Say(task.Checked ? "☑" : "☐", style, inline.Line); break;
-                case LineBreakInline { IsHard: true }: runs.Add(new("\n", style, inline.Line)); break;
-                case LineBreakInline: softBreak = new(" ", style, inline.Line); break;
+                case LiteralInline literal: Say(literal.Content.ToString(), style); break;
+                case HtmlEntityInline entity: Say(entity.Transcoded.ToString(), style); break;
+                case CodeInline code: Say(code.Content, style | Code); break;
+                case HtmlInline html: Say(html.Tag, style | Palette.Dim); break;
+                case AutolinkInline link: Say(link.Url, style | Link); break;
+                case TaskList task: Say(task.Checked ? "☑" : "☐", style); break;
+                case LineBreakInline { IsHard: true }: runs.Add(new("\n", style, line)); break;
+                case LineBreakInline: softBreak = new(" ", style, line); break;
                 case LinkInline link: AddLink(link, style); break;
                 case EmphasisInline { DelimiterChar: '~' } struck: AddAll(struck, style | TextStyle.Strikethrough); break;
                 case EmphasisInline emphasis: AddAll(emphasis, style | (emphasis.DelimiterCount == 2 ? TextStyle.Bold : TextStyle.Italic)); break;
                 // A bracket or a pipe that belongs to nothing holds the text that follows it.
-                case DelimiterInline delimiter: Say(delimiter.ToLiteral(), style, inline.Line); AddAll(delimiter, style); break;
+                case DelimiterInline delimiter: Say(delimiter.ToLiteral(), style); AddAll(delimiter, style); break;
                 case ContainerInline container: AddAll(container, style); break;
             }
         }
@@ -209,12 +220,12 @@ sealed class MarkdownRenderer(int width)
             AddAll(link, link.IsImage ? style : style | Link);
             var url = link.Url ?? "";
             var text = string.Concat(runs.Skip(start).Select(run => run.Text)).Trim();
-            if (text.Length == 0) Say(url, style | Link, link.Line);
-            else if (text != url && !link.IsAutoLink) Say($" ({url})", style | Palette.Dim, link.Line);
+            if (text.Length == 0) Say(url, style | Link);
+            else if (text != url && !link.IsAutoLink) Say($" ({url})", style | Palette.Dim);
         }
 
         // A row must stay one line, but entities and tags can hold line breaks.
-        void Say(string text, Style style, int line)
+        void Say(string text, Style style)
         {
             if (text.Length == 0) return;
             if (softBreak is { } space && !(runs.Count > 0 && TextWrap.IsJapanese(runs[^1].Text[^1]) && TextWrap.IsJapanese(text[0]))) runs.Add(space);
