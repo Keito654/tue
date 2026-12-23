@@ -219,7 +219,8 @@ sealed partial class Workbench
         Focus(close);
     }
 
-    Dialog Show(string title, Visual content)
+    /// <summary>Opens a dialog that Escape closes. Prefer <see cref="Choose"/> or <see cref="Prompt"/> when they are enough.</summary>
+    public Dialog Show(string title, Visual content)
     {
         var dialog = new Dialog(title, content) { IsModal = true };
         dialog.KeyDown((_, e) =>
@@ -285,12 +286,22 @@ sealed partial class Workbench
 
     void FocusNextArea(int step)
     {
-        var areas = new List<(Visual Area, Action Enter)>();
-        if (Sidebar is { IsVisible: true, Current: { } panel }) areas.Add((Sidebar, () => Focus(panel.FocusTarget)));
-        if (Editors.IsVisible) foreach (var group in Editors.Groups) areas.Add((group, () => { Editors.Active = group; Editors.FocusActive(); }));
-        if (IsBottomPanelVisible) areas.Add((_bottom!.View, () => Focus(_bottom.FocusTarget)));
+        var areas = new List<(Visual Area, Visual Pane, Action Enter)>();
+        if (Sidebar is { IsVisible: true, Current: { } panel }) areas.Add((Sidebar, Sidebar, () => Focus(panel.FocusTarget)));
+        if (Editors.IsVisible)
+            foreach (var group in Editors.Groups)
+                foreach (var pane in group.Current?.Panes ?? [Editors]) areas.Add((group, pane, () =>
+                {
+                    Editors.Active = group;
+                    Focus(pane);
+                    // The caret may be outside of the view after scrolling along with another pane.
+                    if (pane is EditorView view) view.Select(view.Selection, onGap: true);
+                }));
+        if (IsBottomPanelVisible) areas.Add((_bottom!.View, _bottom.View, () => Focus(_bottom.FocusTarget)));
         if (areas.Count == 0) return;
-        var at = areas.FindIndex(a => a.Area.HasFocusWithin);
+        var at = areas.FindIndex(a => a.Pane.HasFocus || a.Pane.HasFocusWithin);
+        // The focus may be beside the panes, such as in the find bar.
+        if (at < 0) at = areas.FindIndex(a => a.Area.HasFocusWithin);
         areas[(at + step + areas.Count) % areas.Count].Enter();
     }
 }

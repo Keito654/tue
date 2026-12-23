@@ -12,25 +12,57 @@ sealed partial class EditorView
     protected override void RenderOverride(CellBuffer buffer)
     {
         _ = _version.Value;
-        var focused = HasFocus;
+        var (rows, focused) = (Rows, HasFocus);
         var bracket = focused && _selection.IsEmpty ? LineEdits.MatchBracket(Buffer, Caret) : null;
-        var firstMatch = FirstMatchFrom(_topRow < Rows.Count ? Rows.NearestLine(_topRow, 1) : 0);
+        var firstMatch = FirstMatchFrom(_topRow < rows.Count ? rows.NearestLine(_topRow, 1) : 0);
         for (var y = 0; y < Bounds.Height; y++)
         {
             var row = _topRow + y;
-            var line = row < Rows.Count ? Rows[row] : int.MinValue;
-            if (line >= 0) RenderLine(buffer, Bounds.Y + y, line, focused, bracket, ref firstMatch);
-            else RenderSpacer(buffer, Bounds.Y + y, row < Rows.Count ? line : null);
+            int? value = row < rows.Count ? rows[row] : null;
+            if (value >= 0) RenderLine(buffer, Bounds.Y + y, value.Value, focused, bracket, ref firstMatch);
+            else if (value is { } v && RowMap.RemovedLine(v) is { } removed && Decorations.Removed is var (document, look)) RenderRemoved(buffer, Bounds.Y + y, document, look, removed);
+            else RenderSpacer(buffer, Bounds.Y + y, value, focused && row == rows.RowOf(Caret.Line));
         }
         RenderScrollBar(buffer);
     }
 
-    void RenderSpacer(CellBuffer buffer, int y, int? row)
+    void RenderSpacer(CellBuffer buffer, int y, int? row, bool hasCaret)
     {
         var gap = row is { } value ? RowMap.GapId(value) : null;
-        var style = row is null ? Palette.Base : Style.None.WithForeground(Palette.Muted).WithBackground(Palette.Filler);
+        var style = row is null ? Palette.Base : hasCaret ? Palette.Base.WithBackground(Palette.Border) : Style.None.WithForeground(Palette.Muted).WithBackground(Palette.Filler);
         Fill(buffer, Bounds.X, y, Bounds.Width - 1, style);
         if (gap is { } id) buffer.Write(Bounds.X + GutterWidth, y, CellText.Fit(Decorations.GapText(id), TextWidth), style);
+    }
+
+    /// <summary>Draws a line that is only in the old text. It takes no caret, selection or search match.</summary>
+    void RenderRemoved(CellBuffer buffer, int y, Document document, EditorDecorations look, int line)
+    {
+        var plain = Style.None.WithForeground(Palette.Text).WithBackground(look.LineBackground(line) ?? Palette.Background);
+        RenderGutter(buffer, y, document, look, line, plain);
+        var (x0, text, emphasis) = (Bounds.X + GutterWidth, document.Buffer[line], look.Emphasis(line));
+        var spans = document.Highlighter.SpansOf(line);
+        Fill(buffer, x0, y, TextWidth, plain);
+        var walker = new CellText.Walker(text, TabSize);
+        while (walker.MoveNext())
+        {
+            var column = walker.Column;
+            var style = plain;
+            foreach (var span in spans) if (span.Start <= column && column < span.End) style = plain | span.Style;
+            foreach (var (start, end, color) in emphasis) if (column >= start && column < end) style = style.WithBackground(color);
+            if (!DrawElement(buffer, x0, y, walker, text, style)) break;
+        }
+    }
+
+    /// <summary>Draws one character at its place in the scrolled view. Returns false when it is past the right edge.</summary>
+    bool DrawElement(CellBuffer buffer, int x0, int y, in CellText.Walker walker, string text, Style style)
+    {
+        var x = x0 + walker.Cell - _leftCell;
+        if (x >= x0 + TextWidth) return false;
+        // A tab, or a wide character cut by an edge, is drawn as blanks.
+        if (text[walker.Column] == '\t' || x < x0 || x + walker.Width > x0 + TextWidth)
+            for (var i = Math.Max(x, x0); i < Math.Min(x + walker.Width, x0 + TextWidth); i++) buffer.SetCell(i, y, new Rune(' '), style);
+        else buffer.WriteText(x, y, CellText.Visible(walker.Element), style);
+        return true;
     }
 
     static void Fill(CellBuffer buffer, int x, int y, int width, Style style)
@@ -44,7 +76,7 @@ sealed partial class EditorView
         var tinted = Decorations.LineBackground(line);
         var background = tinted ?? (focused && line == Caret.Line && _selection.IsEmpty ? Palette.CurrentLine : Palette.Background);
         var plain = Style.None.WithForeground(Palette.Text).WithBackground(background);
-        RenderGutter(buffer, y, line, plain);
+        RenderGutter(buffer, y, Document, Decorations, line, plain);
 
         var x0 = Bounds.X + GutterWidth;
         Fill(buffer, x0, y, TextWidth, plain);
@@ -57,9 +89,7 @@ sealed partial class EditorView
         var walker = new CellText.Walker(text, TabSize);
         while (walker.MoveNext())
         {
-            var x = x0 + walker.Cell - _leftCell;
-            if (x >= x0 + TextWidth) break;
-            if (x + walker.Width <= x0) continue;
+            if (walker.Cell + walker.Width <= _leftCell) continue;
             var column = walker.Column;
             while (span < spans.Length && spans[span].End <= column) span++;
             var style = span < spans.Length && spans[span].Start <= column ? plain | spans[span].Style : plain;
@@ -69,11 +99,7 @@ sealed partial class EditorView
                 style = style.WithBackground(nextMatch == ActiveMatch ? Palette.ActiveMatch : Palette.Match);
             if (bracket is var (here, other) && (here == new Position(line, column) || other == new Position(line, column))) style = style.WithBackground(Palette.Bracket);
             if (selected is var (first, last) && column >= first && column < last) style = style.WithBackground(Palette.Selection);
-
-            // A tab, or a wide character cut by an edge, is drawn as blanks.
-            if (text[column] == '\t' || x < x0 || x + walker.Width > x0 + TextWidth)
-                for (var i = Math.Max(x, x0); i < Math.Min(x + walker.Width, x0 + TextWidth); i++) buffer.SetCell(i, y, new Rune(' '), style);
-            else buffer.WriteText(x, y, CellText.Visible(walker.Element), style);
+            if (!DrawElement(buffer, x0, y, walker, text, style)) break;
         }
 
         var endCell = x0 + CellText.Width(text, TabSize) - _leftCell;
@@ -100,16 +126,16 @@ sealed partial class EditorView
         return low;
     }
 
-    void RenderGutter(CellBuffer buffer, int y, int line, Style plain)
+    void RenderGutter(CellBuffer buffer, int y, Document document, EditorDecorations look, int line, Style plain)
     {
         var x = Bounds.X;
-        var muted = plain.WithForeground(line == Caret.Line ? Palette.Text : Palette.Muted);
+        var muted = plain.WithForeground(document == Document && line == Caret.Line ? Palette.Text : Palette.Muted);
         if (Settings().LineNumbers)
         {
             buffer.Write(x, y, (line + 1).ToString().PadLeft(DigitCount) + " ", muted);
             x += DigitCount + 1;
         }
-        if (Decorations.Mark(Document, line) is var (glyph, color)) buffer.Write(x, y, glyph, plain.WithForeground(color));
+        if (look.Mark(document, line) is var (glyph, color)) buffer.Write(x, y, glyph, plain.WithForeground(color));
         else buffer.SetCell(x, y, new Rune(' '), plain);
         var fold = RowSource is not null || !FoldSet.CanFold(Buffer.Lines, line) ? ' ' : Folds.IsCollapsed(line) ? '›' : '⌄';
         buffer.SetCell(x + 1, y, new Rune(fold), plain.WithForeground(Palette.Muted));
@@ -126,10 +152,9 @@ sealed partial class EditorView
         for (var i = 0; i < height; i++)
             buffer.SetCell(x, Bounds.Y + i, new Rune(' '), Palette.Base.WithBackground(scrolls && i >= top && i < top + size ? Palette.Muted : Palette.Background));
         if (!scrolls) return;
-        for (var line = 0; line < Document.Marks.Count && line < Buffer.LineCount; line++)
+        foreach (var (row, color) in Decorations.ScrollMarks(Document, Rows))
         {
-            if (Document.Marks[line] == LineMark.None || Decorations.Mark(Document, line) is not var (_, color)) continue;
-            var at = (int)((long)Rows.RowOf(line) * height / total);
+            var at = (int)((long)row * height / total);
             var thumb = at >= top && at < top + size;
             buffer.SetCell(x, Bounds.Y + at, new Rune('▐'), Palette.Base.WithForeground(color).WithBackground(thumb ? Palette.Muted : Palette.Background));
         }

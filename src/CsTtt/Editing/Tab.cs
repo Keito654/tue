@@ -18,6 +18,8 @@ abstract class Tab
     /// <summary>The file that Ctrl+S saves.</summary>
     public virtual Document? Document => Editor?.Document;
     public virtual Visual FocusTarget => Editor ?? View;
+    /// <summary>The views that F6 visits one after the other.</summary>
+    public virtual IReadOnlyList<Visual> Panes => [FocusTarget];
     /// <summary>Releases what the tab holds, such as a process or event handlers.</summary>
     public virtual void OnClosed() { }
     /// <summary>A second view of the same thing for a split, or null when it cannot be shown twice.</summary>

@@ -13,6 +13,12 @@ sealed partial class EditorView
 
     protected override void OnTextInput(TextInputEventArgs e) => Gate.OnText(e);
 
+    void Type(string text)
+    {
+        if (Document.IsReadOnly && text == " ") Decorations.Activate(Caret.Line);
+        else Insert(text);
+    }
+
     protected override void OnPaste(PasteEventArgs e)
     {
         Paste(e.Text);
@@ -46,13 +52,15 @@ sealed partial class EditorView
             case TerminalKey.PageUp: Page(-1, shift); break;
             case TerminalKey.PageDown: Page(1, shift); break;
             case TerminalKey.Home: MoveTo(word ? default : LineStart(Caret), shift); break;
-            case TerminalKey.End: MoveTo(word ? Buffer.End : Caret with { Column = Buffer[Caret.Line].Length }, shift); break;
-            case TerminalKey.Enter when GapUnderCaret is { } gap && Document.IsReadOnly: Decorations.OpenGap(gap); break;
+            case TerminalKey.End when word: Select(shift ? _selection with { Caret = Buffer.End } : Selection.At(Buffer.End)); break;
+            case TerminalKey.End: MoveTo(Caret with { Column = Buffer[Caret.Line].Length }, shift); break;
+            case TerminalKey.Enter when GapOver(Caret.Line) is { } gap: Decorations.OpenGap(gap); break;
+            case TerminalKey.Enter when Document.IsReadOnly: Decorations.Activate(Caret.Line); break;
             case TerminalKey.Enter: Edit((buffer, s) => LineEdits.NewLine(buffer, s, Document.Indentation, Settings().AutoIndent)); break;
             case TerminalKey.Backspace when word: DeleteWordLeft(); break;
             case TerminalKey.Backspace: DeleteTo(Backward); break;
             case TerminalKey.Delete when word: DeleteWordRight(); break;
-            case TerminalKey.Delete: DeleteTo(CharRight); break;
+            case TerminalKey.Delete: DeleteTo(After); break;
             case TerminalKey.Tab when shift: Edit((buffer, s) => LineEdits.Outdent(buffer, s, Document.Indentation)); break;
             case TerminalKey.Tab when _selection.Span is var span && span.Start.Line != span.End.Line: Edit((buffer, s) => LineEdits.Indent(buffer, s, Document.Indentation)); break;
             case TerminalKey.Tab: Insert(TabText()); break;
@@ -60,9 +68,6 @@ sealed partial class EditorView
             default: e.Handled = false; break;
         }
     }
-
-    // A read-only diff side has no text caret on the gap itself, so the row just above it stands in.
-    int? GapUnderCaret => Rows.RowOf(Caret.Line) + 1 is var row && row < Rows.Count ? RowMap.GapId(Rows[row]) : null;
 
     string TabText()
     {
@@ -75,7 +80,7 @@ sealed partial class EditorView
     {
         var indent = Document.Indentation;
         var before = Buffer[p.Line].AsSpan(0, p.Column);
-        return !indent.UseTabs && p.Column > 1 && !before.ContainsAnyExcept(' ') ? p with { Column = (p.Column - 1) / indent.Size * indent.Size } : CharLeft(p);
+        return !indent.UseTabs && p.Column > 1 && !before.ContainsAnyExcept(' ') ? p with { Column = (p.Column - 1) / indent.Size * indent.Size } : Before(p);
     }
 
     void Page(int direction, bool extend)
@@ -113,7 +118,7 @@ sealed partial class EditorView
         else
         {
             StartDrag(Drag.Text, TextSpan.At(e.Modifiers.HasFlag(TerminalModifiers.Shift) ? _selection.Anchor : at));
-            Select(new(_dragOrigin.Start, at));
+            Select(new(_dragOrigin.Start, at), onGap: true);
         }
     }
 

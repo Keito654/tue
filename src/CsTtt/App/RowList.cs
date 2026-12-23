@@ -126,7 +126,7 @@ sealed class RowList : Visual, ITakesText
     // ---- Drawing ----
 
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
-        => SizeHints.Flex(Size.Zero, Size.Zero, new Size(int.MaxValue, int.MaxValue), 1, 1, 1, 1);
+        => SizeHints.Flex(Size.Zero, new Size(MinWidth, MinHeight), new Size(int.MaxValue, int.MaxValue), 1, 1, 1, 1);
 
     protected override void RenderOverride(CellBuffer buffer)
     {

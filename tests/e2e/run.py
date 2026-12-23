@@ -53,6 +53,9 @@ class Context:
 
 def run_one(binary, module, name):
     context, started = Context(binary), time.time()
+    # The process has run other checks before, and some change the size of the screen.
+    tui = importlib.import_module("tui")
+    tui.COLS, tui.ROWS = 120, 40
     try:
         getattr(importlib.import_module(module), name)(context)
         return module, name, None, time.time() - started

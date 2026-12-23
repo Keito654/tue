@@ -32,6 +32,10 @@ sealed class Document
     public FileStamp? Stamp { get; private set; }
     /// <summary>True for text that must not be edited, such as an old version in a diff.</summary>
     public bool IsReadOnly { get; init; }
+    /// <summary>Set when the file differs from the text on the screen, such as a merge that stores open conflicts with markers. Such a document is not shared.</summary>
+    public (Func<IReadOnlyList<string>> Save, Func<byte[], TextFormat> Load)? Storage { get; init; }
+    /// <summary>The lines as they are written to the file.</summary>
+    public IReadOnlyList<string> FileLines => Storage?.Save() ?? Buffer.Lines;
     public bool IsDirty => !IsReadOnly && Buffer.IsDirty;
 
     /// <summary>Raised on the UI thread when text, colors, marks, name or saved state changed. Views redraw on it.</summary>
@@ -61,8 +65,20 @@ sealed class Document
     static TextFormat NewFormat(AppSettings settings) => TextFormat.Default with { Encoding = settings.Editor.Encoding };
 
     /// <summary>Text that is not a file of its own, such as one side of a diff. <paramref name="path"/> only picks the language.</summary>
-    public static Document FromText(string title, string path, IEnumerable<string> lines, AppSettings settings, Action<Action> post)
-        => new(path, title, new TextBuffer([.. lines]), TextFormat.Default, null, settings, post) { IsReadOnly = true };
+    public static Document FromText(string title, string path, IEnumerable<string> lines, AppSettings settings, Action<Action> post, TextFormat? format = null)
+        => new(path, title, new TextBuffer([.. lines]), format ?? TextFormat.Default, null, settings, post) { IsReadOnly = true };
+
+    /// <summary>The result of a merge. The file is written exactly as <paramref name="save"/> returns it, and <paramref name="load"/> takes over a file that another program wrote.</summary>
+    public static Document ForMerge(string path, TextBuffer buffer, TextFormat format, FileStamp? stamp, AppSettings settings, Action<Action> post, Func<IReadOnlyList<string>> save, Func<byte[], TextFormat> load)
+        => new(path, System.IO.Path.GetFileName(path), buffer, format, stamp, settings, post) { Storage = (save, load) };
+
+    /// <summary>Shows another version of a read-only text. Carets stay beside the lines that both have.</summary>
+    public void Replace(IReadOnlyList<string> lines, TextFormat format)
+    {
+        Format = format;
+        Buffer.SetLines(lines);
+        Changed?.Invoke();
+    }
 
     /// <summary>Writes the text, first applying the clean-ups chosen in settings.</summary>
     /// <param name="encoding">Changes how the file is stored from now on.</param>
@@ -70,15 +86,15 @@ sealed class Document
     public void Save(EditorSettings settings, string? newPath = null, TextEncoding? encoding = null)
     {
         var path = newPath ?? Path ?? throw new InvalidOperationException("The document has no path.");
-        if (settings.TrimTrailingWhitespace)
+        if (settings.TrimTrailingWhitespace && Storage is null)
             Buffer.Edit(Buffer.End, () =>
             {
                 for (var i = 0; i < Buffer.LineCount; i++)
                     if (Buffer[i].TrimEnd(' ', '\t').Length is var kept && kept < Buffer[i].Length) Buffer.Replace(new TextSpan(new(i, kept), new(i, Buffer[i].Length)), "");
             });
-        if (settings.InsertFinalNewline && Buffer[Buffer.LineCount - 1].Length > 0) Buffer.Replace(TextSpan.At(Buffer.End), "\n");
+        if (settings.InsertFinalNewline && Storage is null && Buffer[Buffer.LineCount - 1].Length > 0) Buffer.Replace(TextSpan.At(Buffer.End), "\n");
         var format = Format with { Encoding = encoding ?? Format.Encoding };
-        (Stamp, Format) = (TextFile.Save(path, Buffer.Lines, format), format);
+        (Stamp, Format) = (TextFile.Save(path, FileLines, format), format);
         if (newPath is not null) Rename(newPath);
         Buffer.MarkSaved();
         Changed?.Invoke();
@@ -100,9 +116,17 @@ sealed class Document
     /// <param name="encoding">How to read it. Null detects the encoding.</param>
     public void Reload(EditorSettings settings, TextEncoding? encoding = null)
     {
-        var (lines, format, stamp) = encoding is { } known ? TextFile.LoadAs(Path!, known) : TextFile.Load(Path!, settings.Encoding);
-        (Format, Stamp) = (format, stamp);
-        Buffer.Edit(Buffer.End, () => Buffer.SetLines(lines));
+        if (Storage is { } storage)
+        {
+            var before = FileStamp.Of(Path!);
+            (Format, Stamp) = (storage.Load(File.ReadAllBytes(Path!)), before);
+        }
+        else
+        {
+            var (lines, format, stamp) = encoding is { } known ? TextFile.LoadAs(Path!, known) : TextFile.Load(Path!, settings.Encoding);
+            (Format, Stamp) = (format, stamp);
+            Buffer.SetLines(lines);
+        }
         Buffer.MarkSaved();
         Changed?.Invoke();
     }

@@ -56,7 +56,8 @@ public static class TextFile
     public static (List<string> Lines, TextFormat Format)? Decode(byte[] bytes)
         => Decode(bytes, bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? TextEncoding.Utf8Bom : TextEncoding.Utf8) ?? Decode(bytes, TextEncoding.ShiftJis);
 
-    static (List<string> Lines, TextFormat Format)? Decode(ReadOnlySpan<byte> bytes, TextEncoding encoding)
+    /// <summary>Returns null when the bytes are not in this encoding.</summary>
+    public static (List<string> Lines, TextFormat Format)? Decode(ReadOnlySpan<byte> bytes, TextEncoding encoding)
     {
         if (encoding != TextEncoding.ShiftJis && bytes.StartsWith(Encoding.UTF8.Preamble)) bytes = bytes[3..];
         if (bytes.Contains((byte)0)) return null;
@@ -92,16 +93,38 @@ public static class TextFile
     static bool IsConflictLabel(ReadOnlySpan<byte> line)
         => (line.StartsWith("<<<<<<< "u8) || line.StartsWith(">>>>>>> "u8) || line.StartsWith("||||||| "u8)) && System.Text.Unicode.Utf8.IsValid(line);
 
+    public static bool IsConflictLabel(string line)
+        => line.StartsWith("<<<<<<< ", StringComparison.Ordinal) || line.StartsWith(">>>>>>> ", StringComparison.Ordinal) || line.StartsWith("||||||| ", StringComparison.Ordinal);
+
+    /// <summary>The labels of complete conflicts. They stay in UTF-8, while other text that starts like a label, such as a quoted mail, does not.</summary>
+    static HashSet<int> ConflictLabels(IReadOnlyList<string> lines)
+    {
+        var labels = new HashSet<int>();
+        var (open, hasMiddle) = (new List<int>(), false);
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (lines[i] == "=======") hasMiddle = open.Count > 0;
+            if (!IsConflictLabel(lines[i])) continue;
+            if (lines[i][0] == '<') (open, hasMiddle) = ([i], false);
+            else if (open.Count > 0) open.Add(i);
+            if (lines[i][0] != '>') continue;
+            if (hasMiddle) labels.UnionWith(open);
+            (open, hasMiddle) = ([], false);
+        }
+        return labels;
+    }
+
     /// <summary>Writes text in its format.</summary>
     /// <exception cref="NotEncodableException">The encoding lacks a character.</exception>
     public static void Write(Stream stream, IReadOnlyList<string> lines, TextFormat format)
     {
         if (format.Encoding == TextEncoding.Utf8Bom) stream.Write(Encoding.UTF8.Preamble);
         var newLine = Encoding.UTF8.GetBytes(format.NewLine);
+        var labels = format.Encoding == TextEncoding.ShiftJis ? ConflictLabels(lines) : [];
         for (var i = 0; i < lines.Count; i++)
         {
             if (i > 0) stream.Write(newLine);
-            try { stream.Write(format.Encoding == TextEncoding.ShiftJis ? ShiftJis.Encode(lines[i]) : Encoding.UTF8.GetBytes(lines[i])); }
+            try { stream.Write(format.Encoding == TextEncoding.ShiftJis && !labels.Contains(i) ? ShiftJis.Encode(lines[i]) : Encoding.UTF8.GetBytes(lines[i])); }
             catch (EncoderFallbackException e) { throw new NotEncodableException(i, e.CharUnknownHigh != 0 ? new string([e.CharUnknownHigh, e.CharUnknownLow]) : e.CharUnknown.ToString()); }
         }
     }

@@ -43,6 +43,8 @@ public sealed class TextBuffer
         public readonly List<(Position Start, string Removed, string Inserted)> Edits = [];
         public Position CaretBefore;
         public bool Typing;
+        public object? StateBefore;
+        public object? StateAfter;
     }
 
     const int MaxUndo = 5000;
@@ -59,6 +61,10 @@ public sealed class TextBuffer
     public TextBuffer(List<string> lines) => _lines = lines.Count == 0 ? [""] : lines;
 
     public event Action<TextChange>? Changed;
+
+    /// <summary>A value that undo and redo restore together with the text, such as which conflicts are resolved. Must be immutable.</summary>
+    public object? State { get; set; }
+
     public int Version { get; private set; }
     public int LineCount => _lines.Count;
     public string this[int line] => _lines[line];
@@ -97,13 +103,14 @@ public sealed class TextBuffer
     /// <summary>Groups every edit made by <paramref name="edits"/> into one undo step.</summary>
     public void Edit(Position caretBefore, Action edits)
     {
-        if (_openDepth++ == 0) _open = new Group { CaretBefore = caretBefore };
+        if (_openDepth++ == 0) _open = new Group { CaretBefore = caretBefore, StateBefore = State };
         try { edits(); }
         finally
         {
             if (--_openDepth == 0)
             {
-                if (_open!.Edits.Count > 0) Push(_open);
+                _open!.StateAfter = State;
+                if (_open.Edits.Count > 0 || !ReferenceEquals(_open.StateBefore, State)) { Push(_open); _redo.Clear(); }
                 _open = null;
             }
         }
@@ -120,9 +127,11 @@ public sealed class TextBuffer
         var edit = (span.Start, removed, text);
         if (_open is not null) _open.Edits.Add(edit);
         else if (typing && CanJoin(span, text)) _undo[^1].Edits.Add(edit);
-        else Push(new Group { CaretBefore = span.End, Edits = { edit }, Typing = typing });
+        else Push(new Group { CaretBefore = span.End, Edits = { edit }, Typing = typing, StateBefore = State });
         _redo.Clear();
-        return Apply(span, text);
+        var end = Apply(span, text);
+        if (_open is null) _undo[^1].StateAfter = State;
+        return end;
     }
 
     /// <summary>Ends the current run of typing, so the next typed character starts a new undo step.</summary>
@@ -140,6 +149,7 @@ public sealed class TextBuffer
             var (start, removed, inserted) = group.Edits[i];
             Apply(new TextSpan(start, Advance(start, inserted)), removed);
         }
+        State = group.StateBefore;
         group.Typing = false;
         _redo.Add(group);
         return Clamp(group.CaretBefore);
@@ -152,31 +162,31 @@ public sealed class TextBuffer
         var caret = default(Position);
         foreach (var (start, removed, inserted) in group.Edits)
             caret = Apply(new TextSpan(start, Advance(start, removed)), inserted);
+        State = group.StateAfter;
         _undo.Add(group);
         return caret;
     }
 
     /// <summary>Replaces only the lines that differ, so carets and folds outside them survive a reload.</summary>
-    public void SetLines(IReadOnlyList<string> lines)
+    public void SetLines(IReadOnlyList<string> lines) => Edit(End, () =>
     {
-        var head = 0;
-        var shared = Math.Min(lines.Count, _lines.Count);
-        while (head < shared && lines[head] == _lines[head]) head++;
-        var tail = 0;
-        while (tail < shared - head && lines[^(tail + 1)] == _lines[^(tail + 1)]) tail++;
-        if (head == lines.Count && head == _lines.Count) return;
+        var hunks = Diff.LineDiff.Compute(_lines, lines);
+        for (var i = hunks.Count - 1; i >= 0; i--) ReplaceLines(hunks[i].OldStart, hunks[i].OldEnd, [.. lines.Skip(hunks[i].NewStart).Take(hunks[i].NewCount)]);
+    });
 
-        var inserted = string.Join('\n', lines.Skip(head).Take(lines.Count - head - tail));
-        var oldCount = _lines.Count - head - tail;
-        var newCount = lines.Count - head - tail;
-        if (oldCount > 0 && newCount > 0)
-            Replace(new TextSpan(new(head, 0), new(head + oldCount - 1, _lines[head + oldCount - 1].Length)), inserted);
-        else if (newCount == 0)
-            Replace(head > 0
-                ? new TextSpan(new(head - 1, _lines[head - 1].Length), new(head + oldCount - 1, _lines[head + oldCount - 1].Length))
-                : new TextSpan(default, new(oldCount, 0)), "");
-        else if (head > 0) Replace(TextSpan.At(new(head - 1, _lines[head - 1].Length)), "\n" + inserted);
-        else Replace(TextSpan.At(default), inserted + "\n");
+    /// <summary>Replaces whole lines. The text keeps one empty line when all of them are removed.</summary>
+    public void ReplaceLines(int start, int end, IReadOnlyList<string> lines)
+    {
+        var inserted = string.Join('\n', lines);
+        if (start == end)
+        {
+            if (lines.Count == 0) return;
+            if (start < _lines.Count) Replace(TextSpan.At(new(start, 0)), inserted + "\n");
+            else Replace(TextSpan.At(End), "\n" + inserted);
+        }
+        else if (lines.Count > 0 || start == 0 && end == _lines.Count) Replace(new(new(start, 0), new(end - 1, _lines[end - 1].Length)), inserted);
+        else if (end < _lines.Count) Replace(new(new(start, 0), new(end, 0)), "");
+        else Replace(new(new(start - 1, _lines[start - 1].Length), End), "");
     }
 
     /// <summary>The position reached after inserting <paramref name="text"/> at <paramref name="start"/>.</summary>

@@ -14,7 +14,7 @@ sealed partial class Workbench
     IEnumerable<Document> Documents => Editors.Tabs.Select(t => t.Document).OfType<Document>().Distinct();
 
     /// <summary>The document of an open file, or null. Paths must be absolute.</summary>
-    public Document? FindDocument(string path) => Documents.FirstOrDefault(d => !d.IsReadOnly && d.Path is { } open && FileNames.IsSame(open, path));
+    public Document? FindDocument(string path) => Documents.FirstOrDefault(d => !d.IsReadOnly && d.Storage is null && d.Path is { } open && FileNames.IsSame(open, path));
 
     /// <summary>The shared document of a file, so that edits show in every view of it.</summary>
     /// <exception cref="NotTextException">The file is binary or in an encoding that is not supported.</exception>
@@ -183,7 +183,7 @@ sealed partial class Workbench
         if (ActiveEditor?.Document is not { IsReadOnly: false } document) return;
         Choose($"{document.Title} の文字コードは {document.Format.EncodingName} です", [
             ("別の文字コードで保存", () => Pick(encoding => { if (document.Path is null) SaveAs(document, encoding: encoding); else Write(document, null, null, encoding); })),
-            .. document.Stamp is null ? Array.Empty<(string, Action)>() : [("別の文字コードで開き直す", () => Pick(Reopen))],
+            .. document.Stamp is null || document.Storage is not null ? Array.Empty<(string, Action)>() : [("別の文字コードで開き直す", () => Pick(Reopen))],
         ]);
 
         void Pick(Action<TextEncoding> then)
@@ -220,7 +220,7 @@ sealed partial class Workbench
         {
             var path = Path.Combine(Path.GetTempPath(), $"cs-ttt-{DateTime.Now:yyyyMMdd-HHmmss}-{document.Title}");
             // UTF-8 has every character, so this cannot fail over one.
-            TextFile.Save(path, document.Buffer.Lines, document.Format with { Encoding = TextEncoding.Utf8 });
+            TextFile.Save(path, document.FileLines, document.Format with { Encoding = TextEncoding.Utf8 });
             yield return path;
         }
     }

@@ -43,12 +43,12 @@ public class FoldTests
     }
 
     [TestMethod]
-    public void Hidden_lines_report_the_row_above_them()
+    public void Hidden_lines_report_the_gap_that_stands_for_them()
     {
         var map = RowMap.From([RowMap.Filler, 0, RowMap.Gap(0), 4, RowMap.Filler, 5], 6);
-        CollectionAssert.AreEqual(new[] { 1, 1, 1, 1, 3, 5 }, Enumerable.Range(0, 6).Select(map.RowOf).ToArray());
-        Assert.AreEqual(4, map.NearestLine(2, 1));
-        Assert.AreEqual(0, map.NearestLine(2, -1));
+        CollectionAssert.AreEqual(new[] { 1, 2, 2, 2, 3, 5 }, Enumerable.Range(0, 6).Select(map.RowOf).ToArray());
+        Assert.AreEqual(1, map.NearestLine(2, 1));
+        Assert.AreEqual(4, map.NearestLine(4, -1));
         Assert.AreEqual(0, map.NearestLine(0, -1));
     }
 }

@@ -8,6 +8,8 @@ const string help = """
 
       フォルダ            サイドバーに表示するフォルダ (省略時は現在のフォルダ)
       ファイル[:行[:列]]  開くファイル
+      https://github.com/<所有者>/<リポジトリ>/pull/<番号>
+                          開くプルリクエスト (gh コマンドが必要)
       --config <ファイル> 使用する settings.json
       --version           バージョンを表示
       --help              この説明を表示
