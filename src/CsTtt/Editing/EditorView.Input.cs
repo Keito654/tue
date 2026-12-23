@@ -17,7 +17,7 @@ sealed partial class EditorView
     void Type(string text)
     {
         if (Document.IsReadOnly && text == " ") Decorations.Activate(Caret.Line);
-        else Insert(text);
+        else { Insert(text); Typed?.Invoke(this, text); }
     }
 
     protected override void OnPaste(PasteEventArgs e)
@@ -100,7 +100,8 @@ sealed partial class EditorView
 
     protected override void OnPointerPressed(PointerEventArgs e)
     {
-        if (e.Button != TerminalMouseButton.Left) return;
+        // The editor sees what is meant for its popup before the popup does.
+        if (e.Button != TerminalMouseButton.Left || e.OriginalSource != this) return;
         e.Handled = true;
         if (e.IsSecondReport())
         {
@@ -150,6 +151,7 @@ sealed partial class EditorView
 
     protected override void OnPointerWheel(PointerEventArgs e)
     {
+        if (e.OriginalSource != this) return;
         var step = e.WheelDelta > 0 ? -3 : 3;
         if (e.Modifiers.HasFlag(TerminalModifiers.Shift)) ScrollTo(_topRow, _leftCell + step);
         else ScrollTo(_topRow + step, _leftCell);

@@ -86,6 +86,7 @@ sealed class CommandTable
     {
         // Terminals send Ctrl+/ as the control character 0x1F.
         if (stroke == "ctrl+/") return new KeyGesture('\x1f', TerminalModifiers.Ctrl);
+        if (stroke == "ctrl+@") return new KeyGesture('\0');
         return KeyGesture.TryParse(stroke, out var gesture) ? gesture : throw new FormatException($"Unknown key: {stroke}");
     }
 

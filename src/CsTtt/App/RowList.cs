@@ -184,6 +184,8 @@ sealed record ListRow(params (string Text, Color Color)[] Left)
     public (string Text, Color Color)[] Right { get; init; } = [];
     public Action? Open { get; init; }
 
+    public int Width => Left.Concat(Right).Sum(part => CellText.Width(part.Text, 4));
+
     public bool Contains(string[] words)
     {
         var text = string.Concat(Left.Concat(Right).Select(part => part.Text));

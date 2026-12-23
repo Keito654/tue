@@ -102,6 +102,6 @@ sealed class CaretCommands
     void GoBack()
     {
         if (!_jumps.TryPop(out var from)) { _workbench.Info("戻る場所がありません"); return; }
-        _workbench.OpenFile(from.Document.Path!, _servers.Map(from.Document, from.Version, from.At), preview: true);
+        _workbench.OpenFile(from.Document.Path!, _servers.Map(from.Document, from.Version, from.At) ?? from.At, preview: true);
     }
 }

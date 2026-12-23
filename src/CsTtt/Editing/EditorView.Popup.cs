@@ -54,7 +54,8 @@ sealed partial class EditorView
             return;
         }
         var width = Math.Min(_popupWidth, view.Width - 1);
-        var x = view.X + GutterWidth + CellText.CellAt(Buffer[_popupAt.Line], _popupAt.Column, TabSize) - _leftCell;
+        // One cell to the left, so that the text of the list starts below the text of the line.
+        var x = view.X + GutterWidth - 1 + CellText.CellAt(Buffer[_popupAt.Line], _popupAt.Column, TabSize) - _leftCell;
         popup.Arrange(new(Math.Clamp(x, view.X, view.Right - 1 - width), isBelow ? y + 1 : y - height, width, height));
     }
 }

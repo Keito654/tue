@@ -55,6 +55,7 @@ sealed partial class Workbench
     public event Action? SettingsChanged;
     public event Action? ActiveEditorChanged;
     public event Action? CaretMoved;
+    public event Action<EditorView, string>? Typed;
     public event Action? FilesChanged;
     public event Action? Tick;
 
