@@ -1,4 +1,5 @@
 using CsTtt.Editing;
+using CsTtt.Files;
 using CsTtt.Settings;
 using CsTtt.Text;
 using XenoAtom.Terminal.UI.Controls;
@@ -13,11 +14,15 @@ sealed partial class Workbench
     IEnumerable<Document> Documents => Editors.Tabs.Select(t => t.Document).OfType<Document>().Distinct();
 
     /// <summary>The document of an open file, or null. Paths must be absolute.</summary>
-    public Document? FindDocument(string path) => Documents.FirstOrDefault(d => d.Path == path && !d.IsReadOnly);
+    public Document? FindDocument(string path) => Documents.FirstOrDefault(d => !d.IsReadOnly && d.Path is { } open && FileNames.IsSame(open, path));
 
     /// <summary>The shared document of a file, so that edits show in every view of it.</summary>
     /// <exception cref="NotTextException">The file is binary or in an encoding that is not supported.</exception>
-    public Document GetDocument(string path) => FindDocument(Path.GetFullPath(path)) ?? Document.Open(path, Settings, Post);
+    public Document GetDocument(string path)
+    {
+        path = Path.GetFullPath(path);
+        return FindDocument(path) ?? Document.Open(FileNames.AsStored(path), Settings, Post);
+    }
 
     /// <summary>Opens a file in the active group, or selects its tab there.</summary>
     /// <param name="preview">True for a tab that the next preview replaces.</param>
@@ -27,7 +32,8 @@ sealed partial class Workbench
         path = Path.GetFullPath(path);
         try
         {
-            var tab = Editors.Active.Tabs.FirstOrDefault(t => t.Key == FileTab.KeyOf(path)) ?? new FileTab(GetDocument(path), () => Settings.Editor) { IsPreview = preview };
+            var document = GetDocument(path);
+            var tab = Editors.Active.Tabs.FirstOrDefault(t => t.Key == FileTab.KeyOf(document.Path!)) ?? new FileTab(document, () => Settings.Editor) { IsPreview = preview };
             if (!preview) tab.IsPreview = false;
             OpenTab(tab, focus);
             if (at is { } position) tab.Editor!.GoTo(position, selectTo);

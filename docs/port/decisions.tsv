@@ -16,3 +16,4 @@ ts	phase	decision	why	evidence	result
 2026-12-23T16:07:55Z	encoding	UTF-8、BOM付きUTF-8、Shift_JIS (CP932) に対応。UTF-8として正しければUTF-8、だめならShift_JISとみなす	ユーザーの追加指示で必須。Shift_JISの日本語がUTF-8としても正しくなることはまずない。例外の『ﾂｩ』などは開き直しで対処できる	EncodingTests, TextFileTests.Every_Shift_JIS_character_is_kept, check_encoding.py	macOSで単体191件・e2e 27件成功
 2026-12-23T16:07:55Z	encoding	macOSのIMEが打つ〜−などは同じ文字のCP932のコードで保存し、絵文字などない文字は保存を止めてUTF-8を提案する	黙って ? に変えると文字が失われる	ShiftJis.Encode, NotEncodableException	テスト済み
 2026-12-23T16:07:55Z	encoding	検索はrgを2回呼ぶ: 通常の検索と、UTF-8でないファイルだけの --encoding=shift_jis	rgは文字コードを自動判定しない。UTF-8でないファイルは rg -v '.*' で見つかる	Ripgrep.SearchAsync	83MBのフォルダで追加は約0.07秒(並行して実行)
+2026-12-23T16:12:18Z	input	文字とBackspaceが一度に届いたときの処理をTextGateに集めた	フレームワークはキーを先に、文字列を後にまとめて渡すため、順番が入れ替わり、削除の制御文字が本文に入った	TextGate.cs, TextGateTests.Keys_that_arrive_together_act_in_their_order	macOSで単体196件・e2e 27件成功

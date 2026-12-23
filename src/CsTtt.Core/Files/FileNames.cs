@@ -26,4 +26,25 @@ public static class FileNames
 
     /// <summary>The form in which names are compared while filtering.</summary>
     public static string Fold(string name) => Compose(name).ToLowerInvariant();
+
+    /// <summary>Whether two absolute paths lead to one file. macOS and Windows find a file under other spellings than the stored one, and git reports が in another form than macOS stores it.</summary>
+    public static bool IsSame(string a, string b) => a == b || !OperatingSystem.IsLinux() && Fold(a) == Fold(b) && AsStored(a) == AsStored(b);
+
+    /// <summary>An absolute path in the spelling that the file system lists.</summary>
+    public static string AsStored(string path)
+    {
+        if (OperatingSystem.IsLinux() || !Path.Exists(path) || Path.GetDirectoryName(path) is not { } folder) return path;
+        folder = AsStored(folder);
+        var (name, stored) = (Path.GetFileName(path), "");
+        try
+        {
+            foreach (var entry in Directory.EnumerateFileSystemEntries(folder).Select(entry => Path.GetFileName(entry)))
+            {
+                if (entry == name) return Path.Combine(folder, name);
+                if (Fold(entry) == Fold(name)) stored = entry;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* A folder may be entered without being listed. */ }
+        return Path.Combine(folder, stored.Length > 0 ? stored : name);
+    }
 }

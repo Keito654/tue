@@ -18,6 +18,17 @@ public class WorkbenchTests
     }
 
     [TestMethod]
+    public void A_file_opens_once_however_its_name_is_spelled()
+    {
+        if (OperatingSystem.IsLinux()) return;
+        // The Finder and git spell が in two ways.
+        using var app = new TestApp(("か\u3099ぞう/め\u3099ReadMe.txt", "本文"));
+        foreach (var path in (string[])["がぞう/め\u3099ReadMe.txt", "か\u3099ぞう/め\u3099ReadMe.txt", "がぞう/め\u3099readme.TXT"]) app.Open(path);
+        Assert.HasCount(1, app.Workbench.Editors.Active.Tabs);
+        Assert.AreEqual(app.PathOf("か\u3099ぞう/め\u3099ReadMe.txt"), app.Editor.Document.Path);
+    }
+
+    [TestMethod]
     public void Panes_split_both_ways_and_focus_moves_between_them()
     {
         using var app = new TestApp(("a.txt", "a"));
