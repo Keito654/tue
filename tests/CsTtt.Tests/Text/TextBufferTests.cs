@@ -94,4 +94,20 @@ public class TextBufferTests
             Assert.AreEqual('@', buffer[at.Line][at.Column]);
         }
     }
+
+    [TestMethod]
+    public void State_is_undone_with_the_text_and_counts_as_a_change()
+    {
+        var buffer = new TextBuffer("a") { State = "first" };
+        buffer.Edit(default, () => buffer.State = "second");
+        Assert.IsTrue(buffer.IsDirty);
+        buffer.Replace(TextSpan.At(default), "b");
+        buffer.Undo();
+        Assert.AreEqual(("a", "second"), (buffer.GetText(), buffer.State));
+        buffer.Undo();
+        Assert.AreEqual("first", buffer.State);
+        Assert.IsFalse(buffer.IsDirty);
+        buffer.Redo();
+        Assert.AreEqual("second", buffer.State);
+    }
 }

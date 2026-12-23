@@ -43,6 +43,8 @@ public sealed class TextBuffer
         public readonly List<(Position Start, string Removed, string Inserted)> Edits = [];
         public Position CaretBefore;
         public bool Typing;
+        public object? StateBefore;
+        public object? StateAfter;
     }
 
     const int MaxUndo = 5000;
@@ -59,6 +61,10 @@ public sealed class TextBuffer
     public TextBuffer(List<string> lines) => _lines = lines.Count == 0 ? [""] : lines;
 
     public event Action<TextChange>? Changed;
+
+    /// <summary>A value that undo and redo restore together with the text, such as which conflicts are resolved. Must be immutable.</summary>
+    public object? State { get; set; }
+
     public int Version { get; private set; }
     public int LineCount => _lines.Count;
     public string this[int line] => _lines[line];
@@ -97,13 +103,14 @@ public sealed class TextBuffer
     /// <summary>Groups every edit made by <paramref name="edits"/> into one undo step.</summary>
     public void Edit(Position caretBefore, Action edits)
     {
-        if (_openDepth++ == 0) _open = new Group { CaretBefore = caretBefore };
+        if (_openDepth++ == 0) _open = new Group { CaretBefore = caretBefore, StateBefore = State };
         try { edits(); }
         finally
         {
             if (--_openDepth == 0)
             {
-                if (_open!.Edits.Count > 0) Push(_open);
+                _open!.StateAfter = State;
+                if (_open.Edits.Count > 0 || !ReferenceEquals(_open.StateBefore, State)) { Push(_open); _redo.Clear(); }
                 _open = null;
             }
         }
@@ -120,9 +127,11 @@ public sealed class TextBuffer
         var edit = (span.Start, removed, text);
         if (_open is not null) _open.Edits.Add(edit);
         else if (typing && CanJoin(span, text)) _undo[^1].Edits.Add(edit);
-        else Push(new Group { CaretBefore = span.End, Edits = { edit }, Typing = typing });
+        else Push(new Group { CaretBefore = span.End, Edits = { edit }, Typing = typing, StateBefore = State });
         _redo.Clear();
-        return Apply(span, text);
+        var end = Apply(span, text);
+        if (_open is null) _undo[^1].StateAfter = State;
+        return end;
     }
 
     /// <summary>Ends the current run of typing, so the next typed character starts a new undo step.</summary>
@@ -140,6 +149,7 @@ public sealed class TextBuffer
             var (start, removed, inserted) = group.Edits[i];
             Apply(new TextSpan(start, Advance(start, inserted)), removed);
         }
+        State = group.StateBefore;
         group.Typing = false;
         _redo.Add(group);
         return Clamp(group.CaretBefore);
@@ -152,6 +162,7 @@ public sealed class TextBuffer
         var caret = default(Position);
         foreach (var (start, removed, inserted) in group.Edits)
             caret = Apply(new TextSpan(start, Advance(start, removed)), inserted);
+        State = group.StateAfter;
         _undo.Add(group);
         return caret;
     }
