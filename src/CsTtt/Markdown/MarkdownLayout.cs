@@ -165,7 +165,8 @@ sealed class MarkdownRenderer(int width)
     void Append(string prefix, string text, IEnumerable<StyledSpan> spans, int line, bool isCode)
     {
         if (text.Length == 0) prefix = prefix.TrimEnd();
-        _rows.Add(new(prefix + text, [new(0, prefix.Length, Palette.Dim), .. spans.Select(s => s with { Start = s.Start + prefix.Length, End = s.End + prefix.Length })], line, isCode));
+        if (prefix.Length > 0) spans = [new(0, prefix.Length, Palette.Dim), .. spans.Select(s => s with { Start = s.Start + prefix.Length, End = s.End + prefix.Length })];
+        _rows.Add(new(prefix + text, [.. spans], line, isCode));
     }
 
     static List<Run> RunsOf(ContainerInline? content, Style style)
@@ -196,6 +197,8 @@ sealed class MarkdownRenderer(int width)
                 case LinkInline link: AddLink(link, style); break;
                 case EmphasisInline { DelimiterChar: '~' } struck: AddAll(struck, style | TextStyle.Strikethrough); break;
                 case EmphasisInline emphasis: AddAll(emphasis, style | (emphasis.DelimiterCount == 2 ? TextStyle.Bold : TextStyle.Italic)); break;
+                // A bracket or a pipe that belongs to nothing holds the text that follows it.
+                case DelimiterInline delimiter: Say(delimiter.ToLiteral(), style, inline.Line); AddAll(delimiter, style); break;
                 case ContainerInline container: AddAll(container, style); break;
             }
         }

@@ -65,6 +65,8 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
     public Func<RowMap>? RowSource { get; set; }
 
     public event Action<EditorView>? Moved;
+    /// <summary>Raised when the view comes on the screen or may have another size.</summary>
+    public event Action? Placed;
 
     public Selection Selection => _selection;
     public Position Caret => _selection.Caret;
@@ -291,7 +293,7 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
 
     int DigitCount => Math.Max(3, Math.Max(Buffer.LineCount, Decorations.Removed?.Document.Buffer.LineCount ?? 0).ToString().Length);
     int GutterWidth => (Settings().LineNumbers ? DigitCount + 1 : 0) + 2;
-    int TextWidth => Math.Max(0, Bounds.Width - GutterWidth - 1);
+    public int TextWidth => Math.Max(0, Bounds.Width - GutterWidth - 1);
     int TextHeight => Bounds.Height;
 
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
@@ -300,6 +302,7 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
     protected override void ArrangeCore(in Rectangle finalRect)
     {
         base.ArrangeCore(finalRect);
+        Placed?.Invoke();
         if (!_revealAfterLayout || finalRect.Height <= 0) return;
         _revealAfterLayout = false;
         BindingManager.Current.RunAfterTracking(() => GoTo(_selection.Anchor, _selection.Caret));

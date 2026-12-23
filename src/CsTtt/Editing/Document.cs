@@ -66,6 +66,7 @@ sealed class Document
     {
         Format = format;
         Buffer.SetLines(lines);
+        Buffer.ForgetEdits();
         Changed?.Invoke();
     }
 

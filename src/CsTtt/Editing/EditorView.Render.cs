@@ -156,5 +156,9 @@ sealed partial class EditorView
         }
     }
 
-    protected override void OnAttachedToApp(TerminalApp app) => Redraw();
+    protected override void OnAttachedToApp(TerminalApp app)
+    {
+        Redraw();
+        Placed?.Invoke();
+    }
 }
