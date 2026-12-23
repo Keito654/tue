@@ -82,7 +82,7 @@ public sealed class MergeSession
 
     static LineRange Find(IReadOnlyList<string> side, int from, IReadOnlyList<string> text, LineRange block, List<Hunk> edits)
     {
-        var expected = new LineRange(Math.Max(from, Origin(block.Start, edits, last: false)), Math.Max(from, Origin(block.End, edits, last: true)));
+        var expected = new LineRange(Math.Max(from, LineBefore(block.Start, edits, last: false)), Math.Max(from, LineBefore(block.End, edits, last: true)));
         if (block.Count == 0) return expected with { End = expected.Start };
         LineRange? found = null;
         for (var at = from; at + block.Count <= side.Count; at++)
@@ -93,7 +93,7 @@ public sealed class MergeSession
         return found ?? expected;
     }
 
-    static int Origin(int line, List<Hunk> edits, bool last)
+    static int LineBefore(int line, List<Hunk> edits, bool last)
     {
         var shift = 0;
         foreach (var edit in edits)

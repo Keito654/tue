@@ -203,8 +203,8 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
         return Selection.At(buffer.Replace(span, "", typing: s.IsEmpty));
     });
 
-    public void DeleteWordLeft() => DeleteTo(p => p.Column > 0 ? WordLeft(p) : Before(p));
-    public void DeleteWordRight() => DeleteTo(p => p.Column < Buffer[p.Line].Length ? WordRight(p) : After(p));
+    public void DeleteWordLeft() => DeleteTo(p => p.Column > 0 ? WordLeft(p) : PreviousInText(p));
+    public void DeleteWordRight() => DeleteTo(p => p.Column < Buffer[p.Line].Length ? WordRight(p) : NextInText(p));
     public void Undo()
     {
         if (Document.IsReadOnly) Decorations.UndoTarget?.Undo();
@@ -246,13 +246,13 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
         Moved?.Invoke(this);
     }
 
-    Position Before(Position p) => p.Column > 0 ? p with { Column = CellText.Previous(Buffer[p.Line], p.Column) } : p.Line > 0 ? new(p.Line - 1, Buffer[p.Line - 1].Length) : p;
-    Position After(Position p) => p.Column < Buffer[p.Line].Length ? p with { Column = CellText.Next(Buffer[p.Line], p.Column) } : p.Line + 1 < Buffer.LineCount ? new(p.Line + 1, 0) : p;
+    Position PreviousInText(Position p) => p.Column > 0 ? p with { Column = CellText.Previous(Buffer[p.Line], p.Column) } : p.Line > 0 ? new(p.Line - 1, Buffer[p.Line - 1].Length) : p;
+    Position NextInText(Position p) => p.Column < Buffer[p.Line].Length ? p with { Column = CellText.Next(Buffer[p.Line], p.Column) } : p.Line + 1 < Buffer.LineCount ? new(p.Line + 1, 0) : p;
 
-    Position CharLeft(Position p) => p.Column > 0 ? Before(p) : VisibleLine(p.Line, -1) is var line && line < p.Line ? new(line, Buffer[line].Length) : p;
-    Position CharRight(Position p) => p.Column < Buffer[p.Line].Length && GapOver(p.Line) is null ? After(p) : VisibleLine(p.Line, 1) is var line && line > p.Line ? new(line, 0) : p;
-    Position WordLeft(Position p) => p.Column > 0 ? p with { Column = CellText.Snap(Buffer[p.Line], Words.Previous(Buffer[p.Line], p.Column), forward: false) } : CharLeft(p);
-    Position WordRight(Position p) => p.Column < Buffer[p.Line].Length ? p with { Column = Words.Next(Buffer[p.Line], p.Column) } : CharRight(p);
+    Position PreviousOnScreen(Position p) => p.Column > 0 ? PreviousInText(p) : VisibleLine(p.Line, -1) is var line && line < p.Line ? new(line, Buffer[line].Length) : p;
+    Position NextOnScreen(Position p) => p.Column < Buffer[p.Line].Length && GapOver(p.Line) is null ? NextInText(p) : VisibleLine(p.Line, 1) is var line && line > p.Line ? new(line, 0) : p;
+    Position WordLeft(Position p) => p.Column > 0 ? p with { Column = CellText.Snap(Buffer[p.Line], Words.Previous(Buffer[p.Line], p.Column), forward: false) } : PreviousOnScreen(p);
+    Position WordRight(Position p) => p.Column < Buffer[p.Line].Length ? p with { Column = Words.Next(Buffer[p.Line], p.Column) } : NextOnScreen(p);
 
     int VisibleLine(int line, int rows)
     {

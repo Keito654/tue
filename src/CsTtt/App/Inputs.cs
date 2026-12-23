@@ -32,7 +32,6 @@ sealed class DockRow : Visual
 
     protected override void ArrangeCore(in Rectangle r)
     {
-        base.ArrangeCore(r);
         var right = r.Right;
         for (var i = _children.Length - 1; i > 0; i--)
         {

@@ -201,7 +201,7 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
 
     void Fit()
     {
-        if (Bounds.Width > 0 && Bounds.Height > 0) _session.Resize(Math.Max(2, Bounds.Width), Bounds.Height);
+        if (Bounds.Width > 0 && Bounds.Height > 0) _session.StartOrResize(Math.Max(2, Bounds.Width), Bounds.Height);
     }
 
     /// <summary>The real cursor follows the program even when it hides its own, because the IME opens there.</summary>

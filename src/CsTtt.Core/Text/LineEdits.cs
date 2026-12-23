@@ -141,7 +141,7 @@ public static class LineEdits
                 var head = buffer[first].TrimEnd();
                 var next = buffer[first + 1].TrimStart();
                 caret = new Position(first, head.Length);
-                var gap = head.Length > 0 && next.Length > 0 && head[^1] < 0x2E80 && next[0] < 0x2E80 ? " " : "";
+                var gap = head.Length > 0 && next.Length > 0 && HasSpacesBetweenWords(head[^1]) && HasSpacesBetweenWords(next[0]) ? " " : "";
                 buffer.Replace(new TextSpan(caret, new(first + 1, buffer[first + 1].Length - next.Length)), gap);
             }
         });
@@ -194,5 +194,11 @@ public static class LineEdits
     {
         Position By(Position p) => p.Line < first || p.Line > last || p.Column == 0 ? buffer.Clamp(p) : buffer.Clamp(p with { Column = Math.Max(0, p.Column + delta(p.Line)) });
         return new(By(selection.Anchor), By(selection.Caret));
+    }
+
+    static bool HasSpacesBetweenWords(char c)
+    {
+        const char firstEastAsian = '\u2E80';
+        return c < firstEastAsian;
     }
 }

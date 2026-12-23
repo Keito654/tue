@@ -14,9 +14,9 @@ public sealed class LiveDiff
     readonly TextBuffer _buffer;
     IReadOnlyList<string> _old;
     List<Hunk> _hunks;
-    int _head;
-    int _tail;
-    int _lines;
+    int _sameAtStart;
+    int _sameAtEnd;
+    int _linesCompared;
     int _linesNow;
 
     public LiveDiff(IReadOnlyList<string> old, TextBuffer buffer, List<Hunk> hunks)
@@ -40,25 +40,25 @@ public sealed class LiveDiff
     {
         get
         {
-            if (_head + _tail >= _lines && _lines == _linesNow) return _hunks;
+            if (_sameAtStart + _sameAtEnd >= _linesCompared && _linesCompared == _linesNow) return _hunks;
             _hunks = Update();
             Settle();
             return _hunks;
         }
     }
 
-    void Settle() => _head = _tail = _lines = _linesNow = _buffer.LineCount;
+    void Settle() => _sameAtStart = _sameAtEnd = _linesCompared = _linesNow = _buffer.LineCount;
 
     void OnChanged(TextChange change)
     {
-        _head = Math.Min(_head, change.Old.Start.Line);
-        _tail = Math.Min(_tail, _linesNow - 1 - change.Old.End.Line);
+        _sameAtStart = Math.Min(_sameAtStart, change.Old.Start.Line);
+        _sameAtEnd = Math.Min(_sameAtEnd, _linesNow - 1 - change.Old.End.Line);
         _linesNow += change.LineDelta;
     }
 
     List<Hunk> Update()
     {
-        var (start, end) = (_head, _lines - _tail);
+        var (start, end) = (_sameAtStart, _linesCompared - _sameAtEnd);
         var before = _hunks.FindIndex(h => h.NewEnd >= start) is >= 0 and var first ? first : _hunks.Count;
         var after = _hunks.FindIndex(before, h => h.NewStart > end) is >= 0 and var next ? next : _hunks.Count;
         var shift = before == 0 ? 0 : _hunks[before - 1].OldEnd - _hunks[before - 1].NewEnd;
@@ -67,7 +67,7 @@ public sealed class LiveDiff
         if (before < after) shift = _hunks[after - 1].OldEnd - _hunks[after - 1].NewEnd;
         var oldEnd = end + shift;
         if (before < after && _hunks[after - 1].NewEnd > end) (oldEnd, end) = (_hunks[after - 1].OldEnd, _hunks[after - 1].NewEnd);
-        var grown = _linesNow - _lines;
+        var grown = _linesNow - _linesCompared;
         end += grown;
 
         var result = _hunks[..before];

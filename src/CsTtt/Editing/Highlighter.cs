@@ -70,7 +70,7 @@ sealed class Highlighter
     Languages? _languages;
     int _valid;
 
-    int _reusable = int.MaxValue;
+    int _reusableFrom = int.MaxValue;
     int _oldValid;
 
     public Highlighter(TextBuffer buffer)
@@ -97,7 +97,7 @@ sealed class Highlighter
     {
         _states.Clear();
         _spans.Clear();
-        (_valid, _oldValid, _reusable) = (0, 0, int.MaxValue);
+        (_valid, _oldValid, _reusableFrom) = (0, 0, int.MaxValue);
     }
 
     void OnChanged(TextChange change)
@@ -111,7 +111,7 @@ sealed class Highlighter
         }
         var known = Math.Max(_valid, _oldValid);
         _oldValid = known > last ? known + change.LineDelta : 0;
-        _reusable = _reusable == int.MaxValue ? change.NewEnd.Line : Math.Max(_reusable > last ? _reusable + change.LineDelta : 0, change.NewEnd.Line);
+        _reusableFrom = _reusableFrom == int.MaxValue ? change.NewEnd.Line : Math.Max(_reusableFrom > last ? _reusableFrom + change.LineDelta : 0, change.NewEnd.Line);
         _valid = Math.Min(_valid, first);
         if (change.LineDelta != 0) _spans.Clear();
         else for (var i = first; i <= change.NewEnd.Line; i++) _spans.Remove(i);
@@ -154,13 +154,13 @@ sealed class Highlighter
     {
         var end = Tokenize(line, line == 0 ? null : _states[line - 1]).RuleStack;
         while (_states.Count <= line) _states.Add(null);
-        var same = line >= _reusable && _states[line] is { } old && old.Equals(end);
+        var same = line >= _reusableFrom && _states[line] is { } old && old.Equals(end);
         if (!same) _spans.Remove(line + 1);
         _states[line] = end;
         _valid = line + 1;
         if (!same) return;
         _valid = Math.Max(_valid, Math.Min(_oldValid, _states.Count));
-        (_oldValid, _reusable) = (0, int.MaxValue);
+        (_oldValid, _reusableFrom) = (0, int.MaxValue);
     }
 
     ITokenizeLineResult2 Tokenize(int line, IStateStack? state)

@@ -160,7 +160,6 @@ sealed class Sidebar : Visual
 
     protected override void ArrangeCore(in Rectangle r)
     {
-        base.ArrangeCore(r);
         var menu = Math.Min(3, r.Width);
         _strip.Arrange(new Rectangle(r.X, r.Y, r.Width - menu, Math.Min(1, r.Height)));
         _menu.Arrange(new Rectangle(r.Right - menu, r.Y, menu, Math.Min(1, r.Height)));

@@ -55,9 +55,9 @@ public static class FileOperations
         if (new FileInfo(from).LinkTarget is { } link) File.CreateSymbolicLink(to, link);
         else if (Directory.Exists(from))
         {
-            var entries = Directory.GetFileSystemEntries(from);
+            var entriesBeforeCopy = Directory.GetFileSystemEntries(from);
             Directory.CreateDirectory(to);
-            foreach (var entry in entries) Copy(entry, Path.Combine(to, Path.GetFileName(entry)));
+            foreach (var entry in entriesBeforeCopy) Copy(entry, Path.Combine(to, Path.GetFileName(entry)));
             if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(to, File.GetUnixFileMode(from));
         }
         else File.Copy(from, to);

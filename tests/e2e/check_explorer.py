@@ -46,8 +46,8 @@ def check_the_filter_finds_decomposed_names(t):
 def check_deleting_uses_the_trash_and_reports_failure(t):
     t.write("sub/ゴミ.txt", "x")
     t.write("sub/keep.txt", "x")
-    mac = sys.platform == "darwin"
-    if not mac:
+    has_a_trash_of_its_own = sys.platform != "darwin"
+    if has_a_trash_of_its_own:
         app = t.start("sub")
         app.press(*EXPLORER, DOWN, DOWN, SHIFT_ENTER)
         app.click("削除…")
@@ -58,7 +58,7 @@ def check_deleting_uses_the_trash_and_reports_failure(t):
         assert "Trash/files" in found, found
         os.makedirs(t.path("empty"))
     else: os.chmod(t.path("sub"), 0o555)
-    app = t.start("sub", env=None if mac else {"PATH": t.path("empty")})
+    app = t.start("sub", env={"PATH": t.path("empty")} if has_a_trash_of_its_own else None)
     app.press(*EXPLORER)
     app.click("keep.txt", button=2)
     app.click("削除…")

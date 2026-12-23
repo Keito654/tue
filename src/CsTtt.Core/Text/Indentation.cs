@@ -16,7 +16,8 @@ public readonly record struct Indentation(bool UseTabs, int Size)
             if (line[0] == '\t') { tabs++; continue; }
             var spaces = line.AsSpan().IndexOfAnyExcept(' ');
             if (spaces < 0) continue;
-            if (line[spaces] == '*') continue;
+            var isInBlockComment = line[spaces] == '*';
+            if (isInBlockComment) continue;
             if (spaces - previous is >= 2 and <= 8 and var step) steps[step]++;
             previous = spaces;
         }

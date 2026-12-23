@@ -117,7 +117,6 @@ sealed class TerminalPanel : Visual, IPanel
 
     protected override void ArrangeCore(in Rectangle r)
     {
-        base.ArrangeCore(r);
         var (chip, row) = (Math.Min(3, r.Width / 2), Math.Min(1, r.Height));
         _strip.Arrange(new Rectangle(r.X, r.Y, r.Width - 2 * chip, row));
         _add.Arrange(new Rectangle(r.Right - 2 * chip, r.Y, chip, row));

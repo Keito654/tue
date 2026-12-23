@@ -67,7 +67,6 @@ sealed class SplitPane : Visual
 
     protected override void ArrangeCore(in Rectangle r)
     {
-        base.ArrangeCore(r);
         _ = _shown.Value;
         if (!HasBoth)
         {

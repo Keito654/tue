@@ -24,7 +24,7 @@ public static class InlineDiff
         var changed = 0;
         foreach (var hunk in LineDiff.Compute(Number(old, oldStarts), Number(@new, newStarts)))
         {
-            var (a, aEnd, b, bEnd) = Trim(old, oldStarts[hunk.OldStart], oldStarts[hunk.OldEnd], @new, newStarts[hunk.NewStart], newStarts[hunk.NewEnd]);
+            var (a, aEnd, b, bEnd) = TrimJapanese(old, oldStarts[hunk.OldStart], oldStarts[hunk.OldEnd], @new, newStarts[hunk.NewStart], newStarts[hunk.NewEnd]);
             if (aEnd > a) oldParts.Add((a, aEnd));
             if (bEnd > b) newParts.Add((b, bEnd));
             changed += aEnd - a + bEnd - b;
@@ -40,7 +40,7 @@ public static class InlineDiff
         return starts;
     }
 
-    static (int, int, int, int) Trim(string old, int a, int aEnd, string @new, int b, int bEnd)
+    static (int, int, int, int) TrimJapanese(string old, int a, int aEnd, string @new, int b, int bEnd)
     {
         while (a < aEnd && b < bEnd && StringInfo.GetNextTextElementLength(old, a) is var length && IsJapanese(old[a])
             && length == StringInfo.GetNextTextElementLength(@new, b) && a + length <= aEnd && b + length <= bEnd && string.CompareOrdinal(old, a, @new, b, length) == 0)

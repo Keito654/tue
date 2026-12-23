@@ -43,8 +43,8 @@ sealed partial class EditorView
         {
             case TerminalKey.Left when !shift && !word && !_selection.IsEmpty: MoveTo(_selection.Span.Start, false); break;
             case TerminalKey.Right when !shift && !word && !_selection.IsEmpty: MoveTo(_selection.Span.End, false); break;
-            case TerminalKey.Left: MoveTo(word ? WordLeft(Caret) : CharLeft(Caret), shift); break;
-            case TerminalKey.Right: MoveTo(word ? WordRight(Caret) : CharRight(Caret), shift); break;
+            case TerminalKey.Left: MoveTo(word ? WordLeft(Caret) : PreviousOnScreen(Caret), shift); break;
+            case TerminalKey.Right: MoveTo(word ? WordRight(Caret) : NextOnScreen(Caret), shift); break;
             case TerminalKey.Up when word: ScrollTo(_topRow - 1, _leftCell); break;
             case TerminalKey.Down when word: ScrollTo(_topRow + 1, _leftCell); break;
             case TerminalKey.Up: MoveTo(ByRows(Caret, -1), shift, keepDesiredCell: true); break;
@@ -60,7 +60,7 @@ sealed partial class EditorView
             case TerminalKey.Backspace when word: DeleteWordLeft(); break;
             case TerminalKey.Backspace: DeleteTo(Backward); break;
             case TerminalKey.Delete when word: DeleteWordRight(); break;
-            case TerminalKey.Delete: DeleteTo(After); break;
+            case TerminalKey.Delete: DeleteTo(NextInText); break;
             case TerminalKey.Tab when shift: Edit((buffer, s) => LineEdits.Outdent(buffer, s, Document.Indentation)); break;
             case TerminalKey.Tab when _selection.Span is var span && span.Start.Line != span.End.Line: Edit((buffer, s) => LineEdits.Indent(buffer, s, Document.Indentation)); break;
             case TerminalKey.Tab: Insert(TabText()); break;
@@ -79,7 +79,7 @@ sealed partial class EditorView
     {
         var indent = Document.Indentation;
         var before = Buffer[p.Line].AsSpan(0, p.Column);
-        return !indent.UseTabs && p.Column > 1 && !before.ContainsAnyExcept(' ') ? p with { Column = (p.Column - 1) / indent.Size * indent.Size } : Before(p);
+        return !indent.UseTabs && p.Column > 1 && !before.ContainsAnyExcept(' ') ? p with { Column = (p.Column - 1) / indent.Size * indent.Size } : PreviousInText(p);
     }
 
     void Page(int direction, bool extend)

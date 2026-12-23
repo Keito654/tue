@@ -9,7 +9,7 @@ public readonly record struct Hunk(int OldStart, int OldCount, int NewStart, int
 
 public static class LineDiff
 {
-    const int MaxEdits = 800;
+    const int MaxEditsBetweenAnchors = 800;
 
     /// <summary>Finds what changed, as hunks in ascending order with at least one common line between them.</summary>
     public static List<Hunk> Compute(IReadOnlyList<string> old, IReadOnlyList<string> @new)
@@ -27,11 +27,11 @@ public static class LineDiff
         }
         var (a, b) = (Number(old), Number(@new));
         var hunks = Compute(a, b);
-        Slide(hunks, a, b);
+        MoveToLastEqualLine(hunks, a, b);
         return hunks;
     }
 
-    static void Slide(List<Hunk> hunks, int[] old, int[] @new)
+    static void MoveToLastEqualLine(List<Hunk> hunks, int[] old, int[] @new)
     {
         for (var i = hunks.Count - 1; i >= 0; i--)
         {
@@ -104,7 +104,7 @@ public static class LineDiff
     static void Myers(int[] a, int[] b, int aStart, int aEnd, int bStart, int bEnd, List<Hunk> hunks)
     {
         var (n, m) = (aEnd - aStart, bEnd - bStart);
-        var max = Math.Min(n + m, MaxEdits);
+        var max = Math.Min(n + m, MaxEditsBetweenAnchors);
         var reach = new int[2 * max + 3];
         var history = new List<int[]>();
         for (var d = 0; d <= max; d++)

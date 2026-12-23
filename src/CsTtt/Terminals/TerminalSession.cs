@@ -74,7 +74,7 @@ sealed class TerminalSession
         return folders.SelectMany(folder => names.Select(name => Path.Combine(folder, name))).FirstOrDefault(File.Exists);
     }
 
-    public void Resize(int columns, int rows)
+    public void StartOrResize(int columns, int rows)
     {
         if (_stopping is not null || (_starting is not null && (columns, rows) == (Screen.Cols, Screen.Rows))) return;
         Screen.Selection.ClearSelection();
@@ -198,6 +198,7 @@ sealed class TerminalSession
         return done.Task;
     }
 
+    /// <returns>True when the program is in the middle of a frame, so nothing is drawn yet.</returns>
     bool Apply(ReadOnlySequence<byte> output)
     {
         var (columns, rows) = (Screen.Cols, Screen.Rows);
