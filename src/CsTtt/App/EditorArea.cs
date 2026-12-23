@@ -38,7 +38,7 @@ sealed class EditorGroup : Visual
             },
             Menu = i => { Select(i); return area.TabMenu(this); },
         };
-        _menu = new Chip("⋮", () => ContextMenuService.Show(this, area.TabMenu(this), Bounds.Right - 2, Bounds.Y));
+        _menu = new Chip("⋮", () => ContextMenu.Show(this, area.TabMenu(this), Bounds.Right - 2, Bounds.Y));
         HorizontalAlignment = Align.Stretch;
         VerticalAlignment = Align.Stretch;
         AttachChild(_strip);
@@ -231,7 +231,6 @@ sealed class EditorArea : Visual
 
     void Swap(Visual old, Visual replacement)
     {
-        _version.Value++;
         if (old.Parent is SplitPane parent)
         {
             if (parent.First == old) parent.First = replacement; else parent.Second = replacement;
@@ -240,6 +239,7 @@ sealed class EditorArea : Visual
         DetachChild(old);
         _root = replacement;
         AttachChild(replacement);
+        _version.Value++;
     }
 
     /// <summary>The nearest group in a direction, or null at the edge.</summary>
@@ -263,6 +263,7 @@ sealed class EditorArea : Visual
     protected override void ArrangeCore(in Rectangle r)
     {
         base.ArrangeCore(r);
+        _ = _version.Value;
         _root.Arrange(r);
     }
 }

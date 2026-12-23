@@ -35,3 +35,34 @@ def check_text_fields_accept_japanese(t):
     app.press("\r")
     app.wait("保存しました")
     assert t.read(name) == "本文\n"
+
+
+def check_split_panes_show_the_same_text(t):
+    t.write("a.txt", "本文\n")
+    app = t.start("a.txt", wait_for="本文")
+    app.press("\x1bv")
+    app.click("右に分割")
+    app.press("\x1b[F")
+    app.type_japanese("right pane")
+    row = next(line for line in app.text().splitlines() if "本文" in line)
+    assert row.count("本文日本語") == 2, app.text()
+
+
+def check_folding_hides_lines(t):
+    t.write("a.cs", "class A\n{\n    int 値;\n}\nclass B;\n")
+    app = t.start("a.cs", wait_for="int 値")
+    app.press("\x1b[B", "\x0b", "[")
+    app.wait_gone("int 値")
+    app.click("⋯ 1 行")
+    app.press("\x0b", "9")
+    app.wait("int 値")
+
+
+def check_idle_editor_uses_almost_no_cpu(t):
+    t.write("a.cs", "class A { }\n" * 2000)
+    app = t.start("a.cs", wait_for="class A")
+    app.settle(1)
+    before = app.cpu_seconds()
+    app.pump(6)
+    used = app.cpu_seconds() - before
+    assert used < 0.15, f"{used:.2f}s of CPU in 6s"

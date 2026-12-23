@@ -182,6 +182,17 @@ sealed partial class Workbench
         OpenFile(SettingsPath);
     }
 
+    /// <summary>Writes unsaved text to the temporary folder after a crash and returns the paths.</summary>
+    public IEnumerable<string> SaveRecovery()
+    {
+        foreach (var document in Documents.Where(d => d.IsDirty))
+        {
+            var path = Path.Combine(Path.GetTempPath(), $"cs-ttt-{DateTime.Now:yyyyMMdd-HHmmss}-{document.Title}");
+            TextFile.Save(path, document.Buffer.Lines, document.Format);
+            yield return path;
+        }
+    }
+
     // ---- Changes made elsewhere ----
 
     /// <summary>Call after changing files outside the editor, so that open files, explorer and git status follow.</summary>

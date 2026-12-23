@@ -15,7 +15,7 @@ sealed class TerminalTab : Tab
         Pane = pane;
         pane.Retitled = RaiseChanged;
         pane.Ended = () => workbench.CloseNow(this);
-        pane.OwnerMenu = [workbench.Commands.Entry("terminal.moveToPanel")];
+        pane.OwnerMenu = () => [workbench.Commands.Entry("terminal.moveToPanel")];
     }
 
     public TerminalPane Pane { get; }

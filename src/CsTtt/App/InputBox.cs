@@ -51,7 +51,8 @@ sealed class InputBox : Visual, ICursorProvider
 
     void Select(Selection selection)
     {
-        _selection = selection;
+        int Whole(Position p) => CellText.Snap(Value, p.Column, forward: true);
+        _selection = new(new(0, Whole(selection.Anchor)), new(0, Whole(selection.Caret)));
         _version.Value++;
     }
 
@@ -91,7 +92,7 @@ sealed class InputBox : Visual, ICursorProvider
         var shift = e.Modifiers.HasFlag(TerminalModifiers.Shift);
         var word = e.Modifiers.HasFlag(TerminalModifiers.Ctrl) || e.Modifiers.HasFlag(TerminalModifiers.Alt);
         var caret = _selection.Caret.Column;
-        var left = word ? Words.Previous(Value, caret) : caret > 0 ? CellText.Previous(Value, caret) : 0;
+        var left = word ? CellText.Snap(Value, Words.Previous(Value, caret), forward: false) : caret > 0 ? CellText.Previous(Value, caret) : 0;
         var right = word ? Words.Next(Value, caret) : CellText.Next(Value, caret);
         void MoveTo(int column) => Select(shift ? _selection with { Caret = new(0, column) } : Selection.At(new(0, column)));
         void Delete(int to) => Replace(_selection.IsEmpty ? TextSpan.Between(_selection.Caret, new(0, to)) : _selection.Span, "", typing: _selection.IsEmpty);
@@ -140,8 +141,18 @@ sealed class InputBox : Visual, ICursorProvider
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
         => SizeHints.Flex(new Size(3, 1), new Size(20, 1), new Size(int.MaxValue, 1), 1, 0, 1, 0);
 
+    /// <summary>Scrolls to the caret. The framework asks for the cursor before it draws, so both need this.</summary>
+    void Reveal()
+    {
+        var room = Math.Max(1, Bounds.Width - 2);
+        // The caret may sit after the last character, and a wide character needs two cells.
+        _leftCell = Math.Clamp(_leftCell, Math.Max(0, CaretCell - room + 1), Math.Max(0, CaretCell - Math.Min(4, room / 2)));
+        if (CellText.Width(Value, 4) < room) _leftCell = 0;
+    }
+
     public bool TryGetCursorCell(out int x, out int y)
     {
+        Reveal();
         (x, y) = (Bounds.X + 1 + CaretCell - _leftCell, Bounds.Y);
         return HasFocus && x >= Bounds.X && x < Bounds.Right;
     }
@@ -149,13 +160,10 @@ sealed class InputBox : Visual, ICursorProvider
     protected override void RenderOverride(CellBuffer buffer)
     {
         _ = _version.Value;
-        var room = Math.Max(1, Bounds.Width - 2);
-        // The caret may sit after the last character, and a wide character needs two cells.
-        _leftCell = Math.Clamp(_leftCell, Math.Max(0, CaretCell - room + 1), Math.Max(0, CaretCell - Math.Min(4, room / 2)));
-        if (CellText.Width(Value, 4) < room) _leftCell = 0;
+        Reveal();
         var style = Palette.Base.WithBackground(Palette.Border);
         for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y, new Rune(' '), style);
-        if (Value.Length == 0) { buffer.Write(Bounds.X + 1, Bounds.Y, CellText.Fit(Placeholder, room), style.WithForeground(Palette.Muted)); return; }
+        if (Value.Length == 0) { buffer.Write(Bounds.X + 1, Bounds.Y, CellText.Fit(Placeholder, Math.Max(1, Bounds.Width - 2)), style.WithForeground(Palette.Muted)); return; }
         var selected = _selection.Span;
         var walker = new CellText.Walker(Value, 4);
         while (walker.MoveNext())

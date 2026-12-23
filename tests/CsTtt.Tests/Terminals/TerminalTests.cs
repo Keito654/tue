@@ -136,13 +136,19 @@ public class TerminalTests
     {
         Start();
         _app.Type("x=still; ");
-        _app.ClickOn("⋮");
-        _app.Workbench.Commands["terminal.moveToEditor"].Execute(_app.Workbench.View);
-        _app.Tick();
+        void Choose(string entry)
+        {
+            var (x, y) = _app.Find("> x=still;");
+            _app.Driver.Click(x, y, XenoAtom.Terminal.TerminalMouseButton.Right);
+            _app.Tick();
+            _app.ClickOn(entry);
+        }
+        WaitFor("> x=still;");
+        Choose("エディタの横へ移す");
         Assert.IsFalse(_app.Workbench.IsBottomPanelVisible);
         Assert.IsInstanceOfType<TerminalTab>(_app.Workbench.ActiveTab);
-        _app.Workbench.Commands["terminal.moveToPanel"].Execute(_app.Workbench.View);
-        _app.Tick();
+        WaitFor("> x=still;");
+        Choose("下のパネルへ移す");
         Assert.IsTrue(_app.Workbench.IsBottomPanelVisible);
         Assert.IsNull(_app.Workbench.ActiveTab);
         Run("echo $x running");

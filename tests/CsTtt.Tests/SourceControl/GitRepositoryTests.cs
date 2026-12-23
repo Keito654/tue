@@ -1,0 +1,209 @@
+using CsTtt.Git;
+
+namespace CsTtt.Tests.SourceControl;
+
+[TestClass]
+public class GitRepositoryTests
+{
+    string _root = "";
+
+    [TestInitialize]
+    public void CreateRepository()
+    {
+        _root = Directory.CreateTempSubdirectory("cs-ttt-git-").FullName;
+        TestGit.Run(_root, "init", "--initial-branch=main");
+    }
+
+    [TestCleanup]
+    public void Delete() => Directory.Delete(_root, true);
+
+    void Write(string path, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(_root, path))!);
+        File.WriteAllText(Path.Combine(_root, path), text);
+    }
+
+    void CommitAll(string message = "x")
+    {
+        TestGit.Run(_root, "add", "--all");
+        TestGit.Run(_root, "commit", $"--message={message}");
+    }
+
+    async Task<GitRepository> Find(string folder = "") => await GitRepository.FindAsync(Path.Combine(_root, folder)) ?? throw new AssertFailedException("No repository found.");
+
+    static string Describe(IEnumerable<Change> changes) => string.Join(" | ", changes.Select(c => $"{c.Kind} {(c.OldPath is null ? "" : c.OldPath + " > ")}{c.Path}"));
+
+    [TestMethod]
+    public async Task Status_sorts_changes_by_what_can_be_done_with_them()
+    {
+        foreach (var name in (string[])["both.txt", "消す.txt", "古い 名前.txt", "日本 語/深い.txt"]) Write(name, $"{name}\n1\n2\n3\n");
+        CommitAll();
+        Write("both.txt", "staged\n");
+        TestGit.Run(_root, "add", "both.txt");
+        Write("both.txt", "and more\n");
+        File.Delete(Path.Combine(_root, "消す.txt"));
+        TestGit.Run(_root, "mv", "古い 名前.txt", "新しい 名前.txt");
+        Write("日本 語/深い.txt", "changed\n");
+        Write("-dash.txt", "new\n");
+
+        var status = await (await Find()).StatusAsync();
+
+        Assert.AreEqual("Modified both.txt | Renamed 古い 名前.txt > 新しい 名前.txt", Describe(status.Staged));
+        Assert.AreEqual("Modified both.txt | Modified 日本 語/深い.txt | Deleted 消す.txt | Untracked -dash.txt", Describe(status.Unstaged));
+        Assert.AreEqual("main", status.Branch);
+    }
+
+    [TestMethod]
+    public async Task Works_before_the_first_commit_and_without_a_branch()
+    {
+        Write("a.txt", "a\n");
+        var repository = await Find();
+        var status = await repository.StatusAsync();
+        Assert.AreEqual(("main", null), (status.Branch, status.Head));
+        await repository.StageAsync(status.Unstaged);
+        status = await repository.StatusAsync();
+        Assert.AreEqual("Added a.txt", Describe(status.Staged));
+        await repository.UnstageAsync(status.Staged);
+        Assert.AreEqual("Untracked a.txt", Describe((await repository.StatusAsync()).Unstaged));
+
+        CommitAll();
+        TestGit.Run(_root, "checkout", "--detach");
+        status = await repository.StatusAsync();
+        Assert.IsNull(status.Branch);
+        Assert.AreEqual(TestGit.Run(_root, "rev-parse", "HEAD").Trim(), status.Head);
+    }
+
+    [TestMethod]
+    [DataRow("-dash.txt")]
+    [DataRow("a*.txt")]
+    [DataRow(":(top)x.txt")]
+    [DataRow("空白 と 日本語.txt")]
+    [DataRow("か\u3099.txt")]
+    public async Task Names_that_look_like_options_or_patterns_mean_only_themselves(string name)
+    {
+        if (OperatingSystem.IsWindows() && name.AsSpan().ContainsAny('*', ':')) return;
+        Write("abc.txt", "1\n");
+        Write("x.txt", "1\n");
+        Write(name, "1\n");
+        var repository = await Find();
+        // macOS may report a decomposed name in its composed form.
+        var target = (await repository.StatusAsync()).Unstaged.Single(c => c.Path is not ("abc.txt" or "x.txt"));
+
+        await repository.StageAsync([target]);
+        Assert.AreEqual($"Added {target.Path}", Describe((await repository.StatusAsync()).Staged));
+        TestGit.Run(_root, "commit", "--message=x");
+        Write(name, "2\n");
+        await repository.DiscardAsync([.. (await repository.StatusAsync()).Unstaged.Where(c => c.Kind == ChangeKind.Modified)]);
+        Assert.AreEqual("1\n", File.ReadAllText(Path.Combine(_root, name)));
+    }
+
+    [TestMethod]
+    public async Task Unstaging_a_rename_also_restores_the_old_name()
+    {
+        Write("old.txt", "1\n2\n3\n");
+        CommitAll();
+        TestGit.Run(_root, "mv", "old.txt", "new.txt");
+        var repository = await Find();
+        await repository.UnstageAsync((await repository.StatusAsync()).Staged);
+        var status = await repository.StatusAsync();
+        Assert.AreEqual("", Describe(status.Staged));
+        Assert.AreEqual("Deleted old.txt | Untracked new.txt", Describe(status.Unstaged));
+    }
+
+    [TestMethod]
+    public async Task Discarding_an_intended_addition_never_leaves_an_emptied_file()
+    {
+        Write("old.txt", "1\n2\n3\n");
+        CommitAll();
+        File.Move(Path.Combine(_root, "old.txt"), Path.Combine(_root, "new.txt"));
+        Write("added.txt", "a\n");
+        TestGit.Run(_root, "add", "--intent-to-add", "new.txt", "added.txt");
+        var repository = await Find();
+        var status = await repository.StatusAsync();
+        Assert.AreEqual("Added added.txt | Deleted old.txt | Added new.txt", Describe(status.Unstaged));
+        Assert.IsTrue(status.Unstaged.Single(c => c.Path == "added.txt").IsOnlyOnDisk);
+
+        await repository.DiscardAsync(status.Unstaged);
+        Assert.AreEqual("", TestGit.Run(_root, "status", "--porcelain"));
+        Assert.AreEqual("1\n2\n3\n", File.ReadAllText(Path.Combine(_root, "old.txt")));
+        Assert.IsFalse(File.Exists(Path.Combine(_root, "new.txt")) || File.Exists(Path.Combine(_root, "added.txt")));
+    }
+
+    [TestMethod]
+    public async Task Files_keep_the_path_the_folder_was_opened_with()
+    {
+        Write("sub/a.txt", "a\n");
+        var link = _root + "-link";
+        Directory.CreateSymbolicLink(link, _root);
+        try
+        {
+            foreach (var folder in (string[])[link, link + "/sub", link + "/sub/"])
+                Assert.AreEqual(Path.Combine(link, "sub", "a.txt"), (await GitRepository.FindAsync(folder))!.Absolute("sub/a.txt"));
+        }
+        finally { Directory.Delete(link); }
+    }
+
+    [TestMethod]
+    public async Task A_folder_outside_of_git_has_no_repository()
+    {
+        var folder = Directory.CreateTempSubdirectory("cs-ttt-none-").FullName;
+        try { Assert.IsNull(await GitRepository.FindAsync(folder)); }
+        finally { Directory.Delete(folder); }
+    }
+
+    [TestMethod]
+    public async Task The_stamp_changes_when_another_program_stages_or_commits()
+    {
+        Write("a.txt", "a\n");
+        CommitAll();
+        var worktree = _root + "-worktree";
+        TestGit.Run(_root, "worktree", "add", worktree, "-b", "other");
+        try
+        {
+            var repository = (await GitRepository.FindAsync(worktree))!;
+            Assert.AreEqual("other", (await repository.StatusAsync()).Branch);
+            var before = repository.LocalStamp();
+            await repository.StatusAsync();
+            Assert.AreEqual(before, repository.LocalStamp());
+            File.WriteAllText(Path.Combine(worktree, "b.txt"), "b\n");
+            TestGit.Run(worktree, "add", "b.txt");
+            var staged = repository.LocalStamp();
+            Assert.AreNotEqual(before, staged);
+            TestGit.Run(worktree, "commit", "--message=b");
+            Assert.AreNotEqual(staged, repository.LocalStamp());
+        }
+        finally { Directory.Delete(worktree, true); }
+    }
+
+    [TestMethod]
+    public async Task History_lists_commits_and_the_files_they_changed()
+    {
+        Write("古い.txt", "1\n2\n3\n");
+        CommitAll("最初");
+        TestGit.Run(_root, "mv", "古い.txt", "新しい.txt");
+        Write("a.txt", "a\n");
+        CommitAll("名前を変更\n\n本文");
+        var repository = await Find();
+        var head = (await repository.StatusAsync()).Head!;
+
+        var commits = await repository.LogAsync(head, 10);
+        CollectionAssert.AreEqual(new[] { "名前を変更", "最初" }, commits.Select(c => c.Subject).ToArray());
+        Assert.AreEqual("山田 太郎", commits[0].Author);
+        var files = await repository.FilesOfAsync(commits[0]);
+        Assert.AreEqual("Added a.txt | Renamed 古い.txt > 新しい.txt", Describe(files));
+        StringAssert.Contains(await repository.PatchAsync(commits[0], files[1]), "rename from 古い.txt");
+        StringAssert.Contains(await repository.PatchAsync(commits[0], null), "本文");
+        Assert.AreEqual("Added 古い.txt", Describe(await repository.FilesOfAsync(commits[1])));
+    }
+
+    [TestMethod]
+    [DataRow(30, "たった今")]
+    [DataRow(60 * 59, "59 分前")]
+    [DataRow(3600 * 23, "23 時間前")]
+    [DataRow(86400 * 29, "29 日前")]
+    [DataRow(86400 * 60, "2 か月前")]
+    [DataRow(86400 * 364, "12 か月前")]
+    [DataRow(86400 * 800, "2 年前")]
+    public void Ages_read_naturally(int seconds, string expected)
+        => Assert.AreEqual(expected, RelativeTime.Describe(DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddSeconds(seconds)));
+}

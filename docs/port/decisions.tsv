@@ -8,3 +8,6 @@ ts	phase	decision	why	evidence	result
 2026-12-23T15:00:13Z	design	検索は ripgrep (rg) を呼び出して実装する。前の『依存しない』判断を取り消す	ユーザーの指示。rg を依存ソフトとして README に記載した	ユーザーのメッセージ, README.md 依存ソフト	採用。.NET での自前検索は作らない
 2026-12-23T15:10:50Z	scaffold	TextGateのサロゲート結合はWindowsだけで有効	macOS/Linuxのデコーダはサロゲートのキーイベントとテキストの両方を送るため、結合すると文字が2重になる	tests/CsTtt.Tests/Editing/EditorTests.cs の𠮟と絵文字のテストが失敗→修正後に成功	修正済み。Windows実機では未検証
 2026-12-23T15:10:50Z	scaffold	画面の骨格を先に1コミットにまとめ、機能3つは別worktreeで並列に作る	3機能はWorkbenchの公開APIだけに依存し、触るファイルが分かれる	src/CsTtt/App/Features.cs に登録口を用意	開始前
+2026-12-23T15:17:17Z	editor	1行入力欄をTextBox派生から自作に変更	XenoAtomのTextBoxは『ﾊﾞ』を1セルと数えるが、端末では2セルになり、IMEの位置が1つずれる	tests/e2e/check_editor.py の検索バー: カーソル(49,2)、期待(50,2)で失敗→自作後に成功	エディタ・入力欄は解決。フレームワークが描くメニューやダイアログの文言は対象外
+2026-12-23T15:21:48Z	memory	着色の区切りごとに世代0のGCを明示的に実行する	Onigwrapの正規表現がネイティブメモリを持つ小さなオブジェクトを大量に作り、GCがその量を知らないため回収が遅れる。GCの予算調整(gen0size, gen0MaxBudget)では減らなかった	10万行3.5MBのC#: footprint 150MB→38MB (2回とも同じ)。ttt は27MB。管理ヒープは11MBのみ	採用
+2026-12-23T15:40:43Z	git	変更パネル・変更マーク・blameを取り込み。破棄はゴミ箱に入れず、確認文で『元に戻せません』と伝える	ゴミ箱の処理はエクスプローラー側にあり、追跡済みファイルの破棄はgit checkoutなのでゴミ箱を使えない	merge 50a228b, コードは全文を確認。単体117件・e2e 13件成功	取り込み済み。認証付きリモート、GPG署名、サブモジュールは未検証

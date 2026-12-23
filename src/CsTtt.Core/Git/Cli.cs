@@ -25,6 +25,8 @@ public static class Cli
         };
         // Never let a child ask for a password on the screen that the editor draws on.
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";
+        start.Environment["SSH_ASKPASS_REQUIRE"] = "force";
+        start.Environment.TryAdd("SSH_ASKPASS", "false");
         start.Environment["GIT_OPTIONAL_LOCKS"] = "0";
         start.Environment["GH_PROMPT_DISABLED"] = "1";
         start.Environment["NO_COLOR"] = "1";

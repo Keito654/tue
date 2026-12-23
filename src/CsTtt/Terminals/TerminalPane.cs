@@ -48,7 +48,7 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys
     /// <summary>Told when the program ended. Belongs to the panel or tab that shows this pane.</summary>
     public Action? Ended { get; set; }
     /// <summary>Entries of the owner for the menu of the right mouse button.</summary>
-    public IEnumerable<MenuItem> OwnerMenu { get; set; } = [];
+    public Func<IEnumerable<MenuItem>> OwnerMenu { get; set; } = () => [];
 
     /// <summary>Ends the program. The app does not exit before that is done.</summary>
     public async void Stop()
@@ -159,7 +159,7 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys
         e.Handled = true;
         if (e.Button == TerminalMouseButton.Right)
         {
-            ContextMenuService.Show(this, [new MenuItem("コピー", CopySelection), new MenuItem("貼り付け", () => Paste(_workbench.Copied)), MenuItem.Separator(), .. OwnerMenu], e.UiX, e.UiY);
+            ContextMenu.Show(this, [new MenuItem("コピー", CopySelection), new MenuItem("貼り付け", () => Paste(_workbench.Copied)), MenuItem.Separator(), .. OwnerMenu()], e.UiX, e.UiY);
             return;
         }
         if (e.Button != TerminalMouseButton.Left) return;

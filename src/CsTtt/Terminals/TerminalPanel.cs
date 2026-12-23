@@ -30,7 +30,7 @@ sealed class TerminalPanel : Visual, IPanel
             Menu = i => { Select(i); return Menu; },
         };
         _add = new Chip("+", () => workbench.Commands["terminal.new"].Execute(this));
-        _menu = new Chip("⋮", () => ContextMenuService.Show(this, Menu, Bounds.Right - 2, Bounds.Y));
+        _menu = new Chip("⋮", () => ContextMenu.Show(this, Menu, Bounds.Right - 2, Bounds.Y));
         HorizontalAlignment = Align.Stretch;
         VerticalAlignment = Align.Stretch;
         AttachChild(_strip);
@@ -61,7 +61,7 @@ sealed class TerminalPanel : Visual, IPanel
     {
         pane.Retitled = _strip.Redraw;
         pane.Ended = () => Close(pane);
-        pane.OwnerMenu = Menu;
+        pane.OwnerMenu = () => Menu;
         _panes.Insert(_selected + 1, pane);
         Show(_selected + 1);
     }

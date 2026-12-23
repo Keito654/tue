@@ -107,7 +107,7 @@ sealed partial class EditorView : Visual, ICursorProvider
 
     public void Select(Selection selection, bool reveal = true, bool keepDesiredCell = false)
     {
-        selection = new(Buffer.Clamp(selection.Anchor), Buffer.Clamp(selection.Caret));
+        selection = new(Whole(selection.Anchor), Whole(selection.Caret));
         if (selection != _selection && !_editing) Buffer.SealTyping();
         _selection = selection;
         if (!keepDesiredCell) _desiredCell = -1;
@@ -131,6 +131,9 @@ sealed partial class EditorView : Visual, ICursorProvider
         Reveal();
         Moved?.Invoke(this);
     }
+
+    /// <summary>Keeps carets off the middle of a character, where an edit can leave them by joining two parts.</summary>
+    Position Whole(Position p) => Buffer.Clamp(p) is var inside ? inside with { Column = CellText.Snap(Buffer[inside.Line], inside.Column, forward: true) } : p;
 
     public void ScrollTo(int topRow, int leftCell)
     {
@@ -162,7 +165,7 @@ sealed partial class EditorView : Visual, ICursorProvider
     {
         Folds.Apply(change);
         _rows = null;
-        _selection = new(change.Map(_selection.Anchor), change.Map(_selection.Caret));
+        _selection = new(Whole(change.Map(_selection.Anchor)), Whole(change.Map(_selection.Caret)));
         Matches = [];
     }
 
@@ -209,9 +212,7 @@ sealed partial class EditorView : Visual, ICursorProvider
 
     public void ToggleFold(int line)
     {
-        if (RowSource is not null || Folds.Toggle(Buffer.Lines, line) is not { } start) return;
-        AfterFold();
-        _ = start;
+        if (RowSource is null && Folds.Toggle(Buffer.Lines, line) is not null) AfterFold();
     }
 
     public void FoldAll() { if (RowSource is null) { Folds.CollapseAll(Buffer.Lines); AfterFold(); } }
@@ -221,7 +222,7 @@ sealed partial class EditorView : Visual, ICursorProvider
     {
         _rows = null;
         // The caret must stay on a visible line, or typing would change text nobody sees.
-        if (Folds.Hiding(Caret.Line) is { } region) _selection = Selection.At(new(region.Start, Math.Min(Caret.Column, Buffer[region.Start].Length)));
+        if (Folds.Hiding(Caret.Line) is { } region) _selection = Selection.At(Whole(new(region.Start, Caret.Column)));
         Reveal();
         Moved?.Invoke(this);
     }
@@ -232,7 +233,7 @@ sealed partial class EditorView : Visual, ICursorProvider
         : p.Line > 0 && VisibleLine(p.Line, -1) is var line && line != p.Line ? new(line, Buffer[line].Length) : p;
     Position CharRight(Position p) => p.Column < Buffer[p.Line].Length ? p with { Column = CellText.Next(Buffer[p.Line], p.Column) }
         : VisibleLine(p.Line, 1) is var line && line != p.Line ? new(line, 0) : p;
-    Position WordLeft(Position p) => p.Column > 0 ? p with { Column = Words.Previous(Buffer[p.Line], p.Column) } : CharLeft(p);
+    Position WordLeft(Position p) => p.Column > 0 ? p with { Column = CellText.Snap(Buffer[p.Line], Words.Previous(Buffer[p.Line], p.Column), forward: false) } : CharLeft(p);
     Position WordRight(Position p) => p.Column < Buffer[p.Line].Length ? p with { Column = Words.Next(Buffer[p.Line], p.Column) } : CharRight(p);
 
     int VisibleLine(int line, int rows)

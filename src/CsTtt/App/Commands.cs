@@ -79,8 +79,7 @@ sealed class CommandTable
         return menu;
     }
 
-    /// <summary>A menu entry. It runs the command even when the focus is in the menu instead of the editor.</summary>
-    /// <remarks>A closing menu moves the focus back, so the command waits for that. Otherwise it could not move the focus itself.</remarks>
+    /// <summary>A menu entry. The command runs once the menu has closed, because closing moves the focus back to where it was.</summary>
     public MenuItem Entry(string id)
     {
         var command = _commands[id];
@@ -91,4 +90,18 @@ sealed class CommandTable
 
     /// <summary>"ctrl+k e" becomes "Ctrl+K E".</summary>
     static string Describe(string keys) => string.Join(' ', keys.Split(' ').Select(stroke => string.Join('+', stroke.Split('+').Select(part => char.ToUpperInvariant(part[0]) + part[1..]))));
+}
+
+static class ContextMenu
+{
+    /// <summary>Opens a menu at a screen cell. Use this instead of <see cref="ContextMenuService"/>, whose actions run before the menu gives the focus back.</summary>
+    public static void Show(Visual target, IEnumerable<MenuItem> items, int x, int y)
+        => ContextMenuService.Show(target, items.Select(item => Deferred(item, target.App!)).ToArray(), x, y);
+
+    static MenuItem Deferred(MenuItem item, TerminalApp app)
+    {
+        if (item.Action.Invoke is { } run) item.Action = new Action(() => app.Post(run));
+        foreach (var child in item.Items) Deferred(child, app);
+        return item;
+    }
 }

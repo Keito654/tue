@@ -84,6 +84,16 @@ static class CellText
         return at;
     }
 
+    /// <summary>Moves a column that falls inside a character, such as between a kana and its voicing mark, to the start or end of that character.</summary>
+    public static int Snap(string line, int column, bool forward)
+    {
+        if (column <= 0 || column >= line.Length || line[column] < 0x300) return column;
+        var walker = new Walker(line, 4);
+        while (walker.MoveNext())
+            if (column < walker.EndColumn) return column == walker.Column ? column : forward ? walker.EndColumn : walker.Column;
+        return line.Length;
+    }
+
     /// <summary>Draws text one character at a time. <see cref="CellBuffer.WriteText(int, int, ReadOnlySpan{char}, Style)"/> measures half-width kana differently from terminals.</summary>
     public static void Write(this CellBuffer buffer, int x, int y, string text, Style style)
     {

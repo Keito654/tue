@@ -34,5 +34,14 @@ workbench.Post(() =>
 {
     foreach (var target in targets.Where(t => t != folder)) Features.Open(workbench, target);
 });
-workbench.Run();
-return 0;
+try
+{
+    workbench.Run();
+    return 0;
+}
+catch (Exception e)
+{
+    Console.Error.WriteLine($"cs-ttt は予期しないエラーで終了しました: {e}");
+    foreach (var path in workbench.SaveRecovery()) Console.Error.WriteLine($"保存していない内容を書き出しました: {path}");
+    return 1;
+}
