@@ -12,7 +12,7 @@ interface ITakesText
 
 /// <summary>Repairs keyboard input before a field sees it.</summary>
 /// <param name="insert">Takes typed text.</param>
-/// <param name="press">Takes a key that does not type text.</param>
+/// <param name="press">Takes a key. It leaves letters that are text unhandled.</param>
 /// <remarks>
 /// Three gaps are covered. A shortcut such as Ctrl+K E still delivers the text "e" after its command ran.
 /// Keys that are read together, such as "あ", Backspace, Ctrl+A and "い", arrive one by one without a name, and then
@@ -74,24 +74,32 @@ sealed class TextGate(Visual field, Action<string> insert, Action<KeyEventArgs> 
     void Insert(string text) => insert(text);
     void Press(TerminalKeyEvent key) => press(new KeyEventArgs { RawEvent = key });
 
-    /// <summary>Call first for every key. True means that the key needs nothing more.</summary>
-    public bool OnKey(KeyEventArgs e)
+    /// <summary>Takes every key of the field.</summary>
+    public void OnKey(KeyEventArgs e)
     {
         _shortcutText = null;
-        if (e is not { Key: TerminalKey.Unknown, Char: { } c }) return e.Handled;
+        if (e is not { Key: TerminalKey.Unknown, Char: { } c }) { press(e); return; }
         if (char.IsControl(c))
         {
             var name = Named(c);
-            if (_waiting.Count == 0 && name is null) return e.Handled;
+            if (_waiting.Count == 0 && name is null) { press(e); return; }
             var key = name is null ? e.RawEvent : new TerminalKeyEvent { Key = name.Value, Char = c };
             if (_waiting.Count > 0) Wait(new('\0', key)); else Press(key);
-            return e.Handled = true;
+            e.Handled = true;
         }
-        if (e.Modifiers != TerminalModifiers.None) return e.Handled;
-        if (!JoinsSurrogateKeys || !char.IsSurrogate(c)) { _waiting.Add(new(c)); return e.Handled; }
-        if (char.IsHighSurrogate(c)) _high = c;
-        else if (_high != 0) { insert(new string([_high, c])); _high = '\0'; }
-        return e.Handled = true;
+        else if (JoinsSurrogateKeys && char.IsSurrogate(c))
+        {
+            if (char.IsHighSurrogate(c)) _high = c;
+            else if (_high != 0) { insert(new string([_high, c])); _high = '\0'; }
+            e.Handled = true;
+        }
+        else
+        {
+            press(e);
+            // Lists have letters as shortcuts. What such a letter opened must not get it as text.
+            if (e.Handled) DropTextOf(c);
+            else if (e.Modifiers == TerminalModifiers.None) _waiting.Add(new(c));
+        }
     }
 
     /// <summary>The names that these keys have when they arrive alone.</summary>

@@ -18,7 +18,7 @@ sealed class ChangesPanel : IPanel
     readonly CommitHistory _history;
     readonly InputBox _message = new("コミットメッセージ");
     readonly DockRow _commitRow;
-    readonly RowList _list;
+    readonly ChangeList _list;
     readonly HashSet<string> _collapsed = [];
     long _polled;
 
@@ -26,23 +26,23 @@ sealed class ChangesPanel : IPanel
     {
         (_workbench, _model) = (workbench, model);
         _history = new CommitHistory(workbench, Render);
-        _list = new RowList { Key = OnKey, LeaveUp = () => { if (_commitRow!.IsVisible) workbench.Focus(_message); }, Menu = () => Menu };
+        _list = new ChangeList(OnKey, () => Menu);
         _commitRow = new DockRow(_message, new Chip("コミット", Commit)) { IsVisible = false };
         _message.Intercept = e =>
         {
             if (e.Key == TerminalKey.Enter) Commit();
-            else if (e.Key is TerminalKey.Down or TerminalKey.Escape) workbench.Focus(_list);
+            else if (e.Key is TerminalKey.Down or TerminalKey.Escape) workbench.Focus(FocusTarget);
             else return false;
             return true;
         };
-        View = new DockLayout(_commitRow, _list, null);
+        View = new DockLayout(_commitRow, _list.View, null);
         model.Changed += Render;
         workbench.Tick += Poll;
     }
 
     public string Title => "変更";
     public Visual View { get; }
-    public Visual FocusTarget => _list;
+    public Visual FocusTarget => _list.FocusTarget;
     /// <summary>The panel stays current while the sidebar is hidden, and must be up to date when it comes back.</summary>
     bool IsCurrent => _workbench.Sidebar.Current == this;
 
@@ -78,8 +78,7 @@ sealed class ChangesPanel : IPanel
         }
     }
 
-    // A menu gives the focus back after its action ran, which would take it from a dialog that the action opened.
-    MenuItem Item(string text, string keys, Action run) => new(text, () => _workbench.Post(run)) { Shortcut = keys };
+    static MenuItem Item(string text, string keys, Action run) => new(text, run) { Shortcut = keys };
 
     bool OnKey(KeyEventArgs e)
     {
@@ -87,6 +86,7 @@ sealed class ChangesPanel : IPanel
         var row = _list.Selected;
         switch (e.Key, e.Char)
         {
+            case (TerminalKey.Up, _): if (_commitRow.IsVisible) _workbench.Focus(_message); return true;
             case (TerminalKey.Space, _) or (_, ' ' or 's'): row?.Toggle?.Invoke(); return true;
             case (_, 'a'): StageAll(); return true;
             case (_, 'u'): UnstageAll(); return true;

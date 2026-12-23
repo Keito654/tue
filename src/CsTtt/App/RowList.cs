@@ -32,7 +32,7 @@ sealed class RowList : Visual, ITakesText
     public required Action<CellBuffer, int, Rectangle, Style> Draw { get; init; }
     /// <summary>A mouse button went down on a row, or on -1 below the last one. A row is selected before this is called.</summary>
     public Action<int, PointerEventArgs>? Pressed { get; init; }
-    /// <summary>Sees each key that does not move the selection. Return true to use it up.</summary>
+    /// <summary>Sees each key that does not move the selection, also the up key on the first row. Return true to use it up.</summary>
     public Func<KeyEventArgs, bool>? Key { get; init; }
     /// <summary>Text was typed while the list has the focus.</summary>
     public Action<string>? Typed { get; init; }
@@ -72,18 +72,16 @@ sealed class RowList : Visual, ITakesText
         return true;
     }
 
-    protected override void OnKeyDown(KeyEventArgs e)
-    {
-        if (!Gate.OnKey(e)) OnKey(e);
-    }
+    protected override void OnKeyDown(KeyEventArgs e) => Gate.OnKey(e);
 
     void OnKey(KeyEventArgs e)
     {
         e.Handled = true;
-        if (Move(e.Key)) return;
+        var isAtTop = e.Key == TerminalKey.Up && Selected <= 0;
+        if (!isAtTop && Move(e.Key)) return;
         if (e.Key == TerminalKey.Home) Select(0);
         else if (e.Key == TerminalKey.End) Select(Count() - 1);
-        else e.Handled = Key?.Invoke(e) == true;
+        else e.Handled = Key?.Invoke(e) == true || isAtTop;
     }
 
     protected override void OnTextInput(TextInputEventArgs e) => Gate.OnText(e);
