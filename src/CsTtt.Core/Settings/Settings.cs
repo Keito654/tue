@@ -12,6 +12,7 @@ public sealed record AppSettings
     public SearchSettings Search { get; init; } = new();
     public GitSettings Git { get; init; } = new();
     public TerminalSettings Terminal { get; init; } = new();
+    public LspSettings Lsp { get; init; } = new();
 }
 
 public sealed record EditorSettings
@@ -62,6 +63,23 @@ public sealed record TerminalSettings
     public int Scrollback { get; init; } = 1000;
     /// <summary>False sends Ctrl+V to the program instead of pasting.</summary>
     public bool CtrlVPastes { get; init; } = true;
+}
+
+public sealed record LspSettings
+{
+    public bool Enabled { get; init; } = true;
+    /// <summary>Servers by name. One with the name of a built-in server replaces the parts that it states.</summary>
+    public Dictionary<string, ServerSettings> Servers { get; init; } = [];
+}
+
+public sealed record ServerSettings
+{
+    public string[]? Command { get; init; }
+    /// <summary>File endings such as ".py", or whole file names, to the language ids of the protocol.</summary>
+    public Dictionary<string, string>? Languages { get; init; }
+    public JsonElement? InitializationOptions { get; init; }
+    /// <summary>What the server gets when it asks for its configuration.</summary>
+    public JsonElement? Settings { get; init; }
 }
 
 [JsonSerializable(typeof(AppSettings))]
