@@ -31,7 +31,7 @@ public class LineEditsTests
         var (expected, expectedSelection) = Parse(after);
         Assert.AreEqual(expected.GetText(), buffer.GetText());
         Assert.AreEqual(expectedSelection, result);
-        if (buffer.GetText() == original) return;
+        if (buffer.GetText() == original) { Assert.IsFalse(buffer.CanUndo, "No change must leave nothing to undo."); return; }
         buffer.Undo();
         Assert.AreEqual(original, buffer.GetText(), "One undo must restore the text.");
     }
@@ -53,9 +53,27 @@ public class LineEditsTests
     public void Comment_toggles_on_all_lines(string before, string after)
     {
         var (buffer, selection) = Parse(before);
-        LineEdits.ToggleComment(buffer, selection, "//");
+        LineEdits.Comment(buffer, selection, "//", CommentChange.Toggle);
         Assert.AreEqual(after, buffer.GetText());
     }
+
+    [TestMethod]
+    [DataRow("a|b", "// a|b")]
+    [DataRow("// a|", "// // a|")]
+    [DataRow("^// a\nb|", "^// // a\n// b|")]
+    [DataRow("  a^\n\n    b|", "  // a^\n\n  //   b|")]
+    [DataRow("^a\nb\n|c", "^// a\n// b\n|c")]
+    [DataRow("a\n  |\nb", "a\n  |\nb")]
+    public void Comments_are_added_to_all_lines(string before, string after) => Check(before, after, (b, s) => LineEdits.Comment(b, s, "//", CommentChange.Add));
+
+    [TestMethod]
+    [DataRow("// a|b", "a|b")]
+    [DataRow("  // // a|", "  // a|")]
+    [DataRow("^// a\nb // c\n\n    //d|", "^a\nb // c\n\n    d|")]
+    [DataRow("^// a\n// b\n|// c", "^a\nb\n|// c")]
+    [DataRow("^a\n  \nb // c|", "^a\n  \nb // c|")]
+    [DataRow("　// a|", "　// a|")]
+    public void Comments_are_removed_where_they_are(string before, string after) => Check(before, after, (b, s) => LineEdits.Comment(b, s, "//", CommentChange.Remove));
 
     [TestMethod]
     public void Lines_move_delete_join_and_sort()

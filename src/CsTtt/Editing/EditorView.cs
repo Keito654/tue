@@ -317,9 +317,9 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
         else Edit((buffer, s) => { buffer.Edit(s.Caret, () => buffer.Replace(s.Span, "")); return Selection.At(s.Span.Start); });
     }
 
-    public void ToggleComment()
+    public void Comment(CommentChange change)
     {
-        if (Document.LineComment is { } token) Edit((buffer, s) => LineEdits.ToggleComment(buffer, s, token));
+        if (Document.LineComment is { } token) Edit((buffer, s) => LineEdits.Comment(buffer, s, token, change));
     }
 
     public void ToggleFold(int line)
@@ -333,7 +333,7 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
     void AfterFold()
     {
         (_rows, _reusableWrap) = (null, null);
-        if (Folds.Hiding(Caret.Line) is { } region) _selection = Selection.At(Whole(new(region.Start, Caret.Column)));
+        while (Folds.Hiding(Caret.Line) is { } region) _selection = Selection.At(Whole(new(region.Start, Caret.Column)));
         Reveal();
         Moved?.Invoke(this);
     }

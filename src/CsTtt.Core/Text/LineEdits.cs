@@ -17,6 +17,8 @@ public readonly record struct Selection(Position Anchor, Position Caret)
     }
 }
 
+public enum CommentChange { Toggle, Add, Remove }
+
 /// <summary>Edits that work on whole lines. Each is one undo step and returns the new selection.</summary>
 public static class LineEdits
 {
@@ -71,15 +73,17 @@ public static class LineEdits
         return Shift(buffer, selection, first, last, i => -cuts[i - first]);
     }
 
-    /// <summary>Comments the touched lines, or uncomments them when all non-blank ones are commented.</summary>
-    public static Selection ToggleComment(TextBuffer buffer, Selection selection, string token)
+    /// <summary>Comments or uncomments the touched lines that are not blank. A toggle uncomments them when all are commented.</summary>
+    public static Selection Comment(TextBuffer buffer, Selection selection, string token, CommentChange change)
     {
         var (first, last) = selection.Lines;
+        bool IsCommented(int i) => buffer[i].AsSpan(Text.Indentation.Leading(buffer[i]).Length).StartsWith(token, StringComparison.Ordinal);
         var lines = Enumerable.Range(first, last - first + 1).Where(i => !string.IsNullOrWhiteSpace(buffer[i])).ToArray();
+        var remove = change == CommentChange.Remove || change == CommentChange.Toggle && lines.All(IsCommented);
+        if (remove) lines = [.. lines.Where(IsCommented)];
         if (lines.Length == 0) return selection;
         var deltas = new int[last - first + 1];
         var column = lines.Min(i => Text.Indentation.Leading(buffer[i]).Length);
-        var remove = lines.All(i => buffer[i].TrimStart().StartsWith(token, StringComparison.Ordinal));
         buffer.Edit(selection.Caret, () =>
         {
             foreach (var i in lines)

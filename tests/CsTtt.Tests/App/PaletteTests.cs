@@ -14,7 +14,7 @@ public class PaletteTests
     [TestMethod]
     [DataRow("行を削除")]
     [DataRow("deleteline")]
-    [DataRow("ctrl+k 行　削除")]
+    [DataRow("ctrl+k 行を　削除")]
     public void Runs_a_command_found_by_its_title_id_or_key(string words)
     {
         using var app = Opened();

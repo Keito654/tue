@@ -105,6 +105,18 @@ public class EditorTests
     }
 
     [TestMethod]
+    public void Folding_inside_a_fold_leaves_the_caret_on_a_visible_line()
+    {
+        using var app = new TestApp(("a.py", "a\n    b\nc\n"));
+        app.Open("a.py");
+        app.Press("ctrl+k [", "down");
+        app.Type("        ");
+        app.Press("ctrl+k [");
+        app.Type("x");
+        Assert.AreEqual("ax\n    b\n        c\n", app.Text);
+    }
+
+    [TestMethod]
     public void Code_is_colored_and_stays_readable()
     {
         using var app = new TestApp(("a.cs", "class A { int 値 = 1; } // メモ"));
@@ -308,6 +320,49 @@ public class EditorTests
 
         app.Type("a");
         Assert.AreEqual("aint x = 1;\n", app.Text);
+    }
+
+    [TestMethod]
+    public void Command_slash_toggles_comments_without_typing_slash()
+    {
+        using var app = new TestApp(("a.cs", "int x = 1;\n"));
+        app.Open("a.cs");
+        app.Type("\e[47;9u");
+        Assert.AreEqual("// int x = 1;\n", app.Text);
+        app.Type("\e[47;9u");
+        Assert.AreEqual("int x = 1;\n", app.Text);
+        app.Type("/");
+        Assert.AreEqual("/int x = 1;\n", app.Text);
+    }
+
+    [TestMethod]
+    public void Comments_are_added_and_removed_without_touching_the_clipboard()
+    {
+        using var app = new TestApp(("a.cs", "int x;\n// int y;\n"));
+        app.Open("a.cs");
+        app.Workbench.Copy("猫");
+        app.Press("shift+down", "shift+down", "ctrl+k ctrl+c");
+        Assert.AreEqual("// int x;\n// // int y;\n", app.Text);
+        app.Press("ctrl+k ctrl+u");
+        Assert.AreEqual("int x;\n// int y;\n", app.Text);
+        app.Press("ctrl+k ctrl+u");
+        Assert.AreEqual("int x;\nint y;\n", app.Text);
+        Assert.AreEqual("猫", app.Workbench.Copied);
+        app.Press("ctrl+c");
+        Assert.AreEqual("int x;\nint y;\n", app.Workbench.Copied);
+    }
+
+    [TestMethod]
+    public void A_shortcut_of_one_stroke_still_works_after_the_first_of_two()
+    {
+        using var app = new TestApp(("a.cs", "int x;\n"));
+        app.Open("a.cs");
+        app.Type("// ");
+        app.Press("ctrl+k ctrl+s");
+        Assert.AreEqual("// int x;\n", app.Read("a.cs"));
+        app.Press("ctrl+c");
+        Assert.AreEqual("// int x;\n", app.Workbench.Copied);
+        Assert.AreEqual("// int x;\n", app.Text);
     }
 
     [TestMethod]

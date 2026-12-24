@@ -19,7 +19,7 @@ sealed class CommandTable
     readonly Dictionary<string, Command> _commands = [];
     readonly Dictionary<string, string?> _keys = [];
     readonly List<(string Id, Scope Scope)> _listed = [];
-    readonly List<(KeyGesture First, Scope Scope)> _shortcutsOfTwo = [];
+    readonly List<(KeyGesture First, KeyGesture Second, Scope Scope)> _shortcutsOfTwo = [];
     readonly State<KeyGesture?> _firstStroke = new(null);
     readonly Func<Visual?> _focus;
     readonly Action<Action> _post;
@@ -57,7 +57,7 @@ sealed class CommandTable
         if (strokes is not [var first, var second])
         {
             KeyGesture? gesture = strokes is [var only] ? only : null;
-            _commands.Add(id, Build(id, title, gesture, () => IsIn(scope), () =>
+            _commands.Add(id, Build(id, title, gesture, () => IsIn(scope) && !IsSecondStroke(gesture), () =>
             {
                 EndShortcut();
                 if (gesture is { Char: { } c } && !char.IsControl(c)) TextGate.DropTextOf(c);
@@ -65,7 +65,7 @@ sealed class CommandTable
             }));
             return;
         }
-        _shortcutsOfTwo.Add((first, scope));
+        _shortcutsOfTwo.Add((first, second, scope));
         _commands.TryAdd($"shortcut {first}", Build($"shortcut {first}", "", first, () => _shortcutsOfTwo.Any(s => s.First == first && IsIn(s.Scope)), () => _firstStroke.Value = first));
         _commands.Add(id, Build(id, title, second, () => _firstStroke.Value == first && IsIn(scope), () =>
         {
@@ -74,6 +74,8 @@ sealed class CommandTable
             TextGate.InOrder(_focus(), run);
         }));
     }
+
+    bool IsSecondStroke(KeyGesture? gesture) => _shortcutsOfTwo.Any(s => s.First == _firstStroke.Value && s.Second == gesture && IsIn(s.Scope));
 
     static Command Build(string id, string title, KeyGesture? gesture, Func<bool> isAvailable, Action run) => new()
     {
@@ -95,6 +97,8 @@ sealed class CommandTable
         "ctrl+slash" => new KeyGesture('/', TerminalModifiers.Ctrl),
         "ctrl+us" => new KeyGesture('\x1f'),
         "ctrl+@" => new KeyGesture('\0'),
+        // The framework cannot parse the Command key.
+        "cmd+/" => new KeyGesture('/', TerminalModifiers.Meta),
         _ => KeyGesture.TryParse(stroke, out var gesture) ? gesture : throw new FormatException($"Unknown key: {stroke}"),
     };
 

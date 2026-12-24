@@ -68,6 +68,17 @@ public class CompletionTests
     }
 
     [TestMethod]
+    public void The_command_does_not_run_as_the_end_of_another_shortcut()
+    {
+        using var lsp = Start(text: "// pri");
+        lsp.App.Press("end", "ctrl+k ctrl+u");
+        Assert.AreEqual("pri", lsp.App.Text);
+        lsp.App.Press("ctrl+u");
+        WaitForList(lsp, "print");
+        Assert.HasCount(1, lsp.Got("textDocument/completion"));
+    }
+
+    [TestMethod]
     public void The_mouse_chooses_and_scrolls()
     {
         using var lsp = Start("\"textDocument/completion\": [" + string.Join(",", Enumerable.Range(100, 40).Select(i => $$"""{ "label": "x{{i}}" }""")) + "]");
