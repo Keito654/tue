@@ -99,10 +99,12 @@ sealed class Highlighter
     const int MaxLineLength = 5000;
     const int GuessLines = 200;
     const int CollectEveryLines = 200;
+    const int MaxCachedSpans = 4096;
 
     readonly TextBuffer _buffer;
     readonly List<IStateStack?> _states = [];
-    readonly Dictionary<int, StyledSpan[]> _spans = [];
+    Dictionary<int, StyledSpan[]> _spans = [];
+    Dictionary<int, StyledSpan[]>? _prevSpans;
     IGrammar? _grammar;
     Languages? _languages;
     int _valid;
@@ -136,6 +138,7 @@ sealed class Highlighter
     {
         _states.Clear();
         _spans.Clear();
+        _prevSpans = null;
         (_valid, _oldValid, _reusableFrom) = (0, 0, int.MaxValue);
     }
 
@@ -152,8 +155,8 @@ sealed class Highlighter
         _oldValid = known > last ? known + change.LineDelta : 0;
         _reusableFrom = _reusableFrom == int.MaxValue ? change.NewEnd.Line : Math.Max(_reusableFrom > last ? _reusableFrom + change.LineDelta : 0, change.NewEnd.Line);
         _valid = Math.Min(_valid, first);
-        if (change.LineDelta != 0) _spans.Clear();
-        else for (var i = first; i <= change.NewEnd.Line; i++) _spans.Remove(i);
+        if (change.LineDelta != 0) { _spans.Clear(); _prevSpans = null; }
+        else for (var i = first; i <= change.NewEnd.Line; i++) { _spans.Remove(i); _prevSpans?.Remove(i); }
     }
 
     public bool Advance(TimeSpan budget)
@@ -186,8 +189,7 @@ sealed class Highlighter
     {
         if (_grammar is null || line >= _buffer.LineCount) return [];
         if (_valid < line && line - _valid <= GuessLines) while (_valid < line) Step(_valid);
-        if (_spans.TryGetValue(line, out var spans)) return spans;
-        if (_spans.Count > 1000) _spans.Clear();
+        if (TryGetSpans(line, out var spans)) return spans;
 
         IStateStack? state = null;
         if (line <= _valid) state = line == 0 ? null : _states[line - 1];
@@ -197,18 +199,42 @@ sealed class Highlighter
         }
         var result = Tokenize(line, state);
         spans = ToSpans(result, _buffer[line].Length);
-        if (line <= _valid) _spans[line] = spans;
+        if (line <= _valid) CacheSpans(line, spans);
         return spans;
+    }
+
+    bool TryGetSpans(int line, out StyledSpan[] spans)
+    {
+        if (_spans.TryGetValue(line, out spans!)) return true;
+        if (_prevSpans is not null && _prevSpans.Remove(line, out spans!))
+        {
+            CacheSpans(line, spans);
+            return true;
+        }
+        return false;
+    }
+
+    void CacheSpans(int line, StyledSpan[] spans)
+    {
+        if (_spans.Count >= MaxCachedSpans)
+        {
+            _prevSpans = _spans;
+            _spans = new Dictionary<int, StyledSpan[]>(256);
+        }
+        _spans[line] = spans;
     }
 
     void Step(int line)
     {
-        var end = Tokenize(line, line == 0 ? null : _states[line - 1]).RuleStack;
+        var result = Tokenize(line, line == 0 ? null : _states[line - 1]);
+        var end = result.RuleStack;
         if (_states.Count == 0) _states.EnsureCapacity(_buffer.LineCount);
         while (_states.Count <= line) _states.Add(null);
         var same = line >= _reusableFrom && _states[line] is { } old && old.Equals(end);
-        if (!same) _spans.Remove(line + 1);
+        if (!same) { _spans.Remove(line + 1); _prevSpans?.Remove(line + 1); }
         _states[line] = end;
+        if (_spans.Count < MaxCachedSpans) { _spans[line] = ToSpans(result, _buffer[line].Length); _prevSpans?.Remove(line); }
+        else { _spans.Remove(line); _prevSpans?.Remove(line); }
         _valid = line + 1;
         if (!same) return;
         _valid = Math.Max(_valid, Math.Min(_oldValid, _states.Count));
