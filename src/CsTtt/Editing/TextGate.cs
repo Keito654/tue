@@ -24,9 +24,14 @@ sealed class TextGate(Visual field, Action<string> insert, Action<KeyEventArgs> 
 
     static readonly List<(char Letter, bool RanCommand)> _seen = [];
     static List<Input> _waiting = [];
+    readonly bool? _joinsSurrogateKeys;
     char _high;
 
-    public bool JoinsSurrogateKeys { get; init; } = OperatingSystem.IsWindows();
+    public bool JoinsSurrogateKeys
+    {
+        get => _joinsSurrogateKeys ?? (OperatingSystem.IsWindows() && @field.App?.Terminal.Backend.GetType().Name == "WindowsConsoleTerminalBackend");
+        init => _joinsSurrogateKeys = value;
+    }
 
     /// <summary>Notes a letter that ran a command. The text that follows has it as well.</summary>
     public static void DropTextOf(char letter) => _seen.Add((letter, true));
@@ -68,9 +73,10 @@ sealed class TextGate(Visual field, Action<string> insert, Action<KeyEventArgs> 
 
     public void OnKey(KeyEventArgs e)
     {
-        if (e is not { Key: TerminalKey.Unknown, Char: { } c }) { _seen.Clear(); press(e); return; }
+        if (e is not { Key: TerminalKey.Unknown, Char: { } c }) { _high = '\0'; _seen.Clear(); press(e); return; }
         if (char.IsControl(c))
         {
+            _high = '\0';
             _seen.Clear();
             var name = Named(c);
             if (_waiting.Count == 0 && name is null) { press(e); return; }
@@ -81,14 +87,21 @@ sealed class TextGate(Visual field, Action<string> insert, Action<KeyEventArgs> 
         else if (JoinsSurrogateKeys && char.IsSurrogate(c))
         {
             if (char.IsHighSurrogate(c)) _high = c;
-            else if (_high != 0) { insert(new string([_high, c])); _high = '\0'; }
+            else if (_high != 0)
+            {
+                var pair = new string([_high, c]);
+                _high = '\0';
+                if (_waiting.Count > 0) Wait(new('\0', Run: () => insert(pair)));
+                else insert(pair);
+            }
             e.Handled = true;
         }
         else
         {
+            _high = '\0';
             press(e);
             if (e.Handled) DropTextOf(c);
-            else if (e.Modifiers == TerminalModifiers.None) { _seen.Add((c, false)); _waiting.Add(new(c)); }
+            else if ((e.Modifiers & (TerminalModifiers.Ctrl | TerminalModifiers.Alt)) == 0) { _seen.Add((c, false)); _waiting.Add(new(c)); }
         }
     }
 

@@ -53,7 +53,13 @@ sealed class CommandTable
         var strokes = keys?.Split(' ').Select(Parse).ToArray() ?? [];
         if (strokes is not [var first, var second])
         {
-            _commands.Add(id, Build(id, title, strokes is [var only] ? only : null, () => IsIn(scope), () => { EndShortcut(); TextGate.InOrder(_focus(), run); }));
+            KeyGesture? gesture = strokes is [var only] ? only : null;
+            _commands.Add(id, Build(id, title, gesture, () => IsIn(scope), () =>
+            {
+                EndShortcut();
+                if (gesture is { Char: { } c } && !char.IsControl(c)) TextGate.DropTextOf(c);
+                TextGate.InOrder(_focus(), run);
+            }));
             return;
         }
         _shortcutsOfTwo.Add((first, scope));
@@ -78,12 +84,14 @@ sealed class CommandTable
         _ => true,
     };
 
-    static KeyGesture Parse(string stroke)
+    static KeyGesture Parse(string stroke) => stroke switch
     {
-        // Terminals send Ctrl+/ as the control character 0x1F.
-        if (stroke == "ctrl+/") return new KeyGesture('\x1f', TerminalModifiers.Ctrl);
-        return KeyGesture.TryParse(stroke, out var gesture) ? gesture : throw new FormatException($"Unknown key: {stroke}");
-    }
+        // Terminals send Ctrl+/ as 0x1F (sometimes with Shift on Windows) or as '/' with Ctrl.
+        "ctrl+/" => new KeyGesture('\x1f', TerminalModifiers.Ctrl),
+        "ctrl+shift+/" => new KeyGesture('\x1f', TerminalModifiers.Ctrl | TerminalModifiers.Shift),
+        "ctrl+slash" => new KeyGesture('/', TerminalModifiers.Ctrl),
+        _ => KeyGesture.TryParse(stroke, out var gesture) ? gesture : throw new FormatException($"Unknown key: {stroke}"),
+    };
 
     public MenuItem Menu(string title, params string?[] ids)
     {
