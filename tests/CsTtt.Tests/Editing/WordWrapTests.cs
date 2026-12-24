@@ -183,6 +183,40 @@ public class WordWrapTests
     }
 
     [TestMethod]
+    public void Alt_z_toggles_every_open_file_until_the_settings_are_saved()
+    {
+        string[] wrapped = ["  1   The quick brown foxy", "      jumps over the lazy", "      dog", "  2   next"], unwrapped = ["  1   The quick brown foxy", "  2   next", ""];
+        using var app = Opened(Fox + "\nnext", settings: Off);
+        app.Write("b.txt", Fox + "\nnext");
+        app.Open("b.txt");
+        app.Open("a.txt");
+        app.Press("alt+z");
+        AssertRows(app, wrapped);
+        app.Open("b.txt");
+        AssertRows(app, wrapped);
+        app.Press("alt+z");
+        AssertRows(app, unwrapped);
+        app.Open("a.txt");
+        AssertRows(app, unwrapped);
+        app.Press("alt+z");
+        AssertRows(app, wrapped);
+        Assert.AreEqual(Off, app.Read(".settings/settings.json"));
+        ChangeSettings(app, Off);
+        AssertRows(app, unwrapped);
+    }
+
+    [TestMethod]
+    public void The_view_menu_toggles_it()
+    {
+        using var app = Opened(Fox + "\nnext", settings: Off);
+        app.Resize(60, 30);
+        app.Press("alt+v");
+        app.ClickOn("右端での折り返しの切り替え");
+        app.Resize(28, 14);
+        AssertRows(app, "  1   The quick brown foxy", "      jumps over the lazy", "      dog", "  2   next");
+    }
+
+    [TestMethod]
     public void Nothing_scrolls_sideways()
     {
         using var app = Opened(Fox + "\nnext");
