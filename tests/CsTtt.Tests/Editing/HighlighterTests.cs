@@ -1,15 +1,16 @@
 using CsTtt.Editing;
 using CsTtt.Text;
+using XenoAtom.Terminal.UI;
 
 namespace CsTtt.Tests.Editing;
 
 [TestClass]
 public class HighlighterTests
 {
-    static async Task<Highlighter> Load(TextBuffer buffer)
+    static async Task<Highlighter> Load(TextBuffer buffer, string name = "a.cs")
     {
         var highlighter = new Highlighter(buffer);
-        await highlighter.LoadAsync("a.cs", action => action(), () => { });
+        await highlighter.LoadAsync(name, action => action(), () => { });
         return highlighter;
     }
 
@@ -37,4 +38,60 @@ public class HighlighterTests
             Assert.AreEqual(Colors(await Load(fresh), fresh), Colors(edited, buffer), buffer.GetText());
         }
     }
+
+    static void AssertColoredApart(Highlighter highlighter, TextBuffer buffer, params string[] texts)
+    {
+        var styles = new Dictionary<Style, string>();
+        foreach (var text in texts)
+        {
+            var line = Enumerable.Range(0, buffer.LineCount).First(i => buffer[i].Contains(text));
+            var start = buffer[line].IndexOf(text);
+            var spans = highlighter.SpansOf(line).ToArray().Where(s => s.Start <= start && s.End >= start + text.Length).ToArray();
+            Assert.HasCount(1, spans, $"{text} has no color of its own");
+            Assert.IsTrue(styles.TryAdd(spans[0].Style, text), $"{text} looks like {styles.GetValueOrDefault(spans[0].Style)}");
+        }
+    }
+
+    [TestMethod]
+    [DataRow("a.xml")]
+    [DataRow("a.csproj")]
+    [DataRow("a.slnx")]
+    [DataRow("a.runsettings")]
+    [DataRow("web.config")]
+    [DataRow("App.Config")]
+    public async Task Xml_files_of_dotnet_are_colored(string name)
+    {
+        var buffer = new TextBuffer("<configuration>\n  <add key=\"mode\" />\n</configuration>");
+        var highlighter = await Load(buffer, name);
+        Assert.AreEqual("XML", highlighter.LanguageName);
+        AssertColoredApart(highlighter, buffer, "add", "key", "mode");
+    }
+
+    [TestMethod]
+    public async Task Solution_files_are_colored()
+    {
+        var buffer = new TextBuffer("""
+            # Visual Studio Version 17
+            VisualStudioVersion = 17.0.31903.59
+            Project("{FAE04EC0}") = "App", "App\App.csproj", "{8A1B}"
+            EndProject
+            Global
+            	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+            		Debug|Any CPU = Debug|Any CPU
+            		HideSolutionNode = FALSE
+            	EndGlobalSection
+            EndGlobal
+            """);
+        var highlighter = await Load(buffer, "a.sln");
+        Assert.AreEqual("Solution", highlighter.LanguageName);
+        foreach (var keyword in (string[])["Project", "EndProject", "Global", "GlobalSection", "EndGlobalSection"])
+            AssertColoredApart(highlighter, buffer, keyword, "# Visual Studio Version 17", "17.0.31903.59", "\"App\"", "SolutionConfigurationPlatforms", "Debug|Any CPU", "FALSE");
+    }
+
+    [TestMethod]
+    [DataRow("config", "Plain Text")]
+    [DataRow(".config", "Plain Text")]
+    [DataRow("vite.config.js", "JavaScript")]
+    public async Task Names_that_only_mention_config_are_not_xml(string name, string language)
+        => Assert.AreEqual(language, (await Load(new TextBuffer(""), name)).LanguageName);
 }

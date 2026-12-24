@@ -1,6 +1,8 @@
 using CsTtt.Text;
 using TextMateSharp.Grammars;
 using TextMateSharp.Internal.Grammars;
+using TextMateSharp.Internal.Grammars.Reader;
+using TextMateSharp.Internal.Types;
 using TextMateSharp.Registry;
 using TextMateSharp.Themes;
 using XenoAtom.Terminal.UI;
@@ -11,10 +13,42 @@ namespace CsTtt.Editing;
 
 readonly record struct StyledSpan(int Start, int End, Style Style);
 
+sealed class LanguageOptions() : RegistryOptions(ThemeName.DarkPlus), IRegistryOptions
+{
+    static ReadOnlySpan<byte> SolutionGrammar => """
+        {
+          "scopeName": "source.sln",
+          "patterns": [
+            { "match": "^\\s*#.*", "name": "comment.line.number-sign.sln" },
+            {
+              "match": "^\\s*((?:Project|Global)Section)\\((\\w+)\\)",
+              "captures": { "1": { "name": "keyword.control.sln" }, "2": { "name": "entity.name.type.section.sln" } }
+            },
+            { "match": "^\\s*(?:Project(?=\\(\")|(?:Global|End(?:Project|Global)(?:Section)?)\\s*$)", "name": "keyword.control.sln" },
+            { "match": "^\\s*[^=]+?(?=\\s*=)", "name": "variable.other.sln" },
+            { "match": "\"[^\"]*\"", "name": "string.quoted.double.sln" },
+            { "match": "(?<=\\s)\\d+(?:\\.\\d+)+\\s*$", "name": "constant.numeric.sln" },
+            { "match": "(?<=\\s)(?:TRUE|FALSE)\\s*$", "name": "constant.language.sln" }
+          ]
+        }
+        """u8;
+
+    IRawGrammar IRegistryOptions.GetGrammar(string scopeName)
+        => scopeName == "source.sln" ? GrammarReader.ReadGrammarSync(new StreamReader(new MemoryStream(SolutionGrammar.ToArray()))) : GetGrammar(scopeName);
+}
+
 sealed class Languages
 {
+    static readonly Dictionary<string, (string Scope, string Name)> DotNetFiles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [".config"] = ("text.xml", "XML"),
+        [".runsettings"] = ("text.xml", "XML"),
+        [".slnx"] = ("text.xml", "XML"),
+        [".sln"] = ("source.sln", "Solution"),
+    };
+
     static readonly Lazy<Languages> Shared = new(() => new Languages());
-    readonly RegistryOptions _options = new(ThemeName.DarkPlus);
+    readonly LanguageOptions _options = new();
     readonly Registry _registry;
     readonly Theme _theme;
     readonly Dictionary<int, Style> _styles = [];
@@ -35,6 +69,7 @@ sealed class Languages
             for (var at = 0; at >= 0; at = name.IndexOf('.', at + 1))
             {
                 var suffix = name[at..];
+                if (at > 0 && DotNetFiles.TryGetValue(suffix, out var file) && _registry.LoadGrammar(file.Scope) is { } dotNet) return (dotNet, file.Name, this);
                 if (_options.GetLanguageByExtension(at == 0 && suffix[0] != '.' ? "." + suffix.ToLowerInvariant() : suffix) is not { } language) continue;
                 if (_registry.LoadGrammar(_options.GetScopeByLanguageId(language.Id)) is { } grammar)
                     return (grammar, language.Aliases is [var alias, ..] ? alias : language.Id, this);
