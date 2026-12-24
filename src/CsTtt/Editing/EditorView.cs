@@ -35,7 +35,8 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
 {
     readonly State<int> _version = new(0);
     RowMap? _rows;
-    (int Line, int Row)? _anchor;
+    (Position At, int Row)? _anchor;
+    int _wrapWidth;
     Selection _selection;
     int _desiredCell = -1;
     int _topRow;
@@ -77,23 +78,51 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
     {
         get
         {
+            if (WrapWidth is var width && width != _wrapWidth)
+            {
+                OutdateRows();
+                (_wrapWidth, _desiredCell) = (width, -1);
+                if (width > 0) _leftCell = 0;
+            }
             if (_rows is not null) return _rows;
-            _rows = RowSource?.Invoke() ?? RowMap.Folded(Folds, Buffer.LineCount);
-            if (_anchor is var (line, row)) _topRow = Math.Clamp(_topRow + _rows.RowOf(line) - row, 0, Math.Max(0, _rows.Count - 1));
+            // shortcut: every edit wraps the whole file again, 20 to 60 ms for 100,000 lines. Keep the breaks of unchanged lines if typing in such files feels slow.
+            _rows = RowSource?.Invoke() ?? RowMap.Folded(Folds, Buffer.LineCount, _wrapWidth > 0 ? line => TextWrap.Breaks(Buffer[line], _wrapWidth, TabSize) : null);
+            if (_anchor is var (at, row)) _topRow = Math.Clamp(_topRow + _rows.RowOf(at) - row, 0, Math.Max(0, _rows.Count - 1));
             _anchor = null;
             return _rows;
         }
     }
 
-    void OutdateRows(int? keep = null)
+    void OutdateRows(int? keep = null, bool isEdit = false)
     {
         if (_rows is not { } rows) return;
-        var caret = rows.RowOf(Caret.Line);
-        var line = keep ?? (caret >= _topRow && caret < _topRow + TextHeight ? Caret.Line : rows.NearestLine(_topRow, 1));
-        (_rows, _anchor) = (null, (line, rows.RowOf(line)));
+        var caret = rows.RowOf(Caret);
+        var at = keep is { } line ? new(line, 0)
+            : caret >= _topRow && caret < _topRow + TextHeight ? Caret
+            : new Position(rows.NearestLine(_topRow, 1), rows.StartOf(Math.Min(_topRow, rows.Count - 1)));
+        // The caret moves to the end of a pasted text, and the view must not follow it there.
+        if (isEdit) at = at with { Column = 0 };
+        (_rows, _anchor) = (null, (at, rows.RowOf(at)));
     }
 
-    public int CaretCell => CellText.CellAt(Buffer[Caret.Line], Caret.Column, TabSize);
+    public int CaretCell => CellOf(Caret);
+
+    int CellOf(Position p)
+    {
+        var row = Rows.RowOf(p);
+        // A place on a folded line, such as the caret after selecting everything, has a row that shows another line.
+        var start = Rows[row] == p.Line ? Rows.StartOf(row) : 0;
+        return CellText.CellAt(Buffer[p.Line].AsSpan(start), p.Column - start, TabSize);
+    }
+
+    /// <summary>The place at a cell of a row. Never the end of a row whose line goes on, because that place is drawn on the next row.</summary>
+    Position PositionIn(int row, int direction, int cell, bool nearest = false)
+    {
+        row = Math.Clamp(row, 0, Rows.Count - 1);
+        var (line, start, end) = (Rows.NearestLine(row, direction), Rows.StartOf(row), Rows.EndOf(row));
+        var column = start + CellText.ColumnAt(Buffer[line].AsSpan(start..(end ?? Buffer[line].Length)), cell, TabSize, nearest);
+        return new(line, column == end ? CellText.Previous(Buffer[line], column) : column);
+    }
 
     public string? SelectedWord => !_selection.IsEmpty && _selection.Span is var span && span.Start.Line == span.End.Line ? Buffer.GetText(span) : null;
 
@@ -147,7 +176,7 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
     {
         Select(new(Buffer.Clamp(position), Buffer.Clamp(selectTo ?? position)), reveal: false);
         ShowLine(Caret.Line);
-        var row = Rows.RowOf(Caret.Line);
+        var row = Rows.RowOf(Caret);
         if (TextHeight > 0 && (row < _topRow || row >= _topRow + TextHeight)) _topRow = Math.Clamp(row - TextHeight / 2, 0, MaxTop);
         _revealAfterLayout |= TextHeight == 0;
         Reveal();
@@ -168,7 +197,7 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
     public void ScrollTo(int topRow, int leftCell)
     {
         topRow = Math.Clamp(topRow, 0, MaxTop);
-        leftCell = Math.Max(0, leftCell);
+        leftCell = _wrapWidth > 0 ? 0 : Math.Max(0, leftCell);
         if (topRow == _topRow && leftCell == _leftCell) return;
         (_topRow, _leftCell) = (topRow, leftCell);
         Redraw();
@@ -180,12 +209,13 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
     void Reveal()
     {
         if (TextHeight <= 0 || TextWidth <= 0) { _revealAfterLayout = true; return; }
-        var row = Rows.RowOf(Caret.Line);
+        var row = Rows.RowOf(Caret);
         if (row < _topRow) _topRow = row;
         else if (row >= _topRow + TextHeight) _topRow = row - TextHeight + 1;
         _topRow = Math.Clamp(_topRow, 0, MaxTop);
         var cell = CaretCell;
-        if (cell < _leftCell) _leftCell = Math.Max(0, cell - Math.Min(8, TextWidth / 4));
+        if (_wrapWidth > 0) _leftCell = 0;
+        else if (cell < _leftCell) _leftCell = Math.Max(0, cell - Math.Min(8, TextWidth / 4));
         else if (cell > _leftCell + TextWidth - 2) _leftCell = cell - TextWidth + 2 + Math.Min(8, TextWidth / 4);
         Redraw();
     }
@@ -193,8 +223,8 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
     void OnBufferChanged(TextChange change)
     {
         Folds.Apply(change);
-        OutdateRows();
-        if (_anchor is var (line, row)) _anchor = (change.Map(new(line, 0)).Line, row);
+        OutdateRows(isEdit: true);
+        if (_anchor is var (at, row)) _anchor = (change.Map(at), row);
         _selection = new(Whole(change.Map(_selection.Anchor)), Whole(change.Map(_selection.Caret)));
         Matches = [];
         _popupAt = change.Map(_popupAt);
@@ -263,22 +293,22 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
     Position PreviousInText(Position p) => p.Column > 0 ? p with { Column = CellText.Previous(Buffer[p.Line], p.Column) } : p.Line > 0 ? new(p.Line - 1, Buffer[p.Line - 1].Length) : p;
     Position NextInText(Position p) => p.Column < Buffer[p.Line].Length ? p with { Column = CellText.Next(Buffer[p.Line], p.Column) } : p.Line + 1 < Buffer.LineCount ? new(p.Line + 1, 0) : p;
 
-    Position PreviousOnScreen(Position p) => p.Column > 0 ? PreviousInText(p) : VisibleLine(p.Line, -1) is var line && line < p.Line ? new(line, Buffer[line].Length) : p;
-    Position NextOnScreen(Position p) => p.Column < Buffer[p.Line].Length && GapOver(p.Line) is null ? NextInText(p) : VisibleLine(p.Line, 1) is var line && line > p.Line ? new(line, 0) : p;
+    Position PreviousOnScreen(Position p) => p.Column > 0 ? PreviousInText(p) : VisibleLine(p, -1) is var line && line < p.Line ? new(line, Buffer[line].Length) : p;
+    Position NextOnScreen(Position p) => p.Column < Buffer[p.Line].Length && GapOver(p.Line) is null ? NextInText(p) : VisibleLine(p, 1) is var line && line > p.Line ? new(line, 0) : p;
     Position WordLeft(Position p) => p.Column > 0 ? p with { Column = CellText.Snap(Buffer[p.Line], Words.Previous(Buffer[p.Line], p.Column), forward: false) } : PreviousOnScreen(p);
     Position WordRight(Position p) => p.Column < Buffer[p.Line].Length ? p with { Column = CellText.Snap(Buffer[p.Line], Words.Next(Buffer[p.Line], p.Column), forward: true) } : NextOnScreen(p);
 
-    int VisibleLine(int line, int rows)
+    int VisibleLine(Position p, int rows)
     {
-        var target = Rows.RowOf(line) + rows;
-        return target < 0 || target >= Rows.Count ? line : Rows.NearestLine(target, rows);
+        var target = Rows.RowOf(p) + rows;
+        return target < 0 || target >= Rows.Count ? p.Line : Rows.NearestLine(target, rows);
     }
 
     Position ByRows(Position p, int rows)
     {
-        if (_desiredCell < 0) _desiredCell = CellText.CellAt(Buffer[p.Line], p.Column, TabSize);
-        var line = Rows.NearestLine(Rows.RowOf(p.Line) + rows, rows);
-        return new(line, CellText.ColumnAt(Buffer[line], _desiredCell, TabSize));
+        var row = Rows.RowOf(p);
+        if (_desiredCell < 0) _desiredCell = CellOf(p);
+        return PositionIn(row + rows, rows, _desiredCell);
     }
 
     Position LineStart(Position p)
@@ -297,6 +327,8 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
     int GutterWidth => (Settings().LineNumbers ? DigitCount + 1 : 0) + 2;
     public int TextWidth => Math.Max(0, Bounds.Width - GutterWidth - 1);
     int TextHeight => Bounds.Height;
+    /// <summary>How many cells a row may fill, or 0 when lines do not wrap. The last cell stays free for the caret after a full row.</summary>
+    int WrapWidth => RowSource is null && Settings().WordWrap && TextWidth is > 0 and var width ? Math.Max(1, width - 1) : 0;
 
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
     {
@@ -317,7 +349,7 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
     public bool TryGetCursorCell(out int x, out int y)
     {
         x = Bounds.X + GutterWidth + CaretCell - _leftCell;
-        y = Bounds.Y + Rows.RowOf(Caret.Line) - _topRow;
+        y = Bounds.Y + Rows.RowOf(Caret) - _topRow;
         return HasFocus && x >= Bounds.X + GutterWidth && x < Bounds.Right && y >= Bounds.Y && y < Bounds.Bottom;
     }
 }

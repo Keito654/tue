@@ -48,18 +48,18 @@ static class CellText
         return Math.Max(1, TerminalTextUtility.GetWidth(element, TerminalWideRuneResolvers.Default));
     }
 
-    public static int Width(string line, int tabSize) => CellAt(line, line.Length, tabSize);
+    public static int Width(ReadOnlySpan<char> line, int tabSize) => CellAt(line, line.Length, tabSize);
 
-    public static int CellAt(string line, int column, int tabSize)
+    public static int CellAt(ReadOnlySpan<char> line, int column, int tabSize)
     {
-        if (!line.AsSpan(0, Math.Min(column, line.Length)).ContainsAnyExceptInRange(' ', '~')) return Math.Min(column, line.Length);
+        if (!line[..Math.Min(column, line.Length)].ContainsAnyExceptInRange(' ', '~')) return Math.Min(column, line.Length);
         var walker = new Walker(line, tabSize);
         while (walker.MoveNext())
             if (column < walker.EndColumn) return walker.Cell;
         return walker.Cell + walker.Width;
     }
 
-    public static int ColumnAt(string line, int cell, int tabSize, bool nearest = false)
+    public static int ColumnAt(ReadOnlySpan<char> line, int cell, int tabSize, bool nearest = false)
     {
         var walker = new Walker(line, tabSize);
         while (walker.MoveNext())

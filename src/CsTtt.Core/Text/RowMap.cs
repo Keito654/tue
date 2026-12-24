@@ -7,18 +7,19 @@ public sealed class RowMap
 
     readonly int[]? _lineOfRow;
     readonly int[]? _rowOfLine;
+    readonly int[]? _startOfRow;
 
     RowMap(int lines) => Count = lines;
 
-    RowMap(int[] lineOfRow, int lines)
+    RowMap(int[] lineOfRow, int lines, int[]? startOfRow = null)
     {
-        _lineOfRow = lineOfRow;
+        (_lineOfRow, _startOfRow) = (lineOfRow, startOfRow);
         Count = lineOfRow.Length;
         _rowOfLine = new int[lines];
         var line = 0;
         for (var row = 0; row < lineOfRow.Length; row++)
         {
-            if (lineOfRow[row] < 0) continue;
+            if (lineOfRow[row] < 0 || StartOf(row) > 0) continue;
             Hide(lineOfRow[row], row - 1);
             _rowOfLine[line++] = row;
         }
@@ -47,6 +48,20 @@ public sealed class RowMap
     public int this[int row] => _lineOfRow is null ? row : _lineOfRow[row];
     public int RowOf(int line) => _rowOfLine is null ? line : _rowOfLine[line];
 
+    /// <summary>The row that shows a column. A column where a row starts belongs to that row, not to the end of the one above.</summary>
+    public int RowOf(Position p)
+    {
+        var row = RowOf(p.Line);
+        while (EndOf(row) <= p.Column) row++;
+        return row;
+    }
+
+    /// <summary>The first column on a row, which is above 0 where a wrapped line continues.</summary>
+    public int StartOf(int row) => _startOfRow is null ? 0 : _startOfRow[row];
+
+    /// <summary>The column after a row whose line continues on the next one, or null for the last row of a line.</summary>
+    public int? EndOf(int row) => row + 1 < Count && StartOf(row + 1) is > 0 and var end ? end : null;
+
     /// <summary>The line nearest to a row, for carets that must not rest on spacer rows. A gap counts as its first hidden line.</summary>
     public int NearestLine(int row, int direction)
     {
@@ -71,15 +86,21 @@ public sealed class RowMap
     /// <param name="lineOfRow">The value of each row. Lines must ascend.</param>
     public static RowMap From(int[] lineOfRow, int lines) => new(lineOfRow, lines);
 
-    public static RowMap Folded(FoldSet folds, int lines)
+    /// <param name="breaks">The columns where a line continues on another row, in ascending order. Null keeps every line on one row.</param>
+    public static RowMap Folded(FoldSet folds, int lines, Func<int, int[]>? breaks = null)
     {
-        if (folds.IsEmpty) return Plain(lines);
-        var rows = new List<int>(lines);
+        if (folds.IsEmpty && breaks is null) return Plain(lines);
+        var (rows, starts) = (new List<int>(lines), new List<int>());
         for (var line = 0; line < lines; line++)
         {
             rows.Add(line);
+            if (breaks is not null)
+            {
+                starts.Add(0);
+                foreach (var start in breaks(line)) { rows.Add(line); starts.Add(start); }
+            }
             if (folds.EndOf(line) is { } end) line = Math.Min(end, lines - 1);
         }
-        return new([.. rows], lines);
+        return new([.. rows], lines, breaks is null ? null : [.. starts]);
     }
 }

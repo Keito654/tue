@@ -19,7 +19,7 @@ sealed partial class EditorView
         {
             var row = _topRow + y;
             int? value = row < rows.Count ? rows[row] : null;
-            if (value >= 0) RenderLine(buffer, Bounds.Y + y, value.Value, focused, bracket, ref firstMatch);
+            if (value >= 0) RenderLine(buffer, Bounds.Y + y, row, focused, bracket, ref firstMatch);
             else if (value is { } v && RowMap.RemovedLine(v) is { } removed && Decorations.Removed is var (document, look)) RenderRemoved(buffer, Bounds.Y + y, document, look, removed);
             else RenderSpacer(buffer, Bounds.Y + y, value, focused && row == rows.RowOf(Caret.Line));
         }
@@ -48,15 +48,15 @@ sealed partial class EditorView
             var style = plain;
             foreach (var span in spans) if (span.Start <= column && column < span.End) style = plain | span.Style;
             foreach (var (start, end, color) in emphasis) if (column >= start && column < end) style = style.WithBackground(color);
-            if (!DrawElement(buffer, x0, y, walker, text, style)) break;
+            if (!DrawElement(buffer, x0, y, walker, style)) break;
         }
     }
 
-    bool DrawElement(CellBuffer buffer, int x0, int y, in CellText.Walker walker, string text, Style style)
+    bool DrawElement(CellBuffer buffer, int x0, int y, in CellText.Walker walker, Style style)
     {
         var x = x0 + walker.Cell - _leftCell;
         if (x >= x0 + TextWidth) return false;
-        if (text[walker.Column] == '\t' || x < x0 || x + walker.Width > x0 + TextWidth)
+        if (walker.Element[0] == '\t' || x < x0 || x + walker.Width > x0 + TextWidth)
             for (var i = Math.Max(x, x0); i < Math.Min(x + walker.Width, x0 + TextWidth); i++) buffer.SetCell(i, y, new Rune(' '), style);
         else buffer.WriteText(x, y, CellText.Visible(walker.Element), style);
         return true;
@@ -67,13 +67,16 @@ sealed partial class EditorView
         for (var i = 0; i < width; i++) buffer.SetCell(x + i, y, new Rune(' '), style);
     }
 
-    void RenderLine(CellBuffer buffer, int y, int line, bool focused, (Position Here, Position Other)? bracket, ref int match)
+    void RenderLine(CellBuffer buffer, int y, int row, bool focused, (Position Here, Position Other)? bracket, ref int match)
     {
+        var (line, rowStart, rowEnd) = (Rows[row], Rows.StartOf(row), Rows.EndOf(row));
         var text = Buffer[line];
+        var shown = text.AsSpan(rowStart..(rowEnd ?? text.Length));
         var tinted = Decorations.LineBackground(line);
         var background = tinted ?? (focused && line == Caret.Line && _selection.IsEmpty ? Palette.CurrentLine : Palette.Background);
         var plain = Style.None.WithForeground(Palette.Text).WithBackground(background);
-        RenderGutter(buffer, y, Document, Decorations, line, plain);
+        if (rowStart == 0) RenderGutter(buffer, y, Document, Decorations, line, plain);
+        else Fill(buffer, Bounds.X, y, GutterWidth, plain);
 
         var x0 = Bounds.X + GutterWidth;
         Fill(buffer, x0, y, TextWidth, plain);
@@ -84,24 +87,25 @@ sealed partial class EditorView
         while (match < Matches.Count && Matches[match].End.Line < line) match++;
         var nextMatch = match;
         var span = 0;
-        var walker = new CellText.Walker(text, TabSize);
+        var walker = new CellText.Walker(shown, TabSize);
         while (walker.MoveNext())
         {
             if (walker.Cell + walker.Width <= _leftCell) continue;
-            var column = walker.Column;
+            var column = rowStart + walker.Column;
             while (span < spans.Length && spans[span].End <= column) span++;
             var style = span < spans.Length && spans[span].Start <= column ? plain | spans[span].Style : plain;
-            foreach (var (start, end, color) in problems) if (walker.EndColumn > start && column < end) style = style.WithForeground(color) | TextStyle.Underline;
+            foreach (var (start, end, color) in problems) if (rowStart + walker.EndColumn > start && column < end) style = style.WithForeground(color) | TextStyle.Underline;
             foreach (var (start, end, color) in emphasis) if (column >= start && column < end) style = style.WithBackground(color);
             while (nextMatch < Matches.Count && Matches[nextMatch].Start.Line == line && Matches[nextMatch].End.Column <= column) nextMatch++;
             if (nextMatch < Matches.Count && Range(Matches[nextMatch], line, text.Length) is var (from, to) && column >= from && column < to)
                 style = style.WithBackground(nextMatch == ActiveMatch ? Palette.ActiveMatch : Palette.Match);
             if (bracket is var (here, other) && (here == new Position(line, column) || other == new Position(line, column))) style = style.WithBackground(Palette.Bracket);
             if (selected is var (first, last) && column >= first && column < last) style = style.WithBackground(Palette.Selection);
-            if (!DrawElement(buffer, x0, y, walker, text, style)) break;
+            if (!DrawElement(buffer, x0, y, walker, style)) break;
         }
 
-        var endCell = x0 + CellText.Width(text, TabSize) - _leftCell;
+        if (rowEnd is not null) return;
+        var endCell = x0 + CellText.Width(shown, TabSize) - _leftCell;
         var lineEnd = plain;
         foreach (var (start, _, color) in problems) if (start >= text.Length) lineEnd = lineEnd.WithForeground(color) | TextStyle.Underline;
         if (selected is var (_, reach) && reach > text.Length) lineEnd = lineEnd.WithBackground(Palette.Selection);

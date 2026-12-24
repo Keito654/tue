@@ -76,6 +76,15 @@ public class ProblemTests
     }
 
     [TestMethod]
+    public void An_old_report_about_lines_that_are_gone_moves_into_the_text()
+    {
+        using var lsp = new LspApp($"\"#notify\": {Published("$root/b.fk", Problem(500, 1, 2, 1, "old"))}", files: [("a.fk", ""), ("b.fk", "x\nyz")]);
+        lsp.Open("a.fk");
+        lsp.App.WaitFor(() => lsp.App.Screen.Contains("エラー 1"), "the problem");
+        Assert.AreEqual(new Position(1, 1), lsp.App.Workbench.OpenFile(lsp.App.PathOf("b.fk"))!.Document.Problems.Single().Span.Start);
+    }
+
+    [TestMethod]
     public void The_scroll_bar_shows_where_errors_are()
     {
         using var lsp = new LspApp($"\"#notify\": {Published("$uri", Problem(150, 0, 1, 2, "warning"), Problem(150, 0, 1, 1, "error"))}", files: ("a.fk", string.Join('\n', Enumerable.Range(0, 200))));

@@ -1,4 +1,4 @@
-import contextlib, errno, os, random, subprocess, sys
+import contextlib, errno, json, os, random, subprocess, sys
 
 CTRL_S, CTRL_W, CTRL_Q, CTRL_Z, END = "\x13", "\x17", "\x11", "\x1a", "\x1b[F"
 
@@ -74,6 +74,20 @@ def check_folding_hides_lines(t):
     app.click("⋯ 1 行")
     app.press("\x0b", "9")
     app.wait("int 値")
+
+
+def check_a_long_line_wraps_at_the_right_edge(t):
+    t.write("settings.json", json.dumps({"editor": {"wordWrap": True}}))
+    line = "かきくけこ、" * 40
+    t.write("a.txt", f"{line}\n次の行\n")
+    app = t.start("--config", t.path("settings.json"), "a.txt", wait_for="次の行")
+    assert app.text().count("か") == app.text().count("、") == 40, app.text()
+    app.press(END)
+    typed = app.type_japanese("wrapped line")
+    app.resize(39, 90)
+    app.press("\x1b[D", "\x1b[C", CTRL_S)
+    app.wait("a.txt を保存しました")
+    assert t.read("a.txt") == f"{line}{typed}\n次の行\n", t.read("a.txt")
 
 
 def check_idle_editor_uses_almost_no_cpu(t):

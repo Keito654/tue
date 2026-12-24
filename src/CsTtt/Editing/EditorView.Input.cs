@@ -92,11 +92,7 @@ sealed partial class EditorView
         MoveTo(caret, extend, keepDesiredCell: true);
     }
 
-    Position PositionAt(int localX, int localY)
-    {
-        var line = Rows.NearestLine(Math.Clamp(_topRow + localY, 0, Rows.Count - 1), -1);
-        return new(line, CellText.ColumnAt(Buffer[line], Math.Max(0, _leftCell + localX - GutterWidth), TabSize, nearest: true));
-    }
+    Position PositionAt(int localX, int localY) => PositionIn(TopRow + localY, -1, Math.Max(0, _leftCell + localX - GutterWidth), nearest: true);
 
     protected override void OnPointerPressed(PointerEventArgs e)
     {
@@ -111,7 +107,7 @@ sealed partial class EditorView
         var row = _topRow + e.LocalY;
         if (e.LocalX == Bounds.Width - 1) { _drag = Drag.ScrollBar; DragScrollBar(e.LocalY); return; }
         if (row < Rows.Count && RowMap.GapId(Rows[row]) is { } gap) { Decorations.OpenGap(gap); return; }
-        if (e.LocalX < GutterWidth && row < Rows.Count && Rows[row] is >= 0 and var line)
+        if (e.LocalX < GutterWidth && row < Rows.Count && Rows[row] is >= 0 and var line && Rows.StartOf(row) == 0)
         {
             var cell = e.LocalX - (GutterWidth - 2);
             if (cell == 0 && Decorations.ClickMark(line)) return;

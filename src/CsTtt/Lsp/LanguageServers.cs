@@ -97,7 +97,7 @@ sealed class LanguageServers
             if (_open.TryGetValue(document, out var known)) { known.SendSave(); continue; }
             _open[document] = known = new OpenDocument(_workbench, server, document);
             document.Buffer.Changed += SendSoon;
-            if (_elsewhere.Remove(known.Path, out var found)) document.SetProblems(found.Problems);
+            if (_elsewhere.Remove(known.Path, out var found)) known.Accept(found.Problems, known.SentVersion, isPulled: false);
             known.Diagnose();
         }
     }
