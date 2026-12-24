@@ -103,16 +103,26 @@ public sealed class FoldSet
         return null;
     }
 
-    /// <summary>Moves regions along with an edit and opens the ones the edit touched.</summary>
-    public void Apply(TextChange change)
+    /// <summary>Moves regions along with an edit and opens the ones the edit touched. Returns true when anything changed.</summary>
+    public bool Apply(TextChange change)
     {
+        if (_collapsed.Count == 0) return false;
+        var changed = false;
         var (first, last) = (change.Old.Start.Line, change.Old.End.Line);
         var isLastLineWhole = last > first && change.Old.End.Column == 0;
         var below = IndexOf(isLastLineWhole ? last : last + 1);
-        if (change.LineDelta != 0)
+        if (change.LineDelta != 0 && below < _collapsed.Count)
+        {
             for (var i = below; i < _collapsed.Count; i++) _collapsed[i] = (_collapsed[i].Start + change.LineDelta, _collapsed[i].End + change.LineDelta);
+            changed = true;
+        }
         var isWithinLine = first == last && change.LineDelta == 0;
         for (var i = below - 1; i >= 0; i--)
-            if (_collapsed[i].End >= first && !(isWithinLine && _collapsed[i].Start == first)) _collapsed.RemoveAt(i);
+            if (_collapsed[i].End >= first && !(isWithinLine && _collapsed[i].Start == first))
+            {
+                _collapsed.RemoveAt(i);
+                changed = true;
+            }
+        return changed;
     }
 }

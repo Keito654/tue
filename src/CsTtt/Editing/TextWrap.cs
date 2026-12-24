@@ -26,10 +26,28 @@ static class TextWrap
 
     public static int[] Breaks(string line, int cells, int tabSize)
     {
+        if (line.Length <= cells && !line.AsSpan().ContainsAnyExceptInRange(' ', '~')) return [];
         if (CellText.Width(line, tabSize) <= cells) return [];
-        var breaks = new List<int>();
-        for (var end = RowEnd(line, 0, cells, tabSize); end < line.Length; end = RowEnd(line, end, cells, tabSize)) breaks.Add(end);
+        var end = RowEnd(line, 0, cells, tabSize);
+        if (end >= line.Length) return [];
+        var next = RowEnd(line, end, cells, tabSize);
+        if (next >= line.Length) return [end];
+        var breaks = new List<int> { end, next };
+        for (end = RowEnd(line, next, cells, tabSize); end < line.Length; end = RowEnd(line, end, cells, tabSize)) breaks.Add(end);
         return [.. breaks];
+    }
+
+    public static void AppendBreaks(string line, int cells, int tabSize, int lineIndex, List<int> rows, List<int> starts)
+    {
+        rows.Add(lineIndex);
+        starts.Add(0);
+        if (line.Length <= cells && !line.AsSpan().ContainsAnyExceptInRange(' ', '~')) return;
+        if (CellText.Width(line, tabSize) <= cells) return;
+        for (var end = RowEnd(line, 0, cells, tabSize); end < line.Length; end = RowEnd(line, end, cells, tabSize))
+        {
+            rows.Add(lineIndex);
+            starts.Add(end);
+        }
     }
 
     static int RowEnd(string text, int start, int cells, int tabSize)
