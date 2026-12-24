@@ -68,6 +68,28 @@ def check_deleting_uses_the_trash_and_reports_failure(t):
     assert os.path.exists(t.path("sub/keep.txt"))
 
 
+def check_the_file_manager_opens_the_folder_of_a_file(t):
+    if sys.platform == "darwin": return
+    t.write("資料 1/メモ.txt", "x")
+    t.write("../bin/xdg-open", """#!/bin/sh\nprintf '%s\\n' "$@" > "$0.log"\n""")
+    os.chmod(t.path("../bin/xdg-open"), 0o755)
+    os.makedirs(t.path("../empty"))
+    log = t.path("../bin/xdg-open.log")
+
+    def choose(path):
+        app = t.start(".", env={"PATH": path})
+        app.press(*EXPLORER, DOWN, "\x1b[C")
+        app.click("メモ.txt", button=2)
+        app.click("ファイルマネージャーで開く")
+        return app
+
+    app = choose(f"{t.path('../bin')}:{os.environ['PATH']}")
+    end = time.time() + 10
+    while time.time() < end and not (os.path.exists(log) and os.path.getsize(log)): app.pump(0.05)
+    assert t.read("../bin/xdg-open.log") == t.path("資料 1") + "\n"
+    choose(t.path("../empty")).wait("xdg-open を実行できません")
+
+
 def check_changes_outside_show_up_and_idling_is_free(t):
     for i in range(3000): t.write(f"many/{i:04}.txt", "")
     t.write("a.txt", "")

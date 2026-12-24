@@ -24,6 +24,19 @@ public class ExplorerTests
         app.Press("ctrl+s", "ctrl+w", "ctrl+k e");
     }
 
+    static void ShowMenu(TestApp app, string name)
+    {
+        var (x, y) = app.Find(name);
+        app.Driver.Click(x, y, TerminalMouseButton.Right);
+        app.Tick();
+    }
+
+    static void ChooseToMove(TestApp app, string name)
+    {
+        ShowMenu(app, name);
+        app.ClickOn("移動 ");
+    }
+
     static bool Shows(TestApp app, string name) => Panel(app).Contains(name);
 
     static string[] Panel(TestApp app)
@@ -151,6 +164,61 @@ public class ExplorerTests
     }
 
     [TestMethod]
+    public void Moving_a_folder_takes_along_an_open_file_with_unsaved_text()
+    {
+        using var app = Start([.. Files, ("資料/x.txt", "")]);
+        app.Press("down", "right", "down", "down", "enter");
+        app.Type("変更 ");
+        ChooseToMove(app, "src");
+        ShowMenu(app, "資料");
+        app.ClickOn("src をここに移動");
+        app.Press("ctrl+s");
+        Assert.AreEqual("変更 class 猫;\n", app.Read("資料/src/main.cs"));
+        Assert.IsFalse(Directory.Exists(app.PathOf("src")));
+        Assert.IsTrue(Shows(app, "src"));
+        ShowMenu(app, "資料");
+        Assert.IsFalse(app.Screen.Contains("src をここに移動"));
+    }
+
+    [TestMethod]
+    public void Moving_does_not_replace_another_file()
+    {
+        using var app = Start([.. Files, ("資料/a.txt", "other")]);
+        ChooseToMove(app, "a.txt");
+        ShowMenu(app, "資料");
+        app.ClickOn("a.txt をここに移動");
+        StringAssert.Contains(app.Screen, "既にあります");
+        Assert.AreEqual("a", app.Read("a.txt"));
+        Assert.AreEqual("other", app.Read("資料/a.txt"));
+    }
+
+    [TestMethod]
+    public void Moving_is_offered_only_where_it_is_possible()
+    {
+        using var app = Start([.. Files, ("資料/x.txt", "")]);
+        app.Press("down", "right");
+        ChooseToMove(app, "src");
+        foreach (var (name, isOffered) in new[] { ("src", false), ("deep", false), (Path.GetFileName(app.Root), false), ("資料", true) })
+        {
+            ShowMenu(app, name);
+            StringAssert.Contains(app.Screen, "新しいフォルダ…");
+            Assert.AreEqual(isOffered, app.Screen.Contains("src をここに移動"), name);
+            app.Press("escape");
+        }
+    }
+
+    [TestMethod]
+    public void A_name_that_looks_like_markup_can_be_moved()
+    {
+        using var app = Start([("[bold].tsx", "page"), ("資料/x.txt", "")]);
+        ChooseToMove(app, "[bold].tsx");
+        ShowMenu(app, "資料");
+        app.ClickOn("[bold].tsx をここに移動");
+        Assert.AreEqual("page", app.Read("資料/[bold].tsx"));
+        Assert.IsFalse(File.Exists(app.PathOf("[bold].tsx")));
+    }
+
+    [TestMethod]
     public void Renaming_can_change_only_the_case_of_letters()
     {
         using var app = Start(Files);
@@ -188,9 +256,9 @@ public class ExplorerTests
         {
             app.Press("home", "down", "m");
             app.ClickOn("複製");
-            app.WaitFor(() => Directory.Exists(app.PathOf(i == 0 ? "src copy" : "src copy 2")), "the copy");
+            app.WaitFor(() => app.Screen.Contains($"src copy{(i == 0 ? "" : " 2")} を作成しました"), "the copy");
         }
-        app.WaitFor(() => Shows(app, "src copy 2"), "the new row");
+        Assert.IsTrue(Shows(app, "src copy 2"));
         Assert.AreEqual("x", app.Read("src copy 2/deep/x.cs"));
         Assert.AreEqual("main.cs", new FileInfo(app.PathOf("src copy/link")).LinkTarget);
     }
@@ -302,6 +370,16 @@ public class ExplorerTests
         Assert.AreNotEqual("2999", app.Text);
         app.Press("ctrl+k e", "home");
         Assert.IsTrue(Shows(app, "0000.txt"));
+    }
+
+    [TestMethod]
+    public void Opening_a_file_that_is_gone_in_the_file_manager_shows_an_error()
+    {
+        using var app = Start(Files);
+        app.Press("down", "down", "m");
+        File.Delete(app.PathOf("a.txt"));
+        app.ClickOn("ファイルマネージャーで開く");
+        app.WaitFor(() => app.Screen.Contains("見つかりません"), "the error");
     }
 
     [TestMethod]
