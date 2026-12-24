@@ -95,4 +95,28 @@ public class ChangeMarksTests
             WaitForMarks(app, ".~.");
         }
     }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Include, OperatingSystems.Windows)]
+    public void Marks_and_blame_resolve_when_disk_casing_differs_from_the_index()
+    {
+        using var app = new TestApp(100, 30, root =>
+        {
+            TestGit.Run(root, "init", "--initial-branch=main");
+            TestGit.Run(root, "add", "--all");
+            TestGit.Run(root, "commit", "--message=最初");
+            var temp = Path.Combine(root, "readme.tmp");
+            File.Move(Path.Combine(root, "ReadMe.md"), temp);
+            File.Move(temp, Path.Combine(root, "readme.md"));
+        }, ("ReadMe.md", "1\n2\n3\n"));
+
+        Assert.AreEqual("ReadMe.md", app.Git("ls-files").Trim());
+        Assert.AreEqual("readme.md", new DirectoryInfo(app.Root).GetFiles("*.md").Single().Name);
+
+        app.Open("readme.md");
+        app.WaitForText("山田 太郎, たった今, 最初");
+        app.Press("down");
+        app.Type("x");
+        WaitForMarks(app, ".~..");
+    }
 }

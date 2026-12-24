@@ -94,4 +94,30 @@ public class TextGateTests
         for (var i = 0; i < 2; i++) gate.OnText(new TextInputEventArgs { Text = text });
         Assert.AreEqual(expected, _typed);
     }
+
+    [TestMethod]
+    public void Windows_surrogate_pair_preserves_order_after_queued_text()
+    {
+        var gate = Gate();
+        gate.OnKey(new KeyEventArgs { RawEvent = new TerminalKeyEvent { Key = TerminalKey.Unknown, Char = 'あ' } });
+        foreach (var half in "👍") gate.OnKey(new KeyEventArgs { RawEvent = new TerminalKeyEvent { Key = TerminalKey.Unknown, Char = half } });
+        gate.OnText(new TextInputEventArgs { Text = "あ" });
+        Assert.AreEqual("あ👍", _typed);
+    }
+
+    [TestMethod]
+    public void Lone_high_surrogate_is_cleared_before_another_key()
+    {
+        var gate = Gate();
+        gate.OnKey(new KeyEventArgs { RawEvent = new TerminalKeyEvent { Key = TerminalKey.Unknown, Char = "👍"[0] } });
+        gate.OnKey(new KeyEventArgs { RawEvent = new TerminalKeyEvent { Key = TerminalKey.Unknown, Char = 'a' } });
+        gate.OnText(new TextInputEventArgs { Text = "a" });
+        gate.OnKey(new KeyEventArgs { RawEvent = new TerminalKeyEvent { Key = TerminalKey.Unknown, Char = "👍"[1] } });
+        Assert.AreEqual("a", _typed);
+
+        gate.OnKey(new KeyEventArgs { RawEvent = new TerminalKeyEvent { Key = TerminalKey.Unknown, Char = "👍"[0] } });
+        gate.OnKey(new KeyEventArgs { RawEvent = new TerminalKeyEvent { Key = TerminalKey.Left } });
+        gate.OnKey(new KeyEventArgs { RawEvent = new TerminalKeyEvent { Key = TerminalKey.Unknown, Char = "👍"[1] } });
+        Assert.AreEqual("a", _typed);
+    }
 }

@@ -1,3 +1,4 @@
+using CsTtt.Files;
 using CsTtt.Git;
 
 namespace CsTtt.Tests.SourceControl;
@@ -15,7 +16,10 @@ public class GitRepositoryTests
     }
 
     [TestCleanup]
-    public void Delete() => Directory.Delete(_root, true);
+    public void Delete()
+    {
+        if (Directory.Exists(_root)) FileOperations.Delete(_root);
+    }
 
     void Write(string path, string text)
     {
@@ -140,7 +144,7 @@ public class GitRepositoryTests
             foreach (var folder in (string[])[link, link + "/sub", link + "/sub/"])
                 Assert.AreEqual(Path.Combine(link, "sub", "a.txt"), (await GitRepository.FindAsync(folder))!.Absolute("sub/a.txt"));
         }
-        finally { Directory.Delete(link); }
+        finally { FileOperations.Delete(link); }
     }
 
     [TestMethod]
@@ -148,7 +152,7 @@ public class GitRepositoryTests
     {
         var folder = Directory.CreateTempSubdirectory("cs-ttt-none-").FullName;
         try { Assert.IsNull(await GitRepository.FindAsync(folder)); }
-        finally { Directory.Delete(folder); }
+        finally { FileOperations.Delete(folder); }
     }
 
     [TestMethod]
@@ -172,7 +176,7 @@ public class GitRepositoryTests
             TestGit.Run(worktree, "commit", "--message=b");
             Assert.AreNotEqual(staged, repository.LocalStamp());
         }
-        finally { Directory.Delete(worktree, true); }
+        finally { FileOperations.Delete(worktree); }
     }
 
     [TestMethod]
@@ -258,5 +262,23 @@ public class GitRepositoryTests
         File.WriteAllBytes(Path.Combine(_root, "x"), content);
         var id = TestGit.Run(_root, "hash-object", "-w", "x").Trim();
         CollectionAssert.AreEqual(content, (await Cli.RunAsync("git", _root, ["cat-file", "blob", id])).Output);
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Include, OperatingSystems.Windows)]
+    public async Task Discarding_removes_read_only_untracked_files()
+    {
+        Write("a.txt", "a\n");
+        CommitAll();
+        Write("ro.txt", "locked\n");
+        var path = Path.Combine(_root, "ro.txt");
+        File.SetAttributes(path, FileAttributes.ReadOnly);
+        var repository = await Find();
+        var unstaged = (await repository.StatusAsync()).Unstaged;
+        Assert.AreEqual("Untracked ro.txt", Describe(unstaged));
+
+        await repository.DiscardAsync(unstaged);
+
+        Assert.IsFalse(File.Exists(path));
     }
 }

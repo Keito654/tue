@@ -26,7 +26,7 @@ public class RipgrepTests
     }
 
     async Task<string[]> FilesWith(string text, string include = "", string exclude = "")
-        => [.. (await Search(text, include: include, exclude: exclude)).Select(f => Path.GetRelativePath(_folder, f.Path))];
+        => [.. (await Search(text, include: include, exclude: exclude)).Select(f => Path.GetRelativePath(_folder, f.Path).Replace('\\', '/'))];
 
     [TestMethod]
     [DataRow("日本語 foo が foo", "foo", new[] { 4, 7, 10, 13 })]
@@ -61,6 +61,28 @@ public class RipgrepTests
         CollectionAssert.AreEqual(new[] { "src/b.cs", "src/b.min.js", "資料/c.md" }, await FilesWith("x", include: "src/**, 資料/**"));
         CollectionAssert.AreEqual(new[] { "a.cs", "a.js", "src/b.cs", "資料/c.md" }, await FilesWith("x", exclude: "*.min.js"));
         CollectionAssert.AreEqual(new[] { "a.js" }, await FilesWith("x", include: "*.{js,ts}", exclude: "*.min.js"));
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Include, OperatingSystems.Windows)]
+    public async Task Backslash_globs_match_the_same_files_as_forward_slash_globs()
+    {
+        foreach (var path in new[] { "a.cs", "src/b.cs", "src/b.min.js", "src/sub/c.cs", "資料/d.md" }) Write(path, "x");
+        CollectionAssert.AreEqual(new[] { "src/b.cs", "src/b.min.js", "src/sub/c.cs" }, await FilesWith("x", include: @"src\**"));
+        CollectionAssert.AreEqual(await FilesWith("x", include: "src/**"), await FilesWith("x", include: @"src\**"));
+        CollectionAssert.AreEqual(new[] { "src/b.cs", "src/sub/c.cs", "資料/d.md" }, await FilesWith("x", include: @"src\**, 資料\**", exclude: "*.min.js"));
+        CollectionAssert.AreEqual(new[] { "a.cs", "src/b.cs", "src/b.min.js", "資料/d.md" }, await FilesWith("x", exclude: @"src\sub\**"));
+    }
+
+    [TestMethod]
+    public async Task Shift_JIS_files_are_searched()
+    {
+        File.WriteAllBytes(Path.Combine(_folder, "sjis.txt"), TestApp.Sjis("見出し\r\n日本語 foo 能力\r\n"));
+        Write("utf8.txt", "日本語 foo\n");
+        CollectionAssert.AreEqual(new[] { "sjis.txt", "utf8.txt" }, await FilesWith("日本語"));
+        var match = (await Search("能力")).Single();
+        Assert.AreEqual("sjis.txt", Path.GetRelativePath(_folder, match.Path).Replace('\\', '/'));
+        Assert.AreEqual((1, 8, 10), (match.Matches[0].Line, match.Matches[0].Start, match.Matches[0].End));
     }
 
     [TestMethod]

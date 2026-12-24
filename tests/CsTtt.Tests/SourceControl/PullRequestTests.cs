@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text;
 using CsTtt.App;
+using CsTtt.Files;
 using CsTtt.PullRequests;
 using CsTtt.SourceControl;
 
@@ -14,14 +15,17 @@ public class PullRequestTests
     string _answers = "";
     string? _path;
 
-    static string Tools([CallerFilePath] string file = "") => Path.GetFullPath("../../../e2e", file);
+    static string Tools([CallerFilePath] string file = "")
+        => OperatingSystem.IsWindows()
+            ? Path.Combine(AppContext.BaseDirectory, "fake-gh")
+            : Path.GetFullPath("../../../e2e", file);
 
     [TestInitialize]
     public void Prepare()
     {
         _answers = Directory.CreateTempSubdirectory("cs-ttt-gh-").FullName;
         _path = Environment.GetEnvironmentVariable("PATH");
-        Environment.SetEnvironmentVariable("PATH", $"{Tools()}:{_path}");
+        Environment.SetEnvironmentVariable("PATH", $"{Tools()}{Path.PathSeparator}{_path}");
         Environment.SetEnvironmentVariable("FAKE_GITHUB", _answers);
         Answer("view-12.json", """
             {"title":"日本語の題名 ﾊﾞ","author":{"login":"hanako"},"state":"OPEN","isDraft":false,"body":"説明です。\r\n<!-- 見えない\nコメント -->\n1\n2\n3\n4\n5\n6\n7\n最後の行","baseRefName":"main","headRefName":"topic","baseRefOid":"base1","headRefOid":"head1","changedFiles":4}
@@ -46,7 +50,8 @@ public class PullRequestTests
     public void Restore()
     {
         Environment.SetEnvironmentVariable("PATH", _path);
-        Directory.Delete(_answers, true);
+        Environment.SetEnvironmentVariable("FAKE_GITHUB", null);
+        if (Directory.Exists(_answers)) FileOperations.Delete(_answers);
     }
 
     void Answer(string name, string text) => Answer(name, Encoding.UTF8.GetBytes(text));
@@ -61,9 +66,13 @@ public class PullRequestTests
     static TestApp Open(string url = Url, int columns = 100, int rows = 30)
     {
         var app = new TestApp(columns, rows);
-        Features.Open(app.Workbench, url);
-        app.WaitFor(() => app.Screen.Contains(" PR ") && !app.Screen.Contains("読み込んでいます"), "the pull request");
-        return app;
+        try
+        {
+            Features.Open(app.Workbench, url);
+            app.WaitFor(() => app.Screen.Contains(" PR ") && !app.Screen.Contains("読み込んでいます"), "the pull request");
+            return app;
+        }
+        catch { app.Dispose(); throw; }
     }
 
     static void Choose(TestApp app, string file)
@@ -231,10 +240,14 @@ public class PullRequestTests
             [{"number":12,"title":"日本語の題名","author":{"login":"hanako"},"isDraft":false},{"number":7,"title":"Fix the build","author":null,"isDraft":true}]
             """);
         var app = Repo.Create(("a.txt", "a\n"));
-        if (origin is not null) app.Git("remote", "add", "origin", origin);
-        app.Workbench.Commands["pr.openDiff"].Execute(app.Workbench.View);
-        app.WaitFor(() => app.Screen.Contains("プルリクエストを開く") && !app.Screen.Contains("読み込んでいます"), "the dialog");
-        return app;
+        try
+        {
+            if (origin is not null) app.Git("remote", "add", "origin", origin);
+            app.Workbench.Commands["pr.openDiff"].Execute(app.Workbench.View);
+            app.WaitFor(() => app.Screen.Contains("プルリクエストを開く") && !app.Screen.Contains("読み込んでいます"), "the dialog");
+            return app;
+        }
+        catch { app.Dispose(); throw; }
     }
 
     [TestMethod]

@@ -1,4 +1,5 @@
 using System.Text;
+using CsTtt.Files;
 using CsTtt.Text;
 using static CsTtt.Tests.TestApp;
 
@@ -278,5 +279,27 @@ public class TextFileTests
         var second = TextFile.Decode(Saved(["日本", "new", "a", "表"], new("\n", encoding)), first)!.Value.Lines;
         Assert.AreSame(first[0], second[0]);
         Assert.AreSame(first[2], second[3]);
+    }
+
+    [TestMethod]
+    public void An_empty_file_held_open_for_reading_can_still_be_loaded()
+    {
+        var path = Path.Combine(_folder, "empty.txt");
+        File.WriteAllBytes(path, []);
+        using var holder = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var (lines, _, _) = TextFile.Load(path, TextEncoding.Utf8);
+        CollectionAssert.AreEqual(new[] { "" }, lines);
+    }
+
+    [TestMethod]
+    public void Home_prefix_expands_to_the_user_profile_folder()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (string.IsNullOrEmpty(home)) return;
+        Assert.AreEqual(home, FileNames.ExpandHome("~"));
+        Assert.AreEqual(Path.Combine(home, "sub", "file.txt"), Path.GetFullPath(FileNames.ExpandHome("~/sub/file.txt")));
+        if (OperatingSystem.IsWindows())
+            Assert.AreEqual(Path.Combine(home, "sub", "file.txt"), Path.GetFullPath(FileNames.ExpandHome(@"~\sub\file.txt")));
+        Assert.AreEqual("~other/file.txt", FileNames.ExpandHome("~other/file.txt"));
     }
 }

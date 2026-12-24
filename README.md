@@ -11,7 +11,11 @@
 ## インストール
 
 ビルドしたバイナリを任意のパスに配置し実行してください。
-`cs-ttt` と `libporta_pty` (Linux は `.so`、macOS は `.dylib`) は同じフォルダに置いてください。`libporta_pty` はターミナルに使います。
+統合ターミナルを使うには、OSに応じて次のファイルを同じフォルダに置いてください。
+
+- Linux: `cs-ttt` と `libporta_pty.so`
+- macOS: `cs-ttt` と `libporta_pty.dylib`
+- Windows: `cs-ttt.exe`、`conpty.dll`、`x64\OpenConsole.exe` (ARM64は `arm64\OpenConsole.exe`)。`conpty.dll` と `OpenConsole.exe` を同梱しない場合もWindows標準の `conhost.exe` にフォールバックしますが、同梱するとWindows Terminalと同じConPTYが使われます。
 
 ### 依存ソフト
 
@@ -22,9 +26,11 @@
 - macOS 15以降: macOSでファイルをゴミ箱に移すために必要。それより古いmacOSでも、上の設定で完全に削除できます。
 - カーネル 5.3以降: Linuxで統合ターミナルに必要。
 
+Windowsでファイルをゴミ箱に移すのに追加ソフトは不要です。ネットワークドライブなどゴミ箱を使えない場所では、設定 `explorer.useTrash` を `false` にすると完全に削除できます。
+
 ### ビルド
 
-.NET SDK 11とC/C++のリンカ (macOSはXcode Command Line Tools、Linuxはclangとzlib1g-dev) が必要です。
+.NET SDK 11とC/C++のリンカが必要です。WindowsはVisual Studio Build Toolsの「C++ によるデスクトップ開発」 (MSVCリンカとWindows SDK)、macOSはXcode Command Line Tools、Linuxはclangとzlib1g-devを用意してください。
 
 ```sh
 dotnet publish src/CsTtt -c Release -o out
@@ -36,7 +42,8 @@ HomebrewのSDKで作ったバイナリはHomebrewのOpenSSL、Brotli、Zstandard
 ### テスト
 
 ```sh
-dotnet build tests/CsTtt.Tests && tests/unit.sh   # 単体テスト
+dotnet test tests/CsTtt.Tests                     # 単体テスト (Windows)
+dotnet build tests/CsTtt.Tests && tests/unit.sh   # 単体テスト (macOS / Linux)
 tests/e2e/linux.sh                                # Linuxでの全テスト (Dockerを使用)
 ```
 
