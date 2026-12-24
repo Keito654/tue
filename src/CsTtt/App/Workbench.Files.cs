@@ -247,7 +247,14 @@ sealed partial class Workbench
                 continue;
             }
             try { document.Reload(Settings.Editor); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error(e.Message); document.IgnoreDiskChange(); }
+            catch (NotTextException e) { Error(e.Message); document.IgnoreDiskChange(); continue; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Most often another program still holds the file open.
+                if (!document.ReloadFailed) Error(e.Message);
+                document.ReloadFailed = true;
+                continue;
+            }
             if (document.Path is { } reloaded && FileNames.IsSame(reloaded, SettingsPath)) ReloadSettings();
         }
     }
