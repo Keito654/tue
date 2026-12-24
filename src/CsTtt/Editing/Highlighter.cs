@@ -1,3 +1,4 @@
+using System.Buffers;
 using CsTtt.Text;
 using TextMateSharp.Grammars;
 using TextMateSharp.Internal.Grammars;
@@ -97,6 +98,7 @@ sealed class Highlighter
 {
     const int MaxLineLength = 5000;
     const int GuessLines = 200;
+    const int CollectEveryLines = 200;
 
     readonly TextBuffer _buffer;
     readonly List<IStateStack?> _states = [];
@@ -104,6 +106,7 @@ sealed class Highlighter
     IGrammar? _grammar;
     Languages? _languages;
     int _valid;
+    int _tokenizedSinceCollect;
 
     bool _wasComplete;
     int _reusableFrom = int.MaxValue;
@@ -166,7 +169,16 @@ sealed class Highlighter
         // one collection are in generation 1 by the next. After the first pass, what is left of loading the file goes too.
         var isLoaded = IsComplete && !_wasComplete;
         _wasComplete |= isLoaded;
-        GC.Collect(isLoaded ? 2 : 1);
+        if (isLoaded)
+        {
+            _tokenizedSinceCollect = 0;
+            GC.Collect(2);
+        }
+        else if (_tokenizedSinceCollect >= CollectEveryLines)
+        {
+            _tokenizedSinceCollect = 0;
+            GC.Collect(1);
+        }
         return !IsComplete;
     }
 
@@ -192,6 +204,7 @@ sealed class Highlighter
     void Step(int line)
     {
         var end = Tokenize(line, line == 0 ? null : _states[line - 1]).RuleStack;
+        if (_states.Count == 0) _states.EnsureCapacity(_buffer.LineCount);
         while (_states.Count <= line) _states.Add(null);
         var same = line >= _reusableFrom && _states[line] is { } old && old.Equals(end);
         if (!same) _spans.Remove(line + 1);
@@ -204,6 +217,7 @@ sealed class Highlighter
 
     ITokenizeLineResult2 Tokenize(int line, IStateStack? state)
     {
+        _tokenizedSinceCollect++;
         var text = _buffer[line];
         return _grammar!.TokenizeLine2(text.Length > MaxLineLength ? text[..MaxLineLength] : text, state, TimeSpan.FromMilliseconds(200));
     }
@@ -211,13 +225,24 @@ sealed class Highlighter
     StyledSpan[] ToSpans(ITokenizeLineResult2 result, int length)
     {
         var tokens = result.Tokens;
-        var spans = new List<StyledSpan>(tokens.Length / 2);
-        for (var i = 0; i < tokens.Length; i += 2)
+        var maxSpans = tokens.Length >> 1;
+        if (maxSpans == 0) return [];
+        StyledSpan[]? rented = null;
+        Span<StyledSpan> scratch = maxSpans <= 128 ? stackalloc StyledSpan[128] : (rented = ArrayPool<StyledSpan>.Shared.Rent(maxSpans));
+        try
         {
-            var end = i + 2 < tokens.Length ? tokens[i + 2] : length;
-            var style = _languages!.StyleOf(tokens[i + 1]);
-            if (end > tokens[i] && style != Style.None) spans.Add(new StyledSpan(tokens[i], Math.Min(end, length), style));
+            var count = 0;
+            for (var i = 0; i < tokens.Length; i += 2)
+            {
+                var end = i + 2 < tokens.Length ? tokens[i + 2] : length;
+                var style = _languages!.StyleOf(tokens[i + 1]);
+                if (end > tokens[i] && style != Style.None) scratch[count++] = new StyledSpan(tokens[i], Math.Min(end, length), style);
+            }
+            return count == 0 ? [] : scratch[..count].ToArray();
         }
-        return [.. spans];
+        finally
+        {
+            if (rented is not null) ArrayPool<StyledSpan>.Shared.Return(rented);
+        }
     }
 }
