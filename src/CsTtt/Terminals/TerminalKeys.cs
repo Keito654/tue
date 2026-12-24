@@ -18,6 +18,7 @@ static class TerminalKeys
             case TerminalKey.Enter: return shift || alt ? "\e\r" : "\r";
             case TerminalKey.Escape: return alt ? "\e\e" : "\e";
             case TerminalKey.Tab when alt: return "\e\t";
+            case TerminalKey.Space when ctrl && !alt: return "\0";
         }
         Key? named = e.Key switch
         {
@@ -38,6 +39,7 @@ static class TerminalKeys
         };
         if (named is { } key) return screen.GenerateKeyInput(key, Modifiers(e.Modifiers));
         if (e.Char is not { } c) return null;
+        if (ctrl && alt && !char.IsControl(c)) return null;
         if (alt) return $"\e{(shift ? char.ToUpperInvariant(c) : c)}";
         return ctrl || char.IsControl(c) ? c.ToString() : null;
     }

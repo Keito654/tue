@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using CsTtt.Git;
 
 namespace CsTtt.Files;
@@ -6,16 +7,25 @@ namespace CsTtt.Files;
 /// <remarks>Everything here fails with <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/>.</remarks>
 public static class FileOperations
 {
+    const uint FoDelete = 0x0003;
+    const ushort FofSilent = 0x0004;
+    const ushort FofNoConfirmation = 0x0010;
+    const ushort FofAllowUndo = 0x0040;
+    const ushort FofNoErrorUi = 0x0400;
+    const ushort FofRecycleBin = FofSilent | FofNoConfirmation | FofAllowUndo | FofNoErrorUi;
+
     /// <summary>Creates an empty file, and the folders above it when the name contains some.</summary>
     public static void CreateFile(string path)
     {
+        var dir = ParentOf(path);
         CheckFree(path);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        Directory.CreateDirectory(dir);
         new FileStream(path, FileMode.CreateNew).Dispose();
     }
 
     public static void CreateFolder(string path)
     {
+        _ = ParentOf(path);
         CheckFree(path);
         Directory.CreateDirectory(path);
     }
@@ -23,7 +33,7 @@ public static class FileOperations
     public static void Rename(string from, string to)
     {
         // Where the file system ignores case, a.txt "exists" when a file is renamed to A.txt.
-        if (!string.Equals(FileNames.Fold(from), FileNames.Fold(to), StringComparison.Ordinal)) CheckFree(to);
+        if (!FileNames.IsSame(from, to)) CheckFree(to);
         if (Directory.Exists(from)) Directory.Move(from, to);
         else File.Move(from, to);
     }
@@ -52,7 +62,8 @@ public static class FileOperations
 
     static void Copy(string from, string to)
     {
-        if (new FileInfo(from).LinkTarget is { } link) File.CreateSymbolicLink(to, link);
+        if (new DirectoryInfo(from) is { Exists: true, LinkTarget: { } dirLink }) Directory.CreateSymbolicLink(to, dirLink);
+        else if (new FileInfo(from).LinkTarget is { } fileLink) File.CreateSymbolicLink(to, fileLink);
         else if (Directory.Exists(from))
         {
             var entriesBeforeCopy = Directory.GetFileSystemEntries(from);
@@ -65,13 +76,45 @@ public static class FileOperations
 
     public static void Delete(string path)
     {
-        if (IsRealFolder(path)) Directory.Delete(path, recursive: true);
-        else File.Delete(path);
+        if (new DirectoryInfo(path) is { Exists: true } dir)
+        {
+            if (dir.LinkTarget is not null || (dir.Attributes & FileAttributes.ReparsePoint) != 0)
+            {
+                Directory.Delete(path, recursive: false);
+                return;
+            }
+            if (OperatingSystem.IsWindows()) ClearReadOnlyRecursive(dir);
+            Directory.Delete(path, recursive: true);
+            return;
+        }
+        if (OperatingSystem.IsWindows() && File.Exists(path))
+        {
+            var file = new FileInfo(path);
+            if (file.LinkTarget is null && (file.Attributes & FileAttributes.ReparsePoint) == 0 && (file.Attributes & FileAttributes.ReadOnly) != 0)
+                file.Attributes &= ~FileAttributes.ReadOnly;
+        }
+        File.Delete(path);
+    }
+
+    static void ClearReadOnlyRecursive(DirectoryInfo dir)
+    {
+        if ((dir.Attributes & FileAttributes.ReadOnly) != 0) dir.Attributes &= ~FileAttributes.ReadOnly;
+        foreach (var entry in dir.EnumerateFileSystemInfos())
+        {
+            if ((entry.Attributes & FileAttributes.ReparsePoint) != 0 || entry.LinkTarget is not null) continue;
+            if (entry is DirectoryInfo sub) ClearReadOnlyRecursive(sub);
+            else if ((entry.Attributes & FileAttributes.ReadOnly) != 0) entry.Attributes &= ~FileAttributes.ReadOnly;
+        }
     }
 
     /// <summary>Moves to the trash of the system. It never deletes when that is not possible.</summary>
     public static async Task TrashAsync(string path)
     {
+        if (OperatingSystem.IsWindows())
+        {
+            await Task.Run(() => TrashOnWindows(path)).ConfigureAwait(false);
+            return;
+        }
         var folder = Path.GetDirectoryName(path)!;
         var result = OperatingSystem.IsMacOS()
             ? await Cli.RunAsync("/usr/bin/trash", folder, ["-s", path]).ConfigureAwait(false)
@@ -79,8 +122,78 @@ public static class FileOperations
         if (!result.Ok) throw new IOException(result.Message);
     }
 
-    static bool IsRealFolder(string path) => new DirectoryInfo(path) is { Exists: true, LinkTarget: null };
-    static bool Exists(string path) => Path.Exists(path) || new FileInfo(path).LinkTarget is not null;
+    static void TrashOnWindows(string path)
+    {
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        if (!Exists(full)) throw new FileNotFoundException($"ファイルが見つかりません: {path}", full);
+        if (full.StartsWith(@"\\", StringComparison.Ordinal)) throw new IOException("ネットワーク上のファイルはゴミ箱に移せません");
+        if (Path.GetDirectoryName(full) is null) throw new IOException("ドライブのルートはゴミ箱に移せません");
+        if (Path.GetPathRoot(full) is not { Length: > 0 } root || new DriveInfo(root).DriveType != DriveType.Fixed)
+            throw new IOException("このドライブではゴミ箱を使えません");
+        var chars = (full + "\0\0").ToCharArray();
+        var handle = GCHandle.Alloc(chars, GCHandleType.Pinned);
+        try
+        {
+            var from = handle.AddrOfPinnedObject();
+            int code;
+            bool aborted;
+            if (IntPtr.Size == 8)
+            {
+                var op = new ShFileOp64 { wFunc = FoDelete, pFrom = from, fFlags = FofRecycleBin };
+                code = SHFileOperation64(ref op);
+                aborted = op.fAnyOperationsAborted != 0;
+            }
+            else
+            {
+                var op = new ShFileOp32 { wFunc = FoDelete, pFrom = from, fFlags = FofRecycleBin };
+                code = SHFileOperation32(ref op);
+                aborted = op.fAnyOperationsAborted != 0;
+            }
+            if (code != 0) throw new IOException($"ゴミ箱に移せません (0x{code:X})");
+            if (aborted) throw new IOException("ゴミ箱への移動が中止されました");
+        }
+        finally { handle.Free(); }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct ShFileOp64
+    {
+        public nint hwnd;
+        public uint wFunc;
+        public nint pFrom;
+        public nint pTo;
+        public ushort fFlags;
+        public int fAnyOperationsAborted;
+        public nint hNameMappings;
+        public nint lpszProgressTitle;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    struct ShFileOp32
+    {
+        public nint hwnd;
+        public uint wFunc;
+        public nint pFrom;
+        public nint pTo;
+        public ushort fFlags;
+        public int fAnyOperationsAborted;
+        public nint hNameMappings;
+        public nint lpszProgressTitle;
+    }
+
+    [DllImport("shell32.dll", EntryPoint = "SHFileOperationW", ExactSpelling = true)]
+    static extern int SHFileOperation64(ref ShFileOp64 lpFileOp);
+
+    [DllImport("shell32.dll", EntryPoint = "SHFileOperationW", ExactSpelling = true)]
+    static extern int SHFileOperation32(ref ShFileOp32 lpFileOp);
+
+    static string ParentOf(string path)
+        => Path.GetDirectoryName(path) is { Length: > 0 } dir && Path.GetFileName(path).Length > 0
+            ? dir
+            : throw new IOException($"ファイル名が正しくありません: {path}");
+
+    static bool IsRealFolder(string path) => new DirectoryInfo(path) is { Exists: true, LinkTarget: null } dir && (dir.Attributes & FileAttributes.ReparsePoint) == 0;
+    static bool Exists(string path) => Path.Exists(path) || new FileInfo(path).LinkTarget is not null || new DirectoryInfo(path).LinkTarget is not null;
 
     static void CheckFree(string path)
     {

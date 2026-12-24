@@ -149,12 +149,32 @@ public class WorkbenchTests
     [TestMethod]
     public void A_file_opens_once_however_its_name_is_spelled()
     {
-        if (OperatingSystem.IsLinux()) return;
-        // The Finder and git spell が in two ways.
-        using var app = new TestApp(("か\u3099ぞう/め\u3099ReadMe.txt", "本文"));
-        foreach (var path in (string[])["がぞう/め\u3099ReadMe.txt", "か\u3099ぞう/め\u3099ReadMe.txt", "がぞう/め\u3099readme.TXT"]) app.Open(path);
-        Assert.HasCount(1, app.Workbench.Editors.Active.Tabs);
-        Assert.AreEqual(app.PathOf("か\u3099ぞう/め\u3099ReadMe.txt"), app.Editor.Document.Path);
+        if (OperatingSystem.IsMacOS())
+        {
+            // The Finder and git spell が in two ways.
+            using var app = new TestApp(("か\u3099ぞう/め\u3099ReadMe.txt", "本文"));
+            foreach (var path in (string[])["がぞう/め\u3099ReadMe.txt", "か\u3099ぞう/め\u3099ReadMe.txt", "がぞう/め\u3099readme.TXT"]) app.Open(path);
+            Assert.HasCount(1, app.Workbench.Editors.Active.Tabs);
+            Assert.AreEqual(app.PathOf("か\u3099ぞう/め\u3099ReadMe.txt"), app.Editor.Document.Path);
+        }
+        else if (OperatingSystem.IsWindows())
+        {
+            using var app = new TestApp(("sub/ReadMe.txt", "本文"));
+            app.Open("sub/ReadMe.txt");
+            app.Type("!");
+            var stored = app.Editor.Document.Path!;
+            var lowerDrive = char.ToLowerInvariant(stored[0]) + stored[1..];
+            var upperDrive = char.ToUpperInvariant(stored[0]) + stored[1..];
+            foreach (var path in (string[])[app.PathOf("sub/ReadMe.txt").Replace('\\', '/'), app.PathOf("SUB/readme.TXT"), lowerDrive, upperDrive])
+            {
+                app.Workbench.OpenFile(path);
+                app.Tick();
+            }
+            Assert.HasCount(1, app.Workbench.Editors.Active.Tabs);
+            Assert.AreEqual("!本文", app.Text);
+            Assert.IsTrue(char.IsAsciiLetterUpper(app.Editor.Document.Path![0]));
+            Assert.EndsWith(@"\sub\ReadMe.txt", app.Editor.Document.Path!, StringComparison.Ordinal);
+        }
     }
 
     [TestMethod]
@@ -398,5 +418,40 @@ public class WorkbenchTests
         Assert.AreEqual("a", app.Text);
         app.Press("ctrl+pagedown");
         Assert.AreEqual("b", app.Text);
+    }
+
+    [TestMethod]
+    public void Opening_new_settings_has_consistent_line_endings()
+    {
+        using var app = new TestApp();
+        app.Press("ctrl+k ,");
+        Assert.AreEqual(OperatingSystem.IsWindows() ? "CRLF" : "LF", app.Editor.Document.Format.NewLineName);
+        Assert.DoesNotContain("改行混在", app.Screen);
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Include, OperatingSystems.Windows)]
+    public void SaveAs_with_different_casing_and_saving_settings_with_different_drive_casing_work()
+    {
+        using var app = new TestApp(("ReadMe.txt", "one\n"));
+        app.Open("ReadMe.txt");
+        app.Type("X");
+        app.Press("ctrl+k s", "ctrl+a");
+        app.Type("readme.TXT");
+        app.Press("enter");
+        Assert.DoesNotContain("上書きしますか", app.Screen);
+        Assert.AreEqual("Xone\n", app.Read("ReadMe.txt"));
+        Assert.EndsWith(@"\ReadMe.txt", app.Editor.Document.Path!, StringComparison.Ordinal);
+
+        app.Write(".settings/settings.json", """{ "editor": { "lineNumbers": true } }""");
+        var settings = app.PathOf(@".SETTINGS\SETTINGS.JSON");
+        var lowerDrive = char.ToLowerInvariant(settings[0]) + settings[1..];
+        app.Workbench.OpenFile(lowerDrive);
+        app.Tick();
+        app.Press("ctrl+a");
+        app.Driver.SendPaste("""{ "editor": { "lineNumbers": false } }""");
+        app.Tick();
+        app.Press("ctrl+s");
+        Assert.IsFalse(app.Workbench.Settings.Editor.LineNumbers);
     }
 }

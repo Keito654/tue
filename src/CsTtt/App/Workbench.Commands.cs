@@ -48,7 +48,7 @@ sealed partial class Workbench
         }));
 
         Editor("editor.selectAll", "すべて選択", "ctrl+a", e => e.SelectAll());
-        Editor("editor.toggleComment", "行コメントの切り替え", "ctrl+/", e => e.ToggleComment());
+        Editor("editor.toggleComment", "行コメントの切り替え", "ctrl+/|ctrl+shift+/|ctrl+slash", e => e.ToggleComment());
         Editor("editor.moveLineUp", "行を上へ移動", "alt+up", e => e.Edit((b, s) => LineEdits.Move(b, s, -1)));
         Editor("editor.moveLineDown", "行を下へ移動", "alt+down", e => e.Edit((b, s) => LineEdits.Move(b, s, 1)));
         Editor("editor.deleteLine", "行を削除", "ctrl+k k", e => e.Edit(LineEdits.Delete));

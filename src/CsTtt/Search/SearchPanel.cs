@@ -16,6 +16,7 @@ sealed class SearchPanel : IPanel
 {
     const int MaxMatches = 10_000;
     const int ButtonWidth = 3;
+    static readonly StringComparer PathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     readonly Workbench _workbench;
     readonly Replacer _replacer;
@@ -31,7 +32,7 @@ sealed class SearchPanel : IPanel
 
     readonly List<FileMatches> _files = [];
     readonly List<(int File, int Match)> _rows = [];
-    readonly HashSet<string> _collapsed = [];
+    readonly HashSet<string> _collapsed = new(PathComparer);
     string _error = "";
     bool _isCut;
     FileQuery? _found;
@@ -113,7 +114,7 @@ sealed class SearchPanel : IPanel
         {
             if (run != _run) return;
             if (!keep) { Clear(); _collapsed.Clear(); }
-            var (root, query, unsaved) = (_workbench.Root, Query, new Dictionary<string, (string, TextEncoding)>());
+            var (root, query, unsaved) = (_workbench.Root, Query, new Dictionary<string, (string, TextEncoding)>(PathComparer));
             foreach (var tab in _workbench.Editors.Tabs)
                 if (tab.Document is { IsDirty: true, Path: { } path } document) unsaved[path] = (document.Buffer.GetText(), document.Format.Encoding);
             _ = Task.Run(() => Collect(root, query, unsaved, keep, run));
@@ -186,7 +187,7 @@ sealed class SearchPanel : IPanel
         for (var i = 0; i < _files[file].Matches.Count; i++) _rows.Add((file, i));
     }
 
-    int RowOf(string? path, int match) => _rows.FindLastIndex(r => r.Match <= match && _files[r.File].Path == path);
+    int RowOf(string? path, int match) => path is { } target ? _rows.FindLastIndex(r => r.Match <= match && FileNames.IsSame(_files[r.File].Path, target)) : -1;
 
     void Toggle(int file)
     {

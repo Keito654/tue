@@ -148,10 +148,15 @@ sealed partial class PullRequestPanel : IPanel
 
         rows.Add(new(($"{request.ChangedFiles} ファイル", Palette.Muted)) { Right = Counts(request.Files.Sum(f => f.Additions), request.Files.Sum(f => f.Deletions)) });
         if (request.Files.Count < request.ChangedFiles) Text($"GitHub の制限により、一覧は先頭の {request.Files.Count} 件だけです。", Palette.Warning);
-        rows.AddRange(request.Files.Select(file => new ListRow(MarkOf(file), (Path.GetFileName(file.Path), Palette.Text), ($" {Path.GetDirectoryName(file.Path)}", Palette.Muted))
+        rows.AddRange(request.Files.Select(file =>
         {
-            Right = Counts(file.Additions, file.Deletions),
-            Open = () => Compare(request, file),
+            var slash = file.Path.LastIndexOf('/');
+            var (name, folder) = slash < 0 ? (file.Path, "") : (file.Path[(slash + 1)..], file.Path[..slash]);
+            return new ListRow(MarkOf(file), (name, Palette.Text), (folder.Length > 0 ? $" {folder}" : "", Palette.Muted))
+            {
+                Right = Counts(file.Additions, file.Deletions),
+                Open = () => Compare(request, file),
+            };
         }));
         return rows;
 
@@ -179,7 +184,8 @@ sealed partial class PullRequestPanel : IPanel
     {
         var address = _address;
         Task<Versions>? loaded = null;
-        _workbench.OpenTab(new DiffTab(_workbench, new($"pr:{address.Url}:{request.HeadRefOid}:{file.Path}", $"{Path.GetFileName(file.Path)} (#{address.Number})", file.Path,
+        var name = file.Path.LastIndexOf('/') is >= 0 and var slash ? file.Path[(slash + 1)..] : file.Path;
+        _workbench.OpenTab(new DiffTab(_workbench, new($"pr:{address.Url}:{request.HeadRefOid}:{file.Path}", $"{name} (#{address.Number})", file.Path,
             request.BaseRefName, request.HeadRefName, () => loaded is null or { IsFaulted: true } ? loaded = Read() : loaded)) { IsPreview = true });
 
         async Task<Versions> Read()

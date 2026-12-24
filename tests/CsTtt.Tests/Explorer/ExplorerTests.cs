@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CsTtt.App;
 using CsTtt.Files;
 using XenoAtom.Terminal;
@@ -301,5 +302,136 @@ public class ExplorerTests
         Assert.AreNotEqual("2999", app.Text);
         app.Press("ctrl+k e", "home");
         Assert.IsTrue(Shows(app, "0000.txt"));
+    }
+
+    [TestMethod]
+    public void Uppercase_M_opens_the_context_menu()
+    {
+        using var app = Start(Files);
+        app.Press("down");
+        app.Type("M");
+        StringAssert.Contains(app.Screen, "名前の変更");
+        StringAssert.Contains(app.Screen, "削除");
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Include, OperatingSystems.Windows)]
+    public async Task Trash_removes_local_entries_and_rejects_missing_or_network_paths()
+    {
+        var folder = Directory.CreateTempSubdirectory("cs-ttt-trash-").FullName;
+        try
+        {
+            var file = Path.Combine(folder, "a.txt");
+            var sub = Path.Combine(folder, "sub");
+            Directory.CreateDirectory(sub);
+            File.WriteAllText(file, "one");
+            File.WriteAllText(Path.Combine(sub, "b.txt"), "two");
+
+            await FileOperations.TrashAsync(file);
+            await FileOperations.TrashAsync(sub);
+
+            Assert.IsFalse(File.Exists(file));
+            Assert.IsFalse(Directory.Exists(sub));
+            await Assert.ThrowsAsync<IOException>(() => FileOperations.TrashAsync(@"\\localhost\invalid-share\file.txt"));
+            await Assert.ThrowsAsync<IOException>(() => FileOperations.TrashAsync(Path.Combine(folder, "missing.txt")));
+        }
+        finally { if (Directory.Exists(folder)) FileOperations.Delete(folder); }
+    }
+
+    [TestMethod]
+    public void Delete_removes_read_only_entries_and_keeps_directory_link_targets()
+    {
+        var folder = Directory.CreateTempSubdirectory("cs-ttt-del-").FullName;
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                var readOnlyFile = Path.Combine(folder, "ro.txt");
+                File.WriteAllText(readOnlyFile, "locked");
+                File.SetAttributes(readOnlyFile, FileAttributes.ReadOnly);
+                FileOperations.Delete(readOnlyFile);
+                Assert.IsFalse(File.Exists(readOnlyFile));
+
+                var readOnlyDir = Path.Combine(folder, "ro-dir");
+                var nested = Path.Combine(readOnlyDir, "nested");
+                Directory.CreateDirectory(nested);
+                var nestedFile = Path.Combine(nested, "inner.txt");
+                File.WriteAllText(nestedFile, "locked");
+                File.SetAttributes(nestedFile, FileAttributes.ReadOnly);
+                File.SetAttributes(nested, FileAttributes.ReadOnly);
+                FileOperations.Delete(readOnlyDir);
+                Assert.IsFalse(Directory.Exists(readOnlyDir));
+            }
+
+            var target = Path.Combine(folder, "target");
+            Directory.CreateDirectory(target);
+            File.WriteAllText(Path.Combine(target, "keep.txt"), "kept");
+
+            if (OperatingSystem.IsWindows())
+            {
+                var junction = Path.Combine(folder, "junction");
+                using var mklink = Process.Start(new ProcessStartInfo("cmd.exe", ["/c", "mklink", "/J", junction, target]) { RedirectStandardOutput = true, RedirectStandardError = true })!;
+                mklink.WaitForExit();
+                Assert.AreEqual(0, mklink.ExitCode);
+                FileOperations.Delete(junction);
+                Assert.IsFalse(Directory.Exists(junction));
+                Assert.AreEqual("kept", File.ReadAllText(Path.Combine(target, "keep.txt")));
+            }
+
+            var symlink = Path.Combine(folder, "dirlink");
+            var createdLink = false;
+            try { Directory.CreateSymbolicLink(symlink, target); createdLink = true; }
+            catch (Exception e) when (OperatingSystem.IsWindows() && e is UnauthorizedAccessException or IOException) { }
+            if (createdLink)
+            {
+                FileOperations.Delete(symlink);
+                Assert.IsFalse(Directory.Exists(symlink));
+                Assert.AreEqual("kept", File.ReadAllText(Path.Combine(target, "keep.txt")));
+            }
+        }
+        finally { if (Directory.Exists(folder)) FileOperations.Delete(folder); }
+    }
+
+    [TestMethod]
+    public void Duplicate_copies_a_directory_symlink_as_a_directory_symlink()
+    {
+        var folder = Directory.CreateTempSubdirectory("cs-ttt-dup-").FullName;
+        try
+        {
+            var target = Path.Combine(folder, "target");
+            Directory.CreateDirectory(target);
+            File.WriteAllText(Path.Combine(target, "a.txt"), "kept");
+            var link = Path.Combine(folder, "dirlink");
+            try { Directory.CreateSymbolicLink(link, target); }
+            catch (Exception e) when (OperatingSystem.IsWindows() && e is UnauthorizedAccessException or IOException)
+            {
+                Assert.Inconclusive("Symbolic links require Developer Mode or administrator privileges on Windows.");
+                return;
+            }
+
+            var copy = FileOperations.Duplicate(link);
+
+            Assert.IsTrue(Directory.Exists(copy));
+            Assert.AreEqual(target, new DirectoryInfo(copy).LinkTarget);
+        }
+        finally { if (Directory.Exists(folder)) FileOperations.Delete(folder); }
+    }
+
+    [TestMethod]
+    public void CreateFile_and_CreateFolder_reject_invalid_paths_without_leaving_folders()
+    {
+        var folder = Directory.CreateTempSubdirectory("cs-ttt-create-").FullName;
+        try
+        {
+            var root = OperatingSystem.IsWindows() ? @"Z:\" : "/";
+            var trailing = Path.Combine(folder, "stray", "foo") + Path.DirectorySeparatorChar;
+            foreach (var invalid in (string[])[root, trailing])
+            {
+                Assert.ThrowsExactly<IOException>(() => FileOperations.CreateFile(invalid));
+                Assert.ThrowsExactly<IOException>(() => FileOperations.CreateFolder(invalid));
+            }
+            Assert.IsFalse(Directory.Exists(Path.Combine(folder, "stray")));
+        }
+        finally { if (Directory.Exists(folder)) FileOperations.Delete(folder); }
     }
 }
