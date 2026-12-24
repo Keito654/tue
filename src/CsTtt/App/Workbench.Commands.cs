@@ -61,6 +61,11 @@ sealed partial class Workbench
         Editor("fold.toggle", "折りたたみの切り替え", "ctrl+k [", e => e.ToggleFold(e.Caret.Line));
         Editor("fold.collapseAll", "すべて折りたたむ", "ctrl+k 0", e => e.FoldAll());
         Editor("fold.expandAll", "すべて展開", "ctrl+k 9", e => e.UnfoldAll());
+        App("options.toggleWordWrap", "右端での折り返しの切り替え", "alt+z", () =>
+        {
+            Settings = Settings with { Editor = Settings.Editor with { WordWrap = !Settings.Editor.WordWrap } };
+            foreach (var tab in Editors.Tabs) tab.Editor?.RefreshRows();
+        });
 
         Global("sidebar.toggle", "サイドバーの切り替え", "ctrl+b", () => ShowSidebar(!Sidebar.IsVisible));
         App("sidebar.focus", "サイドバーへ移動", "ctrl+0", () => { if (Sidebar.Current is { } panel) ShowPanel(panel); });
@@ -83,7 +88,7 @@ sealed partial class Workbench
         AddMenu("ファイル(F)", "f", "file.new", "workspace.openFolder", null, "file.save", "file.saveAs", "file.encoding", null, "tab.close", "editor.quit");
         AddMenu("編集(E)", "e", "editor.undo", "editor.redo", null, "editor.cut", "editor.copy", "editor.paste", null, "search.find", "search.replace", "editor.goToLine", null, "editor.toggleComment", "editor.moveLineUp", "editor.moveLineDown", "editor.deleteLine", "editor.insertLineBelow", "editor.joinLines", "editor.sortLinesAsc");
         AddMenu("選択(S)", "s", "editor.selectAll", "editor.goToMatchingBracket");
-        AddMenu("表示(V)", "v", "command.palette", null, "sidebar.toggle", "tab.splitRight", "tab.splitDown", "focus.nextGroup", null, "fold.toggle", "fold.collapseAll", "fold.expandAll");
+        AddMenu("表示(V)", "v", "command.palette", null, "sidebar.toggle", "tab.splitRight", "tab.splitDown", "focus.nextGroup", null, "fold.toggle", "fold.collapseAll", "fold.expandAll", "options.toggleWordWrap");
         AddMenu("オプション(O)", "o", "settings.open");
 
         AddStatus(new(() => ActiveEditor is { } e ? DescribeLanguage(e.Document) : "", () => LanguageClicked?.Invoke()), left: false);
