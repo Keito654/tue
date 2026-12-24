@@ -64,11 +64,17 @@ sealed partial class Workbench
 
     public void Run()
     {
-        using var title = Terminal.UseTitle(Title);
+        using var session = Terminal.Open(options: TerminalOptions);
+        using var title = session.Instance.UseTitle(Title);
         // No update callback: passing one keeps the loop waking on a timer even when nothing happens.
-        Attach(new TerminalApp(View, Terminal.Instance, Options));
+        Attach(new TerminalApp(View, session.Instance, Options));
         _app!.Run();
     }
+
+    public static TerminalOptions TerminalOptions => new()
+    {
+        WindowsVtInputDecoder = TerminalWindowsVtInputDecoderMode.Enabled,
+    };
 
     public static TerminalAppOptions Options => new()
     {

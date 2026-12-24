@@ -89,10 +89,11 @@ sealed class CommandTable
 
     static KeyGesture Parse(string stroke) => stroke switch
     {
-        // Terminals send Ctrl+/ as 0x1F (sometimes with Shift on Windows) or as '/' with Ctrl.
+        // Terminals send Ctrl+/ as 0x1F (sometimes with Shift on Windows, or without modifiers in VT input) or as '/' with Ctrl.
         "ctrl+/" => new KeyGesture('\x1f', TerminalModifiers.Ctrl),
         "ctrl+shift+/" => new KeyGesture('\x1f', TerminalModifiers.Ctrl | TerminalModifiers.Shift),
         "ctrl+slash" => new KeyGesture('/', TerminalModifiers.Ctrl),
+        "ctrl+us" => new KeyGesture('\x1f'),
         "ctrl+@" => new KeyGesture('\0'),
         _ => KeyGesture.TryParse(stroke, out var gesture) ? gesture : throw new FormatException($"Unknown key: {stroke}"),
     };

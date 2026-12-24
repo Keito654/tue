@@ -13,8 +13,8 @@ interface ITakesText
 /// Three gaps are covered. A shortcut such as Ctrl+K E still delivers the text "e" after its command ran.
 /// Keys that are read together, such as "あ", Backspace, Ctrl+A and "い", arrive one by one without a name, and then
 /// again as one text with everything in it. Whatever follows a letter has to wait here until that text comes.
-/// Windows delivers characters outside the BMP (𠮟, emoji) as two key events and no text at all. Other systems
-/// send the same two key events but the text as well, so there the keys must be ignored.
+/// Windows delivers characters outside the BMP (𠮟, emoji) as two surrogate key events (and, with VT input,
+/// lone-surrogate text events for each half). Other systems send the complete text as well, so there the keys must be ignored.
 /// </remarks>
 sealed class TextGate(Visual field, Action<string> insert, Action<KeyEventArgs> press)
 {
@@ -113,6 +113,7 @@ sealed class TextGate(Visual field, Action<string> insert, Action<KeyEventArgs> 
     public void OnText(TextInputEventArgs e)
     {
         e.Handled = true;
+        if (JoinsSurrogateKeys && e.Text.Length == 1 && char.IsSurrogate(e.Text[0])) return;
         // Older letters may still be there, when their text went to something else.
         var seen = _seen.TakeLast(e.Text.Length).ToArray();
         var isSeen = e.Text.Equals(string.Concat(seen.Select(key => key.Letter)), StringComparison.OrdinalIgnoreCase);
