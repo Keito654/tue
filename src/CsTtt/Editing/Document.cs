@@ -43,10 +43,15 @@ sealed class Document
     public event Action? Changed;
 
     public IReadOnlyList<LineMark> Marks { get; private set; } = [];
+    public IReadOnlyList<(int Line, LineMark Mark)> MarkedLines { get; private set; } = [];
 
     public void SetMarks(IReadOnlyList<LineMark> marks)
     {
         Marks = marks;
+        List<(int Line, LineMark Mark)>? marked = null;
+        for (var i = 0; i < marks.Count; i++)
+            if (marks[i] != LineMark.None) (marked ??= []).Add((i, marks[i]));
+        MarkedLines = marked is null ? [] : marked;
         Changed?.Invoke();
     }
 

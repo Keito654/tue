@@ -19,6 +19,7 @@ static class CellText
         public int Cell { get; private set; }
         public int Width { get; private set; }
         public readonly int EndColumn => _next;
+        public readonly int EndCell => _nextCell;
         public readonly ReadOnlySpan<char> Element => _text[Column.._next];
 
         public bool MoveNext()
@@ -26,6 +27,13 @@ static class CellText
             if (_next >= _text.Length) return false;
             (Column, Cell) = (_next, _nextCell);
             var rest = _text[_next..];
+            if (rest[0] is >= ' ' and < '\x7f' && (rest.Length == 1 || rest[1] < 0x300))
+            {
+                _next++;
+                Width = 1;
+                _nextCell++;
+                return true;
+            }
             _next += LengthAt(rest);
             Width = rest[0] == '\t' ? tabSize - Cell % tabSize : WidthOf(Element);
             _nextCell += Width;
@@ -95,12 +103,15 @@ static class CellText
         {
             var shown = style;
             foreach (var span in spans) if (span.Start <= walker.Column && walker.Column < span.End) shown |= span.Style;
-            buffer.WriteText(x + walker.Cell, y, Visible(walker.Element), shown);
+            var element = walker.Element;
+            if (element.Length == 1 && element[0] is >= ' ' and < '\x7f') buffer.SetCell(x + walker.Cell, y, new Rune(element[0]), shown);
+            else buffer.WriteText(x + walker.Cell, y, Visible(element), shown);
         }
     }
 
     /// <summary>What to draw for one element. Control characters would otherwise reach the real terminal.</summary>
-    public static ReadOnlySpan<char> Visible(ReadOnlySpan<char> element) => element[0] switch
+    public static ReadOnlySpan<char> Visible(ReadOnlySpan<char> element)
+        => element.Length == 1 && element[0] is >= ' ' and < '\x7f' ? element : element[0] switch
     {
         < ' ' => ControlPictures.AsSpan(element[0], 1),
         '\x7f' => "␡",

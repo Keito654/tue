@@ -22,7 +22,17 @@ class EditorDecorations
             _ => null,
         };
     public virtual IEnumerable<(int Row, Color Color)> ScrollMarks(Document document, RowMap rows)
-        => from line in Enumerable.Range(0, Math.Min(document.Marks.Count, document.Buffer.LineCount)) let mark = Mark(document, line) where mark is not null select (rows.RowOf(line), mark.Value.Color);
+        => document.MarkedLines.Count == 0 ? [] : ScrollMarkedLines(document, rows);
+
+    IEnumerable<(int Row, Color Color)> ScrollMarkedLines(Document document, RowMap rows)
+    {
+        var lineCount = document.Buffer.LineCount;
+        foreach (var (line, _) in document.MarkedLines)
+        {
+            if (line >= lineCount) break;
+            if (Mark(document, line) is { } mark) yield return (rows.RowOf(line), mark.Color);
+        }
+    }
     public virtual string GapText(int id) => "";
     public virtual void OpenGap(int id) { }
     public virtual bool ClickMark(int line) => false;
@@ -323,7 +333,14 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
         Select(extend ? _selection with { Caret = caret } : Selection.At(caret), keepDesiredCell: keepDesiredCell, onGap: true);
     }
 
-    int DigitCount => Math.Max(3, Math.Max(Buffer.LineCount, Decorations.Removed?.Document.Buffer.LineCount ?? 0).ToString().Length);
+    int DigitCount => DigitCountOf(Math.Max(Buffer.LineCount, Decorations.Removed?.Document.Buffer.LineCount ?? 0));
+
+    static int DigitCountOf(int n)
+    {
+        var digits = 3;
+        for (var value = n / 1000; value > 0; value /= 10) digits++;
+        return digits;
+    }
     int GutterWidth => (Settings().LineNumbers ? DigitCount + 1 : 0) + 2;
     public int TextWidth => Math.Max(0, Bounds.Width - GutterWidth - 1);
     int TextHeight => Bounds.Height;
