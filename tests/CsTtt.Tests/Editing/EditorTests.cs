@@ -105,6 +105,18 @@ public class EditorTests
     }
 
     [TestMethod]
+    public void Folding_inside_a_fold_leaves_the_caret_on_a_visible_line()
+    {
+        using var app = new TestApp(("a.py", "a\n    b\nc\n"));
+        app.Open("a.py");
+        app.Press("ctrl+k [", "down");
+        app.Type("        ");
+        app.Press("ctrl+k [");
+        app.Type("x");
+        Assert.AreEqual("ax\n    b\n        c\n", app.Text);
+    }
+
+    [TestMethod]
     public void Code_is_colored_and_stays_readable()
     {
         using var app = new TestApp(("a.cs", "class A { int 値 = 1; } // メモ"));

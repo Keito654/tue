@@ -333,7 +333,7 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
     void AfterFold()
     {
         (_rows, _reusableWrap) = (null, null);
-        if (Folds.Hiding(Caret.Line) is { } region) _selection = Selection.At(Whole(new(region.Start, Caret.Column)));
+        while (Folds.Hiding(Caret.Line) is { } region) _selection = Selection.At(Whole(new(region.Start, Caret.Column)));
         Reveal();
         Moved?.Invoke(this);
     }
