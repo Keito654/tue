@@ -153,7 +153,8 @@ sealed partial class EditorView
     {
         if (e.OriginalSource != this) return;
         var step = e.WheelDelta > 0 ? -3 : 3;
-        if (e.Modifiers.HasFlag(TerminalModifiers.Shift)) ScrollTo(_topRow, _leftCell + step);
+        // Windows Terminal and xterm.js keep the wheel to themselves while Shift is down, so Alt does the same.
+        if ((e.Modifiers & (TerminalModifiers.Shift | TerminalModifiers.Alt)) != 0) ScrollTo(_topRow, _leftCell + step);
         else ScrollTo(_topRow + step, _leftCell);
         e.Handled = true;
     }
