@@ -9,7 +9,7 @@ public class EditorFuzzTests
     [
         "left", "right", "up", "down", "home", "end", "pageup", "pagedown", "shift+left", "shift+right", "shift+down", "ctrl+left", "ctrl+right", "shift+up",
         "enter", "backspace", "delete", "tab", "shift+tab", "alt+backspace", "ctrl+z", "ctrl+y", "alt+up", "alt+down", "ctrl+/", "ctrl+x", "ctrl+v",
-        "ctrl+k k", "ctrl+k j", "ctrl+k [", "ctrl+k 0", "ctrl+k 9", "ctrl+k m", "ctrl+k ctrl+c", "ctrl+k ctrl+u",
+        "ctrl+k k", "ctrl+k j", "ctrl+k [", "ctrl+k 0", "ctrl+k 9", "ctrl+k m", "ctrl+k ctrl+c", "ctrl+k ctrl+u", "shift+alt+a",
     ];
 
     static readonly string[] Texts = ["日本語", "𠮟", "👨‍👩‍👧", "ﾊﾞ", "か\u3099", "a b", "{", "}", "　", "\t", "e\u0301"];

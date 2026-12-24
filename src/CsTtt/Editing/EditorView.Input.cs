@@ -67,6 +67,8 @@ sealed partial class EditorView
             case TerminalKey.Tab when _selection.Span is var span && span.Start.Line != span.End.Line: Edit((buffer, s) => LineEdits.Indent(buffer, s, Document.Indentation)); break;
             case TerminalKey.Tab: Insert(TabText()); break;
             case TerminalKey.Escape when !_selection.IsEmpty: MoveTo(Caret, false); break;
+            // Without the kitty keyboard protocol Shift+Alt+A arrives like this. A shortcut for it would take Alt+A too, because the framework ignores the case of letters.
+            case TerminalKey.Unknown when e is { Char: 'A', Modifiers: TerminalModifiers.Alt }: ToggleBlockComment(); break;
             default: e.Handled = false; break;
         }
     }
