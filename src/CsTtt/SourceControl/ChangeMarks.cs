@@ -64,15 +64,32 @@ sealed class ChangeMarks
         {
             // Git stores a link as the path that it leads to. The text here is that of the file behind it.
             path = TextFile.TargetOf(path);
-            // Asking from the file's own folder also finds the right repository for submodules and files outside the open folder.
-            var folder = new GitRepository(Path.GetDirectoryName(path)!);
-            var name = "./" + Path.GetFileName(path);
+            var repoRoot = GitRepository.FindRootDirectory(path);
+            GitRepository repo;
+            string name;
+            if (repoRoot is not null)
+            {
+                repo = new GitRepository(repoRoot);
+                name = repo.Relative(path);
+            }
+            else if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GIT_DIR")) && Path.GetDirectoryName(path) is { Length: > 0 } folder)
+            {
+                repo = new GitRepository(folder);
+                name = "./" + Path.GetFileName(path);
+            }
+            else return null;
             // A file in conflict has no staged version. Then our side stands in.
-            var staged = await Versions.ReadForDiskAsync(folder, GitRepository.Index, name).ConfigureAwait(false) ?? await Versions.ReadForDiskAsync(folder, ":2", name).ConfigureAwait(false);
+            var staged = await ReadStagedAsync(repo, name).ConfigureAwait(false);
+            if (staged is null && repoRoot is not null && OperatingSystem.IsWindows() && await repo.ResolveTrackedPathAsync(name).ConfigureAwait(false) is { } tracked && tracked != name)
+                staged = await ReadStagedAsync(repo, tracked).ConfigureAwait(false);
             return staged is not null && TextFile.Decode(staged, lines) is var (old, _) ? ToMarks(LineDiff.Compute(old, lines), lines.Length) : null;
         }
         catch (IOException) { return null; }
     }
+
+    static async Task<byte[]?> ReadStagedAsync(GitRepository repo, string name)
+        => await Versions.ReadForDiskAsync(repo, GitRepository.Index, name).ConfigureAwait(false)
+        ?? await Versions.ReadForDiskAsync(repo, ":2", name).ConfigureAwait(false);
 
     static LineMark[] ToMarks(List<Hunk> hunks, int lineCount)
     {

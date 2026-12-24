@@ -28,8 +28,10 @@ static class Comparisons
         if (workbench.ActiveTab?.Document?.Path is not { } file || !Path.IsPathRooted(file)) return;
         workbench.Start(async () =>
         {
-            var repository = await GitRepository.FindAsync(Path.GetDirectoryName(file)!).ConfigureAwait(false) ?? throw new IOException("git のリポジトリではありません");
+            var folder = GitRepository.FindRootDirectory(file) ?? Path.GetDirectoryName(file)!;
+            var repository = await GitRepository.FindAsync(folder).ConfigureAwait(false) ?? throw new IOException("git のリポジトリではありません");
             var path = repository.Relative(file);
+            if (OperatingSystem.IsWindows()) path = await repository.ResolveTrackedPathAsync(path).ConfigureAwait(false) ?? path;
             var conflicts = await repository.CheckAsync(["--literal-pathspecs", "ls-files", "-u", "--", path]).ConfigureAwait(false);
             return (repository, path, HasConflict: conflicts.Output.Length > 0);
         }, found =>

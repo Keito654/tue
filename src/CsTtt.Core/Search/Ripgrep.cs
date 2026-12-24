@@ -34,6 +34,7 @@ public static partial class Ripgrep
     const int MaxRecord = 16 << 20;
     /// <summary>File names given to ripgrep at a time. Windows allows 32K characters in all.</summary>
     const int MaxArguments = 100;
+    const int MaxArgumentLength = 24_000;
 
     public const string NotInstalled = "ripgrep (rg) が見つかりません。検索には ripgrep が必要です。\n\nmacOS:\n  brew install ripgrep\nUbuntu / Debian:\n  sudo apt install ripgrep\nWindows:\n  winget install BurntSushi.ripgrep.MSVC";
 
@@ -44,7 +45,7 @@ public static partial class Ripgrep
     /// <exception cref="IOException">ripgrep is missing, did not accept the query, or could not read some files.</exception>
     public static async IAsyncEnumerable<FileMatches> SearchAsync(string folder, FileQuery query, IReadOnlyDictionary<string, (string Text, TextEncoding Encoding)> unsaved, [EnumeratorCancellation] CancellationToken cancel = default)
     {
-        string[] globs = [.. Globs.Split(query.Include).SelectMany(g => new[] { "--glob", g }), .. Globs.Split(query.Exclude).SelectMany(g => new[] { "--glob", "!" + g })];
+        string[] globs = [.. Globs.Split(query.Include).SelectMany(g => new[] { "--glob", NormalizeGlob(g) }), .. Globs.Split(query.Exclude).SelectMany(g => new[] { "--glob", "!" + NormalizeGlob(g) })];
         if (unsaved.Count > 0)
         {
             foreach (var path in (await ListAsync("--files").ConfigureAwait(false)).Select(name => Path.GetFullPath(name, folder)).Where(unsaved.ContainsKey))
@@ -60,7 +61,7 @@ public static partial class Ripgrep
             while (await NextAsync(files).ConfigureAwait(false))
                 if (!(await others.ConfigureAwait(false)).Contains(files.Current.Path) && Accept(files.Current) is { } found) yield return found;
         }
-        foreach (var some in (await others.ConfigureAwait(false)).Chunk(MaxArguments))
+        foreach (var some in BatchArguments(await others.ConfigureAwait(false)))
             await foreach (var file in FindAsync(folder, query.Text.For(TextEncoding.ShiftJis), ["--encoding=shift_jis"], some, null, MaxLines, cancel).ConfigureAwait(false))
                 if (Accept(file) is { } found) yield return found;
         if (problem is not null) throw problem;
@@ -81,6 +82,27 @@ public static partial class Ripgrep
 
         FileMatches? Accept(FileMatches file)
             => Path.GetFullPath(file.Path, folder) is var path && !unsaved.ContainsKey(path) && (file.Matches.Count > 0 || file.IsCut) ? file with { Path = path } : null;
+    }
+
+    static string NormalizeGlob(string glob) => OperatingSystem.IsWindows() ? glob.Replace('\\', '/') : glob;
+
+    static IEnumerable<string[]> BatchArguments(IEnumerable<string> paths)
+    {
+        var batch = new List<string>();
+        var length = 0;
+        foreach (var path in paths)
+        {
+            var cost = path.Length + 3;
+            if (batch.Count > 0 && (batch.Count >= MaxArguments || length + cost > MaxArgumentLength))
+            {
+                yield return [.. batch];
+                batch.Clear();
+                length = 0;
+            }
+            batch.Add(path);
+            length += cost;
+        }
+        if (batch.Count > 0) yield return [.. batch];
     }
 
     static string AsStored(string text, TextEncoding encoding) => encoding == TextEncoding.ShiftJis ? ShiftJis.AsStored(text) : text;
@@ -224,14 +246,16 @@ public static partial class Ripgrep
         }
         finally
         {
-            try { if (!process.HasExited) process.Kill(); } catch (InvalidOperationException) { }
+            try { if (!process.HasExited) process.Kill(); } catch (Exception e) when (e is InvalidOperationException or Win32Exception) { }
         }
     }
 
     static Process Launch(ProcessStartInfo start)
     {
         try { return Process.Start(start)!; }
-        catch (Win32Exception e) { throw new IOException(Directory.Exists(start.WorkingDirectory) ? NotInstalled : $"フォルダがありません: {start.WorkingDirectory}", e); }
+        catch (Win32Exception e) when (!Directory.Exists(start.WorkingDirectory)) { throw new IOException($"フォルダがありません: {start.WorkingDirectory}", e); }
+        catch (Win32Exception e) when (e.NativeErrorCode == 2) { throw new IOException(NotInstalled, e); }
+        catch (Win32Exception e) { throw new IOException(e.Message, e); }
     }
 
     static async Task WriteAsync(Stream stream, string? input, CancellationToken cancel)
