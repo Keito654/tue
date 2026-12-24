@@ -1,3 +1,4 @@
+using CsTtt.Files;
 using CsTtt.Lsp;
 using CsTtt.Settings;
 using CsTtt.Text;
@@ -103,9 +104,10 @@ sealed class Document
 
     public void Rename(string path)
     {
-        var language = System.IO.Path.GetExtension(Path) != System.IO.Path.GetExtension(path);
-        Path = System.IO.Path.GetFullPath(path);
-        Title = System.IO.Path.GetFileName(path);
+        var canonical = FileNames.Canonical(path);
+        var language = System.IO.Path.GetExtension(Path) != System.IO.Path.GetExtension(canonical);
+        Path = canonical;
+        Title = System.IO.Path.GetFileName(canonical);
         if (language) LoadLanguage();
         Changed?.Invoke();
     }

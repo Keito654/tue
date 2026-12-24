@@ -148,7 +148,10 @@ public sealed class FileTree
         }
         return node;
 
-        static FileNode? Find(FileNode folder, string name) => folder.Children!.Find(c => c.Name == name) ?? folder.Children.Find(c => FileNames.Compose(c.Name) == FileNames.Compose(name));
+        static FileNode? Find(FileNode folder, string name) => folder.Children!.Find(c => c.Name == name)
+            ?? (OperatingSystem.IsWindows()
+                ? folder.Children.Find(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase))
+                : folder.Children.Find(c => FileNames.Compose(c.Name) == FileNames.Compose(name)));
     }
 
     static DateTime StampOf(FileNode folder)

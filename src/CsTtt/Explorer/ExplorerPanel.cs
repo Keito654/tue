@@ -164,7 +164,7 @@ sealed class ExplorerPanel : IPanel
             case "l" when Current is { } node: Enter(node); break;
             case " " when Current is { } node: Open(node); break;
             // Many terminals do not report Shift+Enter, and the menu has the only way to rename or delete by key.
-            case "m" when Current is { } node: ShowMenu(node); break;
+            case "m" or "M" when Current is { } node: ShowMenu(node); break;
         }
     }
 
@@ -281,9 +281,10 @@ sealed class ExplorerPanel : IPanel
             yield return Item("名前の変更…", () => Ask($"{node.Label} の名前を変更", node.Label, name =>
             {
                 if (name == node.Label) return;
-                var (from, to) = (node.Path, Path.GetFullPath(name, parent.Path));
+                var (from, to) = (node.Path, Path.TrimEndingDirectorySeparator(Path.GetFullPath(name, parent.Path)));
+                if (FileNames.IsSame(from, to) && FileNames.Compose(Path.GetFileName(to)) == node.Label) return;
                 FileOperations.Rename(from, to);
-                if (Path.GetDirectoryName(to) == parent.Path) _tree.Rename(node, Path.GetFileName(to));
+                if (Path.GetDirectoryName(to) is { } dir && FileNames.IsSame(dir, parent.Path)) _tree.Rename(node, Path.GetFileName(to));
                 _workbench.OnPathRenamed(from, to);
                 Reveal(to);
             }));
@@ -313,7 +314,7 @@ sealed class ExplorerPanel : IPanel
     void Ask(string title, string initial, Action<string> then) => _workbench.Prompt(title, initial, answer =>
     {
         try { then(answer); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _workbench.Error(e.Message); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { _workbench.Error(e.Message); }
     });
 
     void AskToDelete(FileNode node)

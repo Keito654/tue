@@ -12,16 +12,30 @@ public sealed record Blame(string Author, DateTimeOffset Time, string Subject)
     public static async Task<Blame?> ReadAsync(string file, int line, byte[]? contents)
     {
         string[] from = contents is null ? [] : ["--contents", "-"];
-        var result = await Cli.RunAsync("git", Path.GetDirectoryName(file)!, ["blame", "--porcelain", "--encoding=UTF-8", "-L", $"{line},{line}", .. from, "--", Path.GetFileName(file)], contents ?? []).ConfigureAwait(false);
-        return result.Ok ? Parse(result.Text) : null;
+        if (GitRepository.FindRootDirectory(file) is { } repoRoot)
+        {
+            var repo = new GitRepository(repoRoot);
+            var relative = repo.Relative(file);
+            var result = await RunAsync(repoRoot, relative, line, from, contents).ConfigureAwait(false);
+            if (!result.Ok && OperatingSystem.IsWindows() && await repo.ResolveTrackedPathAsync(relative).ConfigureAwait(false) is { } tracked && tracked != relative)
+                result = await RunAsync(repoRoot, tracked, line, from, contents).ConfigureAwait(false);
+            return result.Ok ? Parse(result.Text) : null;
+        }
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GIT_DIR")) || Path.GetDirectoryName(file) is not { Length: > 0 } folder) return null;
+        var fallback = await RunAsync(folder, Path.GetFileName(file), line, from, contents).ConfigureAwait(false);
+        return fallback.Ok ? Parse(fallback.Text) : null;
     }
+
+    static Task<CliResult> RunAsync(string folder, string path, int line, string[] from, byte[]? contents)
+        => Cli.RunAsync("git", folder, ["blame", "--porcelain", "--encoding=UTF-8", "-L", $"{line},{line}", .. from, "--", path], contents ?? []);
 
     static Blame Parse(string porcelain)
     {
         if (porcelain.StartsWith("0000000000", StringComparison.Ordinal)) return Uncommitted;
         var blame = Uncommitted;
-        foreach (var line in porcelain.Split('\n'))
+        foreach (var rawLine in porcelain.Split('\n'))
         {
+            var line = rawLine.TrimEnd('\r');
             if (line.StartsWith("author ", StringComparison.Ordinal)) blame = blame with { Author = line[7..] };
             else if (line.StartsWith("author-time ", StringComparison.Ordinal)) blame = blame with { Time = DateTimeOffset.FromUnixTimeSeconds(long.Parse(line[12..], CultureInfo.InvariantCulture)) };
             else if (line.StartsWith("summary ", StringComparison.Ordinal)) blame = blame with { Subject = line[8..] };

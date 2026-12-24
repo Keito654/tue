@@ -149,9 +149,9 @@ sealed partial class Workbench
 
     public void SaveAs(Document document, Action? then = null, TextEncoding? encoding = null) => Prompt("名前を付けて保存", document.Path is null ? "" : Path.GetRelativePath(Root, document.Path), name =>
     {
-        var path = Path.GetFullPath(name, Root);
+        var path = FileNames.Canonical(Path.GetFullPath(FileNames.ExpandHome(name), Root));
         if (Directory.Exists(path)) Error($"{name} はフォルダです");
-        else if (path == document.Path) WriteBack(document, then, encoding);
+        else if (document.Path is { } open && FileNames.IsSame(path, open)) WriteBack(document, then, encoding);
         else if (File.Exists(path)) Choose($"{name} は既にあります。上書きしますか？", ("上書き", () => Write(document, path, then, encoding)));
         else Write(document, path, then, encoding);
     });
@@ -172,7 +172,7 @@ sealed partial class Workbench
             return;
         }
         Info($"{document.Title} を保存しました");
-        if (document.Path == SettingsPath) ReloadSettings();
+        if (document.Path is { } saved && FileNames.IsSame(saved, SettingsPath)) ReloadSettings();
         FilesChanged?.Invoke();
         then?.Invoke();
     }
@@ -215,9 +215,15 @@ sealed partial class Workbench
     public IEnumerable<string> SaveRecovery()
     {
         const int longestTitle = 60;
+        var invalid = Path.GetInvalidFileNameChars();
         foreach (var (at, document) in Documents.Where(d => d.IsDirty).Index())
         {
-            var title = document.Title[^Math.Min(longestTitle, document.Title.Length)..];
+            var raw = document.Title[^Math.Min(longestTitle, document.Title.Length)..];
+            var title = string.Create(raw.Length, (raw, invalid), static (span, state) =>
+            {
+                for (var i = 0; i < state.raw.Length; i++)
+                    span[i] = Array.IndexOf(state.invalid, state.raw[i]) >= 0 ? '_' : state.raw[i];
+            });
             var path = Path.Combine(Path.GetTempPath(), $"cs-ttt-{DateTime.Now:yyyyMMdd-HHmmss}-{Environment.ProcessId}-{at + 1}-{title}");
             using (var file = TextFile.CreatePrivate(path)) TextFile.Write(file, document.FileLines, document.Format with { Encoding = TextEncoding.Utf8 });
             yield return path;
@@ -242,7 +248,7 @@ sealed partial class Workbench
             }
             try { document.Reload(Settings.Editor); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error(e.Message); document.IgnoreDiskChange(); }
-            if (document.Path == SettingsPath) ReloadSettings();
+            if (document.Path is { } reloaded && FileNames.IsSame(reloaded, SettingsPath)) ReloadSettings();
         }
     }
 
@@ -250,21 +256,39 @@ sealed partial class Workbench
     {
         foreach (var document in Documents)
         {
-            if (document.Path == from) document.Rename(to);
-            else if (document.Path?.StartsWith(from + Path.DirectorySeparatorChar, StringComparison.Ordinal) == true) document.Rename(to + document.Path[from.Length..]);
+            if (document.Path is not { } open) continue;
+            if (FileNames.IsSame(open, from)) document.Rename(to);
+            else if (FileNames.IsSameOrUnder(open, from)) document.Rename(Path.Combine(to, RelativePathUnder(open, from)));
         }
         FilesChanged?.Invoke();
     }
 
+    static string RelativePathUnder(string path, string folder)
+    {
+        var f = Path.TrimEndingDirectorySeparator(folder);
+        var sep = Path.EndsInDirectorySeparator(f) ? f : f + Path.DirectorySeparatorChar;
+        if (path.StartsWith(sep, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            return path[sep.Length..];
+        if (OperatingSystem.IsWindows())
+            return Path.GetRelativePath(folder, path);
+        var parts = new Stack<string>();
+        for (var cur = Path.TrimEndingDirectorySeparator(path); cur is not null; cur = Path.GetDirectoryName(cur))
+        {
+            if (FileNames.Fold(cur) == FileNames.Fold(f)) break;
+            parts.Push(Path.GetFileName(cur));
+        }
+        return Path.Combine([.. parts]);
+    }
+
     public void OnPathDeleted(string path)
     {
-        foreach (var tab in Editors.Tabs.Where(t => !t.IsDirty && t.Document?.Path is { } p && (p == path || p.StartsWith(path + Path.DirectorySeparatorChar, StringComparison.Ordinal))).ToArray()) CloseNow(tab);
+        foreach (var tab in Editors.Tabs.Where(t => !t.IsDirty && t.Document?.Path is { } p && FileNames.IsSameOrUnder(p, path)).ToArray()) CloseNow(tab);
         FilesChanged?.Invoke();
     }
 
     public void OpenFolder(string path)
     {
-        path = Path.GetFullPath(path, Root);
+        path = Path.GetFullPath(FileNames.ExpandHome(path), Root);
         if (!Directory.Exists(path)) { Error($"フォルダがありません: {path}"); return; }
         Root = FileNames.Real(path);
         RootChanged?.Invoke();

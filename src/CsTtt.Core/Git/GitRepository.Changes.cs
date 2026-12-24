@@ -18,14 +18,15 @@ public sealed partial class GitRepository
     public async Task DiscardAsync(IReadOnlyCollection<Change> unstaged)
     {
         if (unstaged.Except((await StatusAsync().ConfigureAwait(false)).Unstaged).FirstOrDefault() is { } outdated) throw new IOException($"{outdated.Path} の状態が変わったため、破棄していません");
-        var (deleted, restored) = (unstaged.Where(c => c.IsOnlyOnDisk).Select(c => c.Path).ToHashSet(), unstaged.Where(c => !c.IsOnlyOnDisk).ToArray());
+        var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var (deleted, restored) = (unstaged.Where(c => c.IsOnlyOnDisk).Select(c => c.Path).ToHashSet(comparer), unstaged.Where(c => !c.IsOnlyOnDisk).ToArray());
         foreach (var change in restored)
             if (InTheWayOf(change.Path).FirstOrDefault(path => !deleted.Contains(path)) is { } other) throw new IOException($"{change.Path} を元に戻すと {other} が消えるため、破棄していません");
         await ForPathsAsync(["checkout", "--quiet"], restored).ConfigureAwait(false);
         // An intended addition has an empty entry in the index, which must go as well.
         await UnstageAsync(unstaged.Where(c => c.Kind == ChangeKind.Added)).ConfigureAwait(false);
         var tracked = await TrackedAsAsync(deleted).ConfigureAwait(false);
-        foreach (var path in deleted.Where(path => !tracked.ContainsKey(path)).Select(Absolute).Where(path => !Directory.Exists(path))) File.Delete(path);
+        foreach (var path in deleted.Where(path => !tracked.ContainsKey(path)).Select(Absolute).Where(path => !Directory.Exists(path))) FileOperations.Delete(path);
         if (tracked.FirstOrDefault(pair => unstaged.All(c => c.Path != pair.Value)) is { Key: { } kept, Value: var original }) throw new IOException($"{kept} は Git が管理している {original} と同じファイルのため、消していません");
     }
 
@@ -64,7 +65,7 @@ public sealed partial class GitRepository
     {
         var status = await StatusAsync().ConfigureAwait(false);
         if (status.Upstream is not null || status.Branch is null) { await CheckAsync(["push"]).ConfigureAwait(false); return; }
-        var remotes = (await CheckAsync(["remote"]).ConfigureAwait(false)).Text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var remotes = (await CheckAsync(["remote"]).ConfigureAwait(false)).Text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(r => r.TrimEnd('\r')).Where(r => r.Length > 0).ToArray();
         if (remotes.Length == 0) throw new IOException("リモートがありません。git remote add origin <URL> で登録してください");
         await CheckAsync(["push", "--set-upstream", remotes.Contains("origin") ? "origin" : remotes[0], "HEAD"]).ConfigureAwait(false);
     }

@@ -23,7 +23,7 @@ Ctrl+K か Ctrl+L を押すと、画面の下に「次のキーを待ってい�
 | Ctrl+Q | 終了 |
 
 タブの移動には Ctrl+PageDown と Ctrl+PageUp も使えます。
-Alt+. と Alt+, は、kitty や Ghostty のようにキーを詳しく伝える端末 (kitty keyboard protocol) でだけ動きます。
+Alt+. と Alt+, は、macOS・Linux では kitty や Ghostty のような kitty keyboard protocol 対応端末で動き、Windows でもそのまま動きます。
 
 一覧で選んだだけのファイルは仮のタブで開き、次に選んだファイルと入れ替わります。
 編集するか、ダブルクリックするか、固定すると残ります。
@@ -58,7 +58,8 @@ Alt+. と Alt+, は、kitty や Ghostty のようにキーを詳しく伝える�
 | Ctrl+K 9 | すべて展開 |
 
 選択範囲がないときの切り取りとコピーは、行全体が対象です。
-Alt+Backspace (Mac では Option+Delete) は、kitty keyboard protocol に対応した端末でだけ動きます。ほかの端末では Alt+Shift+Left で単語を選択してから削除します。
+Alt+Backspace (Mac では Option+Delete) は、macOS・Linux では kitty keyboard protocol 対応端末で動き、Windows でもそのまま動きます。単語削除には Ctrl+Backspace も使えます。ほかの端末では Alt+Shift+Left や Ctrl+Shift+Left で単語を選択してから削除します。
+Ctrl+/ はキー入力が文字を送る環境や ConPTY で動きます。Windows の一部キーボード配列 (`VK_OEM_2` が文字を送らない環境) では、「編集」メニューの「行コメントの切り替え」を使ってください。
 
 ### Markdown プレビュー
 
@@ -213,7 +214,7 @@ HTML、CSS、JSON のサーバーは、問題の表示と整形などに使え�
 | O | ファイルそのものを開く |
 | R | 更新 |
 
-プル、プッシュ、新しいブランチは、パネルの ⋮ メニューにあります。
+プル、プッシュ、同期、フェッチ、新しいブランチは、パネルの ⋮ メニューにあります。
 
 ### 差分
 
@@ -257,9 +258,20 @@ HTML、CSS、JSON のサーバーは、問題の表示と整形などに使え�
 ターミナルの中では、Ctrl+T、Alt+T、Alt+PageUp、Alt+PageDown、Ctrl+B、Ctrl+Q、F6、Shift+F6 だけがエディタの操作になります。
 ほかのキーはシェルに届きます。
 「表示」メニューの「ターミナルをタブで開く」と「ターミナルを右に分割して開く」で、コードの横のタブでも使えます。
-ただし Alt+. のような Alt と一部の記号の組み合わせは、kitty keyboard protocol に対応した端末でだけ届きます。
+ただし Alt+. のような Alt と一部の記号の組み合わせは、macOS・Linux では kitty keyboard protocol 対応端末で届き、Windows でもそのまま届きます。
 
 Linux でターミナルを使うには、カーネル 5.3 以降が必要です。
+
+### Windows Terminal でのキー割り当て
+
+Windows Terminal の既定のキー割り当ては、Alt+Up、Alt+Down、Alt+Left、Alt+Right、Alt+Shift+Left、Ctrl+0、ターミナルの Ctrl+V と衝突します。
+これらを使う場合は、必要に応じて Windows Terminal 側のキー割り当てを解除してください。
+
+代替キーとして次も使えます。
+
+- 単語の削除・選択: Ctrl+Backspace、Ctrl+Shift+Left
+- タブの移動: Ctrl+PageDown、Ctrl+PageUp
+- サイドバーの切り替え・領域の移動: Ctrl+B、F6、Shift+F6
 
 ## 設定
 
@@ -268,7 +280,7 @@ Linux でターミナルを使うには、カーネル 5.3 以降が必要です
 | OS | 場所 |
 |---|---|
 | macOS、Linux | `~/.config/cs-ttt/settings.json` (`XDG_CONFIG_HOME` があればその中) |
-| Windows | `%APPDATA%\cs-ttt\settings.json` |
+| Windows | `%APPDATA%\cs-ttt\settings.json` (`XDG_CONFIG_HOME` は使わず常にこの場所) |
 
 別のファイルを使うときは `cs-ttt --config <ファイル>` で指定します。
 リポジトリに置いたファイルを指定すれば、チームで同じ設定を共有できます。

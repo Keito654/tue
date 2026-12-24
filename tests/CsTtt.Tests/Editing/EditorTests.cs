@@ -1,5 +1,6 @@
 using CsTtt.Tests.SourceControl;
 using CsTtt.Text;
+using XenoAtom.Terminal;
 using XenoAtom.Terminal.UI;
 
 namespace CsTtt.Tests.Editing;
@@ -266,5 +267,51 @@ public class EditorTests
         app.Tick();
         app.Type("x");
         StringAssert.Contains(app.Screen, "xcode");
+    }
+
+    [TestMethod]
+    public void Ctrl_slash_toggles_comments_for_every_key_form_without_typing_slash()
+    {
+        using var app = new TestApp(("a.cs", "int x = 1;\n"));
+        app.Open("a.cs");
+
+        app.Driver.SendKey('\x1f', TerminalModifiers.Ctrl);
+        app.Tick();
+        Assert.AreEqual("// int x = 1;\n", app.Text);
+
+        app.Driver.SendKey('\x1f', TerminalModifiers.Ctrl | TerminalModifiers.Shift);
+        app.Tick();
+        Assert.AreEqual("int x = 1;\n", app.Text);
+
+        app.Driver.SendKey('/', TerminalModifiers.Ctrl);
+        app.Driver.Backend.PushEvent(new TerminalTextEvent { Text = "/" });
+        app.Tick();
+        Assert.AreEqual("// int x = 1;\n", app.Text);
+
+        app.Type("a");
+        Assert.AreEqual("a// int x = 1;\n", app.Text);
+    }
+
+    [TestMethod]
+    public void Single_stroke_printable_shortcut_drops_its_trailing_text()
+    {
+        using var app = new TestApp(("a.txt", "first"), ("b.txt", "second"));
+        app.Open("a.txt");
+        app.Workbench.ActiveTab!.IsPreview = false;
+        app.Open("b.txt");
+        app.Workbench.ActiveTab!.IsPreview = false;
+        app.Open("a.txt");
+
+        app.Driver.SendKey('.', TerminalModifiers.Alt);
+        app.Driver.Backend.PushEvent(new TerminalTextEvent { Text = "." });
+        app.Tick();
+        Assert.AreEqual("b.txt", app.Workbench.ActiveTab!.Title);
+        Assert.AreEqual("second", app.Text);
+
+        app.Driver.SendKey(',', TerminalModifiers.Alt);
+        app.Driver.Backend.PushEvent(new TerminalTextEvent { Text = "," });
+        app.Tick();
+        Assert.AreEqual("a.txt", app.Workbench.ActiveTab!.Title);
+        Assert.AreEqual("first", app.Text);
     }
 }

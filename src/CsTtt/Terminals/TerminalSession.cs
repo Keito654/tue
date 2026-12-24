@@ -19,6 +19,7 @@ sealed class TerminalSession
     static readonly TimeSpan KillGrace = TimeSpan.FromMilliseconds(300);
 
     readonly Channel<string> _input = Channel.CreateUnbounded<string>(new() { SingleReader = true });
+    readonly CancellationTokenSource _stop = new();
     readonly string _program;
     readonly string[] _arguments;
     readonly string _folder;
@@ -64,14 +65,46 @@ sealed class TerminalSession
     public event Action<string?>? Ended;
 
     static string DefaultShell => OperatingSystem.IsWindows()
-        ? Find("pwsh") is null ? "powershell" : "pwsh"
+        ? Find("pwsh") is not null ? "pwsh"
+        : Find("powershell") is not null ? "powershell"
+        : Environment.GetEnvironmentVariable("COMSPEC") is { Length: > 0 } comspec && Find(comspec) is not null ? comspec
+        : "cmd.exe"
         : Environment.GetEnvironmentVariable("SHELL") is { Length: > 0 } shell ? shell : "/bin/sh";
 
     static string? Find(string program)
     {
-        string[] names = OperatingSystem.IsWindows() ? [program, program + ".exe"] : [program];
-        string[] folders = Path.GetFileName(program) == program ? (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator) : [""];
-        return folders.SelectMany(folder => names.Select(name => Path.Combine(folder, name))).FirstOrDefault(File.Exists);
+        if (string.IsNullOrWhiteSpace(program)) return null;
+        if (!OperatingSystem.IsWindows())
+        {
+            string[] folders = Path.GetFileName(program) == program ? (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator) : [""];
+            return folders.Select(folder => Path.Combine(folder, program)).FirstOrDefault(File.Exists);
+        }
+        var exts = WindowsExtensions();
+        string[] names = exts.Any(ext => program.EndsWith(ext, StringComparison.OrdinalIgnoreCase))
+            ? [program]
+            : [.. exts.Select(ext => program + ext), program];
+        if (Path.GetFileName(program) != program) return names.FirstOrDefault(File.Exists);
+        foreach (var entry in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
+        {
+            var folder = entry.Trim().Trim('"').Trim();
+            if (folder.Length == 0) continue;
+            foreach (var name in names)
+            {
+                var candidate = Path.Combine(folder, name);
+                if (File.Exists(candidate)) return candidate;
+            }
+        }
+        return null;
+    }
+
+    static string[] WindowsExtensions()
+    {
+        string[] exts = (Environment.GetEnvironmentVariable("PATHEXT") ?? "")
+            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(e => e.StartsWith('.') && e.Length > 1)
+            .Select(e => e.ToLowerInvariant())
+            .ToArray();
+        return exts.Length > 0 ? exts : [".exe", ".cmd", ".bat", ".com"];
     }
 
     public void StartOrResize(int columns, int rows)
@@ -101,7 +134,15 @@ sealed class TerminalSession
         {
             App = path, CommandLine = _arguments, Cwd = _folder, Cols = columns, Rows = rows, UseAsyncIo = true,
             // The outer terminal's name would make programs use features that only that terminal has.
-            Environment = new Dictionary<string, string> { ["TERM"] = "xterm-256color", ["COLORTERM"] = "truecolor", ["TERM_PROGRAM"] = "cs-ttt", ["TERM_PROGRAM_VERSION"] = "" },
+            Environment = new Dictionary<string, string>
+            {
+                ["TERM"] = "xterm-256color",
+                ["COLORTERM"] = "truecolor",
+                ["TERM_PROGRAM"] = "cs-ttt",
+                ["TERM_PROGRAM_VERSION"] = "",
+                ["WT_SESSION"] = "",
+                ["WT_PROFILE_ID"] = "",
+            },
         }, CancellationToken.None);
     }
 
@@ -111,8 +152,8 @@ sealed class TerminalSession
         {
             var pty = await starting.ConfigureAwait(false);
             _post(() => { _pty = pty; ResizeProgram(); });
-            pty.ProcessExited += (_, _) => StopReading(pty);
-            if (pty.HasExited) StopReading(pty);
+            pty.ProcessExited += (_, _) => _ = StopReading(pty, _stop.Token);
+            if (pty.HasExited) _ = StopReading(pty, _stop.Token);
             _ = Write(pty.WriterStream);
             await Read(pty.ReaderStream).ConfigureAwait(false);
             var failed = pty.WaitForExit(500) && pty.ExitCode != 0;
@@ -120,15 +161,22 @@ sealed class TerminalSession
         }
         catch (Exception e)
         {
-            _post(() => Ended?.Invoke($"ターミナルを開始できません: {(e is DllNotFoundException ? "libporta_pty を cs-ttt と同じフォルダに置いてください" : e.Message)}"));
+            var missing = OperatingSystem.IsWindows()
+                ? "conpty.dll と OpenConsole.exe を cs-ttt.exe と同じフォルダに置いてください"
+                : "libporta_pty を cs-ttt と同じフォルダに置いてください";
+            _post(() => Ended?.Invoke($"ターミナルを開始できません: {(e is DllNotFoundException ? missing : e.Message)}"));
         }
     }
 
     /// <summary>A background job can keep the terminal open after the shell is gone.</summary>
-    static async void StopReading(IPtyConnection pty)
+    static async Task StopReading(IPtyConnection pty, CancellationToken cancel)
     {
-        await Task.Delay(200).ConfigureAwait(false);
-        pty.ReaderStream.Dispose();
+        try
+        {
+            await Task.Delay(200, cancel).ConfigureAwait(false);
+            pty.ReaderStream.Dispose();
+        }
+        catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException or IOException) { }
     }
 
     string LastLine()
@@ -221,6 +269,7 @@ sealed class TerminalSession
 
     async Task Kill()
     {
+        _stop.Cancel();
         _input.Writer.TryComplete();
         if (_starting is null) return;
         try

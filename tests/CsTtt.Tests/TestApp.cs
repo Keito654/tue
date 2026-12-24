@@ -1,6 +1,7 @@
 using System.Text;
 using CsTtt.App;
 using CsTtt.Editing;
+using CsTtt.Files;
 using XenoAtom.Terminal;
 using XenoAtom.Terminal.Backends;
 using XenoAtom.Terminal.UI;
@@ -152,7 +153,7 @@ sealed class TestApp : IDisposable
         foreach (var tab in Workbench.Editors.Tabs.ToArray()) Workbench.CloseNow(tab);
         Driver.Dispose();
         _terminal.Dispose();
-        try { Directory.Delete(Root, true); }
+        try { if (Directory.Exists(Root)) FileOperations.Delete(Root); }
         catch (IOException) { }
     }
 }
