@@ -256,9 +256,9 @@ public class ExplorerTests
         {
             app.Press("home", "down", "m");
             app.ClickOn("複製");
-            app.WaitFor(() => Directory.Exists(app.PathOf(i == 0 ? "src copy" : "src copy 2")), "the copy");
+            app.WaitFor(() => app.Screen.Contains($"src copy{(i == 0 ? "" : " 2")} を作成しました"), "the copy");
         }
-        app.WaitFor(() => Shows(app, "src copy 2"), "the new row");
+        Assert.IsTrue(Shows(app, "src copy 2"));
         Assert.AreEqual("x", app.Read("src copy 2/deep/x.cs"));
         Assert.AreEqual("main.cs", new FileInfo(app.PathOf("src copy/link")).LinkTarget);
     }
