@@ -113,7 +113,7 @@ sealed class TestApp : IDisposable
             "space" => ctrl ? "\0" : " ",
             "/" when ctrl => "\x1f",
             [var c] when ctrl => ((char)(char.ToUpperInvariant(c) - '@')).ToString(),
-            [var c] => alt ? $"\e{c}" : c.ToString(),
+            [var c] => alt ? $"\e{(shift ? char.ToUpperInvariant(c) : c)}" : c.ToString(),
             _ => throw new ArgumentException($"Unknown key: {stroke}"),
         };
     }

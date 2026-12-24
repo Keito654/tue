@@ -23,7 +23,7 @@ public class LineEditsTests
         return (new TextBuffer(text), new Selection(anchor, caret));
     }
 
-    static void Check(string before, string after, Func<TextBuffer, Selection, Selection> edit)
+    internal static void Check(string before, string after, Func<TextBuffer, Selection, Selection> edit)
     {
         var (buffer, selection) = Parse(before);
         var original = buffer.GetText();

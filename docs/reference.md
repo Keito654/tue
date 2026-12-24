@@ -39,6 +39,7 @@ Alt+. と Alt+, は、macOS・Linux では kitty や Ghostty のような kitty 
 | Ctrl+V | 貼り付け |
 | Ctrl+A | すべて選択 |
 | Ctrl+/ | 行コメントの切り替え |
+| Shift+Alt+A | ブロックコメントの切り替え |
 | Ctrl+K Ctrl+C | 行コメントの追加 |
 | Ctrl+K Ctrl+U | 行コメントの削除 |
 | Alt+Up | 行を上へ移動 |
@@ -66,6 +67,9 @@ Alt を押しながらホイールを回すと、横にスクロールします�
 Alt+Backspace (Mac では Option+Delete) は、macOS・Linux では kitty keyboard protocol 対応端末で動き、Windows でもそのまま動きます。単語削除には Ctrl+Backspace も使えます。ほかの端末では Alt+Shift+Left や Ctrl+Shift+Left で単語を選択してから削除します。
 Ctrl+/ はキー入力が文字を送る環境や ConPTY で動きます。Windows の一部キーボード配列 (`VK_OEM_2` が文字を送らない環境) では、「編集」メニューの「行コメントの切り替え」を使ってください。
 macOS では、⌘/ をアプリに渡す kitty keyboard protocol 対応端末なら、⌘/ でも切り替えられます。
+CSS、HTML、XML、Markdown のように行コメントがない種類のファイルでは、行コメントの各キーは、対象の行全体を1つのブロックコメントで囲みます。
+ブロックコメントは、kitty keyboard protocol 対応端末なら Ctrl+Shift+A でも切り替えられます。
+Mac で Shift+Alt+A (Shift+Option+A) を使うには、Option を Alt として送るように端末を設定します。設定できない端末では、「編集」メニューの「ブロックコメントの切り替え」を使ってください。
 
 ### Markdown プレビュー
 
