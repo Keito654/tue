@@ -179,8 +179,8 @@ public sealed class JsonRpc(Stream input, Stream output)
     static Exception ErrorIn(JsonElement error)
     {
         var code = error.TryGetProperty("code", out var number) && number.ValueKind == JsonValueKind.Number && number.TryGetInt32(out var value) ? value : 0;
-        if (code is -32800 or -32801 or -32802) return new OperationCanceledException();
         // RequestCancelled, ContentModified and ServerCancelled: the answer would be out of date.
+        if (code is -32800 or -32801 or -32802) return new OperationCanceledException();
         return new RpcException(code, error.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.String ? message.GetString()! : "言語サーバーでエラーが起きました");
     }
 

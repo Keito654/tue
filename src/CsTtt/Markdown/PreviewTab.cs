@@ -71,8 +71,8 @@ sealed class PreviewTab : Tab
     void Refresh()
     {
         if (_view.App is null || _view.TextWidth <= 0) return;
-        var now = (Document.Buffer.Version, Math.Clamp(_view.TextWidth - 2, 1, MaxWidth));
         // Two cells stay free, so the caret at the end of a full row does not scroll the view.
+        var now = (Document.Buffer.Version, Math.Clamp(_view.TextWidth - 2, 1, MaxWidth));
         if (now == _asked) return;
         var isFirst = _asked == default;
         _asked = now;

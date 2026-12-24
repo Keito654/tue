@@ -38,8 +38,8 @@ sealed class CaretCommands
         if (_servers.Get(editor.Document, "hover", isQuiet: problems.Length > 0) is not { } known) return;
         _workbench.Ask(editor, known.Server.HoverAsync(known.Uri, at), hover =>
         {
-            if (first is not null && editor.Popup != first) return;
             // The user closed the box with the problems before the answer came.
+            if (first is not null && editor.Popup != first) return;
             var text = hover.Text.Trim();
             if (text.Length > 0) Show([.. problems, .. problems.Length > 0 ? [new MarkdownRow("", [], 0, false)] : (MarkdownRow[])[], .. hover.IsMarkdown ? MarkdownLayout.Render(text, widest) : TextWrap.Lines(text, widest).Select(line => new MarkdownRow(line, [], 0, false))]);
             else if (first is null) _workbench.Info("ここには説明がありません");

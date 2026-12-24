@@ -26,8 +26,8 @@ sealed class OpenDocument
 
     public LanguageServer Server { get; }
     public Document Document { get; }
-    public string Path { get; }
     /// <summary>The path when the server was told. The document can get another one.</summary>
+    public string Path { get; }
     public string Uri { get; }
     public int SentVersion { get; private set; }
     TextBuffer Buffer => Document.Buffer;

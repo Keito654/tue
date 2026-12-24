@@ -17,8 +17,8 @@ sealed class LanguageServers
     readonly Dictionary<Document, OpenDocument> _open = [];
     readonly Dictionary<string, (LanguageServer Server, IReadOnlyList<Diagnostic> Problems)> _elsewhere = [];
     IReadOnlyList<ServerDefinition> _definitions = [];
-    Dictionary<string, Choice> _choices = [];
     /// <summary>By the names of all servers that fit, the first that is installed.</summary>
+    Dictionary<string, Choice> _choices = [];
 
     public LanguageServers(Workbench workbench)
     {
@@ -86,10 +86,10 @@ sealed class LanguageServers
         foreach (var document in _workbench.Editors.Tabs.Select(tab => tab.Document).OfType<Document>().Distinct())
         {
             var (isKnown, server) = ServerOf(document);
+            // While the choice is open, the last one goes on.
             if (!isKnown) server = _open.GetValueOrDefault(document)?.Server;
             if (server?.State == ServerState.Ready) wanted[document] = server;
         }
-            // While the choice is open, the last one goes on.
         foreach (var (document, known) in _open.ToArray())
             if (known.Server != wanted.GetValueOrDefault(document) || known.Path != document.Path) Close(known);
         foreach (var (document, server) in wanted)
@@ -157,10 +157,10 @@ sealed class LanguageServers
         foreach (var known in _open.Values) known.Send();
     }
 
+    /// <summary>The document as its server knows it, with every edit sent. Otherwise null, and the user learns why unless it <paramref name="isQuiet"/>.</summary>
     public OpenDocument? Get(Document document, string feature, bool isQuiet = false)
     {
         var problem = ServerOf(document).Server switch
-    /// <summary>The document as its server knows it, with every edit sent. Otherwise null, and the user learns why unless it <paramref name="isQuiet"/>.</summary>
         {
             null => "このファイルに使える言語サーバーがありません",
             { State: ServerState.Starting } => "言語サーバーを起動しています。少し待ってからやり直してください",

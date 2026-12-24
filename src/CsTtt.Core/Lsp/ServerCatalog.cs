@@ -16,10 +16,10 @@ public static class ServerCatalog
     const string TypeScript = ".ts=typescript .tsx=typescriptreact .js=javascript .jsx=javascriptreact .mjs=javascript .mts=typescript .cjs=javascript .cts=typescript";
     const string WithFormatter = """{"provideFormatter":true}""";
 
+    /// <summary>For one file type, the first that is installed is used.</summary>
     static readonly ServerDefinition[] BuiltIn =
     [
         Server("roslyn", "roslyn-language-server --stdio --autoLoadProjects", ".cs=csharp"),
-    /// <summary>For one file type, the first that is installed is used.</summary>
         Server("csharp-ls", "csharp-ls", ".cs=csharp"),
         Server("pyright", "pyright-langserver --stdio", ".py=python .pyi=python"),
         Server("ruff", "ruff server", ".py=python .pyi=python"),

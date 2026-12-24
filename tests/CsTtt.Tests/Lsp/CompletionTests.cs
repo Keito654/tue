@@ -7,7 +7,7 @@ public class CompletionTests
 {
     const string Items = """
         "textDocument/completion": [
-            { "label": "print", "kind": 3, "detail": "str -> None", "sortText": "1" }, { "label": "Path", "kind": 7, "sortText": "2", "labelDetails": { "description": "pathlib" } },
+            { "label": "pop", "sortText": "3" }, { "label": "print", "kind": 3, "detail": "str -> None", "sortText": "2" }, { "label": "Path", "kind": 7, "sortText": "1", "labelDetails": { "description": "pathlib" } },
             { "label": "spin", "kind": 6, "sortText": "0" }, { "label": "other", "sortText": "3" }]
         """;
 
@@ -32,7 +32,8 @@ public class CompletionTests
         using var lsp = Start();
         lsp.App.Type("p");
         WaitForList(lsp, "print");
-        Assert.IsTrue(lsp.App.Find("print").Y < lsp.App.Find("Path").Y);
+        Assert.IsTrue(lsp.App.Find("print").Y < lsp.App.Find("pop").Y);
+        Assert.IsTrue(lsp.App.Find("pop").Y < lsp.App.Find("Path").Y);
         Assert.IsTrue(lsp.App.Find("Path").Y < lsp.App.Find("spin").Y);
         Assert.Contains("関数", lsp.App.Screen);
         Assert.Contains("str -> None", lsp.App.Screen);
@@ -60,7 +61,7 @@ public class CompletionTests
         lsp.App.Press("end", key);
         WaitForList(lsp, "spin");
         Assert.AreEqual(5, (int?)lsp.Got("textDocument/completion").Single()["params"]!["position"]!["character"]);
-        lsp.App.Press("down", "tab");
+        lsp.App.Press("down", "down", "tab");
         Assert.AreEqual("𠮟👍 print", lsp.App.Text);
         lsp.App.Press("enter");
         Assert.AreEqual("𠮟👍 print\n", lsp.App.Text);
