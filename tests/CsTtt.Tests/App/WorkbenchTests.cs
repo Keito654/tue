@@ -369,6 +369,17 @@ public class WorkbenchTests
     }
 
     [TestMethod]
+    public void Opening_another_folder_names_the_terminal_tab_after_it()
+    {
+        using var app = new TestApp(("日本語 sub/a.txt", ""));
+        app.Workbench.OpenFolder(app.PathOf("日本語 sub"));
+        Assert.AreEqual("cs-ttt:日本語 sub", app.Driver.App.Terminal.Title);
+        var drive = Path.GetPathRoot(app.Root)!;
+        app.Workbench.OpenFolder(drive);
+        Assert.AreEqual($"cs-ttt:{drive}", app.Driver.App.Terminal.Title);
+    }
+
+    [TestMethod]
     [DataRow("Work", "work")]
     [DataRow("か\u3099めん", "がめん")]
     public void Renaming_moves_the_open_file_however_the_folder_was_spelled(string stored, string typed)

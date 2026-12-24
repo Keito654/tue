@@ -51,6 +51,9 @@ sealed partial class Workbench
 
     public string Root { get; private set; }
 
+    // On Unix the title goes into an escape sequence as it is, and a folder name may hold control characters.
+    string Title => "cs-ttt:" + string.Concat((Path.GetFileName(Root) is { Length: > 0 } name ? name : Root).Select(c => char.IsControl(c) ? '\uFFFD' : c));
+
     public event Action? RootChanged;
     public event Action? SettingsChanged;
     public event Action? ActiveEditorChanged;
@@ -61,6 +64,7 @@ sealed partial class Workbench
 
     public void Run()
     {
+        using var title = Terminal.UseTitle(Title);
         // No update callback: passing one keeps the loop waking on a timer even when nothing happens.
         Attach(new TerminalApp(View, Terminal.Instance, Options));
         _app!.Run();
@@ -83,6 +87,7 @@ sealed partial class Workbench
         {
             if (ReferenceEquals(binding.Owner, app) && binding.Accessor.Name == nameof(TerminalApp.FocusedElement)) OnFocusChanged();
         };
+        RootChanged += () => app.Terminal.Title = Title;
         app.Post(Editors.FocusActive);
         lock (_beforeAttach)
         {
