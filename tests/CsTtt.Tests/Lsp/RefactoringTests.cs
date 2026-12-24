@@ -1,3 +1,4 @@
+using CsTtt.App;
 using CsTtt.Text;
 
 namespace CsTtt.Tests.Lsp;
@@ -12,7 +13,7 @@ public class RefactoringTests
     static void Rename(LspApp lsp, string to)
     {
         lsp.App.Press("f2");
-        Assert.Contains("名前を変更", lsp.App.Screen);
+        Assert.IsInstanceOfType<InputBox>(lsp.App.Workbench.Focused);
         lsp.App.Type(to);
         lsp.App.Press("enter");
     }
@@ -36,6 +37,7 @@ public class RefactoringTests
         Assert.AreEqual("𠮟 新しい\nx\n", lsp.App.Text);
         Assert.AreEqual("新しい", (string?)lsp.Got("textDocument/rename").Single()["params"]!["newName"]);
         Assert.AreEqual("\ufeff新しい\r\n𠮟👍 新しい\r\n", System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(lsp.App.PathOf("dir x/日.fk"))));
+        lsp.WaitForMessage("workspace/didChangeWatchedFiles");
         Assert.EndsWith("%E6%97%A5.fk", (string)lsp.Got("workspace/didChangeWatchedFiles").Single()["params"]!["changes"]![0]!["uri"]!);
         lsp.App.Press("ctrl+s", "ctrl+z");
         Assert.AreEqual("𠮟 名前\nx\n", lsp.App.Text);
