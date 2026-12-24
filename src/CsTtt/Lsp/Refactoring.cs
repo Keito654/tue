@@ -55,10 +55,10 @@ sealed class Refactoring
             if (!isAsSeen) throw new IOException(Outdated);
             open.Add((document, document.Buffer.Version, TextEdits.Fit(document.Buffer.Lines, file.Edits)));
         }
-        if (open.Count + closed.Count == 0) { _workbench.Info("変更する場所がありませんでした"); return; }
+        if (open.Count + closed.Count == 0) { _workbench.Info("変更する場所が見つかりませんでした"); return; }
         if (closed.Count == 0) { Finish([]); return; }
         _workbench.Start(() => Task.FromResult(closed.ConvertAll(Read)), read =>
-            _workbench.Choose($"{name} を {to} に変更します。開いていない {read.Count} 個のファイルはディスク上で書き換えるため、元に戻せません:\n{string.Join('\n', read.Take(8).Select(file => _workbench.Shown(file.Path)))}{(read.Count > 8 ? "\n…" : "")}",
+            _workbench.Choose($"{name} を {to} に変更します。\n開いていない {read.Count} 個のファイルはディスク上で書き換えます。\nディスク上の変更は元に戻せません。\n\n{string.Join('\n', read.Take(8).Select(file => _workbench.Shown(file.Path)))}{(read.Count > 8 ? "\n…" : "")}",
                 ("変更", () => _workbench.Start(() => { Write(read); return Task.FromResult(read); }, Finish))));
 
         void Finish(IReadOnlyList<ClosedFile> written)

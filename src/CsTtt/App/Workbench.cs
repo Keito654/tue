@@ -225,7 +225,8 @@ sealed partial class Workbench
     }
 
     /// <remarks>A TextBlock draws a line break as a space.</remarks>
-    static VStack Paragraphs(string text, int maxLines = int.MaxValue) => new([.. SourceControl.TextWrap.Lines(text, 70).TakeLast(maxLines).Select(line => new TextBlock(line))]);
+    static VStack Paragraphs(string text, int maxLines = int.MaxValue)
+        => new([.. text.ReplaceLineEndings("\n").Split('\n').TakeLast(maxLines).Select(line => new TextBlock(line.Length == 0 ? " " : CellText.Fit(line, 200)) { Wrap = true, MaxWidth = 70 })]);
 
     public Dialog Show(string title, Visual content)
     {

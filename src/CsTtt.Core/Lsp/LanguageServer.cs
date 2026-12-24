@@ -169,7 +169,7 @@ public sealed partial class LanguageServer
                 "synchronization": { "didSave": true },
                 "publishDiagnostics": { "versionSupport": true },
                 "diagnostic": {},
-                "completion": { "contextSupport": true, "completionItem": { "snippetSupport": false, "resolveSupport": { "properties": ["additionalTextEdits"] } } },
+                "completion": { "contextSupport": true, "completionItem": { "snippetSupport": false, "labelDetailsSupport": true, "resolveSupport": { "properties": ["additionalTextEdits"] } } },
                 "hover": { "contentFormat": ["markdown", "plaintext"] },
                 "definition": { "linkSupport": true }, "implementation": { "linkSupport": true }, "typeDefinition": { "linkSupport": true },
                 "references": {}, "rename": {}, "formatting": {}

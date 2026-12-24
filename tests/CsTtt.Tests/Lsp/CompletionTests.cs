@@ -7,7 +7,7 @@ public class CompletionTests
 {
     const string Items = """
         "textDocument/completion": [
-            { "label": "print", "kind": 3, "detail": "str -> None", "sortText": "1" }, { "label": "Path", "kind": 7, "sortText": "2" },
+            { "label": "print", "kind": 3, "detail": "str -> None", "sortText": "1" }, { "label": "Path", "kind": 7, "sortText": "2", "labelDetails": { "description": "pathlib" } },
             { "label": "spin", "kind": 6, "sortText": "0" }, { "label": "other", "sortText": "3" }]
         """;
 
@@ -36,6 +36,7 @@ public class CompletionTests
         Assert.IsTrue(lsp.App.Find("Path").Y < lsp.App.Find("spin").Y);
         Assert.Contains("関数", lsp.App.Screen);
         Assert.Contains("str -> None", lsp.App.Screen);
+        Assert.Contains("pathlib", lsp.App.Screen);
         Assert.DoesNotContain("other", lsp.App.Screen);
         lsp.App.Type("a");
         Assert.DoesNotContain("print", lsp.App.Screen);

@@ -134,7 +134,7 @@ static class Protocol
         var label = item.GetProperty("label").GetString()!;
         var edit = item.Get("textEdit");
         var kind = item.Get("kind")?.GetInt32() ?? 0;
-        return new(label, kind > 0 && kind < Kinds.Length ? Kinds[kind] : "", item.Text("detail") ?? item.Get("labelDetails")?.Text("description") ?? "",
+        return new(label, kind > 0 && kind < Kinds.Length ? Kinds[kind] : "", string.Join(' ', new[] { item.Text("detail"), item.Get("labelDetails")?.Text("description") }.Where(text => text?.Length > 0).Distinct()),
             item.Text("filterText") ?? label, item.Text("sortText") ?? label, edit?.Text("newText") ?? item.Text("insertText") ?? label,
             (edit?.Get("range") ?? edit?.Get("insert")) is { } range ? ReadSpan(range) : null,
             item.Get("additionalTextEdits") is { } additional ? ReadEdits(additional) : null) { Raw = item };
