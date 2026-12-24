@@ -1,7 +1,6 @@
 using CsTtt.App;
 using CsTtt.Editing;
 using CsTtt.Markdown;
-using CsTtt.SourceControl;
 using CsTtt.Text;
 using XenoAtom.Terminal;
 

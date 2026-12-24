@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using CsTtt.App;
+using CsTtt.Editing;
 using CsTtt.PullRequests;
 using XenoAtom.Terminal;
 using XenoAtom.Terminal.UI;

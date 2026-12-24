@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using CsTtt.App;
 using CsTtt.Editing;
-using CsTtt.SourceControl;
 using CsTtt.Text;
 using Markdig;
 using Markdig.Extensions.EmphasisExtras;
