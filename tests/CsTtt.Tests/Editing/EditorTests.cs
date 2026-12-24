@@ -293,6 +293,19 @@ public class EditorTests
     }
 
     [TestMethod]
+    [DataRow("App.config", "Global\n")]
+    [DataRow("a.runsettings", "Global\n")]
+    [DataRow("a.sln", "# Global\n")]
+    public void Ctrl_slash_adds_only_a_comment_the_file_type_has(string name, string expected)
+    {
+        using var app = new TestApp((name, "Global\n"));
+        app.Open(name);
+        app.Driver.SendKey('\x1f', TerminalModifiers.Ctrl);
+        app.Tick();
+        Assert.AreEqual(expected, app.Text);
+    }
+
+    [TestMethod]
     public void Single_stroke_printable_shortcut_drops_its_trailing_text()
     {
         using var app = new TestApp(("a.txt", "first"), ("b.txt", "second"));

@@ -156,13 +156,13 @@ sealed class Document
 
     public string? LineComment => System.IO.Path.GetExtension(Path)?.ToLowerInvariant() switch
     {
-        ".py" or ".rb" or ".sh" or ".bash" or ".zsh" or ".fish" or ".yml" or ".yaml" or ".toml" or ".ps1" or ".psm1" or ".pl" or ".r" or ".mk" or ".conf" or ".tf" or ".nix" or ".ex" or ".exs" => "#",
+        ".py" or ".rb" or ".sh" or ".bash" or ".zsh" or ".fish" or ".yml" or ".yaml" or ".toml" or ".ps1" or ".psm1" or ".pl" or ".r" or ".mk" or ".conf" or ".tf" or ".nix" or ".ex" or ".exs" or ".sln" => "#",
         ".sql" or ".lua" or ".hs" or ".elm" or ".ada" => "--",
         ".vb" or ".vbs" => "'",
         ".ini" or ".asm" or ".clj" or ".lisp" or ".el" => ";",
         ".tex" or ".erl" or ".m" => "%",
         ".bat" or ".cmd" => "REM",
-        ".html" or ".xml" or ".css" or ".md" or ".json" or ".csproj" or ".props" or ".slnx" or ".txt" or "" => System.IO.Path.GetFileName(Path) is "Dockerfile" or "Makefile" or ".gitignore" or ".editorconfig" ? "#" : null,
+        ".html" or ".xml" or ".config" or ".runsettings" or ".css" or ".md" or ".json" or ".csproj" or ".props" or ".slnx" or ".txt" or "" => System.IO.Path.GetFileName(Path) is "Dockerfile" or "Makefile" or ".gitignore" or ".editorconfig" ? "#" : null,
         null => null,
         _ => System.IO.Path.GetFileName(Path) is ".gitignore" or ".env" or ".editorconfig" ? "#" : "//",
     };
