@@ -40,6 +40,18 @@ dotnet publish src/CsTtt -c Release -o out
 macOSではMicrosoft公式の.NET SDKを使ってください。
 HomebrewのSDKで作ったバイナリはHomebrewのOpenSSL、Brotli、Zstandardを必要とし、それらがないMacでは起動しません。
 
+#### リリース
+
+PowerShell 7と `gh` (`gh auth login` 済み) を使い、`scripts/release.ps1` でテスト、ビルド、パッケージング、SHA-256チェックサムの生成、GitHub Releaseへの公開を実行できます。対象RIDを省略すると実行環境のRIDを使います。
+
+```sh
+pwsh -File scripts/release.ps1 -Version 0.1.0 -DryRun      # 実行内容のみ確認
+pwsh -File scripts/release.ps1 -Version 0.1.0 -LocalOnly   # ローカルでアーカイブと.sha256を生成
+pwsh -File scripts/release.ps1 -Version 0.1.0              # GitHub Releaseを作成またはアセットを更新
+```
+
+アーカイブと `.sha256` ファイルは `artifacts/release/<タグ>/` に出力されます。既存のタグに対して再実行すると、`--clobber` でアセットを上書きアップロードします。
+
 ### テスト
 
 ```sh
