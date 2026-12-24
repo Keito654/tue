@@ -74,10 +74,12 @@ public static class SettingsFile
 
     static string ConfigDirectory()
     {
+        if (OperatingSystem.IsWindows())
+            return Environment.GetEnvironmentVariable("APPDATA") is { Length: > 0 } appData
+                ? appData
+                : Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         if (Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is { Length: > 0 } xdg) return xdg;
-        return OperatingSystem.IsWindows()
-            ? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config");
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config");
     }
 
     /// <summary>Reads settings. A missing file gives the defaults, a broken one gives the defaults and an error to show.</summary>
@@ -98,6 +100,6 @@ public static class SettingsFile
     {
         if (File.Exists(path)) return;
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        File.WriteAllText(path, JsonSerializer.Serialize(new AppSettings(), SettingsJson.Default.AppSettings) + "\n");
+        File.WriteAllText(path, JsonSerializer.Serialize(new AppSettings(), SettingsJson.Default.AppSettings) + Environment.NewLine);
     }
 }

@@ -220,7 +220,7 @@ public static class TextFile
                 {
                     file.SetLength(before.Length);
                     File.SetLastWriteTimeUtc(file.SafeFileHandle, before.Written);
-                    if (copy is not null) File.Delete(copy);
+                    if (copy is not null) DeleteQuietly(copy);
                     throw;
                 }
             }
@@ -232,9 +232,15 @@ public static class TextFile
                 file.Flush(flushToDisk: true);
             }
             catch (IOException e) when (copy is not null) { throw new IOException($"途中で失敗しました。内容の写しは {copy} にあります。{e.Message}", e); }
-            if (copy is not null) File.Delete(copy);
+            if (copy is not null) DeleteQuietly(copy);
         }
         return FileStamp.Of(target);
+    }
+
+    static void DeleteQuietly(string path)
+    {
+        try { File.Delete(path); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     static FileStream OpenForWriting(string path)
@@ -253,7 +259,7 @@ public static class TextFile
             file.Flush(flushToDisk: true);
             return path;
         }
-        catch (IOException) { File.Delete(path); throw; }
+        catch (IOException) { DeleteQuietly(path); throw; }
     }
 
     /// <summary>A new file that other users cannot read, for the folder of temporary files that they may share.</summary>
@@ -266,7 +272,10 @@ public static class TextFile
 
     /// <summary>The file that a link leads to, or the path itself.</summary>
     /// <exception cref="IOException">The links go in a circle.</exception>
-    public static string TargetOf(string path) => new FileInfo(path).LinkTarget is null ? Path.GetFullPath(path) : File.ResolveLinkTarget(path, returnFinalTarget: true)!.FullName;
+    public static string TargetOf(string path)
+        => new FileInfo(path).LinkTarget is null
+            ? Path.GetFullPath(path)
+            : File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName ?? Path.GetFullPath(path);
 
     /// <summary>Reading a named pipe or a device could wait forever.</summary>
     static void RequireRegular(string path)
@@ -275,7 +284,9 @@ public static class TextFile
         try
         {
             // Opening a pipe only to read waits for a writer. Opening it for both does not.
-            using var handle = File.OpenHandle(file.FullName, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+            // On Windows, Read avoids ERROR_SHARING_VIOLATION on 0-byte files held open for read sharing.
+            var access = OperatingSystem.IsWindows() ? FileAccess.Read : FileAccess.ReadWrite;
+            using var handle = File.OpenHandle(file.FullName, FileMode.Open, access, FileShare.ReadWrite);
             if (handle.Type == FileHandleType.RegularFile) return;
         }
         catch (UnauthorizedAccessException) { return; }
