@@ -12,15 +12,41 @@ public static class DiffLayout
     public static List<DiffGap> Gaps(IReadOnlyList<Hunk> hunks, int oldLines, IReadOnlyList<(int Start, int End)> opened)
     {
         var gaps = new List<DiffGap>();
+        (int Start, int End)[]? sortedOpened = null;
+        if (opened.Count > 1)
+        {
+            sortedOpened = new (int Start, int End)[opened.Count];
+            for (var j = 0; j < opened.Count; j++) sortedOpened[j] = opened[j];
+            Array.Sort(sortedOpened, static (a, b) => a.Start.CompareTo(b.Start));
+        }
+
         var (oldStart, newStart) = (0, 0);
         for (var i = 0; i <= hunks.Count; i++)
         {
             var end = i < hunks.Count ? hunks[i].OldStart - Context : oldLines;
             var at = oldStart + (i == 0 ? 0 : Context);
-            foreach (var (start, stop) in opened.Where(o => o.End > at && o.Start < end).OrderBy(o => o.Start))
+            if (opened.Count == 1)
             {
-                Add(at, Math.Min(end, start));
-                at = Math.Max(at, stop);
+                var (start, stop) = opened[0];
+                if (stop > at && start < end)
+                {
+                    Add(at, Math.Min(end, start));
+                    at = Math.Max(at, stop);
+                }
+            }
+            else if (sortedOpened is not null)
+            {
+                var initialAt = at;
+                for (var j = 0; j < sortedOpened.Length; j++)
+                {
+                    var (start, stop) = sortedOpened[j];
+                    if (start >= end) break;
+                    if (stop > initialAt)
+                    {
+                        Add(at, Math.Min(end, start));
+                        at = Math.Max(at, stop);
+                    }
+                }
             }
             Add(at, end);
             if (i < hunks.Count) (oldStart, newStart) = (hunks[i].OldEnd, hunks[i].NewEnd);
@@ -33,7 +59,17 @@ public static class DiffLayout
     /// <summary>Rows for two views of equal height, so that matching lines are level.</summary>
     public static (RowMap Old, RowMap New) SideBySide(IReadOnlyList<Hunk> hunks, IReadOnlyList<DiffGap> gaps, int oldLines, int newLines)
     {
-        var (left, right) = (new List<int>(oldLines), new List<int>(newLines));
+        var hidden = 0;
+        for (var i = 0; i < gaps.Count; i++) hidden += gaps[i].Count - 1;
+        var extraLeft = 0;
+        var extraRight = 0;
+        for (var i = 0; i < hunks.Count; i++)
+        {
+            var delta = hunks[i].NewCount - hunks[i].OldCount;
+            if (delta > 0) extraLeft += delta;
+            else if (delta < 0) extraRight -= delta;
+        }
+        var (left, right) = (new List<int>(Math.Max(16, oldLines - hidden + extraLeft)), new List<int>(Math.Max(16, newLines - hidden + extraRight)));
         Walk(hunks, gaps, oldLines,
             (old, @new) => { left.Add(old); right.Add(@new); },
             hunk =>
@@ -50,7 +86,11 @@ public static class DiffLayout
     /// <summary>Rows for one view of the new text, with removed lines above the lines that replaced them.</summary>
     public static RowMap Unified(IReadOnlyList<Hunk> hunks, IReadOnlyList<DiffGap> gaps, int oldLines, int newLines)
     {
-        var rows = new List<int>(newLines);
+        var hidden = 0;
+        for (var i = 0; i < gaps.Count; i++) hidden += gaps[i].Count - 1;
+        var removed = 0;
+        for (var i = 0; i < hunks.Count; i++) removed += hunks[i].OldCount;
+        var rows = new List<int>(Math.Max(16, newLines - hidden + removed));
         Walk(hunks, gaps, oldLines,
             (_, @new) => rows.Add(@new),
             hunk =>

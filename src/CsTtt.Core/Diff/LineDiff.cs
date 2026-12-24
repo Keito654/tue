@@ -1,3 +1,7 @@
+using System.Buffers;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+
 namespace CsTtt.Diff;
 
 /// <summary>A run of old lines that was replaced by a run of new lines. Either count can be 0.</summary>
@@ -14,24 +18,57 @@ public static class LineDiff
     /// <summary>Finds what changed, as hunks in ascending order with at least one common line between them.</summary>
     public static List<Hunk> Compute(IReadOnlyList<string> old, IReadOnlyList<string> @new)
     {
-        var ids = new Dictionary<string, int>(old.Count + 16, StringComparer.Ordinal);
-        int[] Number(IReadOnlyList<string> lines)
+        var prefix = 0;
+        var minLen = Math.Min(old.Count, @new.Count);
+        while (prefix < minLen && string.Equals(old[prefix], @new[prefix], StringComparison.Ordinal)) prefix++;
+        var oldEnd = old.Count;
+        var newEnd = @new.Count;
+        while (oldEnd > prefix && newEnd > prefix && string.Equals(old[oldEnd - 1], @new[newEnd - 1], StringComparison.Ordinal))
         {
-            var numbers = new int[lines.Count];
-            for (var i = 0; i < numbers.Length; i++)
-            {
-                if (!ids.TryGetValue(lines[i], out var id)) ids.Add(lines[i], id = ids.Count);
-                numbers[i] = id;
-            }
-            return numbers;
+            oldEnd--;
+            newEnd--;
         }
-        var (a, b) = (Number(old), Number(@new));
-        var hunks = Compute(a, b);
-        MoveToLastEqualLine(hunks, a, b);
-        return hunks;
+        if (prefix == oldEnd && prefix == newEnd) return [];
+        if (prefix == oldEnd || prefix == newEnd) return [new Hunk(prefix, oldEnd - prefix, prefix, newEnd - prefix)];
+
+        var oldMidLen = oldEnd - prefix;
+        var newMidLen = newEnd - prefix;
+        var ids = new Dictionary<string, int>(oldMidLen + 16, StringComparer.Ordinal);
+        var a = ArrayPool<int>.Shared.Rent(oldMidLen);
+        var b = ArrayPool<int>.Shared.Rent(newMidLen);
+        try
+        {
+            for (var i = 0; i < oldMidLen; i++)
+            {
+                ref var id = ref CollectionsMarshal.GetValueRefOrAddDefault(ids, old[prefix + i], out var exists);
+                if (!exists) id = ids.Count - 1;
+                a[i] = id;
+            }
+            for (var i = 0; i < newMidLen; i++)
+            {
+                ref var id = ref CollectionsMarshal.GetValueRefOrAddDefault(ids, @new[prefix + i], out var exists);
+                if (!exists) id = ids.Count - 1;
+                b[i] = id;
+            }
+
+            var hunks = new List<Hunk>();
+            Split(a, b, 0, oldMidLen, 0, newMidLen, hunks);
+            if (prefix > 0)
+            {
+                for (var i = 0; i < hunks.Count; i++)
+                    hunks[i] = hunks[i] with { OldStart = hunks[i].OldStart + prefix, NewStart = hunks[i].NewStart + prefix };
+            }
+            MoveToLastEqualLine(hunks, old, @new);
+            return hunks;
+        }
+        finally
+        {
+            ArrayPool<int>.Shared.Return(a);
+            ArrayPool<int>.Shared.Return(b);
+        }
     }
 
-    static void MoveToLastEqualLine(List<Hunk> hunks, int[] old, int[] @new)
+    static void MoveToLastEqualLine(List<Hunk> hunks, IReadOnlyList<string> old, IReadOnlyList<string> @new)
     {
         for (var i = hunks.Count - 1; i >= 0; i--)
         {
@@ -39,8 +76,8 @@ public static class LineDiff
             if (hunk.OldCount > 0 && hunk.NewCount > 0) continue;
             var (lines, start, end) = hunk.OldCount > 0 ? (old, hunk.OldStart, hunk.OldEnd) : (@new, hunk.NewStart, hunk.NewEnd);
             Hunk? next = i + 1 < hunks.Count ? hunks[i + 1] : null;
-            var (by, room) = (0, (next?.OldStart ?? old.Length) - hunk.OldEnd);
-            while (by < room && lines[start + by] == lines[end + by]) by++;
+            var (by, room) = (0, (next?.OldStart ?? old.Count) - hunk.OldEnd);
+            while (by < room && string.Equals(lines[start + by], lines[end + by], StringComparison.Ordinal)) by++;
             hunks[i] = hunk with { OldStart = hunk.OldStart + by, NewStart = hunk.NewStart + by };
             if (by < room || next is null) continue;
             hunks[i] = hunks[i] with { OldCount = hunk.OldCount + next.Value.OldCount, NewCount = hunk.NewCount + next.Value.NewCount };
@@ -76,29 +113,135 @@ public static class LineDiff
 
     static List<(int X, int Y)> Anchors(int[] a, int[] b, int aStart, int aEnd, int bStart, int bEnd)
     {
-        var seen = new Dictionary<int, (int CountA, int X, int CountB, int Y)>();
-        for (var i = aStart; i < aEnd; i++) seen[a[i]] = seen.TryGetValue(a[i], out var s) ? s with { CountA = s.CountA + 1 } : (1, i, 0, 0);
-        for (var j = bStart; j < bEnd; j++) if (seen.TryGetValue(b[j], out var s)) seen[b[j]] = s with { CountB = s.CountB + 1, Y = j };
-        var unique = seen.Values.Where(s => s is { CountA: 1, CountB: 1 }).OrderBy(s => s.X).ToArray();
-        if (unique.Length == 0) return [];
+        var lenA = aEnd - aStart;
+        var lenB = bEnd - bStart;
+        var maxUnique = Math.Min(lenA, lenB);
 
-        var tails = new List<int>();
-        var previous = new int[unique.Length];
-        for (var i = 0; i < unique.Length; i++)
+        var minId = a[aStart];
+        var maxId = minId;
+        for (var i = aStart + 1; i < aEnd; i++)
         {
-            var (low, high) = (0, tails.Count);
-            while (low < high)
-            {
-                var middle = (low + high) / 2;
-                if (unique[tails[middle]].Y < unique[i].Y) low = middle + 1; else high = middle;
-            }
-            previous[i] = low > 0 ? tails[low - 1] : -1;
-            if (low == tails.Count) tails.Add(i); else tails[low] = i;
+            var v = a[i];
+            if (v < minId) minId = v;
+            else if (v > maxId) maxId = v;
         }
-        var result = new List<(int, int)>();
-        for (var at = tails[^1]; at >= 0; at = previous[at]) result.Add((unique[at].X, unique[at].Y));
-        result.Reverse();
-        return result;
+        for (var j = bStart; j < bEnd; j++)
+        {
+            var v = b[j];
+            if (v < minId) minId = v;
+            else if (v > maxId) maxId = v;
+        }
+
+        var uniqueX = ArrayPool<int>.Shared.Rent(maxUnique);
+        var uniqueY = ArrayPool<int>.Shared.Rent(maxUnique);
+        try
+        {
+            var uniqueCount = 0;
+            var spanLong = (long)maxId - minId + 1;
+            if (minId >= 0 && spanLong <= Math.Max(1024L, ((long)lenA + lenB) * 4) && spanLong <= Array.MaxLength)
+            {
+                var span = (int)spanLong;
+                var countA = ArrayPool<int>.Shared.Rent(span);
+                var countB = ArrayPool<int>.Shared.Rent(span);
+                var posB = ArrayPool<int>.Shared.Rent(span);
+                try
+                {
+                    Array.Clear(countA, 0, span);
+                    Array.Clear(countB, 0, span);
+                    for (var i = aStart; i < aEnd; i++) countA[a[i] - minId]++;
+                    for (var j = bStart; j < bEnd; j++)
+                    {
+                        var idx = b[j] - minId;
+                        if (countA[idx] == 1)
+                        {
+                            countB[idx]++;
+                            posB[idx] = j;
+                        }
+                    }
+                    for (var i = aStart; i < aEnd; i++)
+                    {
+                        var idx = a[i] - minId;
+                        if (countA[idx] == 1 && countB[idx] == 1)
+                        {
+                            uniqueX[uniqueCount] = i;
+                            uniqueY[uniqueCount] = posB[idx];
+                            uniqueCount++;
+                        }
+                    }
+                }
+                finally
+                {
+                    ArrayPool<int>.Shared.Return(countA);
+                    ArrayPool<int>.Shared.Return(countB);
+                    ArrayPool<int>.Shared.Return(posB);
+                }
+            }
+            else
+            {
+                var seen = new Dictionary<int, (int CountA, int CountB, int Y)>(lenA);
+                for (var i = aStart; i < aEnd; i++)
+                {
+                    ref var entry = ref CollectionsMarshal.GetValueRefOrAddDefault(seen, a[i], out _);
+                    entry.CountA++;
+                }
+                for (var j = bStart; j < bEnd; j++)
+                {
+                    ref var entry = ref CollectionsMarshal.GetValueRefOrNullRef(seen, b[j]);
+                    if (!Unsafe.IsNullRef(ref entry) && entry.CountA == 1)
+                    {
+                        entry.CountB++;
+                        entry.Y = j;
+                    }
+                }
+                for (var i = aStart; i < aEnd; i++)
+                {
+                    if (seen.TryGetValue(a[i], out var s) && s is { CountA: 1, CountB: 1 })
+                    {
+                        uniqueX[uniqueCount] = i;
+                        uniqueY[uniqueCount] = s.Y;
+                        uniqueCount++;
+                    }
+                }
+            }
+
+            if (uniqueCount == 0) return [];
+
+            var tails = ArrayPool<int>.Shared.Rent(uniqueCount);
+            var previous = ArrayPool<int>.Shared.Rent(uniqueCount);
+            try
+            {
+                var tailsCount = 0;
+                for (var i = 0; i < uniqueCount; i++)
+                {
+                    var y = uniqueY[i];
+                    var (low, high) = (0, tailsCount);
+                    while (low < high)
+                    {
+                        var middle = low + ((high - low) >> 1);
+                        if (uniqueY[tails[middle]] < y) low = middle + 1; else high = middle;
+                    }
+                    previous[i] = low > 0 ? tails[low - 1] : -1;
+                    tails[low] = i;
+                    if (low == tailsCount) tailsCount++;
+                }
+
+                var result = new List<(int X, int Y)>(tailsCount);
+                for (var at = tails[tailsCount - 1]; at >= 0; at = previous[at])
+                    result.Add((uniqueX[at], uniqueY[at]));
+                result.Reverse();
+                return result;
+            }
+            finally
+            {
+                ArrayPool<int>.Shared.Return(tails);
+                ArrayPool<int>.Shared.Return(previous);
+            }
+        }
+        finally
+        {
+            ArrayPool<int>.Shared.Return(uniqueX);
+            ArrayPool<int>.Shared.Return(uniqueY);
+        }
     }
 
     static void Myers(int[] a, int[] b, int aStart, int aEnd, int bStart, int bEnd, List<Hunk> hunks)

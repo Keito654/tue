@@ -30,7 +30,7 @@ public class FoldTests
     {
         var buffer = new TextBuffer([.. Lines]);
         var folds = new FoldSet();
-        buffer.Changed += folds.Apply;
+        buffer.Changed += c => folds.Apply(c);
         folds.Toggle(buffer.Lines, 3);
         buffer.Replace(TextSpan.At(default), "one\ntwo\n");
         Assert.AreEqual(6, folds.EndOf(5));
@@ -58,7 +58,7 @@ public class FoldTests
         var buffer = new TextBuffer("x\nif:\n    a\n    b\ny");
         var folds = new FoldSet();
         folds.Toggle(buffer.Lines, 1);
-        buffer.Changed += folds.Apply;
+        buffer.Changed += c => folds.Apply(c);
         LineEdits.Move(buffer, Selection.At(default), 1);
         Assert.IsTrue(folds.IsEmpty);
     }
@@ -70,7 +70,7 @@ public class FoldTests
         var buffer = new TextBuffer(string.Concat(Enumerable.Range(0, 20_000).Select(i => $"def f{i}:\n    foo\n")));
         var folds = new FoldSet();
         folds.CollapseAll(buffer.Lines);
-        buffer.Changed += folds.Apply;
+        buffer.Changed += c => folds.Apply(c);
         for (var i = buffer.LineCount - 2; i > 0; i -= 2) buffer.Replace(new(new(i, 4), new(i, 7)), "bar");
         Assert.IsTrue(folds.IsEmpty);
     }

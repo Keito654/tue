@@ -22,7 +22,17 @@ class EditorDecorations
             _ => null,
         };
     public virtual IEnumerable<(int Row, Color Color)> ScrollMarks(Document document, RowMap rows)
-        => from line in Enumerable.Range(0, Math.Min(document.Marks.Count, document.Buffer.LineCount)) let mark = Mark(document, line) where mark is not null select (rows.RowOf(line), mark.Value.Color);
+        => document.MarkedLines.Count == 0 ? [] : ScrollMarkedLines(document, rows);
+
+    IEnumerable<(int Row, Color Color)> ScrollMarkedLines(Document document, RowMap rows)
+    {
+        var lineCount = document.Buffer.LineCount;
+        foreach (var (line, _) in document.MarkedLines)
+        {
+            if (line >= lineCount) break;
+            if (Mark(document, line) is { } mark) yield return (rows.RowOf(line), mark.Color);
+        }
+    }
     public virtual string GapText(int id) => "";
     public virtual void OpenGap(int id) { }
     public virtual bool ClickMark(int line) => false;
@@ -36,7 +46,9 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
     readonly State<int> _version = new(0);
     RowMap? _rows;
     (Position At, int Row)? _anchor;
+    (RowMap Rows, int FirstChanged, int OldEnd, int NewEnd)? _reusableWrap;
     int _wrapWidth;
+    int _wrapTabSize;
     Selection _selection;
     int _desiredCell = -1;
     int _topRow;
@@ -78,15 +90,39 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
     {
         get
         {
-            if (WrapWidth is var width && width != _wrapWidth)
+            var width = WrapWidth;
+            var tabSize = TabSize;
+            if (width != _wrapWidth || width > 0 && tabSize != _wrapTabSize)
             {
                 OutdateRows();
-                (_wrapWidth, _desiredCell) = (width, -1);
+                (_wrapWidth, _wrapTabSize, _reusableWrap, _desiredCell) = (width, tabSize, null, -1);
                 if (width > 0) _leftCell = 0;
             }
             if (_rows is not null) return _rows;
-            // shortcut: every edit wraps the whole file again, 20 to 60 ms for 100,000 lines. Keep the breaks of unchanged lines if typing in such files feels slow.
-            _rows = RowSource?.Invoke() ?? RowMap.Folded(Folds, Buffer.LineCount, _wrapWidth > 0 ? line => TextWrap.Breaks(Buffer[line], _wrapWidth, TabSize) : null);
+            if (RowSource is not null)
+            {
+                _reusableWrap = null;
+                _rows = RowSource();
+            }
+            else if (_wrapWidth > 0)
+            {
+                var reuse = _reusableWrap;
+                _reusableWrap = null;
+                _rows = RowMap.Folded(Folds, Buffer.LineCount, (line, rows, starts) =>
+                {
+                    if (reuse is var (oldRows, first, oldEnd, newEnd))
+                    {
+                        if (line < first && oldRows.TryCopyBreaks(line, line, rows, starts)) return;
+                        if (line > newEnd && oldRows.TryCopyBreaks(line - (newEnd - oldEnd), line, rows, starts)) return;
+                    }
+                    TextWrap.AppendBreaks(Buffer[line], _wrapWidth, _wrapTabSize, line, rows, starts);
+                });
+            }
+            else
+            {
+                _reusableWrap = null;
+                _rows = RowMap.Folded(Folds, Buffer.LineCount);
+            }
             if (_anchor is var (at, row)) _topRow = Math.Clamp(_topRow + _rows.RowOf(at) - row, 0, Math.Max(0, _rows.Count - 1));
             _anchor = null;
             return _rows;
@@ -145,6 +181,7 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
 
     public void RefreshRows(int? keep = null)
     {
+        _reusableWrap = null;
         OutdateRows(keep);
         Redraw();
     }
@@ -153,7 +190,7 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
 
     void ShowLine(int line)
     {
-        if (Folds.Reveal(line)) _rows = null;
+        if (Folds.Reveal(line)) (_rows, _reusableWrap) = (null, null);
         if (GapOver(line) is { } gap) Decorations.OpenGap(gap);
     }
 
@@ -222,9 +259,20 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
 
     void OnBufferChanged(TextChange change)
     {
-        Folds.Apply(change);
-        OutdateRows(isEdit: true);
-        if (_anchor is var (at, row)) _anchor = (change.Map(at), row);
+        var foldsChanged = Folds.Apply(change);
+        var keepRows = !foldsChanged && RowSource is null && _rows is not null && _wrapWidth > 0
+            && _wrapWidth == WrapWidth && _wrapTabSize == TabSize
+            && change.LineDelta == 0 && change.Old.Start.Line == change.Old.End.Line
+            && _rows.HasSameBreaks(change.Old.Start.Line, TextWrap.Breaks(Buffer[change.Old.Start.Line], _wrapWidth, _wrapTabSize));
+        if (!keepRows)
+        {
+            _reusableWrap = RowSource is null && _rows is not null && _wrapWidth > 0
+                && _wrapWidth == WrapWidth && _wrapTabSize == TabSize
+                ? (_rows, change.Old.Start.Line, change.Old.End.Line, change.NewEnd.Line)
+                : null;
+            OutdateRows(isEdit: true);
+            if (_anchor is var (at, row)) _anchor = (change.Map(at), row);
+        }
         _selection = new(Whole(change.Map(_selection.Anchor)), Whole(change.Map(_selection.Caret)));
         Matches = [];
         _popupAt = change.Map(_popupAt);
@@ -284,7 +332,7 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
 
     void AfterFold()
     {
-        _rows = null;
+        (_rows, _reusableWrap) = (null, null);
         if (Folds.Hiding(Caret.Line) is { } region) _selection = Selection.At(Whole(new(region.Start, Caret.Column)));
         Reveal();
         Moved?.Invoke(this);
@@ -323,7 +371,14 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
         Select(extend ? _selection with { Caret = caret } : Selection.At(caret), keepDesiredCell: keepDesiredCell, onGap: true);
     }
 
-    int DigitCount => Math.Max(3, Math.Max(Buffer.LineCount, Decorations.Removed?.Document.Buffer.LineCount ?? 0).ToString().Length);
+    int DigitCount => DigitCountOf(Math.Max(Buffer.LineCount, Decorations.Removed?.Document.Buffer.LineCount ?? 0));
+
+    static int DigitCountOf(int n)
+    {
+        var digits = 3;
+        for (var value = n / 1000; value > 0; value /= 10) digits++;
+        return digits;
+    }
     int GutterWidth => (Settings().LineNumbers ? DigitCount + 1 : 0) + 2;
     public int TextWidth => Math.Max(0, Bounds.Width - GutterWidth - 1);
     int TextHeight => Bounds.Height;

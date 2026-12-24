@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 using System.Text.Json.Serialization;
 using CsTtt.Diff;
@@ -92,9 +93,15 @@ public static class TextFile
     {
         if (encoding != TextEncoding.ShiftJis && bytes.StartsWith(Encoding.UTF8.Preamble)) bytes = bytes[3..];
         if (bytes.Contains((byte)0) || encoding != TextEncoding.ShiftJis && !System.Text.Unicode.Utf8.IsValid(bytes)) return null;
+        var lineEstimate = bytes.Count((byte)'\n') + 1;
+        if (lineEstimate == 1 && bytes.Contains((byte)'\r')) lineEstimate = bytes.Count((byte)'\r') + 1;
         // Files in conflict are read line by line, so a call for one line allocates no more than it needs.
-        var (lines, breaks, kept) = (new List<string>(1), (List<string>?)null, (Dictionary<int, byte[]>?)null);
-        var known = new KnownLines(like ?? [], bytes.Count((byte)'\n') + 1);
+        var lines = new List<string>(lineEstimate);
+        string? firstBreak = null;
+        var breakCount = 0;
+        List<string>? breaks = null;
+        Dictionary<int, byte[]>? kept = null;
+        var known = new KnownLines(like ?? [], lineEstimate);
         try
         {
             while (true)
@@ -102,27 +109,42 @@ public static class TextFile
                 // Both encodings use the bytes of line breaks for nothing else.
                 var at = bytes.IndexOfAny((byte)'\r', (byte)'\n');
                 var line = at < 0 ? bytes : bytes[..at];
-                if (encoding != TextEncoding.ShiftJis || IsConflictLabel(line)) lines.Add(known.Decode(line, lines.Count));
+                if (encoding != TextEncoding.ShiftJis || Ascii.IsValid(line) || IsConflictLabel(line)) lines.Add(known.Decode(line, lines.Count));
                 else
                 {
                     var text = ShiftJis.Decode(line);
                     lines.Add(known.Find(text, lines.Count) ?? text);
-                    if (!Ascii.IsValid(line) && (IsConflictLabel(lines[^1]) || !line.SequenceEqual(ShiftJis.Encode(lines[^1])))) (kept ??= [])[lines.Count - 1] = line.ToArray();
+                    if (IsConflictLabel(lines[^1]) || !ShiftJis.MatchesEncoded(lines[^1], line)) (kept ??= [])[lines.Count - 1] = line.ToArray();
                 }
                 if (at < 0) break;
                 bytes = bytes[at..];
-                (breaks ??= []).Add(bytes.StartsWith("\r\n"u8) ? "\r\n" : bytes[0] == '\n' ? "\n" : "\r");
-                bytes = bytes[breaks[^1].Length..];
+                var br = bytes.StartsWith("\r\n"u8) ? "\r\n" : bytes[0] == '\n' ? "\n" : "\r";
+                if (breaks is not null) breaks.Add(br);
+                else if (firstBreak is null) { firstBreak = br; breakCount = 1; }
+                else if (ReferenceEquals(firstBreak, br)) breakCount++;
+                else
+                {
+                    breaks = new List<string>(Math.Max(lineEstimate, breakCount + 1));
+                    for (var i = 0; i < breakCount; i++) breaks.Add(firstBreak);
+                    breaks.Add(br);
+                }
+                bytes = bytes[br.Length..];
             }
         }
         catch (DecoderFallbackException) { return null; }
-        var newLine = breaks is null ? "\n" : MostUsed(breaks);
-        var isMixed = breaks is not null && breaks.Exists(b => b != newLine);
+        var newLine = breaks is null ? firstBreak ?? "\n" : MostUsed(breaks);
+        var isMixed = breaks is not null;
         return (lines, new TextFormat(newLine, encoding) { Original = isMixed || kept is not null ? new([.. lines], isMixed ? breaks : null, kept ?? []) : null });
 
         static string MostUsed(List<string> breaks)
         {
-            var (crlf, lf) = (breaks.Count(b => b == "\r\n"), breaks.Count(b => b == "\n"));
+            var (crlf, lf) = (0, 0);
+            for (var i = 0; i < breaks.Count; i++)
+            {
+                var b = breaks[i];
+                if (b == "\r\n") crlf++;
+                else if (b == "\n") lf++;
+            }
             return crlf > lf ? "\r\n" : lf == 0 ? "\r" : "\n";
         }
     }
@@ -135,6 +157,7 @@ public static class TextFile
         public string Decode(ReadOnlySpan<byte> utf8, int at)
         {
             if (lines.Count == 0) return utf8.IsEmpty ? "" : Utf8.GetString(utf8);
+            if (utf8.IsEmpty) return "";
             if (_buffer.Length < utf8.Length) _buffer = new char[Math.Max(utf8.Length, 256)];
             var text = _buffer.AsSpan(0, Utf8.GetChars(utf8, _buffer));
             return Find(text, at) ?? text.ToString();
@@ -176,21 +199,84 @@ public static class TextFile
     /// <exception cref="NotEncodableException">The encoding lacks a character.</exception>
     public static void Write(Stream stream, IReadOnlyList<string> lines, TextFormat format)
     {
-        if (format.Encoding == TextEncoding.Utf8Bom) stream.Write(Encoding.UTF8.Preamble);
         var (original, sources) = (format.Original, format.Original?.SourcesOf(lines));
-        var labels = format.Encoding == TextEncoding.ShiftJis ? ConflictLabels(lines) : [];
-        var last = "";
-        for (var i = 0; i < lines.Count; i++)
+        var labels = format.Encoding == TextEncoding.ShiftJis ? ConflictLabels(lines) : null;
+        var buf = ArrayPool<byte>.Shared.Rent(16 * 1024);
+        var pos = 0;
+        try
         {
-            var isUtf8 = format.Encoding != TextEncoding.ShiftJis || labels.Contains(i) && !(sources is not null && original!.Bytes.ContainsKey(sources[i]));
-            try { stream.Write(isUtf8 ? Encoding.UTF8.GetBytes(lines[i]) : InShiftJis(i)); }
-            catch (EncoderFallbackException e) { throw new NotEncodableException(i, e.CharUnknownHigh != 0 ? new string([e.CharUnknownHigh, e.CharUnknownLow]) : e.CharUnknown.ToString()); }
-            if (i == lines.Count - 1) break;
-            var next = sources is not null && original!.Breaks is { } breaks && sources[i] >= 0 && sources[i] < breaks.Count ? breaks[sources[i]] : format.NewLine;
-            // Behind a lone \r, the \n of a blank line would read as the second half of one line break.
-            if (last == "\r" && next == "\n" && lines[i].Length == 0) next = "\r\n";
-            stream.Write(Encoding.UTF8.GetBytes(next));
-            last = next;
+            if (format.Encoding == TextEncoding.Utf8Bom) WriteBytes(Encoding.UTF8.Preamble);
+            var last = "";
+            for (var i = 0; i < lines.Count; i++)
+            {
+                var isUtf8 = format.Encoding != TextEncoding.ShiftJis || labels!.Contains(i) && !(sources is not null && original!.Bytes.ContainsKey(sources[i]));
+                try
+                {
+                    if (isUtf8) WriteUtf8(lines[i]);
+                    else WriteBytes(InShiftJis(i));
+                }
+                catch (EncoderFallbackException e) { throw new NotEncodableException(i, e.CharUnknownHigh != 0 ? new string([e.CharUnknownHigh, e.CharUnknownLow]) : e.CharUnknown.ToString()); }
+                if (i == lines.Count - 1) break;
+                var next = sources is not null && original!.Breaks is { } breaks && sources[i] >= 0 && sources[i] < breaks.Count ? breaks[sources[i]] : format.NewLine;
+                // Behind a lone \r, the \n of a blank line would read as the second half of one line break.
+                if (last == "\r" && next == "\n" && lines[i].Length == 0) next = "\r\n";
+                switch (next)
+                {
+                    case "\n": WriteBytes("\n"u8); break;
+                    case "\r\n": WriteBytes("\r\n"u8); break;
+                    case "\r": WriteBytes("\r"u8); break;
+                    default: WriteUtf8(next); break;
+                }
+                last = next;
+            }
+            Flush();
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buf);
+        }
+
+        void Flush()
+        {
+            if (pos == 0) return;
+            stream.Write(buf, 0, pos);
+            pos = 0;
+        }
+
+        void WriteBytes(ReadOnlySpan<byte> data)
+        {
+            if (data.Length > buf.Length)
+            {
+                Flush();
+                stream.Write(data);
+                return;
+            }
+            if (pos + data.Length > buf.Length) Flush();
+            data.CopyTo(buf.AsSpan(pos));
+            pos += data.Length;
+        }
+
+        void WriteUtf8(string text)
+        {
+            if (text.Length == 0) return;
+            var maxBytes = Encoding.UTF8.GetMaxByteCount(text.Length);
+            if (maxBytes <= buf.Length)
+            {
+                if (pos + maxBytes > buf.Length) Flush();
+                pos += Encoding.UTF8.GetBytes(text.AsSpan(), buf.AsSpan(pos));
+                return;
+            }
+            Flush();
+            var large = ArrayPool<byte>.Shared.Rent(maxBytes);
+            try
+            {
+                var written = Encoding.UTF8.GetBytes(text.AsSpan(), large);
+                stream.Write(large, 0, written);
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(large);
+            }
         }
 
         byte[] InShiftJis(int line)

@@ -62,6 +62,37 @@ public sealed class RowMap
     /// <summary>The column after a row whose line continues on the next one, or null for the last row of a line.</summary>
     public int? EndOf(int row) => row + 1 < Count && StartOf(row + 1) is > 0 and var end ? end : null;
 
+    public bool HasSameBreaks(int line, ReadOnlySpan<int> breaks)
+    {
+        if (line < 0 || (_rowOfLine is not null && line >= _rowOfLine.Length)) return false;
+        var row = RowOf(line);
+        if (row >= Count || this[row] != line || StartOf(row) != 0) return false;
+        var r = row + 1;
+        var i = 0;
+        while (r < Count && StartOf(r) > 0)
+        {
+            if (i >= breaks.Length || StartOf(r) != breaks[i]) return false;
+            r++;
+            i++;
+        }
+        return i == breaks.Length;
+    }
+
+    public bool TryCopyBreaks(int oldLine, int newLine, List<int> rows, List<int> starts)
+    {
+        if (_startOfRow is null || oldLine < 0 || (_rowOfLine is not null && oldLine >= _rowOfLine.Length)) return false;
+        var row = RowOf(oldLine);
+        if (row >= Count || this[row] != oldLine || _startOfRow[row] != 0) return false;
+        rows.Add(newLine);
+        starts.Add(0);
+        for (var r = row + 1; r < Count && _startOfRow[r] > 0; r++)
+        {
+            rows.Add(newLine);
+            starts.Add(_startOfRow[r]);
+        }
+        return true;
+    }
+
     /// <summary>The line nearest to a row, for carets that must not rest on spacer rows. A gap counts as its first hidden line.</summary>
     public int NearestLine(int row, int direction)
     {
@@ -90,17 +121,30 @@ public sealed class RowMap
     public static RowMap Folded(FoldSet folds, int lines, Func<int, int[]>? breaks = null)
     {
         if (folds.IsEmpty && breaks is null) return Plain(lines);
-        var (rows, starts) = (new List<int>(lines), new List<int>());
+        var rows = new List<int>(lines);
+        var starts = breaks is null ? null : new List<int>(lines);
         for (var line = 0; line < lines; line++)
         {
             rows.Add(line);
-            if (breaks is not null)
+            if (starts is not null)
             {
                 starts.Add(0);
-                foreach (var start in breaks(line)) { rows.Add(line); starts.Add(start); }
+                foreach (var start in breaks!(line)) { rows.Add(line); starts.Add(start); }
             }
             if (folds.EndOf(line) is { } end) line = Math.Min(end, lines - 1);
         }
-        return new([.. rows], lines, breaks is null ? null : [.. starts]);
+        return new([.. rows], lines, starts is null ? null : [.. starts]);
+    }
+
+    public static RowMap Folded(FoldSet folds, int lines, Action<int, List<int>, List<int>> appendLine)
+    {
+        var rows = new List<int>(lines);
+        var starts = new List<int>(lines);
+        for (var line = 0; line < lines; line++)
+        {
+            appendLine(line, rows, starts);
+            if (folds.EndOf(line) is { } end) line = Math.Min(end, lines - 1);
+        }
+        return new([.. rows], lines, [.. starts]);
     }
 }

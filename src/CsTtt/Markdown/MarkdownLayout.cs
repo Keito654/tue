@@ -1,4 +1,6 @@
+using System.Buffers;
 using System.Runtime.CompilerServices;
+using System.Text;
 using CsTtt.App;
 using CsTtt.Editing;
 using CsTtt.Text;
@@ -42,8 +44,11 @@ sealed class MarkdownRenderer(int width)
     static readonly Style Heading = Style.None.WithForeground(Palette.Accent) | TextStyle.Bold;
     static readonly Style Link = Style.None.WithForeground(Palette.Accent) | TextStyle.Underline;
     static readonly Style Code = Style.None.WithForeground(Palette.Warning);
+    static readonly SearchValues<char> LineOrTab = SearchValues.Create("\n\r\t");
 
     readonly List<MarkdownRow> _rows = [];
+    readonly StringBuilder _text = new(256);
+    readonly List<StyledSpan> _spans = [];
     string _indent = "";
     /// <summary>What the next row starts with instead of the indent, such as the bullet of a list item.</summary>
     string? _lead;
@@ -116,24 +121,60 @@ sealed class MarkdownRenderer(int width)
 
     void AddTable(Table table)
     {
-        var rows = table.OfType<TableRow>().Select(row => (Row: row, Cells: row.OfType<TableCell>().Select(cell => RunsOfCell(row, cell)).ToList())).ToList();
-        var widths = Enumerable.Range(0, rows.Max(row => row.Cells.Count)).Select(column => rows.Max(row => column < row.Cells.Count ? WidthOf(row.Cells[column]) : 0)).ToList();
+        var rows = new List<(TableRow Row, List<(List<Run> Runs, int Width)> Cells)>();
+        var colCount = 0;
+        foreach (var block in table)
+        {
+            if (block is not TableRow row) continue;
+            var cells = new List<(List<Run>, int)>();
+            foreach (var cellBlock in row)
+            {
+                if (cellBlock is not TableCell cell) continue;
+                var cellRuns = RunsOfCell(row, cell);
+                cells.Add((cellRuns, WidthOf(cellRuns)));
+            }
+            if (cells.Count > colCount) colCount = cells.Count;
+            rows.Add((row, cells));
+        }
+        if (colCount == 0) return;
+        var widths = new int[colCount];
+        foreach (var (_, cells) in rows)
+            for (var c = 0; c < cells.Count; c++)
+                if (cells[c].Width > widths[c]) widths[c] = cells[c].Width;
+        var ruleWidth = 3 * (colCount - 1);
+        for (var c = 0; c < colCount; c++) ruleWidth += widths[c];
         foreach (var (row, cells) in rows)
         {
-            var runs = new List<Run>();
-            foreach (var (column, cell) in cells.Index())
+            var runs = new List<Run>(cells.Count * 3);
+            for (var column = 0; column < cells.Count; column++)
             {
-                var free = widths[column] - WidthOf(cell);
-                var left = table.ColumnDefinitions.ElementAtOrDefault(column)?.Alignment switch { TableColumnAlign.Right => free, TableColumnAlign.Center => free / 2, _ => 0 };
+                var (cell, cellWidth) = cells[column];
+                var free = widths[column] - cellWidth;
+                var alignment = column < table.ColumnDefinitions.Count ? table.ColumnDefinitions[column]?.Alignment : null;
+                var left = alignment switch { TableColumnAlign.Right => free, TableColumnAlign.Center => free / 2, _ => 0 };
                 if (column > 0) runs.Add(new(" │ ", Palette.Dim, row.Line));
-                runs.AddRange([new(new(' ', left), Style.None, row.Line), .. cell, new(new(' ', free - left), Style.None, row.Line)]);
+                if (left > 0) runs.Add(new(new(' ', left), Style.None, row.Line));
+                runs.AddRange(cell);
+                if (free - left > 0) runs.Add(new(new(' ', free - left), Style.None, row.Line));
             }
             AddProse(runs, int.MaxValue);
-            if (row.IsHeader) AddRule(widths.Sum() + 3 * (widths.Count - 1), row.Line);
+            if (row.IsHeader) AddRule(ruleWidth, row.Line);
         }
 
-        static List<Run> RunsOfCell(TableRow row, TableCell cell) => [.. cell.OfType<LeafBlock>().SelectMany(text => RunsOf(text.Inline, row.IsHeader ? Heading : Style.None, row.Line))];
-        static int WidthOf(List<Run> cell) => CellText.Width(string.Concat(cell.Select(run => run.Text)), 4);
+        static List<Run> RunsOfCell(TableRow row, TableCell cell)
+        {
+            var style = row.IsHeader ? Heading : Style.None;
+            var result = new List<Run>();
+            foreach (var b in cell)
+                if (b is LeafBlock leaf && leaf.Inline is not null) result.AddRange(RunsOf(leaf.Inline, style, row.Line));
+            return result;
+        }
+        static int WidthOf(List<Run> cell)
+        {
+            var total = 0;
+            for (var i = 0; i < cell.Count; i++) total += CellText.Width(cell[i].Text, 4);
+            return total;
+        }
     }
 
     void AddRule(int cells, int line) => AddRow(new('─', cells), [new(0, cells, Palette.Dim)], line);
@@ -150,30 +191,53 @@ sealed class MarkdownRenderer(int width)
     void AddProse(List<Run> runs, int cells)
     {
         if (runs.Count == 0) return;
-        var text = string.Concat(runs.Select(run => run.Text));
+        string text;
+        if (runs.Count == 1) text = runs[0].Text;
+        else
+        {
+            _text.Clear();
+            for (var i = 0; i < runs.Count; i++) _text.Append(runs[i].Text);
+            text = _text.ToString();
+        }
         var (first, from) = (0, 0);
         foreach (var (start, end) in TextWrap.Rows(text, cells))
         {
             while (first < runs.Count - 1 && from + runs[first].Text.Length <= start) from += runs[first++].Text.Length;
-            var spans = new List<StyledSpan>();
+            _spans.Clear();
             for (var (i, at) = (first, from); i < runs.Count && at < end; at += runs[i++].Text.Length)
-                if (runs[i].Style != Style.None) spans.Add(new(Math.Max(at, start) - start, Math.Min(at + runs[i].Text.Length, end) - start, runs[i].Style));
-            AddRow(text[start..end], spans, runs[first].Line);
+                if (runs[i].Style != Style.None) _spans.Add(new(Math.Max(at, start) - start, Math.Min(at + runs[i].Text.Length, end) - start, runs[i].Style));
+            AddRow(start == 0 && end == text.Length ? text : text[start..end], _spans, runs[first].Line);
         }
     }
 
-    void AddRow(string text, IEnumerable<StyledSpan> spans, int line, bool isCode = false)
+    void AddRow(string text, IReadOnlyList<StyledSpan> spans, int line, bool isCode = false)
     {
         if (_gap is { } gap) Append(gap, "", [], _rows[^1].Source, false);
         Append(_lead ?? _indent, text, spans, line, isCode);
         (_gap, _lead) = (null, null);
     }
 
-    void Append(string prefix, string text, IEnumerable<StyledSpan> spans, int line, bool isCode)
+    void Append(string prefix, string text, IReadOnlyList<StyledSpan> spans, int line, bool isCode)
     {
         if (text.Length == 0) prefix = prefix.TrimEnd();
-        if (prefix.Length > 0) spans = [new(0, prefix.Length, Palette.Dim), .. spans.Select(s => s with { Start = s.Start + prefix.Length, End = s.End + prefix.Length })];
-        _rows.Add(new(prefix + text, [.. spans], line, isCode));
+        StyledSpan[] resultSpans;
+        if (prefix.Length > 0)
+        {
+            resultSpans = new StyledSpan[spans.Count + 1];
+            resultSpans[0] = new(0, prefix.Length, Palette.Dim);
+            for (var i = 0; i < spans.Count; i++)
+            {
+                var s = spans[i];
+                resultSpans[i + 1] = new(s.Start + prefix.Length, s.End + prefix.Length, s.Style);
+            }
+        }
+        else if (spans.Count == 0) resultSpans = [];
+        else
+        {
+            resultSpans = new StyledSpan[spans.Count];
+            for (var i = 0; i < spans.Count; i++) resultSpans[i] = spans[i];
+        }
+        _rows.Add(new(prefix.Length == 0 ? text : prefix + text, resultSpans, line, isCode));
     }
 
     /// <param name="line">Where the text starts. The parser leaves the line of some parts at 0.</param>
@@ -229,7 +293,8 @@ sealed class MarkdownRenderer(int width)
             if (text.Length == 0) return;
             if (softBreak is { } space && !(runs.Count > 0 && TextWrap.IsJapanese(runs[^1].Text[^1]) && TextWrap.IsJapanese(text[0]))) runs.Add(space);
             softBreak = null;
-            runs.Add(new(text.Replace('\n', ' ').Replace('\r', ' ').Replace('\t', ' '), style, line));
+            if (text.AsSpan().ContainsAny(LineOrTab)) text = text.Replace('\n', ' ').Replace('\r', ' ').Replace('\t', ' ');
+            runs.Add(new(text, style, line));
         }
     }
 }

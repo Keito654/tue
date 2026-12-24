@@ -9,6 +9,23 @@ namespace CsTtt.Editing;
 
 static class CellText
 {
+    static readonly byte[] BmpWidths = new byte[65536];
+
+    internal static int BmpRawWidth(char c)
+    {
+        var cached = BmpWidths[c];
+        if (cached != 0) return cached - 1;
+        Span<char> one = stackalloc char[1];
+        one[0] = c;
+        var w = TerminalTextUtility.GetWidth(one, TerminalWideRuneResolvers.Default);
+        var stored = (byte)(w <= 0 ? 1 : w == 1 ? 2 : 3);
+        BmpWidths[c] = stored;
+        return stored - 1;
+    }
+
+    static bool IsStandaloneNext(char c1)
+        => c1 < 0x300 || (c1 is >= '\u3040' and <= '\u9FFF' and not '\u3099' and not '\u309A' or >= '\u3000' and <= '\u3029');
+
     public ref struct Walker(ReadOnlySpan<char> text, int tabSize)
     {
         readonly ReadOnlySpan<char> _text = text;
@@ -19,6 +36,7 @@ static class CellText
         public int Cell { get; private set; }
         public int Width { get; private set; }
         public readonly int EndColumn => _next;
+        public readonly int EndCell => _nextCell;
         public readonly ReadOnlySpan<char> Element => _text[Column.._next];
 
         public bool MoveNext()
@@ -26,8 +44,19 @@ static class CellText
             if (_next >= _text.Length) return false;
             (Column, Cell) = (_next, _nextCell);
             var rest = _text[_next..];
-            _next += LengthAt(rest);
-            Width = rest[0] == '\t' ? tabSize - Cell % tabSize : WidthOf(Element);
+            var c0 = rest[0];
+            if (c0 is >= ' ' and < '\x7f' && (rest.Length == 1 || IsStandaloneNext(rest[1])))
+            {
+                _next++;
+                Width = 1;
+                _nextCell++;
+                return true;
+            }
+            var len = LengthAt(rest);
+            _next += len;
+            Width = c0 == '\t' ? tabSize - Cell % tabSize
+                : len == 1 && !char.IsSurrogate(c0) ? Math.Max(1, BmpRawWidth(c0))
+                : WidthOf(Element);
             _nextCell += Width;
             return true;
         }
@@ -35,7 +64,10 @@ static class CellText
 
     static int LengthAt(ReadOnlySpan<char> text)
     {
-        if (text.Length < 2 || text[1] < 0x300) return 1;
+        if (text.Length < 2) return 1;
+        var c0 = text[0];
+        var c1 = text[1];
+        if (!char.IsSurrogate(c0) && c0 != '\u200D' && !(c0 is >= '\u0600' and < '\u0E00') && IsStandaloneNext(c1)) return 1;
         var length = StringInfo.GetNextTextElementLength(text);
         // Unicode joins half-width voicing marks to the kana before them, but terminals give them a cell of their own.
         var mark = text[1..length].IndexOfAny('\uFF9E', '\uFF9F');
@@ -44,7 +76,12 @@ static class CellText
 
     public static int WidthOf(ReadOnlySpan<char> element)
     {
-        if (element.Length == 1 && element[0] is >= ' ' and < '\x7f') return 1;
+        if (element.Length == 1)
+        {
+            var c = element[0];
+            if (c is >= ' ' and < '\x7f') return 1;
+            if (!char.IsSurrogate(c)) return Math.Max(1, BmpRawWidth(c));
+        }
         return Math.Max(1, TerminalTextUtility.GetWidth(element, TerminalWideRuneResolvers.Default));
     }
 
@@ -95,18 +132,22 @@ static class CellText
         {
             var shown = style;
             foreach (var span in spans) if (span.Start <= walker.Column && walker.Column < span.End) shown |= span.Style;
-            buffer.WriteText(x + walker.Cell, y, Visible(walker.Element), shown);
+            var element = walker.Element;
+            if (element.Length == 1 && element[0] is var c && c >= ' ' && c != '\x7f' && !(c is >= '\x80' and < '\xa0') && !char.IsSurrogate(c) && (c < '\x7f' || BmpRawWidth(c) > 0))
+                buffer.SetCell(x + walker.Cell, y, new Rune(c), shown);
+            else buffer.WriteText(x + walker.Cell, y, Visible(element), shown);
         }
     }
 
     /// <summary>What to draw for one element. Control characters would otherwise reach the real terminal.</summary>
-    public static ReadOnlySpan<char> Visible(ReadOnlySpan<char> element) => element[0] switch
+    public static ReadOnlySpan<char> Visible(ReadOnlySpan<char> element)
+        => element.Length == 1 && element[0] is >= ' ' and < '\x7f' ? element : element[0] switch
     {
         < ' ' => ControlPictures.AsSpan(element[0], 1),
         '\x7f' => "␡",
         >= '\x80' and < '\xa0' => "�",
         _ when element.Length == 1 && char.IsSurrogate(element[0]) => "�",
-        _ when TerminalTextUtility.GetWidth(element, TerminalWideRuneResolvers.Default) == 0 => "·",
+        _ when (element.Length == 1 && !char.IsSurrogate(element[0]) ? BmpRawWidth(element[0]) : TerminalTextUtility.GetWidth(element, TerminalWideRuneResolvers.Default)) == 0 => "·",
         _ => element,
     };
 

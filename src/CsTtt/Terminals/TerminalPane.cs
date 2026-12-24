@@ -223,21 +223,55 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
             _reportedFocus = HasFocus;
             _session.Send(Screen.GenerateFocusEvent(HasFocus));
         }
+        var screen = Screen;
+        var termBuffer = screen.Buffer;
+        var lines = termBuffer.Lines;
+        var yDisp = termBuffer.YDisp;
+        var reversed = screen.ReverseVideo;
+        var selection = screen.Selection;
+        var hasSelection = selection.HasSelection;
+        var hasLast = false;
+        AttributeData lastAttr = default;
+        var lastSelected = false;
+        Style lastStyle = default;
         for (var y = 0; y < Bounds.Height; y++)
         {
-            var line = Screen.Buffer.YDisp + y < Screen.Buffer.Lines.Length ? Screen.Buffer.Lines[Screen.Buffer.YDisp + y] : null;
-            for (var x = 0; x < Bounds.Width; x++) Draw(buffer, x, y, line is not null && x < line.Length ? line[x] : BufferCell.Space);
+            var line = yDisp + y < lines.Length ? lines[yDisp + y] : null;
+            var screenY = Bounds.Y + y;
+            for (var x = 0; x < Bounds.Width; x++)
+            {
+                var cell = line is not null && x < line.Length ? line[x] : BufferCell.Space;
+                if (cell.Width == 0) continue;
+                var selected = hasSelection && selection.IsCellSelected(x, y);
+                Style style;
+                if (hasLast && selected == lastSelected && cell.Attributes.Equals(lastAttr)) style = lastStyle;
+                else
+                {
+                    style = StyleOf(cell.Attributes, reversed, selected);
+                    (hasLast, lastAttr, lastSelected, lastStyle) = (true, cell.Attributes, selected, style);
+                }
+                var content = cell.Content;
+                if (cell.Width == 1)
+                {
+                    if (content is { Length: 1 } && content[0] is >= ' ' and < '\x7f')
+                        buffer.SetCell(Bounds.X + x, screenY, new Rune(content[0]), style);
+                    else
+                    {
+                        buffer.SetCell(Bounds.X + x, screenY, new Rune(' '), style);
+                        if (content is { Length: > 0 } && content != " ")
+                            buffer.WriteText(Bounds.X + x, screenY, CellText.Visible(content), style);
+                    }
+                }
+                else
+                {
+                    // A few scripts are narrower for the framework than for the emulator, so clear every cell first.
+                    for (var i = 0; i < cell.Width && x + i < Bounds.Width; i++) buffer.SetCell(Bounds.X + x + i, screenY, new Rune(' '), style);
+                    if (content is { Length: > 0 } && content != " " && x + cell.Width <= Bounds.Width)
+                        buffer.WriteText(Bounds.X + x, screenY, CellText.Visible(content), style);
+                }
+            }
         }
-        if (!Screen.Buffer.IsAtBottom) DrawScrollBar(buffer);
-    }
-
-    void Draw(CellBuffer buffer, int x, int y, in BufferCell cell)
-    {
-        if (cell.Width == 0) return;
-        var style = StyleOf(cell.Attributes, Screen.ReverseVideo, Screen.Selection.IsCellSelected(x, y));
-        // A few scripts are narrower for the framework than for the emulator, so clear every cell first.
-        for (var i = 0; i < cell.Width && x + i < Bounds.Width; i++) buffer.SetCell(Bounds.X + x + i, Bounds.Y + y, new Rune(' '), style);
-        if (cell.Content is { Length: > 0 } text && text != " " && x + cell.Width <= Bounds.Width) buffer.WriteText(Bounds.X + x, Bounds.Y + y, CellText.Visible(text), style);
+        if (!termBuffer.IsAtBottom) DrawScrollBar(buffer);
     }
 
     static Style StyleOf(in AttributeData a, bool reversed, bool selected)

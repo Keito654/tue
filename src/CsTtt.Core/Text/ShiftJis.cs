@@ -34,9 +34,31 @@ static class ShiftJis
     public static string DecodeLoosely(ReadOnlySpan<byte> bytes) => Loose.GetString(bytes);
 
     /// <summary>The text as it reads after it was stored in Shift_JIS. No character moves.</summary>
-    public static string AsStored(string text) => text.AsSpan().ContainsAny(Variants) ? string.Concat(text.Select(c => SameCharacter.GetValueOrDefault(c, c))) : text;
+    public static string AsStored(string text) => text.AsSpan().ContainsAny(Variants)
+        ? string.Create(text.Length, text, static (dst, src) =>
+        {
+            for (var i = 0; i < src.Length; i++) dst[i] = SameCharacter.GetValueOrDefault(src[i], src[i]);
+        })
+        : text;
 
     public static byte[] Encode(string text) => Strict.GetBytes(AsStored(text));
+
+    public static bool MatchesEncoded(string text, ReadOnlySpan<byte> expected)
+    {
+        var stored = AsStored(text);
+        var maxBytes = Strict.GetMaxByteCount(stored.Length);
+        byte[]? rented = null;
+        Span<byte> buffer = maxBytes <= 512 ? stackalloc byte[512] : (rented = ArrayPool<byte>.Shared.Rent(maxBytes));
+        try
+        {
+            var written = Strict.GetBytes(stored.AsSpan(), buffer);
+            return buffer[..written].SequenceEqual(expected);
+        }
+        finally
+        {
+            if (rented is not null) ArrayPool<byte>.Shared.Return(rented);
+        }
+    }
 
     /// <summary>Encodes an edited line but takes over the codes of characters that were there before.</summary>
     public static byte[] EncodeLike(string text, string before, byte[] bytesBefore)
