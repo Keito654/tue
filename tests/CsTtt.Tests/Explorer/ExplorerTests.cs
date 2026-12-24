@@ -305,6 +305,16 @@ public class ExplorerTests
     }
 
     [TestMethod]
+    public void Opening_a_file_that_is_gone_in_the_file_manager_shows_an_error()
+    {
+        using var app = Start(Files);
+        app.Press("down", "down", "m");
+        File.Delete(app.PathOf("a.txt"));
+        app.ClickOn("ファイルマネージャーで開く");
+        app.WaitFor(() => app.Screen.Contains("見つかりません"), "the error");
+    }
+
+    [TestMethod]
     public void Uppercase_M_opens_the_context_menu()
     {
         using var app = Start(Files);

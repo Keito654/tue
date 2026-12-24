@@ -297,6 +297,7 @@ sealed class ExplorerPanel : IPanel
             yield return Item("削除…", () => AskToDelete(node));
         }
         yield return MenuItem.Separator();
+        yield return Item("ファイルマネージャーで開く", () => _workbench.Start(async () => { await FileManager.OpenAsync(node.Path).ConfigureAwait(false); return true; }, _ => { }));
         yield return Item("パスをコピー", () => Copy(node.Path));
         yield return Item("相対パスをコピー", () => Copy(node.Parent is null ? "." : node.RelativePath.Replace('/', Path.DirectorySeparatorChar)));
         yield return MenuItem.Separator();
