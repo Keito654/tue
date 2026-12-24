@@ -90,6 +90,19 @@ def check_a_long_line_wraps_at_the_right_edge(t):
     assert t.read("a.txt") == f"{line}{typed}\n次の行\n", t.read("a.txt")
 
 
+def check_line_comments_are_added_removed_and_toggled(t):
+    before = "int 値;\n// int b;\n"
+    t.write("a.cs", before)
+    app = t.start("a.cs", wait_for="int 値")
+    app.press("\x01")
+    for keys, after in (("\x0b\x03", "// int 値;\n// // int b;\n"), ("\x0b\x15", before), ("\x0b\x15", "int 値;\nint b;\n"), ("\x1f", "// int 値;\n// int b;\n")):
+        app.press(*keys)
+        app.wait("●")
+        app.press(CTRL_S)
+        app.wait_gone("●")
+        assert t.read("a.cs") == after, (keys, t.read("a.cs"))
+
+
 def check_idle_editor_uses_almost_no_cpu(t):
     t.write("a.cs", "class A { }\n" * 2000)
     app = t.start("a.cs", wait_for="class A")
