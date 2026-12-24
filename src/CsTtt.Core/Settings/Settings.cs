@@ -23,6 +23,8 @@ public sealed record EditorSettings
     public bool AutoDedent { get; init; } = true;
     public bool LineNumbers { get; init; } = true;
     public bool WordWrap { get; init; }
+    /// <summary>Takes over what other programs write to an open file, unless it has unsaved changes.</summary>
+    public bool AutoReload { get; init; } = true;
     public bool SyntaxHighlighting { get; init; } = true;
     /// <summary>Encoding of new files, and of files with only ASCII, where it cannot be detected: "utf-8", "utf-8-bom" or "shift_jis".</summary>
     public TextEncoding Encoding { get; init; } = TextEncoding.Utf8;

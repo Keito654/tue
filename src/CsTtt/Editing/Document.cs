@@ -118,6 +118,9 @@ sealed class Document
     /// <summary>False for a change that was reported already. Once the text here has no unsaved changes, the change can be loaded and counts again.</summary>
     public bool HasNewsOnDisk => ChangedOnDisk && _reported != (FileStamp.Of(Path!), IsDirty);
 
+    /// <summary>Another try follows at every tick, so only the first failure in a row is worth a message.</summary>
+    public bool ReloadFailed { get; set; }
+
     public void Reload(EditorSettings settings, TextEncoding? encoding = null)
     {
         if (Storage is { } storage)
@@ -131,6 +134,7 @@ sealed class Document
             (Format, Stamp) = (format, stamp);
             Buffer.SetLines(lines);
         }
+        ReloadFailed = false;
         Buffer.MarkSaved();
         Changed?.Invoke();
     }

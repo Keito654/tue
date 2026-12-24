@@ -230,13 +230,14 @@ sealed partial class Workbench
         }
     }
 
-    public void NotifyFilesChanged()
+    /// <param name="byOthers">True when another program made the change. Open files then follow it only with the setting editor.autoReload.</param>
+    public void NotifyFilesChanged(bool byOthers = false)
     {
-        ReloadChangedFiles();
+        ReloadChangedFiles(byOthers);
         FilesChanged?.Invoke();
     }
 
-    void ReloadChangedFiles()
+    void ReloadChangedFiles(bool byOthers)
     {
         foreach (var document in Documents.Where(d => d.HasNewsOnDisk).ToArray())
         {
@@ -246,8 +247,16 @@ sealed partial class Workbench
                 document.IgnoreDiskChange();
                 continue;
             }
+            if (byOthers && !Settings.Editor.AutoReload) continue;
             try { document.Reload(Settings.Editor); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error(e.Message); document.IgnoreDiskChange(); }
+            catch (NotTextException e) { Error(e.Message); document.IgnoreDiskChange(); continue; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Most often another program still holds the file open.
+                if (!document.ReloadFailed) Error(e.Message);
+                document.ReloadFailed = true;
+                continue;
+            }
             if (document.Path is { } reloaded && FileNames.IsSame(reloaded, SettingsPath)) ReloadSettings();
         }
     }
