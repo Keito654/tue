@@ -188,6 +188,20 @@ public class EditorTests
     }
 
     [TestMethod]
+    [DataRow(4, DisplayName = "Shift")]
+    [DataRow(8, DisplayName = "Alt")]
+    public void The_wheel_scrolls_sideways_with(int modifier)
+    {
+        using var app = new TestApp(("a.txt", string.Concat(Enumerable.Repeat(new string('x', 300) + "\n", 100))));
+        app.Open("a.txt");
+        var (x, y) = app.Find("xxx");
+        app.Type($"\e[<{65 + modifier};{x + 1};{y + 1}M");
+        Assert.AreEqual((0, 3), (app.Editor.TopRow, app.Editor.LeftCell));
+        app.Type($"\e[<{64 + modifier};{x + 1};{y + 1}M");
+        Assert.AreEqual((0, 0), (app.Editor.TopRow, app.Editor.LeftCell));
+    }
+
+    [TestMethod]
     public void Quick_clicks_step_through_the_matches_one_by_one()
     {
         using var app = new TestApp(("a.txt", "猫 猫 猫 猫 猫"));
