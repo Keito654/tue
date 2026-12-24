@@ -302,8 +302,12 @@ public class EditorTests
         app.Tick();
         Assert.AreEqual("// int x = 1;\n", app.Text);
 
+        app.Driver.SendKey('\x1f', TerminalModifiers.None);
+        app.Tick();
+        Assert.AreEqual("int x = 1;\n", app.Text);
+
         app.Type("a");
-        Assert.AreEqual("a// int x = 1;\n", app.Text);
+        Assert.AreEqual("aint x = 1;\n", app.Text);
     }
 
     [TestMethod]

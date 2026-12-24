@@ -85,6 +85,32 @@ public class TextGateTests
     }
 
     [TestMethod]
+    public void Windows_vt_surrogate_key_and_text_events_insert_once()
+    {
+        var gate = Gate();
+        foreach (var half in "𠮟👍")
+        {
+            gate.OnKey(new KeyEventArgs { RawEvent = new TerminalKeyEvent { Key = TerminalKey.Unknown, Char = half } });
+            gate.OnText(new TextInputEventArgs { Text = half.ToString() });
+        }
+        Assert.AreEqual("𠮟👍", _typed);
+    }
+
+    [TestMethod]
+    public void Windows_vt_surrogate_key_and_text_events_preserve_order_after_queued_text()
+    {
+        var gate = Gate();
+        gate.OnKey(new KeyEventArgs { RawEvent = new TerminalKeyEvent { Key = TerminalKey.Unknown, Char = 'あ' } });
+        foreach (var half in "👍")
+        {
+            gate.OnKey(new KeyEventArgs { RawEvent = new TerminalKeyEvent { Key = TerminalKey.Unknown, Char = half } });
+            gate.OnText(new TextInputEventArgs { Text = half.ToString() });
+        }
+        gate.OnText(new TextInputEventArgs { Text = "あ" });
+        Assert.AreEqual("あ👍", _typed);
+    }
+
+    [TestMethod]
     [DataRow("e", "e", DisplayName = "the text of the shortcut is dropped once")]
     [DataRow("日本語", "日本語日本語", DisplayName = "text committed after it is kept")]
     public void Text_after_a_shortcut(string text, string expected)
