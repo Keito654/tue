@@ -138,6 +138,9 @@ Up、Down、PageUp、PageDown で選び、Enter か Tab で決定します。Esc
 ほかに Dart、Dockerfile、Elixir、Haskell、Java、Kotlin、Lua、Markdown、PHP、Ruby、Svelte、Terraform、Vue、YAML、Zig のサーバーを知っています。
 それ以外のサーバーは[設定](#言語サーバーの設定)で追加できます。
 
+C# のサーバーは、プロジェクトを読み終えるまで数十秒かかることがあります。その間は、定義や候補が見つかりません。
+HTML、CSS、JSON のサーバーは、問題の表示と整形などに使えます。補完候補は出しません。
+
 > [!WARNING]
 > 言語サーバーには、開いたフォルダにあるコードを実行するものがあります。たとえば C# のサーバーは、プロジェクトを読み込むときに MSBuild の処理を実行します。
 > 信頼できないフォルダを開く前に、`lsp.enabled` を `false` にしてください。
