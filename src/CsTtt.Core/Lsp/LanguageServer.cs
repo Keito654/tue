@@ -178,7 +178,8 @@ public sealed partial class LanguageServer
             """),
     };
 
-    JsonArray Folders() => [new JsonObject { ["uri"] = DocumentUri.From(_root), ["name"] = Path.GetFileName(_root) }];
+    // A collection expression would call the generic Add, which native AOT does not allow.
+    JsonArray Folders() => new(new JsonObject { ["uri"] = DocumentUri.From(_root), ["name"] = Path.GetFileName(_root) });
 
     JsonNode? Answer(string method, JsonElement parameters)
     {
@@ -211,10 +212,10 @@ public sealed partial class LanguageServer
     public void Change(string uri, int version, IEnumerable<TextEdit> edits)
         => SendChange(uri, version, [.. edits.Select(edit => new JsonObject { ["range"] = new JsonObject { ["start"] = At(edit.Span.Start), ["end"] = At(edit.Span.End) }, ["text"] = edit.Text })]);
 
-    public void Replace(string uri, int version, string text) => SendChange(uri, version, [new JsonObject { ["text"] = text }]);
+    public void Replace(string uri, int version, string text) => SendChange(uri, version, new JsonObject { ["text"] = text });
 
-    void SendChange(string uri, int version, JsonArray changes)
-        => _rpc!.Notify("textDocument/didChange", new JsonObject { ["textDocument"] = new JsonObject { ["uri"] = uri, ["version"] = version }, ["contentChanges"] = changes });
+    void SendChange(string uri, int version, params JsonNode[] changes)
+        => _rpc!.Notify("textDocument/didChange", new JsonObject { ["textDocument"] = new JsonObject { ["uri"] = uri, ["version"] = version }, ["contentChanges"] = new JsonArray(changes) });
 
     public void Save(string uri, Func<string> text)
     {

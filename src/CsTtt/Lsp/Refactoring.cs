@@ -20,7 +20,8 @@ sealed class Refactoring
     public Refactoring(Workbench workbench, LanguageServers servers)
     {
         (_workbench, _servers) = (workbench, servers);
-        workbench.Commands.Add("editor.rename", "名前を変更…", "f2", Scope.Editor, () => Rename(workbench.ActiveEditor!));
+        // The UI library does not know the F2 of the kitty keyboard protocol.
+        workbench.Commands.Add("editor.rename", "名前を変更…", "f2|ctrl+l n", Scope.Editor, () => Rename(workbench.ActiveEditor!));
         workbench.Commands.Add("editor.formatDocument", "ドキュメントの整形", "ctrl+l e", Scope.Editor, () => Format(workbench.ActiveEditor!));
     }
 

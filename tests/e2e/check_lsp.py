@@ -1,0 +1,100 @@
+"""Language servers, with fake_server.py in the place of a real one."""
+import json, os, sys, time
+
+F8, F12, CTRL_L, CTRL_SPACE, HOVER, SAVE, END = "\x1b[19~", "\x1b[24~", "\x0c", "\x00", ("\x0b", "i"), "\x13", "\x1b[1;5F"
+SERVER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fake_server.py")
+
+
+def start(t, *files, command=(sys.executable, SERVER)):
+    t.write("settings.json", json.dumps({"lsp": {"servers": {"fake": {"command": list(command), "languages": {".fk": "fake"}}}}}))
+    app = t.start("--config", t.path("settings.json"), *files)
+    app.wait("(LSP")
+    return app
+
+
+def check_words_are_completed_behind_japanese_text(t):
+    t.write("日 本.fk", "𠮟る👍 counter = 1\n")
+    app = start(t, "日 本.fk")
+    app.wait("(LSP)")
+    app.press(END, "𠮟る👍ﾊﾞ ", "co")
+    app.wait("変数")
+    assert app.cursor() == app.wait("ﾊﾞ co"), "the list moved the cursor"
+    app.press("\r")
+    app.wait("ﾊﾞ counter")
+    app.press("\r", CTRL_SPACE)
+    app.wait("変数")
+    app.type_japanese("the editor while a list is open", ("日本語", "🍣"))
+    app.press(SAVE)
+    app.wait("保存しました")
+    assert t.read("日 本.fk") == "𠮟る👍 counter = 1\n𠮟る👍ﾊﾞ counter\n日本語🍣\n", t.read("日 本.fk")
+
+
+def check_a_name_is_found_explained_and_changed_in_all_files(t):
+    t.write("a.fk", "👍 名前 = 1\r\n")
+    t.write("dir/b.fk", "一\r\n𠮟👍  名前\r\n")
+    t.write("dir/c.fk", "名前\r\n")
+    app = start(t, "dir/b.fk")
+    app.wait("(LSP)")
+    app.press(END, "\x1b[D", "\x1b[D", *HOVER)
+    app.wait("「名前」の説明")
+    app.press("\x1b", F12)
+    app.wait("👍 名前 = 1")
+    app.press(CTRL_L, "b")
+    app.wait("𠮟👍  名前")
+    app.press(CTRL_L, "r")
+    app.wait("参照 (3 件)")
+    app.wait("a.fk:1  👍 名前 = 1")
+    app.press("\x1b", CTRL_L, "n")
+    app.wait("名前を変更")
+    app.type_japanese("the new name", ("合計", "値"))
+    app.press("\r")
+    app.wait("開いていない 1 個のファイル")
+    app.press("\r")
+    app.wait("3 か所を変更しました")
+    app.press(CTRL_L, "e")
+    app.wait("整形しました")
+    app.press(SAVE)
+    app.wait("保存しました")
+    assert t.read("dir/c.fk") == "合計値\r\n", t.read("dir/c.fk")
+    assert t.read("dir/b.fk") == "一\r\n𠮟👍 合計値\r\n", t.read("dir/b.fk")
+
+
+def check_problems_are_counted_and_follow_the_text(t):
+    t.write("a.fk", "ok\n👍 bad\n")
+    app = start(t, "a.fk")
+    app.wait("エラー 1")
+    app.press(F8)
+    app.wait("よくない名前です")
+    app.wait("Ln 2, Col 3")
+    app.press("x")
+    app.wait_gone("エラー 1")
+
+
+def check_the_server_ends_with_the_editor(t):
+    t.write("a.fk", "a\n")
+    app = start(t, "a.fk")
+    app.wait("(LSP)")
+    pid = int(t.read("server.pid"))
+    app.press("\x11")
+    app.pump(5, until=lambda _: False)
+    assert not app.alive, "the editor is still there"
+    for _ in range(50):
+        if not is_running(pid): return
+        time.sleep(0.1)
+    assert False, "the server is still there"
+
+
+def is_running(pid):
+    try: os.kill(pid, 0)
+    except ProcessLookupError: return False
+    return True
+
+
+def check_a_server_that_fails_leaves_the_editor_alone(t):
+    t.write("a.fk", "a\n")
+    app = start(t, "a.fk", command=("sh", "-c", "echo 壊れています >&2; exit 5"))
+    app.wait("(LSP エラー)")
+    app.type_japanese("the editor")
+    app.click("(LSP エラー")
+    app.wait("終了コード 5")
+    app.wait("壊れています")
