@@ -18,6 +18,7 @@ sealed class ExplorerPanel : IPanel
     readonly DockRow _filterRow;
     FileTree _tree;
     GitStatus _status = new();
+    FileNode? _moving;
     int _seen;
     bool _isAskingGit;
     bool _askGitAgain;
@@ -275,6 +276,8 @@ sealed class ExplorerPanel : IPanel
             _workbench.NotifyFilesChanged();
             Reveal(Path.Combine(folder.Path, name));
         }));
+        if (_moving is { } moving && _tree.RowOf(moving) >= 0 && folder != moving.Parent && !FileNames.IsSameOrUnder(folder.Path, moving.Path))
+            yield return Item($"{CellText.Fit(moving.Label, 30)} をここに移動", () => _workbench.Post(() => Move(moving, folder)));
         if (node.Parent is { } parent)
         {
             yield return MenuItem.Separator();
@@ -288,6 +291,11 @@ sealed class ExplorerPanel : IPanel
                 _workbench.OnPathRenamed(from, to);
                 Reveal(to);
             }));
+            yield return Item("移動", () =>
+            {
+                _moving = node;
+                _workbench.Info($"移動先のフォルダのメニューで「ここに移動」を選んでください: {node.Label}");
+            });
             yield return Item("複製", () => _workbench.Start(() => Task.FromResult(FileOperations.Duplicate(node.Path)), path =>
             {
                 _workbench.NotifyFilesChanged();
@@ -304,6 +312,15 @@ sealed class ExplorerPanel : IPanel
         yield return Item("絞り込み", OpenFilter, "/");
         yield return Item("最新の状態に更新", Reload, "R");
         yield return _workbench.Commands.Entry("explorer.revealActiveFile");
+    }
+
+    void Move(FileNode node, FileNode folder)
+    {
+        var (from, to) = (node.Path, Path.Combine(folder.Path, node.Name));
+        FileOperations.Rename(from, to);
+        _workbench.OnPathRenamed(from, to);
+        Reveal(to);
+        _workbench.Info($"{node.Label} を {folder.Label} に移動しました");
     }
 
     void Copy(string path)
