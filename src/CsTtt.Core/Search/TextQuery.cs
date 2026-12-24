@@ -191,7 +191,7 @@ public sealed partial class TextMatcher
             var isShiftJis = _encoding == TextEncoding.ShiftJis;
             for (var i = buffer.LineCount - 1; i >= 0; i--)
             {
-                if ((i & 255) == 0 && Stopwatch.GetElapsedTime(started) > LongestSearch) return null;
+                if (((buffer.LineCount - 1 - i) & 255) == 0 && Stopwatch.GetElapsedTime(started) > LongestSearch) return null;
                 var original = buffer[i];
                 var searched = isShiftJis ? ShiftJis.AsStored(original) : original;
                 var span = searched.AsSpan();
@@ -216,7 +216,7 @@ public sealed partial class TextMatcher
             {
                 for (var i = buffer.LineCount - 1; i >= 0; i--)
                 {
-                    if ((i & 255) == 0 && Stopwatch.GetElapsedTime(started) > LongestSearch) return null;
+                    if (((buffer.LineCount - 1 - i) & 255) == 0 && Stopwatch.GetElapsedTime(started) > LongestSearch) return null;
                     var original = buffer[i];
                     var at = 0;
                     foreach (var (start, end, replacement) in Replacements(original, template))

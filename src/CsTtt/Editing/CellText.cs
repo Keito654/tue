@@ -65,10 +65,9 @@ static class CellText
     static int LengthAt(ReadOnlySpan<char> text)
     {
         if (text.Length < 2) return 1;
-        var c1 = text[1];
-        if (c1 < 0x300) return 1;
         var c0 = text[0];
-        if (!char.IsSurrogate(c0) && c0 != '\u200D' && IsStandaloneNext(c1)) return 1;
+        var c1 = text[1];
+        if (!char.IsSurrogate(c0) && c0 != '\u200D' && !(c0 is >= '\u0600' and < '\u0E00') && IsStandaloneNext(c1)) return 1;
         var length = StringInfo.GetNextTextElementLength(text);
         // Unicode joins half-width voicing marks to the kana before them, but terminals give them a cell of their own.
         var mark = text[1..length].IndexOfAny('\uFF9E', '\uFF9F');

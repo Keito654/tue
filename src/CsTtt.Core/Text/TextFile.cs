@@ -94,6 +94,7 @@ public static class TextFile
         if (encoding != TextEncoding.ShiftJis && bytes.StartsWith(Encoding.UTF8.Preamble)) bytes = bytes[3..];
         if (bytes.Contains((byte)0) || encoding != TextEncoding.ShiftJis && !System.Text.Unicode.Utf8.IsValid(bytes)) return null;
         var lineEstimate = bytes.Count((byte)'\n') + 1;
+        if (lineEstimate == 1 && bytes.Contains((byte)'\r')) lineEstimate = bytes.Count((byte)'\r') + 1;
         // Files in conflict are read line by line, so a call for one line allocates no more than it needs.
         var lines = new List<string>(lineEstimate);
         string? firstBreak = null;
