@@ -101,7 +101,7 @@ sealed partial class Workbench
     async Task TickForever()
     {
         using var timer = new PeriodicTimer(TickInterval);
-        while (await timer.WaitForNextTickAsync().ConfigureAwait(false)) Deliver(() => { ReloadChangedFiles(); Tick?.Invoke(); });
+        while (await timer.WaitForNextTickAsync().ConfigureAwait(false)) Deliver(() => { ReloadChangedFiles(byOthers: true); Tick?.Invoke(); });
     }
 
     public void Post(Action action)

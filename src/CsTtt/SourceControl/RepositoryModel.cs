@@ -32,7 +32,7 @@ sealed class RepositoryModel
         _workbench = workbench;
         workbench.RootChanged += () => { Show(new RepositoryState.Loading()); Refresh(); };
         workbench.FilesChanged += Refresh;
-        workbench.Tick += () => { if (Ready is { IsOutdated: true }) workbench.NotifyFilesChanged(); };
+        workbench.Tick += () => { if (Ready is { IsOutdated: true }) workbench.NotifyFilesChanged(byOthers: true); };
         workbench.Post(Refresh);
     }
 
