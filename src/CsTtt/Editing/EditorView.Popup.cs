@@ -42,7 +42,7 @@ sealed partial class EditorView
     {
         if (Popup is not { } popup) return;
         _ = _version.Value;
-        var y = view.Y + Rows.RowOf(_popupAt.Line) - _topRow;
+        var y = view.Y + Rows.RowOf(_popupAt) - _topRow;
         var (above, below) = (y - view.Y, view.Bottom - y - 1);
         var wanted = Math.Min(popup.Count(), LongestPopup);
         var isBelow = wanted <= below || below >= above;
@@ -55,7 +55,7 @@ sealed partial class EditorView
         }
         var width = Math.Min(_popupWidth, view.Width - 1);
         // One cell to the left, so that the text of the list starts below the text of the line.
-        var x = view.X + GutterWidth - 1 + CellText.CellAt(Buffer[_popupAt.Line], _popupAt.Column, TabSize) - _leftCell;
+        var x = view.X + GutterWidth - 1 + CellOf(_popupAt) - _leftCell;
         popup.Arrange(new(Math.Clamp(x, view.X, view.Right - 1 - width), isBelow ? y + 1 : y - height, width, height));
     }
 }

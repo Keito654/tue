@@ -295,6 +295,7 @@ Windows Terminal の既定のキー割り当ては、Alt+Up、Alt+Down、Alt+Lef
 | `editor.autoIndent` | `true` | 改行したときにインデントを引き継ぐ |
 | `editor.autoDedent` | `true` | 閉じ括弧を打ったときにインデントを戻す |
 | `editor.lineNumbers` | `true` | 行番号を表示する |
+| `editor.wordWrap` | `false` | 長い行を右端で折り返して表示する。ファイルの内容は変わらない。コミットの内容の表示も折り返す。差分、競合の解決画面、Markdown プレビューには影響しない |
 | `editor.syntaxHighlighting` | `true` | シンタックスハイライトを使う |
 | `editor.encoding` | `"utf-8"` | 新しいファイルの文字コード。`"utf-8"`、`"utf-8-bom"`、`"shift_jis"` |
 | `editor.insertFinalNewline` | `true` | 保存するときに末尾へ改行を付ける |

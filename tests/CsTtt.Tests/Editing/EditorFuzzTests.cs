@@ -23,10 +23,23 @@ public class EditorFuzzTests
     [DataRow(16)]
     [DataRow(17)]
     [DataRow(18)]
-    public void The_cursor_always_sits_on_the_caret_character(int seed)
+    public void The_cursor_always_sits_on_the_caret_character(int seed) => Run(seed, 48);
+
+    [TestMethod]
+    [DataRow(11)]
+    [DataRow(12)]
+    [DataRow(13)]
+    [DataRow(14)]
+    [DataRow(15)]
+    [DataRow(16)]
+    [DataRow(17)]
+    [DataRow(18)]
+    public void The_cursor_sits_on_the_caret_character_of_wrapped_lines(int seed) => Run(seed, 26, (".settings/settings.json", """{ "editor": { "wordWrap": true } }"""));
+
+    static void Run(int seed, int columns, params (string Path, string Text)[] settings)
     {
         var random = new Random(seed);
-        using var app = new TestApp(48, 14, ("a.cs", "class 日本\n{\n    // とても長い行 with ﾊﾟﾝ and 𠮟る and 👨‍👩‍👧 family\n\tvoid M()\n\t{\n\t\tf(\"が\");\n\t}\n}\n"));
+        using var app = new TestApp(columns, 14, [.. settings, ("a.cs", "class 日本\n{\n    // とても長い行 with ﾊﾟﾝ and 𠮟る and 👨‍👩‍👧 family\n\tvoid M()\n\t{\n\t\tf(\"が\");\n\t}\n}\n")]);
         app.Workbench.ShowSidebar(false);
         app.Open("a.cs");
         var log = new List<string>();

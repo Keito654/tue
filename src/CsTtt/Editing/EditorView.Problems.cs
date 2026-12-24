@@ -26,7 +26,7 @@ sealed partial class EditorView
     Color? NumberColorOf(int line) => Document.Problems.Where(p => p.IsSerious && p.Span.Start.Line == line).MinBy(p => p.Severity)?.Severity.ColorOf();
 
     IEnumerable<(int Row, Color Color)> ProblemScrollMarks(RowMap rows)
-        => from problem in Document.Problems where problem.IsSerious orderby problem.Severity descending select (rows.RowOf(problem.Span.Start.Line), problem.Severity.ColorOf());
+        => from problem in Document.Problems where problem.IsSerious orderby problem.Severity descending select (rows.RowOf(problem.Span.Start), problem.Severity.ColorOf());
 
     /// <summary>Goes to the next problem from the caret, or with -1 to the one before it, and from the last on to the first.</summary>
     public Diagnostic? GoToProblem(int step)
