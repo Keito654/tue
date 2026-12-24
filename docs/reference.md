@@ -261,7 +261,7 @@ HTML、CSS、JSON のサーバーは、問題の表示と整形などに使え�
 ターミナルの中では、Ctrl+T、Alt+T、Alt+PageUp、Alt+PageDown、Ctrl+B、Ctrl+Q、F6、Shift+F6 だけがエディタの操作になります。
 ほかのキーはシェルに届きます。
 「表示」メニューの「ターミナルをタブで開く」と「ターミナルを右に分割して開く」で、コードの横のタブでも使えます。
-ただし Alt+. のような Alt と一部の記号の組み合わせは、macOS・Linux では kitty keyboard protocol 対応端末で届き、Windows でもそのまま届きます。
+ただし Alt+. のような Alt と一部の記号の組み合わせは、kitty keyboard protocol 対応端末で届きます。タブの移動は Ctrl+PageDown、Ctrl+PageUp であればどの端末でも使えます。
 
 Linux でターミナルを使うには、カーネル 5.3 以降が必要です。
 
