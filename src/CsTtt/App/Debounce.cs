@@ -1,6 +1,4 @@
-using CsTtt.App;
-
-namespace CsTtt.SourceControl;
+namespace CsTtt.App;
 
 sealed class Debounce(Workbench workbench, int milliseconds)
 {

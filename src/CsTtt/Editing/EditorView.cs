@@ -10,6 +10,7 @@ namespace CsTtt.Editing;
 
 class EditorDecorations
 {
+    public virtual ReadOnlySpan<StyledSpan> Styles(Document document, int line) => document.Highlighter.SpansOf(line);
     public virtual Color? LineBackground(int line) => null;
     public virtual IReadOnlyList<(int Start, int End, Color Color)> Emphasis(int line) => [];
     public virtual (string Glyph, Color Color)? Mark(Document document, int line)
@@ -64,6 +65,9 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
     public Func<RowMap>? RowSource { get; set; }
 
     public event Action<EditorView>? Moved;
+    /// <summary>Raised when the view comes on the screen or may have another size.</summary>
+    public event Action? Placed;
+    public event Action<EditorView, string>? Typed;
 
     public Selection Selection => _selection;
     public Position Caret => _selection.Caret;
@@ -193,6 +197,7 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
         if (_anchor is var (line, row)) _anchor = (change.Map(new(line, 0)).Line, row);
         _selection = new(Whole(change.Map(_selection.Anchor)), Whole(change.Map(_selection.Caret)));
         Matches = [];
+        _popupAt = change.Map(_popupAt);
     }
 
     public void Edit(Func<TextBuffer, Selection, Selection> edit)
@@ -290,15 +295,19 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
 
     int DigitCount => Math.Max(3, Math.Max(Buffer.LineCount, Decorations.Removed?.Document.Buffer.LineCount ?? 0).ToString().Length);
     int GutterWidth => (Settings().LineNumbers ? DigitCount + 1 : 0) + 2;
-    int TextWidth => Math.Max(0, Bounds.Width - GutterWidth - 1);
+    public int TextWidth => Math.Max(0, Bounds.Width - GutterWidth - 1);
     int TextHeight => Bounds.Height;
 
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
-        => SizeHints.Flex(Size.Zero, Size.Zero, new Size(int.MaxValue, int.MaxValue), 1, 1, 1, 1);
+    {
+        Popup?.Measure(constraints);
+        return SizeHints.Flex(Size.Zero, Size.Zero, new Size(int.MaxValue, int.MaxValue), 1, 1, 1, 1);
+    }
 
     protected override void ArrangeCore(in Rectangle finalRect)
     {
-        base.ArrangeCore(finalRect);
+        ArrangePopup(finalRect);
+        Placed?.Invoke();
         if (!_revealAfterLayout || finalRect.Height <= 0) return;
         _revealAfterLayout = false;
         BindingManager.Current.RunAfterTracking(() => GoTo(_selection.Anchor, _selection.Caret));

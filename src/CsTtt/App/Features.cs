@@ -10,6 +10,8 @@ static partial class Features
         Search.SearchFeature.Register(workbench);
         SourceControl.SourceControlFeature.Register(workbench);
         Terminals.TerminalFeature.Register(workbench);
+        Markdown.MarkdownFeature.Register(workbench);
+        Lsp.LspFeature.Register(workbench);
     }
 
     public static void Open(Workbench workbench, string target)

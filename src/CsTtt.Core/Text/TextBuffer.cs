@@ -137,6 +137,13 @@ public sealed class TextBuffer
         if (_undo.Count > 0) _undo[^1].Typing = false;
     }
 
+    /// <summary>Frees the undo history of a text that the user cannot edit.</summary>
+    public void ForgetEdits()
+    {
+        _undo.Clear();
+        _redo.Clear();
+    }
+
     public Position? Undo()
     {
         if (_undo.Count == 0) return null;

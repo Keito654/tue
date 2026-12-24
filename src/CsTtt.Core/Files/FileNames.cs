@@ -93,6 +93,7 @@ public static class FileNames
     /// <summary>An absolute path in the spelling that the file system lists.</summary>
     public static string AsStored(string path) => Path.GetDirectoryName(path) is { } folder ? Spelled(AsStored(folder), Path.GetFileName(path)) : NormalizeRoot(path);
 
+    /// <summary>Windows takes c: and C: for the same drive, and programs report both.</summary>
     static string NormalizeRoot(string path)
         => OperatingSystem.IsWindows() && path.Length >= 2 && path[1] == ':' && char.IsAsciiLetterLower(path[0])
             ? string.Concat(char.ToUpperInvariant(path[0]).ToString(), path.AsSpan(1))

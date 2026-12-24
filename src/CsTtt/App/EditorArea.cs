@@ -135,7 +135,7 @@ sealed class EditorGroup : Visual
         if (_content is not null) return;
         for (var y = 1; y < Bounds.Height; y++)
             for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y + y, new Rune(' '), Palette.Base);
-        string[] hints = ["Ctrl+N       新しいファイル", "Ctrl+K E     エクスプローラー", "Ctrl+K F     複数ファイルを検索", "Ctrl+K C     Git の変更", "Ctrl+T       ターミナル"];
+        string[] hints = ["Ctrl+P       コマンドパレット", "Ctrl+N       新しいファイル", "Ctrl+K E     エクスプローラー", "Ctrl+K F     複数ファイルを検索", "Ctrl+K C     Git の変更", "Ctrl+T       ターミナル"];
         for (var i = 0; i < hints.Length && i + 3 < Bounds.Height; i++)
             buffer.Write(Bounds.X + 4, Bounds.Y + 3 + i, CellText.Fit(hints[i], Math.Max(0, Bounds.Width - 5)), Palette.Base.WithForeground(Palette.Muted));
     }
@@ -198,6 +198,7 @@ sealed class EditorArea : Visual
     public void OnSelectionChanged(EditorGroup group)
     {
         if (group == Active) ActiveChanged?.Invoke();
+        else TabChanged?.Invoke();
     }
 
     public EditorGroup? Split(bool sideBySide)

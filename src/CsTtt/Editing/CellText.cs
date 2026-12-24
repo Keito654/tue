@@ -88,10 +88,15 @@ static class CellText
     }
 
     /// <summary>Draws text one character at a time. <see cref="CellBuffer.WriteText(int, int, ReadOnlySpan{char}, Style)"/> measures half-width kana differently from terminals.</summary>
-    public static void Write(this CellBuffer buffer, int x, int y, string text, Style style)
+    public static void Write(this CellBuffer buffer, int x, int y, string text, Style style, params ReadOnlySpan<StyledSpan> spans)
     {
         var walker = new Walker(text, 4);
-        while (walker.MoveNext()) buffer.WriteText(x + walker.Cell, y, Visible(walker.Element), style);
+        while (walker.MoveNext())
+        {
+            var shown = style;
+            foreach (var span in spans) if (span.Start <= walker.Column && walker.Column < span.End) shown |= span.Style;
+            buffer.WriteText(x + walker.Cell, y, Visible(walker.Element), shown);
+        }
     }
 
     /// <summary>What to draw for one element. Control characters would otherwise reach the real terminal.</summary>

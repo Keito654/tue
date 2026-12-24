@@ -57,6 +57,8 @@ sealed class SearchPanel : IPanel
             _replaceRow, new DockRow(_include), new DockRow(_exclude),
             new Note(() => _summary.Value)) { HorizontalAlignment = Align.Stretch };
         View = new DockLayout(top, _list, null);
+        // Alt+C opens a menu elsewhere, and such a command comes before the keys of a field.
+        View.AddCommand(new() { Id = "search.matchCase", LabelMarkup = "大文字と小文字を区別する", Gesture = new KeyGesture('c', TerminalModifiers.Alt), Execute = _ => ToggleCase() });
         workbench.RootChanged += SearchNow;
         workbench.FilesChanged += () => { if (IsShown) SearchAgain(); else _isOutdated = true; };
         workbench.Tick += () => { if (IsShown) OnShown(); };
@@ -241,7 +243,6 @@ sealed class SearchPanel : IPanel
         var alt = e.Modifiers.HasFlag(TerminalModifiers.Alt);
         switch (e.Key, e.Char)
         {
-            case (_, 'c' or 'C') when alt: ToggleCase(); return true;
             case (_, 'r' or 'R') when alt: ToggleRegex(); return true;
             case (_, 'a' or 'A') when alt: ReplaceAll(); return true;
             case (TerminalKey.Tab, _):

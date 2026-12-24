@@ -57,12 +57,16 @@ sealed partial class Workbench
         return group.Current!;
     }
 
-    public void Watch(EditorView editor) => editor.Moved += moved =>
+    public void Watch(EditorView editor)
     {
-        if (moved != ActiveEditor) return;
-        _status.Redraw();
-        CaretMoved?.Invoke();
-    };
+        editor.Typed += (typed, text) => Typed?.Invoke(typed, text);
+        editor.Moved += moved =>
+        {
+            if (moved != ActiveEditor) return;
+            _status.Redraw();
+            CaretMoved?.Invoke();
+        };
+    }
 
     public void SplitActive(bool sideBySide)
     {

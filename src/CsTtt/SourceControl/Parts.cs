@@ -5,7 +5,6 @@ using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Geometry;
 using XenoAtom.Terminal.UI.Layout;
 using XenoAtom.Terminal.UI.Rendering;
-using XenoAtom.Terminal.UI.Styling;
 
 namespace CsTtt.SourceControl;
 
@@ -50,51 +49,4 @@ sealed class Notice : Visual
         var row = Bounds.Y + 1;
         foreach (var line in TextWrap.Lines(_text.Value, Math.Max(1, Bounds.Width - 4)).Take(Math.Max(0, Bounds.Height - 1))) buffer.Write(Bounds.X + 2, row++, line, Palette.Base);
     }
-}
-
-sealed record ListRow(params (string Text, Color Color)[] Left)
-{
-    public (string Text, Color Color)[] Right { get; init; } = [];
-    public Action? Open { get; init; }
-
-    public void Draw(CellBuffer buffer, Rectangle area, Style style)
-    {
-        var right = area.Right - 1 - Right.Sum(part => CellText.Width(part.Text, 4));
-        Draw(Left, area.X + 1, Right.Length > 0 ? right - 1 : right);
-        Draw(Right, Math.Max(right, area.X + 1), area.Right);
-
-        void Draw((string Text, Color Color)[] parts, int x, int limit)
-        {
-            foreach (var (text, color) in parts)
-            {
-                var shown = CellText.Fit(text, limit - x);
-                buffer.Write(x, area.Y, shown, style.WithForeground(color));
-                x += CellText.Width(shown, 4);
-            }
-        }
-    }
-}
-
-static class TextWrap
-{
-    public static IEnumerable<string> Lines(string text, int cells)
-    {
-        foreach (var paragraph in text.ReplaceLineEndings("\n").Split('\n'))
-        {
-            var rest = paragraph.TrimEnd().Replace("\t", "    ");
-            while (CellText.Width(rest, 4) > cells)
-            {
-                var cut = Math.Max(CellText.Next(rest, 0), CellText.ColumnAt(rest, cells, 4));
-                var at = cut;
-                while (at > 0 && !CanBreak(rest, at)) at--;
-                if (at == 0) at = cut;
-                yield return rest[..at].TrimEnd();
-                rest = rest[at..].TrimStart();
-            }
-            yield return rest;
-        }
-    }
-
-    static bool CanBreak(string text, int at) => text[at - 1] == ' ' || (IsWide(text[at - 1]) || IsWide(text[at])) && text[at] is not ('、' or '。' or '」' or '）' or 'ー') && !char.IsLowSurrogate(text[at]) && CellText.Snap(text, at, forward: true) == at;
-    static bool IsWide(char c) => c is >= '\u3000' and <= '\u9FFF' or >= '\uFF00' and <= '\uFF60';
 }

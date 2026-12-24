@@ -185,6 +185,20 @@ public class SearchPanelTests
     }
 
     [TestMethod]
+    public void Alt_C_minds_the_case_here_and_opens_a_menu_elsewhere()
+    {
+        using var app = Start(("a.txt", "foo\nFOO"));
+        Search(app, "foo", "1 個のファイルに 2 件");
+        app.Press("alt+c");
+        app.WaitFor(() => app.Screen.Contains("1 個のファイルに 1 件"), "the exact match");
+        app.Press("tab", "tab", "tab", "alt+c");
+        app.WaitFor(() => app.Screen.Contains("1 個のファイルに 2 件"), "both matches");
+        app.Open("a.txt");
+        app.Press("alt+c");
+        Assert.Contains("言語サーバーを再起動", app.Screen);
+    }
+
+    [TestMethod]
     public void Cancelling_the_question_changes_nothing()
     {
         using var app = Start(("a.txt", "foo"));

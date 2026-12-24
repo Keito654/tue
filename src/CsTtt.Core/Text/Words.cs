@@ -54,6 +54,15 @@ public static class Words
         return (RunStart(line, column + After(line, column).Length), RunEnd(line, column));
     }
 
+    /// <summary>The name around <paramref name="column"/> as programming languages see it, where Japanese scripts can mix. Empty when there is none.</summary>
+    public static (int Start, int End) Name(string line, int column)
+    {
+        var (start, end) = (column, column);
+        while (start > 0 && Before(line, start) is (not (Kind.Space or Kind.Symbol), var before)) start -= before;
+        while (end < line.Length && After(line, end) is (not (Kind.Space or Kind.Symbol), var after)) end += after;
+        return (start, end);
+    }
+
     static int RunEnd(string line, int column)
     {
         var kind = After(line, column).Kind;

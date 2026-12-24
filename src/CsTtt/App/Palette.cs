@@ -10,6 +10,7 @@ static class Palette
     public static readonly Color Text = Hex(0xD4D4D4);
     public static readonly Color Background = Hex(0x1E1E1E);
     public static readonly Color Panel = Hex(0x252526);
+    public static readonly Color Popup = Hex(0x323237);
     public static readonly Color Border = Hex(0x3C3C3C);
     public static readonly Color Accent = Hex(0x4FA6ED);
     public static readonly Color Muted = Hex(0x858585);
@@ -30,6 +31,7 @@ static class Palette
 
     public static readonly Style Base = Style.None.WithForeground(Text).WithBackground(Background);
     public static readonly Style PanelBase = Style.None.WithForeground(Text).WithBackground(Panel);
+    public static readonly Style PopupBase = Style.None.WithForeground(Text).WithBackground(Popup);
     public static readonly Style Dim = Style.None.WithForeground(Muted);
 
     public static readonly Theme Theme = new()

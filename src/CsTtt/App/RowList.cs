@@ -34,6 +34,8 @@ sealed class RowList : Visual, ITakesText
     public Action<string>? Typed { get; init; }
     public Func<string> Placeholder { get; init; } = () => "";
 
+    public bool IsPopup { get; init { field = value; Focusable = !value; } }
+
     public int Selected { get; private set; } = -1;
 
     public Range Visible => Math.Min(Count(), _top)..Math.Min(Count(), _top + Bounds.Height);
@@ -104,6 +106,14 @@ sealed class RowList : Visual, ITakesText
         e.Handled = true;
     }
 
+    public bool Scroll(TerminalKey key)
+    {
+        var page = Math.Max(1, Bounds.Height - 1);
+        var rows = key switch { TerminalKey.Up => -1, TerminalKey.Down => 1, TerminalKey.PageUp => -page, TerminalKey.PageDown => page, _ => 0 };
+        if (rows != 0) ScrollTo(_top + rows);
+        return rows != 0;
+    }
+
     void DragTo(int y) => ScrollTo((int)((long)Math.Clamp(y, 0, Bounds.Height) * Count() / Math.Max(1, Bounds.Height)) - Bounds.Height / 2);
 
     void ScrollTo(int top)
@@ -123,11 +133,12 @@ sealed class RowList : Visual, ITakesText
         _reveal = false;
         _top = Math.Clamp(_top, 0, Math.Max(0, count - height));
         var width = RowWidth;
+        var plain = IsPopup ? Palette.PopupBase : Palette.PanelBase;
         for (var y = 0; y < height; y++)
         {
             var row = _top + y;
-            var style = row == Selected && row < count ? Palette.PanelBase.WithBackground(HasFocus ? Palette.Selection : Palette.Border) : Palette.PanelBase;
-            for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y + y, new Rune(' '), x < width ? style : Palette.PanelBase);
+            var style = row == Selected && row < count ? plain.WithBackground(HasFocus || IsPopup ? Palette.Selection : Palette.Border) : plain;
+            for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y + y, new Rune(' '), x < width ? style : plain);
             if (row < count) Draw(buffer, row, new Rectangle(Bounds.X, Bounds.Y + y, width, 1), style);
         }
         if (count == 0) Note.Draw(buffer, Bounds, Placeholder());
@@ -163,5 +174,36 @@ sealed class Note(Func<string> text) : Visual
     {
         var y = area.Y;
         foreach (var line in Wrap(text, area.Width - 2).Take(area.Height)) buffer.Write(area.X + 1, y++, line, Palette.PanelBase.WithForeground(Palette.Muted));
+    }
+}
+
+sealed record ListRow(params (string Text, Color Color)[] Left)
+{
+    public (string Text, Color Color)[] Right { get; init; } = [];
+    public Action? Open { get; init; }
+
+    public int Width => Left.Concat(Right).Sum(part => CellText.Width(part.Text, 4));
+
+    public bool Contains(string[] words)
+    {
+        var text = string.Concat(Left.Concat(Right).Select(part => part.Text));
+        return words.All(word => text.Contains(word, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public void Draw(CellBuffer buffer, Rectangle area, Style style)
+    {
+        var right = area.Right - 1 - Right.Sum(part => CellText.Width(part.Text, 4));
+        Draw(Left, area.X + 1, Right.Length > 0 ? right - 1 : right);
+        Draw(Right, Math.Max(right, area.X + 1), area.Right);
+
+        void Draw((string Text, Color Color)[] parts, int x, int limit)
+        {
+            foreach (var (text, color) in parts)
+            {
+                var shown = CellText.Fit(text, limit - x);
+                buffer.Write(x, area.Y, shown, style.WithForeground(color));
+                x += CellText.Width(shown, 4);
+            }
+        }
     }
 }
