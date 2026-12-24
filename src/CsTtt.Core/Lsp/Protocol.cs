@@ -8,7 +8,6 @@ public enum Severity { Error = 1, Warning, Information, Hint }
 /// <param name="IsPulled">Whether the editor asked for it. A server can also report on its own, and one kind of report does not replace the other.</param>
 public sealed record Diagnostic(TextSpan Span, Severity Severity, string Message, string Source, bool IsPulled = false)
 {
-    /// <summary>The other ones are hints, such as code that could be shorter.</summary>
     public bool IsSerious => Severity <= Severity.Warning;
 }
 
@@ -32,7 +31,6 @@ public sealed record Hover(string Text, bool IsMarkdown);
 public enum SyncKind { None, Full, Incremental }
 
 /// <param name="Features">Names from the protocol such as "hover" and "definition".</param>
-/// <param name="DiagnosticsName">Set when the server waits to be asked for problems. Sent along with the question.</param>
 public sealed record ServerCapabilities(IReadOnlySet<string> Features, SyncKind Sync, bool WantsSaves, bool WantsTextOfSaves, string Triggers, bool ResolvesItems, string? DiagnosticsName)
 {
     public static ServerCapabilities None { get; } = new(new HashSet<string>(), SyncKind.None, false, false, "", false, null);
@@ -47,7 +45,6 @@ static class Protocol
         "キーワード", "スニペット", "色", "ファイル", "参照", "フォルダ", "列挙値", "定数", "構造体", "イベント", "演算子", "型引数",
     ];
 
-    /// <summary>A property, or null when it is missing or null.</summary>
     static JsonElement? Get(this JsonElement element, string name)
         => element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined) ? value : null;
 
@@ -82,7 +79,7 @@ static class Protocol
             details.Get("save")?.IsOn("includeText") == true,
             string.Concat(given.Get("completionProvider")?.Get("triggerCharacters").Items().Select(c => c.GetString()) ?? []),
             given.Get("completionProvider")?.IsOn("resolveProvider") == true,
-            given.Get("diagnosticProvider") is { ValueKind: JsonValueKind.Object } diagnostics ? diagnostics.Text("identifier") ?? "" : null);
+            given.Get("diagnosticProvider")?.Text("identifier"));
     }
 
     public static IReadOnlyList<Diagnostic> ReadDiagnostics(JsonElement? diagnostics, bool isPulled) =>
@@ -95,7 +92,6 @@ static class Protocol
     public static (string? Path, int? Version, IReadOnlyList<Diagnostic> Diagnostics) ReadPublished(JsonElement parameters)
         => (DocumentUri.ToPath(parameters.GetProperty("uri").GetString()!), parameters.Get("version")?.GetInt32(), ReadDiagnostics(parameters.Get("diagnostics"), isPulled: false));
 
-    /// <returns>Null for the problems when they are the same as in the report with the id that was sent.</returns>
     public static (string? Id, IReadOnlyList<Diagnostic>? Diagnostics) ReadReport(JsonElement report)
         => (report.Text("resultId"), report.Text("kind") == "unchanged" ? null : ReadDiagnostics(report.Get("items"), isPulled: true));
 
@@ -140,7 +136,6 @@ static class Protocol
             item.Get("additionalTextEdits") is { } additional ? ReadEdits(additional) : null) { Raw = item };
     }
 
-    /// <exception cref="IOException">The server wants to create, rename or delete files.</exception>
     public static IReadOnlyList<FileEdit> ReadWorkspaceEdit(JsonElement result)
     {
         var files = result.Get("documentChanges") is { } changes

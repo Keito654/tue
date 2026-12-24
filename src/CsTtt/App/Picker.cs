@@ -5,7 +5,7 @@ namespace CsTtt.App;
 
 static class Picker
 {
-    /// <summary>Shows a list that typing narrows down. The chosen row opens after the dialog has given the focus back.</summary>
+    /// <summary>The chosen row opens after the dialog has given the focus back.</summary>
     public static void Show(Workbench workbench, string title, string placeholder, IReadOnlyList<ListRow> all)
     {
         Dialog dialog = null!;

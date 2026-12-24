@@ -5,7 +5,7 @@ using XenoAtom.Terminal.UI;
 
 namespace CsTtt.Markdown;
 
-/// <summary>Shows a Markdown document rendered. <see cref="Document"/> is the source, so saving and closing treat this tab like any other tab of that document.</summary>
+/// <summary><see cref="Document"/> is the source, so saving and closing treat this tab like any other tab of that document.</summary>
 sealed class PreviewTab : Tab
 {
     const int MaxWidth = 80;
@@ -38,7 +38,6 @@ sealed class PreviewTab : Tab
     public override EditorView Editor => _view;
     public override Document Document { get; }
 
-    /// <summary>The line of the source that the caret is on.</summary>
     public int SourceLine => _goTo ?? SourceOf(_view.Caret.Line);
 
     public override Tab Duplicate()
@@ -72,8 +71,8 @@ sealed class PreviewTab : Tab
     void Refresh()
     {
         if (_view.App is null || _view.TextWidth <= 0) return;
-        // Two cells stay free, so the caret at the end of a full row does not scroll the view.
         var now = (Document.Buffer.Version, Math.Clamp(_view.TextWidth - 2, 1, MaxWidth));
+        // Two cells stay free, so the caret at the end of a full row does not scroll the view.
         if (now == _asked) return;
         var isFirst = _asked == default;
         _asked = now;

@@ -49,7 +49,6 @@ sealed class Document
         Changed?.Invoke();
     }
 
-    /// <summary>What a language server found, from the top to the bottom.</summary>
     public IReadOnlyList<Diagnostic> Problems { get; private set; } = [];
 
     public void SetProblems(IEnumerable<Diagnostic> problems)

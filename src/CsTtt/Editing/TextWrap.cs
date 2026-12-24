@@ -11,7 +11,7 @@ static class TextWrap
         return Rows(text, cells).Select(row => text[row.Start..row.End]);
     }
 
-    /// <summary>Where the rows of a text start and end. The spaces at a break belong to no row.</summary>
+    /// <summary>The spaces at a break belong to no row.</summary>
     public static IEnumerable<(int Start, int End)> Rows(string text, int cells)
     {
         for (var start = 0; ;)

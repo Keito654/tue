@@ -3,7 +3,6 @@ using CsTtt.Tests;
 
 namespace CsTtt.Tests.Lsp;
 
-/// <summary>An editor with a <see cref="FakeServer"/> for .fk files.</summary>
 sealed class LspApp : IDisposable
 {
     public const string AllFeatures = """
@@ -32,7 +31,6 @@ sealed class LspApp : IDisposable
 
     public TestApp App { get; }
 
-    /// <summary>Everything the server got so far.</summary>
     public IReadOnlyList<JsonNode> Log
     {
         get
@@ -49,7 +47,6 @@ sealed class LspApp : IDisposable
 
     public void WaitForMessage(string method, int count = 1) => App.WaitFor(() => Got(method).Count() >= count, $"{count} x {method}");
 
-    /// <summary>Opens a file and waits until its server has it.</summary>
     public void Open(string path)
     {
         var before = Got("textDocument/didOpen").Count();
@@ -58,10 +55,10 @@ sealed class LspApp : IDisposable
         App.WaitFor(() => App.Screen.Contains("(LSP)"), "the server");
     }
 
-    /// <summary>Gives a late answer time to do something wrong.</summary>
     public void Idle()
     {
         for (var i = 0; i < 30; i++) { App.Tick(); Thread.Sleep(5); }
+    /// <summary>Gives a late answer time to do something wrong.</summary>
     }
 
     public string TextAtServer => (string)Log.Last(message => message["text"] is not null)["text"]!;

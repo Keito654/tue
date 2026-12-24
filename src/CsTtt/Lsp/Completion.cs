@@ -7,13 +7,12 @@ using XenoAtom.Terminal.UI.Input;
 
 namespace CsTtt.Lsp;
 
-/// <summary>The list of what the word at the caret could become.</summary>
 sealed class Completion
 {
+    sealed record Request(EditorView Editor, OpenDocument Known, int Version, Position At, int Start, string Before, string After, string? Asks, bool IsCommand)
     /// <summary>One question to the server about one word, and later its answer. What the user types in the word filters the answer.</summary>
     /// <param name="After">The rest of the line behind the caret. With the start of the word it tells whether the user is still at the same place.</param>
     /// <param name="Asks">What was typed to get a list, or null for a word and for the command.</param>
-    sealed record Request(EditorView Editor, OpenDocument Known, int Version, Position At, int Start, string Before, string After, string? Asks, bool IsCommand)
     {
         public IReadOnlyList<CompletionItem> Items { get; set; } = [];
         public bool IsIncomplete { get; set; }
@@ -33,8 +32,8 @@ sealed class Completion
             return new(caret with { Column = Math.Min(start, caret.Column) }, caret with { Column = end });
         }
 
-        /// <summary>Whether the text has the letters of what the user typed, at its start (0) or somewhere in the same order (1).</summary>
         public int? RankOf(CompletionItem item)
+        /// <summary>Whether the text has the letters of what the user typed, at its start (0) or somewhere in the same order (1).</summary>
         {
             var typed = Line.AsSpan(SpanOf(item).Start.Column..Editor.Caret.Column);
             if (item.FilterText.AsSpan().StartsWith(typed, StringComparison.OrdinalIgnoreCase)) return 0;
@@ -80,7 +79,6 @@ sealed class Completion
     {
         if (_waiting is { } waiting && !IsHere(waiting)) _waiting = null;
         if (_shown is not { } shown) return;
-        // The editor closes the list itself when it loses the focus or the line goes out of view.
         if (_list is not null && shown.Editor.Popup != _list || !IsHere(shown)) Close();
         else if (shown.Word != _word) Show(shown);
 
@@ -103,9 +101,9 @@ sealed class Completion
         _workbench.Start<CompletionList?>(async () =>
         {
             try { return await question.ConfigureAwait(false); }
-            // Nobody asked for this list, so nobody misses it.
             catch (IOException) when (!isCommand) { return null; }
         }, answer =>
+            // Nobody asked for this list, so nobody misses it.
         {
             if (_waiting != request) return;
             _waiting = null;
@@ -141,9 +139,9 @@ sealed class Completion
                 }
                 if (e.Key is not (TerminalKey.Enter or TerminalKey.Tab) || list.Selected < 0) return false;
                 var chosen = items[list.Selected];
-                // The word is complete, so the user means the new line.
                 if (e.Key == TerminalKey.Enter && list.Selected == 0 && request.Editor.Document.Buffer.GetText(request.SpanOf(chosen)) == chosen.Text) { Close(); return false; }
                 Accept(request, chosen);
+                // The word is complete, so the user means the new line.
                 return true;
             },
         };

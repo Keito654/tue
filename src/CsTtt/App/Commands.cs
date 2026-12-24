@@ -32,7 +32,6 @@ sealed class CommandTable
 
     public IEnumerable<Command> All => _commands.Values;
     public Command this[string id] => _commands[id];
-    /// <summary>The commands that work where the focus is now, in the order in which they were added.</summary>
     public IEnumerable<string> Available => from command in _listed where IsIn(command.Scope) select command.Id;
 
     /// <summary>Whether the first of two strokes was pressed, so the next key may be the second.</summary>

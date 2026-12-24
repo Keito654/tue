@@ -8,9 +8,10 @@ namespace CsTtt.Tests.Lsp;
 
 /// <summary>A language server that does what a script says. The test program itself runs it, in a process of its own, so that the tests cover the launch, the framing and the end on every system.</summary>
 /// <remarks>
-/// The script is a JSON object. "capabilities" is what the server announces. Every other name is a method with its answer, in which "$text" stands
-/// for the text that the server has of the document. An answer { "#error": "message" } is an error, { "#wait": "file", "then": answer } waits until the
-/// file exists, and { "#exit": 3 } ends the process. "#notify" sends { "method": parameters } after a document was opened or changed.
+/// The script is a JSON object. "capabilities" is what the server announces. Every other name is a method with its answer, in which "$uri" stands
+/// for the document and "$text" for the text that the server has of it. An answer { "#error": "message" } is an error, and { "#wait": "file", "then": answer }
+/// waits until the file exists. "#notify" sends { "method": parameters } after a document was opened or changed. "#exit" is a code to end with at the
+/// start, and "#exitOn" the method that ends the process.
 /// Everything that arrives is written to the file "log" next to the script, one message in a line.
 /// </remarks>
 static class FakeServer
@@ -58,7 +59,6 @@ static class FakeServer
                 _ => Filled(script[method], uri),
             };
             if (script["#exitOn"] is { } fatal && (string?)fatal == method) Environment.Exit(3);
-            if (script["#silentOn"] is { } silent && (string?)silent == method) continue;
             while (answer is JsonObject waiting && waiting["#wait"] is { } file)
             {
                 while (!File.Exists(Path.Combine(Path.GetDirectoryName(scriptPath)!, (string)file!))) Thread.Sleep(5);
@@ -93,7 +93,6 @@ static class FakeServer
         return JsonNode.Parse(content);
     }
 
-    /// <summary>Counts on the whole text with its line feeds, unlike the editor, which counts on lines.</summary>
     static string Changed(string text, JsonNode change)
     {
         if (change["range"] is not { } range) return (string)change["text"]!;

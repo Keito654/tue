@@ -67,7 +67,6 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
     public event Action<EditorView>? Moved;
     /// <summary>Raised when the view comes on the screen or may have another size.</summary>
     public event Action? Placed;
-    /// <summary>Text came from the keyboard, not from the clipboard.</summary>
     public event Action<EditorView, string>? Typed;
 
     public Selection Selection => _selection;

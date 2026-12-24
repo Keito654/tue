@@ -47,7 +47,6 @@ sealed class MarkdownRenderer(int width)
     string _indent = "";
     /// <summary>What the next row starts with instead of the indent, such as the bullet of a list item.</summary>
     string? _lead;
-    /// <summary>The indent of a blank row that is due before the next row.</summary>
     string? _gap;
 
     int ProseWidth => Math.Max(width - _indent.Length, Math.Clamp(width, 1, MinProseWidth));

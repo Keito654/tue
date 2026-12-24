@@ -28,7 +28,6 @@ static class MarkdownFeature
         });
         workbench.AddMenu("表示(V)", "v", "markdown.preview", "markdown.previewRight");
 
-        // Another pane may show the tab already.
         Tab Open(Tab tab)
         {
             var editors = workbench.Editors;

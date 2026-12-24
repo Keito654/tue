@@ -4,13 +4,10 @@ using CsTtt.Settings;
 
 namespace CsTtt.Lsp;
 
-/// <param name="InitializationOptions">JSON text, or null.</param>
-/// <param name="Settings">JSON text, or null.</param>
 public sealed record ServerDefinition(string Name, IReadOnlyList<string> Command, IReadOnlyDictionary<string, string> Languages, string? InitializationOptions = null, string? Settings = null)
 {
     public string? LanguageOf(string path) => Languages.GetValueOrDefault(Path.GetExtension(path)) ?? Languages.GetValueOrDefault(Path.GetFileName(path));
 
-    /// <summary>Whether a running server of the other definition would do the same.</summary>
     public bool RunsLike(ServerDefinition other) => Command.SequenceEqual(other.Command) && (InitializationOptions, Settings) == (other.InitializationOptions, other.Settings);
 }
 
@@ -19,10 +16,10 @@ public static class ServerCatalog
     const string TypeScript = ".ts=typescript .tsx=typescriptreact .js=javascript .jsx=javascriptreact .mjs=javascript .mts=typescript .cjs=javascript .cts=typescript";
     const string WithFormatter = """{"provideFormatter":true}""";
 
-    /// <summary>For one file type, the first that is installed is used.</summary>
     static readonly ServerDefinition[] BuiltIn =
     [
         Server("roslyn", "roslyn-language-server --stdio --autoLoadProjects", ".cs=csharp"),
+    /// <summary>For one file type, the first that is installed is used.</summary>
         Server("csharp-ls", "csharp-ls", ".cs=csharp"),
         Server("pyright", "pyright-langserver --stdio", ".py=python .pyi=python"),
         Server("ruff", "ruff server", ".py=python .pyi=python"),

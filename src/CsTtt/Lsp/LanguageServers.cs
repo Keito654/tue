@@ -4,7 +4,6 @@ using CsTtt.Files;
 
 namespace CsTtt.Lsp;
 
-/// <summary>Runs the servers that the open tabs need, and keeps them up to date about the text.</summary>
 sealed class LanguageServers
 {
     /// <summary>Servers read a text into structures of many times its size.</summary>
@@ -18,8 +17,8 @@ sealed class LanguageServers
     readonly Dictionary<Document, OpenDocument> _open = [];
     readonly Dictionary<string, (LanguageServer Server, IReadOnlyList<Diagnostic> Problems)> _elsewhere = [];
     IReadOnlyList<ServerDefinition> _definitions = [];
-    /// <summary>By the names of all servers that fit, the first that is installed.</summary>
     Dictionary<string, Choice> _choices = [];
+    /// <summary>By the names of all servers that fit, the first that is installed.</summary>
 
     public LanguageServers(Workbench workbench)
     {
@@ -36,7 +35,6 @@ sealed class LanguageServers
         Configure();
     }
 
-    /// <summary>The problems that the servers found in all files.</summary>
     public IEnumerable<(string Path, Document? Document, Diagnostic Problem)> Problems
         => _open.Values.SelectMany(open => open.Document.Problems.Select(problem => (open.Path, (Document?)open.Document, problem)))
             .Concat(_elsewhere.SelectMany(file => file.Value.Problems.Select(problem => (file.Key, (Document?)null, problem))));
@@ -75,7 +73,6 @@ sealed class LanguageServers
         known.Close();
     }
 
-    /// <summary>Stops the server of a document, if it has one, and looks again for what is installed.</summary>
     public void Restart(Document document)
     {
         if (ServerOf(document).Server is { } server) Stop(server);
@@ -89,10 +86,10 @@ sealed class LanguageServers
         foreach (var document in _workbench.Editors.Tabs.Select(tab => tab.Document).OfType<Document>().Distinct())
         {
             var (isKnown, server) = ServerOf(document);
-            // While the choice is open, the last one goes on.
             if (!isKnown) server = _open.GetValueOrDefault(document)?.Server;
             if (server?.State == ServerState.Ready) wanted[document] = server;
         }
+            // While the choice is open, the last one goes on.
         foreach (var (document, known) in _open.ToArray())
             if (known.Server != wanted.GetValueOrDefault(document) || known.Path != document.Path) Close(known);
         foreach (var (document, server) in wanted)
@@ -160,10 +157,10 @@ sealed class LanguageServers
         foreach (var known in _open.Values) known.Send();
     }
 
-    /// <summary>The document as its server knows it, with every edit sent. Otherwise null, and the user learns why unless it <paramref name="isQuiet"/>.</summary>
     public OpenDocument? Get(Document document, string feature, bool isQuiet = false)
     {
         var problem = ServerOf(document).Server switch
+    /// <summary>The document as its server knows it, with every edit sent. Otherwise null, and the user learns why unless it <paramref name="isQuiet"/>.</summary>
         {
             null => "このファイルに使える言語サーバーがありません",
             { State: ServerState.Starting } => "言語サーバーを起動しています。少し待ってからやり直してください",
@@ -177,18 +174,14 @@ sealed class LanguageServers
         return _open.GetValueOrDefault(document);
     }
 
-    /// <summary>The documents that a server knows, with the versions that it got.</summary>
     public IReadOnlyDictionary<Document, int> Versions(LanguageServer server) => _open.Values.Where(known => known.Server == server).ToDictionary(known => known.Document, known => known.SentVersion);
 
-    /// <summary>Where a position of an earlier version of a document is now, or null when that is not known.</summary>
     public Text.Position? Map(Document document, int version, Text.Position position) => _open.GetValueOrDefault(document)?.Map(version, position);
 
-    /// <summary>What the status bar adds to the name of the language.</summary>
     public string Describe(Document document) => ServerOf(document).Server?.State switch
     {
         ServerState.Starting => "(LSP 起動中)", ServerState.Ready => "(LSP)", ServerState.Failed => "(LSP エラー)", _ => "",
     };
 
-    /// <summary>Why the server of a document does not work, or null when it does.</summary>
     public string? ProblemOf(Document document) => ServerOf(document).Server is { State: ServerState.Failed } server ? server.Problem : null;
 }

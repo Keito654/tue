@@ -9,7 +9,7 @@ namespace CsTtt.Lsp;
 
 public enum ServerState { Starting, Ready, Failed, Stopped }
 
-/// <summary>One process that knows a language. Everything public belongs to the thread that <c>post</c> leads to.</summary>
+/// <summary>Everything public belongs to the thread that <c>post</c> leads to.</summary>
 public sealed partial class LanguageServer
 {
     static readonly TimeSpan LongestStart = TimeSpan.FromSeconds(30), LongestAnswer = TimeSpan.FromSeconds(10), LongestStop = TimeSpan.FromMilliseconds(300);
@@ -34,13 +34,11 @@ public sealed partial class LanguageServer
     public ServerDefinition Definition { get; }
     public string Name => Definition.Name;
     public ServerState State { get; private set; }
-    /// <summary>Why the server failed, with the end of what it wrote about it.</summary>
     public string Problem { get; private set; } = "";
     public ServerCapabilities Capabilities { get; private set; } = ServerCapabilities.None;
 
     public event Action? StateChanged;
     public event Action<string, int?, IReadOnlyList<Diagnostic>>? Reported;
-    /// <summary>The answers to <see cref="DiagnoseAsync"/> would be different now.</summary>
     public event Action? DiagnosesOutdated;
 
     public bool Can(string feature) => State == ServerState.Ready && Capabilities.Features.Contains(feature);
@@ -89,7 +87,6 @@ public sealed partial class LanguageServer
         return Process.Start(start)!;
     }
 
-    /// <returns>Why the server ended.</returns>
     async Task<string> TalkAsync(Process process)
     {
         _ = KeepErrorsAsync(process.StandardError);
@@ -227,13 +224,11 @@ public sealed partial class LanguageServer
 
     public void Close(string uri) => _rpc!.Notify("textDocument/didClose", new JsonObject { ["textDocument"] = Named(uri) });
 
-    /// <summary>Tells about files that changed on the disk while they were not open.</summary>
     public void NoteChangedFiles(IEnumerable<string> paths)
         => _rpc!.Notify("workspace/didChangeWatchedFiles", new JsonObject { ["changes"] = new JsonArray([.. paths.Select(path => new JsonObject { ["uri"] = DocumentUri.From(path), ["type"] = 2 })]) });
 
     Task<T> AskAsync<T>(string method, JsonObject parameters, Func<JsonElement, T> read) => _rpc!.RequestAsync(method, parameters, read, LongestAnswer);
 
-    /// <param name="typed">The character that asks for a list, or null.</param>
     public Task<CompletionList> CompleteAsync(string uri, Position at, string? typed)
     {
         var parameters = At(uri, at);
@@ -270,7 +265,7 @@ public sealed partial class LanguageServer
     public Task<(string? Id, IReadOnlyList<Diagnostic>? Diagnostics)> DiagnoseAsync(string uri, string? previous, CancellationToken cancel)
     {
         var parameters = new JsonObject { ["textDocument"] = Named(uri) };
-        if (Capabilities.DiagnosticsName is { Length: > 0 } name) parameters["identifier"] = name;
+        if (Capabilities.DiagnosticsName is { } name) parameters["identifier"] = name;
         if (previous is not null) parameters["previousResultId"] = previous;
         return _rpc!.RequestAsync("textDocument/diagnostic", parameters, Protocol.ReadReport, LongestDiagnosis, cancel);
     }

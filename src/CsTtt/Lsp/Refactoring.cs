@@ -6,11 +6,9 @@ using CsTtt.Text;
 
 namespace CsTtt.Lsp;
 
-/// <summary>Changes that a server proposes: renaming in all files, and formatting.</summary>
 sealed class Refactoring
 {
-    /// <summary>A file that is not open, with its text before and after.</summary>
-    sealed record ClosedFile(string Path, FileStamp? Stamp, TextFormat Format, IReadOnlyList<string> Before, IReadOnlyList<string> After);
+    internal sealed record ClosedFile(string Path, FileStamp? Stamp, TextFormat Format, IReadOnlyList<string> Before, IReadOnlyList<string> After);
 
     const string Outdated = "その間に変更されたファイルがあるため、名前を変更しませんでした";
 
@@ -65,7 +63,7 @@ sealed class Refactoring
         {
             if (open.Any(file => file.Document.Buffer.Version != file.Version))
             {
-                _workbench.Start(() => { Restore(written); return Task.FromResult(true); }, _ => _workbench.Error(Outdated));
+                _workbench.Start<bool>(() => throw Undo(written, new IOException(Outdated)), _ => { });
                 return;
             }
             foreach (var (document, _, edits) in open)
@@ -89,7 +87,6 @@ sealed class Refactoring
         return new(file.Path, stamp, format, lines, changed.Lines);
     }
 
-    /// <summary>Writes all files or none.</summary>
     static void Write(IReadOnlyList<ClosedFile> files)
     {
         foreach (var file in files)
@@ -101,13 +98,21 @@ sealed class Refactoring
         for (var i = 0; i < files.Count; i++)
         {
             try { TextFile.Save(files[i].Path, files[i].After, files[i].Format); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Restore(files.Take(i)); throw; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw Undo(files.Take(i + 1), e); }
         }
     }
 
-    static void Restore(IEnumerable<ClosedFile> files)
+    /// <summary>Puts back what it can.</summary>
+    /// <returns>The error for the user, with the files that stay changed.</returns>
+    internal static Exception Undo(IEnumerable<ClosedFile> files, Exception cause)
     {
-        foreach (var file in files) TextFile.Save(file.Path, file.Before, file.Format);
+        var stuck = new List<string>();
+        foreach (var file in files)
+        {
+            try { TextFile.Save(file.Path, file.Before, file.Format); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { stuck.Add(file.Path); }
+        }
+        return stuck.Count == 0 ? cause : new IOException($"{cause.Message} 元に戻せなかったファイル: {string.Join("、", stuck)}", cause);
     }
 
     void Format(EditorView editor)

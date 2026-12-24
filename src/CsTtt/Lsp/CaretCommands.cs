@@ -6,7 +6,6 @@ using XenoAtom.Terminal;
 
 namespace CsTtt.Lsp;
 
-/// <summary>What the servers know about the place at the caret.</summary>
 sealed class CaretCommands
 {
     readonly Workbench _workbench;
@@ -39,8 +38,8 @@ sealed class CaretCommands
         if (_servers.Get(editor.Document, "hover", isQuiet: problems.Length > 0) is not { } known) return;
         _workbench.Ask(editor, known.Server.HoverAsync(known.Uri, at), hover =>
         {
-            // The user closed the box with the problems before the answer came.
             if (first is not null && editor.Popup != first) return;
+            // The user closed the box with the problems before the answer came.
             var text = hover.Text.Trim();
             if (text.Length > 0) Show([.. problems, .. problems.Length > 0 ? [new MarkdownRow("", [], 0, false)] : (MarkdownRow[])[], .. hover.IsMarkdown ? MarkdownLayout.Render(text, widest) : TextWrap.Lines(text, widest).Select(line => new MarkdownRow(line, [], 0, false))]);
             else if (first is null) _workbench.Info("ここには説明がありません");
@@ -84,7 +83,6 @@ sealed class CaretCommands
         }
     }
 
-    /// <summary>Fills in the lines of files that are not open.</summary>
     string[] Read(IReadOnlyList<Location> places, string?[] texts)
     {
         var files = new Dictionary<string, IReadOnlyList<string>>();

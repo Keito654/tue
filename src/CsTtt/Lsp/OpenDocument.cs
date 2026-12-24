@@ -7,7 +7,6 @@ namespace CsTtt.Lsp;
 /// <summary>What one server knows of one document.</summary>
 sealed class OpenDocument
 {
-    /// <summary>How many edits an answer may be late.</summary>
     const int LongestLog = 1000;
 
     readonly Workbench _workbench;
@@ -27,8 +26,8 @@ sealed class OpenDocument
 
     public LanguageServer Server { get; }
     public Document Document { get; }
-    /// <summary>The path when the server was told. The document can get another one.</summary>
     public string Path { get; }
+    /// <summary>The path when the server was told. The document can get another one.</summary>
     public string Uri { get; }
     public int SentVersion { get; private set; }
     TextBuffer Buffer => Document.Buffer;
@@ -82,10 +81,9 @@ sealed class OpenDocument
         Position Now(Position position) => Buffer.Clamp(Map(version, position) ?? position);
     }
 
-    /// <summary>Asks a server for the problems when it does not report them on its own.</summary>
     public void Diagnose()
     {
-        if (Server.Capabilities.DiagnosticsName is null) return;
+        if (!Server.Can("diagnostic")) return;
         _diagnosis.Cancel();
         var (run, version) = (_diagnosis = new(), SentVersion);
         var report = Server.DiagnoseAsync(Uri, _reportId, run.Token);

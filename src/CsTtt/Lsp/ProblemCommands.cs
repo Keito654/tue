@@ -39,10 +39,8 @@ static class ProblemCommands
         }
     }
 
-    /// <summary>A path as the user should see it: inside the open folder without that folder.</summary>
     public static string Shown(this Workbench workbench, string path) => Path.GetRelativePath(workbench.Root, path) is var inside && inside.StartsWith("..", StringComparison.Ordinal) ? path : inside;
 
-    /// <summary>A row of a <see cref="Picker"/> for a place in a file.</summary>
     public static ListRow RowOf(this Workbench workbench, Location place, string text, XenoAtom.Terminal.UI.Color color, Action open)
     {
         return new(($"{workbench.Shown(place.Path)}:{place.Span.Start.Line + 1}  ", Palette.Text), (text.ReplaceLineEndings(" "), color)) { Open = open };

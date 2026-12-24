@@ -34,7 +34,6 @@ sealed class RowList : Visual, ITakesText
     public Action<string>? Typed { get; init; }
     public Func<string> Placeholder { get; init; } = () => "";
 
-    /// <summary>Whether another control shows this list and keeps the focus.</summary>
     public bool IsPopup { get; init { field = value; Focusable = !value; } }
 
     public int Selected { get; private set; } = -1;
@@ -107,7 +106,6 @@ sealed class RowList : Visual, ITakesText
         e.Handled = true;
     }
 
-    /// <summary>Moves the rows and not the selection, for a list that is only read.</summary>
     public bool Scroll(TerminalKey key)
     {
         var page = Math.Max(1, Bounds.Height - 1);

@@ -1,4 +1,5 @@
 using CsTtt.App;
+using CsTtt.Lsp;
 using CsTtt.Text;
 
 namespace CsTtt.Tests.Lsp;
@@ -117,6 +118,16 @@ public class RefactoringTests
         Rename(lsp, "y");
         WaitFor(lsp, "その間に変更されたファイルがある");
         Assert.AreEqual("foo", lsp.App.Text);
+    }
+
+    [TestMethod]
+    public void A_file_that_cannot_be_put_back_is_named_and_does_not_stop_the_others()
+    {
+        using var app = new TestApp(("a.txt", "new\n"), ("b.txt", "new\n"), ("folder/c.txt", ""));
+        Refactoring.ClosedFile File(string path) => new(app.PathOf(path), null, TextFormat.Default, ["old", ""], []);
+        var error = Refactoring.Undo([File("a.txt"), File("folder"), File("b.txt")], new IOException("ディスクが一杯です"));
+        Assert.AreEqual($"ディスクが一杯です 元に戻せなかったファイル: {app.PathOf("folder")}", error.Message);
+        Assert.AreEqual("old\nold\n", app.Read("a.txt") + app.Read("b.txt"));
     }
 
     [TestMethod]

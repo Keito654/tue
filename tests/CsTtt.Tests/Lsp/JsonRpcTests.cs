@@ -11,7 +11,6 @@ public class JsonRpcTests
 {
     static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
-    /// <summary>A connection whose other end is the test.</summary>
     sealed class Wire
     {
         readonly Pipe _toClient = new(), _fromClient = new();

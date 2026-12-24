@@ -36,7 +36,6 @@ def ranges(text, word):
 
 
 def files():
-    """The text of every file. The open ones count as the editor has them."""
     for path in sorted(glob.glob("**/*.fk", recursive=True)):
         uri = "file://" + quote(os.path.abspath(path))
         yield uri, texts[uri] if uri in texts else open(path, encoding="utf-8", newline="").read()
