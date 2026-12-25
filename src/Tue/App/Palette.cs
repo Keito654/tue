@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text;
+using Tue.Editing;
 using Tue.Files;
 using Tue.Settings;
 using XenoAtom.Terminal.UI;
@@ -46,8 +47,6 @@ static class Palette
     public static readonly Tone LineNumber = new("editor.lineNumber.fg");
     public static readonly Tone IndentGuide = new("editor.indentGuide.fg");
     public static readonly Tone IndentGuideActive = new("editor.indentGuideActive.fg");
-    public static readonly Tone Match = new("editor.searchMatch.bg");
-    public static readonly Tone ActiveMatch = new("editor.searchActive.bg");
     public static readonly Tone Bracket = new("editor.bracketMatch.bg");
 
     public static readonly Tone Success = new("success.fg");
@@ -237,7 +236,8 @@ static class Palette
 
     static LineGlyphs LinesOf(ThemeFile theme)
     {
-        Rune Glyph(string name, Rune other) => theme["borders." + name] is { Length: > 0 } line && Rune.TryGetRuneAt(line, 0, out var rune) ? rune : other;
+        // The frames count on one cell for each of them.
+        Rune Glyph(string name, Rune other) => theme["borders." + name] is var line && CellText.IsOneCell(line) ? Rune.GetRuneAt(line, 0) : other;
         var (standard, horizontal, vertical) = (LineGlyphs.Single, Glyph("horizontal", LineGlyphs.Single.Horizontal), Glyph("vertical", LineGlyphs.Single.Vertical));
         // Themes rarely name the cross. The set that their lines come from has one.
         foreach (var set in (ReadOnlySpan<LineGlyphs>)[LineGlyphs.Double, LineGlyphs.Heavy, LineGlyphs.Ascii, Blank]) if ((set.Horizontal, set.Vertical) == (horizontal, vertical)) standard = set;
