@@ -5,40 +5,49 @@ using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Geometry;
 using XenoAtom.Terminal.UI.Input;
 using XenoAtom.Terminal.UI.Layout;
+using XenoAtom.Terminal.UI.Styling;
 
 namespace Tue.Editing;
 
 class EditorDecorations
 {
-    public virtual ReadOnlySpan<StyledSpan> Styles(Document document, int line) => document.Highlighter.SpansOf(line);
+    public virtual ReadOnlySpan<StyledSpan> Styles(Document document, int line) => document.IsHighlighted ? document.Highlighter.SpansOf(line) : [];
     public virtual Color? LineBackground(int line) => null;
     public virtual IReadOnlyList<(int Start, int End, Tone Color)> Emphasis(int line) => [];
-    public virtual (string Glyph, Color Color)? Mark(Document document, int line)
-        => line >= document.Marks.Count ? null : document.Marks[line] switch
-        {
-            LineMark.Added => ("▎", Palette.AddedMark),
-            LineMark.Modified => ("▎", Palette.ModifiedMark),
-            LineMark.RemovedAbove => ("▔", Palette.RemovedMark),
-            _ => null,
-        };
-    public virtual IEnumerable<(int Row, Color Color)> ScrollMarks(Document document, RowMap rows)
-        => document.MarkedLines.Count == 0 ? [] : ScrollMarkedLines(document, rows);
-
-    IEnumerable<(int Row, Color Color)> ScrollMarkedLines(Document document, RowMap rows)
-    {
-        var lineCount = document.Buffer.LineCount;
-        foreach (var (line, _) in document.MarkedLines)
-        {
-            if (line >= lineCount) break;
-            if (Mark(document, line) is { } mark) yield return (rows.RowOf(line), mark.Color);
-        }
-    }
+    public virtual (string Glyph, Color Color)? Mark(Document document, int line) => null;
+    public virtual GutterLook? Gutter(int line) => null;
+    public virtual IEnumerable<ScrollMark> ScrollMarks(Document document, RowMap rows) => [];
     public virtual string GapText(int id) => "";
+    public virtual Style GapStyle(int id) => Style.None.WithForeground(Palette.Muted).WithBackground(Palette.Filler);
+    /// <summary>What the gutter shows beside a gap.</summary>
+    public virtual char GapSign => ' ';
+    public virtual void HoverGap(int? id) { }
     public virtual void OpenGap(int id) { }
     public virtual bool ClickMark(int line) => false;
     public virtual (Document Document, EditorDecorations Look)? Removed => null;
     public virtual void Activate(int line) { }
     public virtual EditorView? UndoTarget => null;
+}
+
+/// <summary>Marks the lines that git has not seen.</summary>
+sealed class ChangeLook(Func<EditorSettings> settings) : EditorDecorations
+{
+    public override (string Glyph, Color Color)? Mark(Document document, int line)
+        => line >= document.Marks.Count || document.Marks[line] == LineMark.None || !settings().GitGutter ? null : (document.Marks[line] == LineMark.RemovedAbove ? "⌄" : "▎", ColorOf(document.Marks[line]));
+
+    public static Color ColorOf(LineMark mark) => mark switch { LineMark.Added => Palette.AddedMark, LineMark.Modified => Palette.ModifiedMark, _ => Palette.RemovedMark };
+
+    public override IEnumerable<ScrollMark> ScrollMarks(Document document, RowMap rows)
+    {
+        // A new file is one change from top to bottom, which says nothing.
+        if (document.MarkedLines.Count == 0 || settings() is not { GitGutter: true, ScrollbarGitMarks: true } || document.MarkedLines.Count == document.Marks.Count && document.Marks.All(m => m == LineMark.Added)) yield break;
+        var lineCount = document.Buffer.LineCount;
+        foreach (var (line, mark) in document.MarkedLines)
+        {
+            if (line >= lineCount) break;
+            yield return new(rows.RowOf(line), 1, ColorOf(mark), (int)mark);
+        }
+    }
 }
 
 sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
@@ -47,8 +56,8 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     RowMap? _rows;
     (Position At, int Row)? _anchor;
     (RowMap Rows, int FirstChanged, int OldEnd, int NewEnd)? _reusableWrap;
-    int _wrapWidth;
-    int _wrapTabSize;
+    Wrap _wrap;
+    bool _hidesEnd;
     Selection _selection;
     int _desiredCell = -1;
     int _topRow;
@@ -60,6 +69,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     {
         (Document, Settings) = (document, settings);
         Gate = new TextGate(this, Type, OnKey);
+        Decorations = new ChangeLook(settings);
         Focusable = true;
         HorizontalAlignment = Align.Stretch;
         VerticalAlignment = Align.Stretch;
@@ -71,7 +81,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     public TextGate Gate { get; }
     public Scope Scope => Scope.Editor;
     public Func<EditorSettings> Settings { get; }
-    public EditorDecorations Decorations { get; set; } = new();
+    public EditorDecorations Decorations { get; set; }
     public FoldSet Folds { get; } = new();
     TextBuffer Buffer => Document.Buffer;
     int TabSize => Math.Max(1, Document.Indentation.Size);
@@ -91,38 +101,39 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     {
         get
         {
-            var width = WrapWidth;
-            var tabSize = TabSize;
-            if (width != _wrapWidth || width > 0 && tabSize != _wrapTabSize)
+            var (wrap, hidesEnd) = (Wrap, HidesEnd);
+            if (wrap != _wrap || hidesEnd != _hidesEnd)
             {
                 OutdateRows();
-                (_wrapWidth, _wrapTabSize, _reusableWrap, _desiredCell) = (width, tabSize, null, -1);
-                if (width > 0) _leftCell = 0;
+                if (wrap != _wrap) _desiredCell = -1;
+                (_wrap, _hidesEnd, _reusableWrap) = (wrap, hidesEnd, null);
+                if (wrap.Cells > 0) _leftCell = 0;
             }
             if (_rows is not null) return _rows;
+            var lines = Buffer.LineCount - (hidesEnd ? 1 : 0);
             if (RowSource is not null)
             {
                 _reusableWrap = null;
                 _rows = RowSource();
             }
-            else if (_wrapWidth > 0)
+            else if (_wrap.Cells > 0)
             {
                 var reuse = _reusableWrap;
                 _reusableWrap = null;
-                _rows = RowMap.Folded(Folds, Buffer.LineCount, (line, rows, starts) =>
+                _rows = RowMap.Folded(Folds, lines, (line, rows, starts) =>
                 {
                     if (reuse is var (oldRows, first, oldEnd, newEnd))
                     {
                         if (line < first && oldRows.TryCopyBreaks(line, line, rows, starts)) return;
                         if (line > newEnd && oldRows.TryCopyBreaks(line - (newEnd - oldEnd), line, rows, starts)) return;
                     }
-                    TextWrap.AppendBreaks(Buffer[line], _wrapWidth, _wrapTabSize, line, rows, starts);
+                    TextWrap.AppendBreaks(Buffer[line], _wrap, line, rows, starts);
                 });
             }
             else
             {
                 _reusableWrap = null;
-                _rows = RowMap.Folded(Folds, Buffer.LineCount);
+                _rows = RowMap.Folded(Folds, lines);
             }
             if (_anchor is var (at, row)) _topRow = Math.Clamp(_topRow + _rows.RowOf(at) - row, 0, Math.Max(0, _rows.Count - 1));
             _anchor = null;
@@ -230,12 +241,22 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         GoTo(new(line, column));
     }
 
-    Position Whole(Position p) => Buffer.Clamp(p) is var inside ? inside with { Column = CellText.Snap(Buffer[inside.Line], inside.Column, forward: true) } : p;
+    Position Whole(Position p)
+    {
+        var inside = Buffer.Clamp(p);
+        if (inside.Line > LastLine && !_editing) inside = new(LastLine, Buffer[LastLine].Length);
+        return inside with { Column = CellText.Snap(Buffer[inside.Line], inside.Column, forward: true) };
+    }
+
+    /// <summary>Whether the empty line after the last line break is hidden. An edit may still leave the caret there, and then it shows.</summary>
+    bool HidesEnd => RowSource is null && Buffer.LineCount > 1 && Buffer[Buffer.LineCount - 1].Length == 0 && !Settings().ShowTrailingNewline
+        && Math.Max(_selection.Anchor.Line, _selection.Caret.Line) < Buffer.LineCount - 1;
+    public int LastLine => Buffer.LineCount - (HidesEnd ? 2 : 1);
 
     public void ScrollTo(int topRow, int leftCell)
     {
         topRow = Math.Clamp(topRow, 0, MaxTop);
-        leftCell = _wrapWidth > 0 ? 0 : Math.Max(0, leftCell);
+        leftCell = _wrap.Cells > 0 ? 0 : Math.Max(0, leftCell);
         if (topRow == _topRow && leftCell == _leftCell) return;
         (_topRow, _leftCell) = (topRow, leftCell);
         Redraw();
@@ -252,7 +273,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         else if (row >= _topRow + TextHeight) _topRow = row - TextHeight + 1;
         _topRow = Math.Clamp(_topRow, 0, MaxTop);
         var cell = CaretCell;
-        if (_wrapWidth > 0) _leftCell = 0;
+        if (_wrap.Cells > 0) _leftCell = 0;
         else if (cell < _leftCell) _leftCell = Math.Max(0, cell - Math.Min(8, TextWidth / 4));
         else if (cell > _leftCell + TextWidth - 2) _leftCell = cell - TextWidth + 2 + Math.Min(8, TextWidth / 4);
         Redraw();
@@ -261,14 +282,12 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     void OnBufferChanged(TextChange change)
     {
         var foldsChanged = Folds.Apply(change);
-        var keepRows = !foldsChanged && RowSource is null && _rows is not null && _wrapWidth > 0
-            && _wrapWidth == WrapWidth && _wrapTabSize == TabSize
+        var keepRows = !foldsChanged && RowSource is null && _rows is not null && _wrap.Cells > 0 && _wrap == Wrap
             && change.LineDelta == 0 && change.Old.Start.Line == change.Old.End.Line
-            && _rows.HasSameBreaks(change.Old.Start.Line, TextWrap.Breaks(Buffer[change.Old.Start.Line], _wrapWidth, _wrapTabSize));
+            && _rows.HasSameBreaks(change.Old.Start.Line, TextWrap.Breaks(Buffer[change.Old.Start.Line], _wrap));
         if (!keepRows)
         {
-            _reusableWrap = RowSource is null && _rows is not null && _wrapWidth > 0
-                && _wrapWidth == WrapWidth && _wrapTabSize == TabSize
+            _reusableWrap = RowSource is null && _rows is not null && _wrap.Cells > 0 && _wrap == Wrap
                 ? (_rows, change.Old.Start.Line, change.Old.End.Line, change.NewEnd.Line)
                 : null;
             OutdateRows(isEdit: true);
@@ -301,13 +320,22 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     public void Undo()
     {
         if (Document.IsReadOnly) Decorations.UndoTarget?.Undo();
-        else if (Buffer.Undo() is { } caret) Select(Selection.At(caret));
+        else if (Buffer.Undo() is { } caret) GoBackTo(caret);
     }
     public void Redo()
     {
         if (Document.IsReadOnly) Decorations.UndoTarget?.Redo();
-        else if (Buffer.Redo() is { } caret) Select(Selection.At(caret));
+        else if (Buffer.Redo() is { } caret) GoBackTo(caret);
     }
+
+    void GoBackTo(Position caret)
+    {
+        Buffer.SealTyping();
+        // The caret may have been on the empty line at the end, which only an edit can reach while it is hidden.
+        _selection = Selection.At(caret);
+        Select(_selection);
+    }
+
     public void SelectAll() => Select(new(default, Buffer.End), reveal: false);
 
     public string TextToCopy => _selection.IsEmpty ? Buffer[Caret.Line] + "\n" : Buffer.GetText(_selection.Span);
@@ -347,7 +375,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     }
 
     Position PreviousInText(Position p) => p.Column > 0 ? p with { Column = CellText.Previous(Buffer[p.Line], p.Column) } : p.Line > 0 ? new(p.Line - 1, Buffer[p.Line - 1].Length) : p;
-    Position NextInText(Position p) => p.Column < Buffer[p.Line].Length ? p with { Column = CellText.Next(Buffer[p.Line], p.Column) } : p.Line + 1 < Buffer.LineCount ? new(p.Line + 1, 0) : p;
+    Position NextInText(Position p) => p.Column < Buffer[p.Line].Length ? p with { Column = CellText.Next(Buffer[p.Line], p.Column) } : p.Line < LastLine ? new(p.Line + 1, 0) : p;
 
     Position PreviousOnScreen(Position p) => p.Column > 0 ? PreviousInText(p) : VisibleLine(p, -1) is var line && line < p.Line ? new(line, Buffer[line].Length) : p;
     Position NextOnScreen(Position p) => p.Column < Buffer[p.Line].Length && GapOver(p.Line) is null ? NextInText(p) : VisibleLine(p, 1) is var line && line > p.Line ? new(line, 0) : p;
@@ -379,19 +407,23 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         Select(extend ? _selection with { Caret = caret } : Selection.At(caret), keepDesiredCell: keepDesiredCell, onGap: true);
     }
 
-    int DigitCount => DigitCountOf(Math.Max(Buffer.LineCount, Decorations.Removed?.Document.Buffer.LineCount ?? 0));
-
-    static int DigitCountOf(int n)
-    {
-        var digits = 3;
-        for (var value = n / 1000; value > 0; value /= 10) digits++;
-        return digits;
-    }
-    int GutterWidth => (Settings().LineNumbers ? DigitCount + 1 : 0) + 2;
     public int TextWidth => Math.Max(0, Bounds.Width - GutterWidth - 1);
     int TextHeight => Bounds.Height;
-    /// <summary>How many cells a row may fill, or 0 when lines do not wrap. The last cell stays free for the caret after a full row.</summary>
-    int WrapWidth => RowSource is null && Settings().WordWrap && TextWidth is > 0 and var width ? Math.Max(1, width - 1) : 0;
+    /// <summary>For a view whose rows come from a <see cref="RowSource"/>, which has to break the lines at the same places.</summary>
+    public Func<Wrap>? WrapSource { get; init; }
+    Wrap Wrap => WrapSource is { } source ? source() : RowSource is null && Settings().WordWrap ? FittingWrap : default;
+
+    /// <summary>How lines wrap to stay in this view. Some cells stay free, at least the one for the caret after a full row.</summary>
+    public Wrap FittingWrap
+    {
+        get
+        {
+            var (width, settings) = (TextWidth, Settings());
+            if (width <= 0) return default;
+            var cells = Math.Max(1, width - (width <= 4 ? 1 : settings.GutterStyle switch { GutterStyle.Minimal => 1, GutterStyle.Compact => 2, _ => 3 }));
+            return new(settings.WordWrapColumn > 0 ? Math.Min(cells, settings.WordWrapColumn) : cells, TabSize, settings.WordWrapBreak == WordWrapBreak.Character);
+        }
+    }
 
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
     {

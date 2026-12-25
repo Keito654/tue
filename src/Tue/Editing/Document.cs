@@ -20,7 +20,7 @@ sealed class Document
         Indentation = Indentation.Detect(buffer.Lines, settings.Editor.Indentation);
         Highlighter = new Highlighter(buffer);
         Highlighter.Restarted += Pump;
-        if (settings.Editor.SyntaxHighlight) LoadLanguage();
+        IsHighlighted = settings.Editor.SyntaxHighlight;
         buffer.Changed += change =>
         {
             if (Problems.Count > 0) Problems = [.. Problems.Select(p => p with { Span = new(change.Map(p.Span.Start), change.Map(p.Span.End)) })];
@@ -34,6 +34,17 @@ sealed class Document
     public TextBuffer Buffer { get; }
     public TextFormat Format { get; private set; }
     public Highlighter Highlighter { get; private set; }
+    /// <summary>Follows the settings. The language is loaded when it is needed for the first time.</summary>
+    public bool IsHighlighted
+    {
+        get;
+        set
+        {
+            field = value;
+            if (value && !_hasLanguage) LoadLanguage();
+        }
+    }
+    bool _hasLanguage;
     public Indentation Indentation { get; set; }
     public FileStamp? Stamp { get; private set; }
     public bool IsReadOnly { get; init; }
@@ -114,7 +125,8 @@ sealed class Document
         var language = System.IO.Path.GetExtension(Path) != System.IO.Path.GetExtension(canonical);
         Path = canonical;
         Title = System.IO.Path.GetFileName(canonical);
-        if (language) LoadLanguage();
+        _hasLanguage &= !language;
+        IsHighlighted = IsHighlighted;
         Changed?.Invoke();
     }
 
@@ -149,6 +161,7 @@ sealed class Document
 
     void LoadLanguage()
     {
+        _hasLanguage = true;
         if (Path is not null) _ = Highlighter.LoadAsync(Path, _post, () => { Pump(); Changed?.Invoke(); });
     }
 

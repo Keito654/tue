@@ -140,6 +140,8 @@ sealed class TestApp : IDisposable
     /// <summary>Clicks the way a terminal reports it, so that quick clicks at one place also count as a double click.</summary>
     public void ClickLikeATerminal(int x, int y) => Type($"\e[<0;{x + 1};{y + 1}M\e[<0;{x + 1};{y + 1}m");
 
+    public void PointAt(int x, int y) => Type($"\e[<35;{x + 1};{y + 1}M");
+
     public void Dispose()
     {
         foreach (var tab in Workbench.Editors.Tabs.ToArray()) Workbench.CloseNow(tab);

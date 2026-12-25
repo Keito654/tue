@@ -135,7 +135,7 @@ public class PreviewTests
         Preview(app, "第60段落");
         Assert.AreEqual(80, app.Editor.Document.Buffer.Lines.Max(line => CellText.Width(line, 4)));
         app.Editor.ScrollTo(app.Editor.Document.Buffer.Lines.ToList().FindIndex(line => line.StartsWith("第30段落")), 0);
-        foreach (var (columns, widest) in new[] { (40, 35), (12, 7), (160, 80) })
+        foreach (var (columns, widest) in new[] { (40, 36), (12, 8), (160, 80) })
         {
             app.Resize(columns, 30);
             app.WaitFor(() => app.Editor.Document.Buffer.Lines.Max(line => CellText.Width(line, 4)) == widest, $"rows of {widest} cells");
@@ -265,7 +265,7 @@ public class PreviewTests
     {
         using var app = Opened("- 一\n  - 二\n    - 三");
         Preview(app, "三");
-        Assert.AreEqual(app.Workbench.Editors.Bounds.X + 2, app.Find("◦ 一").X);
+        Assert.AreEqual(app.Workbench.Editors.Bounds.X + 1, app.Find("◦ 一").X);
         Assert.DoesNotContain("⌄ ◦", app.Screen);
         app.Press("ctrl+k 0");
         Assert.Contains("◦ 三", app.Screen);

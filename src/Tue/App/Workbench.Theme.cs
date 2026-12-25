@@ -36,7 +36,7 @@ sealed partial class Workbench
             (var theme, error) = ThemeFile.Load(ThemeFolder, name);
             if (theme is not null) (_themeFile, _theme) = (file, theme);
         }
-        Palette.Use(_theme, Settings.Editor);
+        Palette.Use(_theme, Settings);
         Palette.Dress(View);
         // Together these reach every row of the window, so what lies over them is drawn again too.
         _body.Redraw();

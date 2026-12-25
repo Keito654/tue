@@ -208,7 +208,7 @@ public class WorkbenchTests
         app.Tick();
         app.Press("ctrl+s", "ctrl+w");
         Assert.IsFalse(app.Workbench.Settings.Editor.LineNumbers);
-        Assert.AreEqual(app.Workbench.Editors.Bounds.X + 2, app.Find("本文").X);
+        Assert.AreEqual(app.Workbench.Editors.Bounds.X + 1, app.Find("本文").X);
     }
 
     [TestMethod]

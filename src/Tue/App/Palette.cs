@@ -130,6 +130,8 @@ static class Palette
     /// <summary>What editor.borderStyle draws frames with. <see cref="LineJoints"/> picks the glyph where lines meet.</summary>
     public static LineGlyphs Lines { get; private set; }
 
+    public static ScrollbarGlyphs ScrollbarGlyphs { get; private set; }
+
     /// <summary>The colors and lines for the controls of the framework.</summary>
     public static Theme Theme { get; private set; } = new();
 
@@ -141,14 +143,14 @@ static class Palette
 
     static Palette() => Use(ThemeFile.Default, new());
 
-    public static void Use(ThemeFile theme, EditorSettings settings)
+    public static void Use(ThemeFile theme, AppSettings settings)
     {
-        (Source, _isTransparent) = (theme, settings.TransparentBackground);
+        (Source, _isTransparent, ScrollbarGlyphs) = (theme, settings.Editor.TransparentBackground, settings.Appearance.ScrollbarGlyphs);
         Tone.Resolve(ColorOf);
         // Last, because previews of Markdown read styles on another thread, and one made from old colors must not stay.
         _styles = [];
         Brackets = [.. theme.BracketColors.Select(Parse)];
-        Lines = LinesOf(settings.BorderStyle, theme);
+        Lines = LinesOf(settings.Editor.BorderStyle, theme);
         Theme = new()
         {
             Foreground = Text, Background = Background, Surface = Panel, SurfaceAlt = Panel, PopupSurface = Popup,
@@ -189,7 +191,8 @@ static class Palette
     static Color ColorOf(string path)
     {
         if (path == Opaque) return Parse(Source["default.bg"]);
-        var isBackground = path.EndsWith(".bg") || path == "terminal.background";
+        // A scroll bar is drawn also when its color is that of the background.
+        var isBackground = path.EndsWith(".bg") && path != "scrollbar.bg" || path == "terminal.background";
         return _isTransparent && isBackground && Source[path] == Source["default.bg"] ? Color.Default : Parse(Source[path]);
     }
 

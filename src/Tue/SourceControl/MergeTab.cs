@@ -313,8 +313,8 @@ sealed class MergeTab : Tab, IHasChanges
 
     Color ColorOf(int at) => _session.Blocks[at].Choice == Choice.Pending ? Palette.Danger : Palette.Success;
 
-    IEnumerable<(int, Color)> ScrollMarks(Placed rows)
-        => from at in Enumerable.Range(0, rows.Starts.Length) from row in Enumerable.Range(rows.Starts[at], rows.Ends[at] - rows.Starts[at]) select (row, ColorOf(at));
+    IEnumerable<ScrollMark> ScrollMarks(Placed rows)
+        => from at in Enumerable.Range(0, rows.Starts.Length) where rows.Ends[at] > rows.Starts[at] select new ScrollMark(rows.Starts[at], rows.Ends[at] - rows.Starts[at], ColorOf(at), 1);
 
     sealed class SideLook(MergeTab tab, bool isIncoming) : EditorDecorations
     {
@@ -347,7 +347,7 @@ sealed class MergeTab : Tab, IHasChanges
             if ((tab.ConflictAt(view, line) ?? (line == tab.Home(view, tab._at) ? tab._at : null)) is { } at) tab.Toggle(at, isIncoming);
         }
 
-        public override IEnumerable<(int Row, Color Color)> ScrollMarks(Document document, RowMap rows) => tab.ScrollMarks(tab._sources);
+        public override IEnumerable<ScrollMark> ScrollMarks(Document document, RowMap rows) => tab.ScrollMarks(tab._sources);
         public override EditorView UndoTarget => tab._result;
     }
 
@@ -371,6 +371,6 @@ sealed class MergeTab : Tab, IHasChanges
         };
 
         public override void OpenGap(int id) => tab.Confirm(id);
-        public override IEnumerable<(int Row, Color Color)> ScrollMarks(Document document, RowMap rows) => tab.ScrollMarks(tab.ResultRows);
+        public override IEnumerable<ScrollMark> ScrollMarks(Document document, RowMap rows) => tab.ScrollMarks(tab.ResultRows);
     }
 }

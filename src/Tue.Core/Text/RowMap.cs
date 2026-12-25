@@ -46,7 +46,8 @@ public sealed class RowMap
 
     /// <summary>The line shown on a row, <see cref="Filler"/>, <see cref="Gap"/> or <see cref="Removed"/>.</summary>
     public int this[int row] => _lineOfRow is null ? row : _lineOfRow[row];
-    public int RowOf(int line) => _rowOfLine is null ? line : _rowOfLine[line];
+    /// <summary>A line after the last one here, which the view hides, counts as the last.</summary>
+    public int RowOf(int line) => _rowOfLine is null ? Math.Min(line, Count - 1) : _rowOfLine[Math.Min(line, _rowOfLine.Length - 1)];
 
     /// <summary>The row that shows a column. A column where a row starts belongs to that row, not to the end of the one above.</summary>
     public int RowOf(Position p)

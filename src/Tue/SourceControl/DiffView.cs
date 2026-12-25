@@ -1,6 +1,7 @@
 using Tue.App;
 using Tue.Diff;
 using Tue.Editing;
+using Tue.Settings;
 using Tue.Text;
 using XenoAtom.Terminal.UI;
 
@@ -24,6 +25,7 @@ sealed class DiffView
     bool _edited;
     bool _following;
     bool _closed;
+    int? _hoveredGap;
 
     public DiffView(Workbench workbench, Document old, Document @new, Action changed)
     {
@@ -212,10 +214,22 @@ sealed class DiffView
 
     sealed class Look(DiffView diff, bool isOld) : EditorDecorations
     {
-        public override Color? LineBackground(int line) => diff.HunkAt(isOld, line) is null ? null : isOld ? Palette.RemovedLine : Palette.AddedLine;
+        EditorSettings Settings => diff._workbench.Settings.Editor;
+        Tone LineColor => isOld ? Palette.RemovedLine : Palette.AddedLine;
+        Tone MarkColor => isOld ? Palette.RemovedMark : Palette.AddedMark;
 
-        public override (string Glyph, Color Color)? Mark(Document document, int line)
-            => diff.HunkAt(isOld, line) is null ? null : ("▎", isOld ? Palette.RemovedMark : Palette.AddedMark);
+        public override ReadOnlySpan<StyledSpan> Styles(Document document, int line)
+            => Settings.DiffHighContrast && diff.HunkAt(isOld, line) is not null ? new[] { new StyledSpan(0, int.MaxValue, Style.None.WithForeground(MarkColor)) } : base.Styles(document, line);
+
+        public override Color? LineBackground(int line) => diff.HunkAt(isOld, line) is null ? null : LineColor;
+
+        public override GutterLook? Gutter(int line)
+        {
+            if (diff.HunkAt(isOld, line) is null) return null;
+            var settings = Settings;
+            return new(settings.DiffColorGutterNumbers ? MarkColor : null, settings.DiffGutterHighlight ? LineColor : Palette.Background,
+                settings.DiffSigns ? isOld ? '−' : '+' : '\0', settings.DiffSignsColor ? MarkColor : Palette.LineNumber);
+        }
 
         public override IReadOnlyList<(int Start, int End, Tone Color)> Emphasis(int line)
         {
@@ -224,13 +238,22 @@ sealed class DiffView
             return isOld ? old : @new;
         }
 
-        public override IEnumerable<(int Row, Color Color)> ScrollMarks(Document document, RowMap rows)
-            => from hunk in diff.Hunks
-               let color = hunk.OldCount == 0 ? Palette.AddedMark : hunk.NewCount == 0 ? Palette.RemovedMark : Palette.ModifiedMark
-               from row in Enumerable.Range(diff.RowOf(hunk), diff._unified ? hunk.OldCount + hunk.NewCount : Math.Max(hunk.OldCount, hunk.NewCount))
-               select (row, (Color)color);
+        public override IEnumerable<ScrollMark> ScrollMarks(Document document, RowMap rows)
+            => !Settings.DiffScrollbarGitMarks ? [] :
+               from hunk in diff.Hunks
+               let mark = hunk.OldCount == 0 ? LineMark.Added : hunk.NewCount == 0 ? LineMark.RemovedAbove : LineMark.Modified
+               select new ScrollMark(diff.RowOf(hunk), diff._unified ? hunk.OldCount + hunk.NewCount : Math.Max(hunk.OldCount, hunk.NewCount), ChangeLook.ColorOf(mark), (int)mark);
 
         public override string GapText(int id) => $"⋯ {diff.Rows.Gaps[id].Count} 行 ⋯";
+        public override char GapSign => '›';
+        public override Style GapStyle(int id) => diff._hoveredGap == id ? Palette.CollapsedRowHover : Settings.DiffEmphasizeCollapsedRows ? Palette.CollapsedRow : Palette.Base.WithForeground(Palette.Muted);
+
+        public override void HoverGap(int? id)
+        {
+            diff._hoveredGap = id;
+            diff.Old.Redraw();
+            diff.New.Redraw();
+        }
 
         public override void OpenGap(int id)
         {
