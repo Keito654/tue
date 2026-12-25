@@ -9,35 +9,11 @@ $TargetSpecs = [ordered]@{
         Executable    = 'cs-ttt.exe'
         RuntimeFiles  = [string[]]@('conpty.dll', 'x64/OpenConsole.exe')
     }
-    'win-arm64' = [pscustomobject]@{
-        Rid           = 'win-arm64'
-        ArchiveFormat = 'zip'
-        Executable    = 'cs-ttt.exe'
-        RuntimeFiles  = [string[]]@('conpty.dll', 'arm64/OpenConsole.exe')
-    }
     'linux-x64' = [pscustomobject]@{
         Rid           = 'linux-x64'
         ArchiveFormat = 'tar.gz'
         Executable    = 'cs-ttt'
         RuntimeFiles  = [string[]]@('libporta_pty.so')
-    }
-    'linux-arm64' = [pscustomobject]@{
-        Rid           = 'linux-arm64'
-        ArchiveFormat = 'tar.gz'
-        Executable    = 'cs-ttt'
-        RuntimeFiles  = [string[]]@('libporta_pty.so')
-    }
-    'osx-x64' = [pscustomobject]@{
-        Rid           = 'osx-x64'
-        ArchiveFormat = 'tar.gz'
-        Executable    = 'cs-ttt'
-        RuntimeFiles  = [string[]]@('libporta_pty.dylib')
-    }
-    'osx-arm64' = [pscustomobject]@{
-        Rid           = 'osx-arm64'
-        ArchiveFormat = 'tar.gz'
-        Executable    = 'cs-ttt'
-        RuntimeFiles  = [string[]]@('libporta_pty.dylib')
     }
 }
 
@@ -49,23 +25,16 @@ function Get-HostRid {
         'win'
     } elseif ([System.Runtime.InteropServices.RuntimeInformation]::IsOSPlatform([System.Runtime.InteropServices.OSPlatform]::Linux)) {
         'linux'
-    } elseif ([System.Runtime.InteropServices.RuntimeInformation]::IsOSPlatform([System.Runtime.InteropServices.OSPlatform]::OSX)) {
-        'osx'
     } else {
         throw "Unsupported operating system: $([System.Runtime.InteropServices.RuntimeInformation]::OSDescription)"
     }
 
     $arch = switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture) {
         ([System.Runtime.InteropServices.Architecture]::X64) { 'x64' }
-        ([System.Runtime.InteropServices.Architecture]::Arm64) { 'arm64' }
         default { throw "Unsupported architecture: $_" }
     }
 
-    $rid = "$os-$arch"
-    if (-not $TargetSpecs.Contains($rid)) {
-        throw "Unsupported host RID: $rid"
-    }
-    return $rid
+    return "$os-$arch"
 }
 
 function Invoke-CapturedCommand {
