@@ -93,14 +93,14 @@ sealed partial class Workbench
         AddStatus(new(() => ActiveEditor is { } e ? $"Ln {e.Caret.Line + 1}, Col {CharacterOf(e) + 1}" : "", () => Commands["editor.goToLine"].Run()), left: false);
     }
 
-    void ShowCommandPalette() => Picker.Show(this, "コマンドパレット", "名前、ID、キーで絞り込み",
+    void ShowCommandPalette() => new Picker(this, Picker.Among(
         [.. from command in Commands.Available
             where command.Id != "command.palette" && !command.Id.StartsWith("menu.", StringComparison.Ordinal)
             select new ListRow((command.Title, Palette.Text), ($"  {command.Id}", Palette.Muted))
             {
-                Right = [(Commands.ShortcutOf(command.Id) ?? "", Palette.Accent)],
+                Right = [(Commands.ShortcutOf(command.Id) ?? "", Palette.Muted)],
                 Open = command.Run,
-            }]);
+            }], start: ">")) { Text = "> ", Placeholder = "名前、ID、キーで絞り込み" }.Show();
 
     static int CharacterOf(EditorView editor)
     {

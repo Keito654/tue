@@ -33,6 +33,7 @@ sealed class RowList : Visual, IHasScope, ITakesText
     public Action<int, PointerEventArgs>? DoubleClicked { get; init; }
     public Func<KeyEventArgs, bool>? Key { get; init; }
     public Action<string>? Typed { get; init; }
+    public Action<int>? Moved { get; init; }
     public Func<string> Placeholder { get; init; } = () => "";
 
     public bool IsPopup { get; init { field = value; Focusable = !value; } }
@@ -43,9 +44,11 @@ sealed class RowList : Visual, IHasScope, ITakesText
 
     public void Select(int row, bool reveal = true)
     {
+        var before = Selected;
         Selected = Math.Clamp(row, Math.Min(0, Count() - 1), Count() - 1);
         _reveal |= reveal;
         Redraw();
+        if (Selected != before) Moved?.Invoke(Selected);
     }
 
     public void Redraw() => _version.Value++;
@@ -146,12 +149,14 @@ sealed class RowList : Visual, IHasScope, ITakesText
         if (!HasScrollBar) return;
         var size = Math.Max(1, height * height / count);
         var top = (int)((long)_top * (height - size) / (count - height));
-        for (var i = top; i < top + size; i++) buffer.SetCell(Bounds.Right - 1, Bounds.Y + i, new Rune(' '), plain.WithBackground(Palette.ScrollThumb));
+        for (var i = 0; i < height; i++) buffer.SetCell(Bounds.Right - 1, Bounds.Y + i, new Rune(' '), plain.WithBackground(i >= top && i < top + size ? Palette.ScrollThumb : Palette.ScrollTrack));
     }
 }
 
 sealed class Note(Func<string> text) : Visual
 {
+    public static int HeightOf(string text, int cells) => Wrap(text, cells - 2).Count();
+
     static IEnumerable<string> Wrap(string text, int cells)
     {
         foreach (var line in text.Split('\n'))
@@ -159,6 +164,9 @@ sealed class Note(Func<string> text) : Visual
             var rest = line;
             while (CellText.Width(rest, 4) > cells && CellText.ColumnAt(rest, cells, 4) is > 0 and var end)
             {
+                var word = end;
+                while (word > 0 && char.IsAsciiLetterOrDigit(rest[word - 1]) && char.IsAsciiLetterOrDigit(rest[word])) word--;
+                if (word > 0) end = word;
                 yield return rest[..end];
                 rest = rest[end..];
             }
@@ -180,32 +188,37 @@ sealed class Note(Func<string> text) : Visual
 
 sealed record ListRow(params (string Text, Tone Color)[] Left)
 {
+    /// <summary>Stays whole. What does not fit beside it is cut off the left side.</summary>
     public (string Text, Tone Color)[] Right { get; init; } = [];
+    /// <summary>Goes to the right too, but gives way to the left side and loses its start first. For paths.</summary>
+    public string Detail { get; init; } = "";
     public Action? Open { get; init; }
 
     public int Width => Left.Concat(Right).Sum(part => CellText.Width(part.Text, 4));
 
     public bool Contains(string[] words)
     {
-        var text = string.Concat(Left.Concat(Right).Select(part => part.Text));
+        var text = string.Concat(Left.Concat(Right).Select(part => part.Text)) + Detail;
         return words.All(word => text.Contains(word, StringComparison.OrdinalIgnoreCase));
     }
 
     public void Draw(CellBuffer buffer, Rectangle area, Style style)
     {
         var right = area.Right - 1 - Right.Sum(part => CellText.Width(part.Text, 4));
-        Draw(Left, area.X + 1, Right.Length > 0 ? right - 1 : right);
+        var end = Draw(Left, area.X + 1, Right.Length > 0 ? right - 1 : right);
         Draw(Right, Math.Max(right, area.X + 1), area.Right);
+        var detail = CellText.FitEnd(Detail, right - end - 3);
+        Draw([(detail, Palette.Muted)], right - CellText.Width(detail, 4), right);
 
-        void Draw((string Text, Tone Color)[] parts, int x, int limit)
+        int Draw((string Text, Tone Color)[] parts, int x, int limit)
         {
             foreach (var (text, color) in parts)
             {
                 var shown = CellText.Fit(text, limit - x);
-                // The selected row may have its own color for plain text.
-                buffer.Write(x, area.Y, shown, color == Palette.Text ? style : style.WithForeground(color));
+                buffer.Write(x, area.Y, shown, Palette.Tint(style, color));
                 x += CellText.Width(shown, 4);
             }
+            return x;
         }
     }
 }
