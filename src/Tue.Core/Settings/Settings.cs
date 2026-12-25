@@ -244,6 +244,9 @@ public static class SettingsFile
         }
     }
 
+    /// <summary>The settings as they would be in the file, with every key.</summary>
+    public static JsonObject ToJson(AppSettings settings) => (JsonObject)JsonSerializer.SerializeToNode(settings, SettingsJson.Default.AppSettings)!;
+
     /// <summary>Writes these values and keeps the rest of the file as it is, also its comments. When it cannot, the file stays unchanged and the result is an error to show.</summary>
     /// <param name="changes">Keys name the section too, such as "editor.wordWrap".</param>
     public static string? Write(string path, params ReadOnlySpan<(string Key, JsonNode? Value)> changes)
@@ -254,12 +257,12 @@ public static class SettingsFile
             var mark = file.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? Encoding.UTF8.Preamble.Length : 0;
             var json = file[mark..];
             JsonSerializer.Deserialize(json, SettingsJson.Default.AppSettings);
-            var defaults = JsonSerializer.SerializeToNode(new AppSettings(), SettingsJson.Default.AppSettings);
+            var defaults = ToJson(new());
             var edited = json;
             foreach (var (key, value) in changes)
             {
                 var names = key.Split('.');
-                edited = JsonEdit.Set(edited, names, value, names.Aggregate(defaults, (node, name) => (node as JsonObject)?[name]));
+                edited = JsonEdit.Set(edited, names, value, names.Aggregate((JsonNode?)defaults, (node, name) => (node as JsonObject)?[name]));
             }
             if (edited == json) return null;
             JsonSerializer.Deserialize(edited, SettingsJson.Default.AppSettings);

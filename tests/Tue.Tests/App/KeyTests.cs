@@ -103,7 +103,7 @@ public class KeyTests
         app.Press("ctrl+shift+f");
         Assert.IsInstanceOfType<SearchPanel>(app.Workbench.Sidebar.Current);
         app.Press("ctrl+shift+p");
-        Assert.Contains("コマンドパレット", app.Screen);
+        Assert.Contains("│ > ", app.Screen);
     }
 
     [TestMethod]
@@ -173,7 +173,7 @@ public class KeyTests
         Assert.Contains("twotwo", app.Screen);
         Assert.AreEqual("one\ntwo", app.Text);
         app.Press("escape", "shift+cmd+p");
-        Assert.Contains("コマンドパレット", app.Screen);
+        Assert.Contains("│ > ", app.Screen);
     }
 
     [TestMethod]
@@ -184,15 +184,15 @@ public class KeyTests
         app.Open("b.txt");
         app.Press("ctrl+pagedown");
         Assert.AreEqual("a.txt", app.Workbench.ActiveTab!.Title);
-        // In a menu bar Alt+C belongs to a menu, in the find bar to its options.
+        // Alt+C belongs to the options of the find bar, and means nothing elsewhere.
         app.Press("ctrl+f");
         app.Type("ab");
         Assert.Contains("1/2", app.Screen);
         app.Press("alt+c");
         Assert.Contains("1/1", app.Screen);
         app.Press("escape", "alt+c");
-        Assert.Contains("ドキュメントの整形", app.Screen);
-        app.Press("escape");
+        Assert.DoesNotContain("1/", app.Screen);
+        Assert.AreEqual("Ab ab", app.Text);
         if (OperatingSystem.IsWindows()) return;
 
         app.Press("ctrl+k t", "ctrl+t", "ctrl+k t");

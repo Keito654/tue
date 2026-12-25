@@ -202,7 +202,8 @@ public class WorkbenchTests
     {
         using var app = new TestApp(("a.txt", "本文"));
         app.Open("a.txt");
-        app.Press("ctrl+k ,");
+        app.Workbench.Commands["settings.openJson"].Run();
+        app.Tick();
         app.Press("ctrl+a");
         app.Driver.SendPaste("""{ "editor": { "lineNumbers": false, "tabSize": 2 } } // メモ""");
         app.Tick();
@@ -215,7 +216,8 @@ public class WorkbenchTests
     public void Broken_settings_keep_the_old_ones_and_say_why()
     {
         using var app = new TestApp();
-        app.Press("ctrl+k ,");
+        app.Workbench.Commands["settings.openJson"].Run();
+        app.Tick();
         app.Type("x");
         app.Press("ctrl+s");
         StringAssert.Contains(app.Screen, "settings.json を読めません");
@@ -247,6 +249,7 @@ public class WorkbenchTests
         app.Press("enter");
         Assert.AreEqual(new Tue.Text.Position(79, 1), app.Editor.Caret);
         app.Press("alt+e");
+        app.ClickOn(" 行 ");
         StringAssert.Contains(app.Screen, "行を結合");
         app.ClickOn("行を削除");
         Assert.AreEqual("81", app.Editor.Document.Buffer[79]);
@@ -435,7 +438,8 @@ public class WorkbenchTests
     public void Opening_new_settings_has_consistent_line_endings()
     {
         using var app = new TestApp();
-        app.Press("ctrl+k ,");
+        app.Workbench.Commands["settings.openJson"].Run();
+        app.Tick();
         Assert.AreEqual(OperatingSystem.IsWindows() ? "CRLF" : "LF", app.Editor.Document.Format.NewLineName);
         Assert.DoesNotContain("改行混在", app.Screen);
     }

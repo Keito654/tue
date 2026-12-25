@@ -6,7 +6,7 @@ def check_commands_run_from_the_palette(c):
     app = c.start(".", "a.txt")
     app.wait("one")
     app.press("\x10")
-    app.wait("コマンドパレット")
+    app.wait("新しいファイル")
     app.type_japanese("palette")
     app.press("\x1b", "\x10", "deleteLine")
     app.wait("行を削除")

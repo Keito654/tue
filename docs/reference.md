@@ -9,8 +9,11 @@
 Ctrl+K を押すと、画面の下に「次のキーを待っています」と出ます。待つ時間に制限はありません。Esc で取り消せます。
 Ctrl+K で始まるキーは、Ctrl の代わりに Cmd でも押せます。
 
-メニューは Alt+E のように、Alt と表示されている文字のキーで開きます。
-macOS の多くの端末は、Option+Left と Option+Right を Alt+B、Alt+F と同じ符号で送ります。そのため、macOS では Alt+F を単語の移動に使います。「ファイル」メニューはマウスか、Alt+E のあとに Left で開いてください。
+メニューは Alt+E のように、Alt と表示されている文字のキーで開きます。F10 でメニューバーに移り、矢印キーか文字のキーで選ぶこともできます。
+macOS の多くの端末は、Option+Left と Option+Right を Alt+B、Alt+F と同じ符号で送ります。そのため、macOS では Alt+F を単語の移動に使います。「ファイル」メニューは F10 のあとに Enter で開いてください。
+
+「オプション」メニューでは、見た目や動きの[設定](#設定)を選ぶだけで変えられます。有効なものには ✓ が付き、選ぶと settings.json に保存します。
+行番号などの切り替えは、コマンドパレットにも「…の切り替え」という名前で出ます。
 
 ### 端末から届くキー
 
@@ -43,7 +46,21 @@ Mac で Alt を使うキーには、Option を Alt として送るように端�
 
 ### キーの変更
 
-Ctrl+K Ctrl+S で keybindings.json が開きます。settings.json と同じフォルダにあり、保存するとすぐに反映されます。
+Ctrl+K Ctrl+S で、すべてのコマンドとキーの一覧が開きます。名前、ID、キーで絞り込めます。
+
+| キー | 操作 |
+|---|---|
+| Enter、ダブルクリック | 選んだコマンドのキーを変える。新しいキーを押して Enter で決める。続けて2つ押すと、2つ続けて押すキーになる |
+| Delete | 選んだコマンドのキーをなくす |
+| Tab | 「閉じる」「変更」「リセット」「解除」「JSON で編集」のボタンへ移る |
+| Escape | 閉じる。新しいキーを待っている間は取り消し |
+
+- 変更はすぐに保存されます。変えたコマンドには `*` が付き、「リセット」で既定のキーに戻ります。
+- 同じキーを使うほかのコマンドがあれば、一覧の下に出ます。
+- 新しいキーは、そのコマンドのキーをすべて置き換えます。複数のキーを割り当てるときは keybindings.json に書いてください。
+- 端末が自分で使うキーは tue に届かないため、押しても入りません。
+
+変更は settings.json と同じフォルダの keybindings.json に入ります。「JSON で編集」か、コマンドパレットの「keybindings.json を開く」で開けます。保存するとすぐに反映されます。
 `tue --config <ファイル>` で起動したときは、そのファイルと同じフォルダの keybindings.json を使います。
 
 ```json
@@ -76,6 +93,7 @@ Ctrl+K Ctrl+S で keybindings.json が開きます。settings.json と同じフ�
 | Ctrl+PageUp、Alt+, | Shift+Cmd+[ | 前のタブ |
 | Ctrl+K Enter | | タブを固定 |
 | Ctrl+,、Ctrl+K , | Cmd+, | 設定 |
+| Ctrl+K Ctrl+T | | テーマの選択 |
 | Ctrl+K Ctrl+S、Ctrl+K Y | | キーの設定 |
 | Ctrl+Shift+P、F1、Ctrl+P | Shift+Cmd+P | コマンドパレット |
 | Ctrl+Q | Cmd+Q | 終了 |
@@ -113,7 +131,7 @@ Ctrl+K Ctrl+S で keybindings.json が開きます。settings.json と同じフ�
 | Alt+Z | | 右端での折り返しの切り替え |
 
 選択範囲がないときの切り取りとコピーは、行全体が対象です。
-右端での折り返しは、Alt+Z か「表示」メニューで、開いているすべてのファイルについて一時的に切り替えられます。settings.json は書き換えません。次に起動したときか settings.json を保存したときに、`editor.wordWrap` の値に戻ります。
+右端での折り返しは、Alt+Z か「表示」メニューで、開いているすべてのファイルについて一時的に切り替えられます。settings.json は書き換えません。ずっと変えるときは「オプション」メニューの「エディタ」で切り替えてください。次に起動したときか settings.json を保存したときに、`editor.wordWrap` の値に戻ります。
 Alt を押しながらホイールを回すと、横にスクロールします。Shift でも同じですが、Windows Terminal や VS Code のターミナルのように、Shift を押している間のホイールをアプリに渡さない端末では動きません。
 Alt+Backspace (Mac では Option+Delete) は、macOS・Linux では kitty keyboard protocol 対応端末で動き、Windows でもそのまま動きます。単語削除には Ctrl+Backspace も使えます。ほかの端末では Alt+Shift+Left や Ctrl+Shift+Left で単語を選択してから削除します。
 CSS、HTML、XML、Markdown のように行コメントがない種類のファイルでは、行コメントの各キーは、対象の行全体を1つのブロックコメントで囲みます。
@@ -174,7 +192,7 @@ CSS、HTML、XML、Markdown のように行コメントがない種類のファ�
 
 Ctrl+Space を日本語入力の切り替えに使っているときは、Ctrl+K Space で補完候補を出してください。
 
-サーバーの再起動は「コード」メニューにあります。
+サーバーの再起動は「編集」メニューの「コード」にあります。
 
 補完候補は、単語を打ち始めるか `.` などを打つと自動で開きます。
 Up、Down、PageUp、PageDown で選び、Enter か Tab で決定します。Esc で閉じると、その単語の間は開きません。
@@ -228,6 +246,7 @@ HTML、CSS、JSON のサーバーは、問題の表示と整形などに使え�
 | Ctrl+Shift+H、Ctrl+K R | Shift+Cmd+H | 複数ファイルを置換 |
 | Ctrl+Shift+G、Ctrl+K C | | 変更 |
 | Ctrl+J、Ctrl+K B | Cmd+J | 下のパネルの切り替え |
+| F10 | | メニューバーへ移動 |
 | F6 | | 次の領域へ移動 |
 | Shift+F6 | | 前の領域へ移動 |
 | Ctrl+\ | Cmd+\ | 右に分割 |
@@ -320,7 +339,7 @@ F4 と Shift+F4 は、エディタにいるときも使えます。
 
 ### プルリクエスト
 
-「差分」メニューの「プルリクエストを開く…」で番号か URL を入力するか、`tue <プルリクエストの URL>` で起動します。
+「ファイル」メニューの「プルリクエストを開く…」で番号か URL を入力するか、`tue <プルリクエストの URL>` で起動します。
 サイドバーの PR パネルに説明と変更されたファイルが並び、ファイルを選ぶと差分が開きます。
 対応しているのは github.com だけです。[GitHub CLI](https://cli.github.com) でログインしておく必要があります。
 
@@ -353,7 +372,17 @@ Linux でターミナルを使うには、カーネル 5.3 以降が必要です
 
 ## 設定
 
-Ctrl+K , で settings.json が開きます。保存するとすぐに反映されます。
+Ctrl+K , で設定の画面が開きます。上の見出しで分類を選び、項目を変えてから「適用」を押すと settings.json に保存します。変えた項目だけを書き、ほかの行とコメントは残します。
+
+| キー | 操作 |
+|---|---|
+| Tab、Shift+Tab、Up、Down | 項目を移る |
+| Left、Right | 分類を移る (分類の見出しにいるとき) |
+| Space、Enter | 切り替える。一覧から選ぶ |
+| Ctrl+S | 適用 |
+
+適用する前に「キャンセル」を押すかタブを閉じると、変更は捨てられます。
+表の形をした項目は画面では変えられません。「settings.json で編集」か、コマンドパレットの「settings.json を開く」で開いて書いてください。保存するとすぐに反映されます。
 
 | OS | 場所 |
 |---|---|
@@ -369,8 +398,8 @@ Ctrl+K , で settings.json が開きます。保存するとすぐに反映さ�
 | 項目 | 既定値 | 内容 |
 |---|---|---|
 | `theme` | `"default-dark"` | 色のテーマの名前。組み込みのテーマか、[自分で足したテーマ](#テーマ) |
-| `appearance.icons` | `"none"` | `"nerd-font"` は Nerd Font のアイコンを使う |
-| `appearance.overrides` | `{}` | アイコンの名前と、代わりに出す文字の組 |
+| `appearance.icons` | `"none"` | `"nerd-font"` は [Nerd Font](https://www.nerdfonts.com) の記号を使い、ファイルの種類のアイコンも出す。端末のフォントが Nerd Font でないと四角になる |
+| `appearance.overrides` | `{}` | 記号の名前と、代わりに出す文字の組。[記号の名前](#記号) |
 | `appearance.scrollbarGlyphs` | `"blocks"` | スクロールバーの Git の印に使う文字。`"legacy"` は対応するフォントで位置がより細かくなる |
 | `appearance.colorDepth` | `"auto"` | 端末に送る色の数。`"truecolor"` は約1677万色、`"256"` は256色。次に起動したときから変わる |
 | `appearance.pointerShapes` | `true` | マウスポインターの形を場所に合わせて変える |
@@ -457,6 +486,8 @@ Ctrl+K , で settings.json が開きます。保存するとすぐに反映さ�
 
 ### テーマ
 
+Ctrl+K Ctrl+T で一覧から選べます。選んでいる間は画面の色が変わり、Enter で保存、Escape で元に戻ります。
+
 組み込みのテーマは [ttt](https://github.com/eugenioenko/ttt) のものです。`theme` には次の名前を書きます。
 
 `aurora`、`bubblegum`、`default-dark`、`default-light`、`dracula`、`high-contrast-dark`、`high-contrast-light`、`hotline`、`monokai`、`neon-dark`、`nord`、`one-dark`、`patagonia`、`rainy-day`、`rainy-day-dark`、`solarized-dark`、`solarized-light`、`turbo-vision`、`ukiyo-e`、`vermeer`、`virtru-dark`、`vscode-dark-plus`、`zenith`
@@ -476,6 +507,34 @@ Ctrl+K , で settings.json が開きます。保存するとすぐに反映さ�
 ```
 
 設定やテーマの名前を変えると、開いている画面の色もすぐに変わります。テーマのファイルを書き直したときは、`settings.json` を保存し直すと読み直します。
+
+### 記号
+
+`appearance.overrides` で、画面の記号を好きな文字に変えられます。`appearance.icons` がどちらの値でも、ここに書いた文字が優先されます。
+書けるのは半角1文字だけです。それ以外の文字や知らない名前は使わず、ステータスバーで知らせます。
+
+```json
+{
+  "appearance": { "overrides": { "chevron-right": "▸", "chevron-down": "▾" } }
+}
+```
+
+| 名前 | 使う場所 |
+|---|---|
+| `chevron-right`、`chevron-down` | 閉じた項目と開いた項目 |
+| `chevron-left` | 閉じた検索の条件 |
+| `chevron-up` | 開いた選択肢 |
+| `arrow-left`、`arrow-right` | はみ出したタブの送り |
+| `close` | 閉じるボタン |
+| `dirty` | 保存していない変更 |
+| `lock` | 読み取り専用のタブ |
+| `more` | メニューを開くボタン |
+| `ellipsis` | 省略した行 |
+| `add`、`remove`、`discard` | ステージ、ステージ解除、変更の破棄 |
+| `replace`、`replace-all` | 置換、すべて置換 |
+| `branch`、`commit` | ブランチ、コミット |
+| `panel-explorer`、`panel-search`、`panel-changes`、`panel-pull-request` | サイドバーの見出し |
+| `function`、`class`、`interface`、`module`、`field`、`constant`、`variable`、`string`、`keyword`、`snippet`、`symbol` | 補完候補の種類 |
 
 ### 言語サーバーの設定
 
