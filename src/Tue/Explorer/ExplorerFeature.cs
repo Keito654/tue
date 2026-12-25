@@ -9,7 +9,6 @@ static class ExplorerFeature
         var panel = new ExplorerPanel(workbench);
         workbench.Commands.Add("sidebar.explorer", "エクスプローラー", "ctrl+shift+e|shift+cmd+e|ctrl+k e", Scope.App, () => workbench.ShowPanel(panel));
         workbench.Commands.Add("explorer.revealActiveFile", "アクティブなファイルを表示", null, Scope.App, panel.RevealActiveFile);
-        workbench.AddMenu("表示(V)", "v", "sidebar.explorer", "explorer.revealActiveFile");
         workbench.Sidebar.Add(panel);
     }
 }

@@ -39,6 +39,7 @@ sealed partial class Workbench
         Palette.Use(_theme, Settings.Editor);
         Palette.Dress(View);
         // Together these reach every row of the window, so what lies over them is drawn again too.
+        _menuBar.Redraw();
         _frame.Redraw();
         _status.Redraw();
         ThemeChanged?.Invoke();

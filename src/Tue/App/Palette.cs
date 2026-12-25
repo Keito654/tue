@@ -163,9 +163,7 @@ static class Palette
     {
         root.Style(Theme);
         root.Style(DialogStyle.Default with { LabelBackgroundStyle = PopupBase | TextStyle.Bold });
-        root.Style(MenuBarStyle.Default with { BarStyle = MenuItem, ItemStyle = MenuItem, ItemHoverStyle = MenuActive, ItemOpenStyle = MenuActive, ItemSelectedStyle = MenuActive });
-        root.Style(MenuListStyle.Default with { ItemStyle = PopupBase, SelectedStyle = PopupSelectedRow, HoveredStyle = PopupSelectedRow, DisabledStyle = PopupDim, SeparatorStyle = PopupBase.WithForeground(Border) });
-        root.Style(ButtonStyle.Default with { Normal = ButtonFilled, Hovered = ButtonFocused, Pressed = ButtonFocused, Focused = ButtonFocused });
+        root.Style(ButtonStyle.Default with { Padding = new(1, 0, 1, 0), Normal = Button, Hovered = ButtonFocused, Pressed = ButtonFocused, Focused = ButtonFocused });
     }
 
     /// <summary>The color of a kind of token by its name in ttt themes, such as "comment".</summary>
@@ -173,6 +171,9 @@ static class Palette
 
     /// <summary>Text in a selection. It keeps its color unless the theme has one for this.</summary>
     public static Style Select(Style style) => Source["editor.selection.fg"] == "" ? style.WithBackground(Selection) : style | SelectedText;
+
+    /// <summary>A part of a row in its own color. A selected row has one color for all of it, because the theme picked that one to go with the background.</summary>
+    public static Style Tint(Style row, Tone color) => color == Text || row == SelectedRow || row == PopupSelectedRow ? row : row.WithForeground(color);
 
     static Color? BackgroundOf(Style style) => style.TryGetBackground(out var color) ? color : null;
 

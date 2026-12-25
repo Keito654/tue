@@ -72,7 +72,8 @@ public class KeybindingsTests
     public void Saving_the_file_changes_the_keys_at_once()
     {
         _app = new TestApp();
-        _app.Press("ctrl+k ctrl+s");
+        _app.Workbench.Commands["view.keybindingsJson"].Run();
+        _app.Tick();
         Assert.AreEqual("keybindings.json", _app.Workbench.ActiveTab!.Title);
         Assert.IsTrue(File.Exists(_app.PathOf(Keys)));
         _app.Press("ctrl+a");
