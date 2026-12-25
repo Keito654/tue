@@ -118,7 +118,7 @@ sealed class Frame : Visual
 
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
     {
-        _content.Measure(constraints);
+        _content.Measure(new LayoutConstraints(0, Math.Max(0, constraints.MaxWidth - 2), 0, Math.Max(0, constraints.MaxHeight - 1)));
         return SizeHints.Flex(Size.Zero, Size.Zero, new Size(int.MaxValue, int.MaxValue), 1, 1, 1, 1);
     }
 

@@ -96,8 +96,11 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
     {
         _ = _shown.Value;
-        _first?.Measure(constraints);
-        _second?.Measure(constraints);
+        // Text that wraps has to know how wide its part is, not the window.
+        var all = new Rectangle(0, 0, constraints.MaxWidth, constraints.MaxHeight);
+        var (first, second) = HasBoth ? Place(all) : (all, all);
+        _first?.Measure(new LayoutConstraints(0, first.Width, 0, first.Height));
+        _second?.Measure(new LayoutConstraints(0, second.Width, 0, second.Height));
         return SizeHints.Flex(Size.Zero, Size.Zero, new Size(int.MaxValue, int.MaxValue), 1, 1, 1, 1);
     }
 

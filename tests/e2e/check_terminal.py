@@ -151,10 +151,10 @@ def check_flood_keeps_the_editor_responsive(t):
 
 def check_program_follows_the_window_size(t):
     app = start(t, "trap 'stty size' WINCH; stty size; while :; do sleep 0.05; done")
-    app.wait("11 87")
+    app.wait("12 87")
     app.press("\x1bt")
-    app.wait("37 87")
+    app.wait("34 87")
     app.press("\x02")
-    app.wait("37 120")
+    app.wait("34 118")
     app.resize(24, 80)
-    app.wait("21 80")
+    app.wait("18 78")
