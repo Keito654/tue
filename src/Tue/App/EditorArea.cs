@@ -181,6 +181,8 @@ sealed class EditorArea : Visual
             _active = value;
             old.Redraw();
             value.Redraw();
+            old.Current?.Editor?.Redraw();
+            value.Current?.Editor?.Redraw();
             ActiveChanged?.Invoke();
         }
     }

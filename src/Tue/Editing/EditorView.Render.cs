@@ -23,13 +23,14 @@ sealed partial class EditorView
         if (Decorations.Removed?.Document is { } old) old.IsHighlighted = settings.SyntaxHighlight;
         var metrics = new RenderMetrics(gutter, Math.Max(0, Bounds.Width - gutter.Width - 1), TabSize, settings, settings.IndentGuides ? GuideAt(Caret.Line) : null);
         var (rows, focused) = (Rows, HasFocus);
+        var isActive = focused || IsActive();
         var bracket = focused && _selection.IsEmpty ? LineEdits.MatchBracket(Buffer, Caret) : null;
         var firstMatch = FirstMatchFrom(_topRow < rows.Count ? rows.NearestLine(_topRow, 1) : 0);
         for (var y = 0; y < Bounds.Height; y++)
         {
             var row = _topRow + y;
             int? value = row < rows.Count ? rows[row] : null;
-            if (value >= 0) RenderLine(buffer, rows, Bounds.Y + y, row, focused, bracket, ref firstMatch, metrics);
+            if (value >= 0) RenderLine(buffer, rows, Bounds.Y + y, row, isActive, bracket, ref firstMatch, metrics);
             else if (value is { } v && RowMap.RemovedLine(v) is { } removed && Decorations.Removed is var (document, look)) RenderRemoved(buffer, Bounds.Y + y, document, look, removed, rows.StartOf(row), rows.EndOf(row), metrics);
             else RenderSpacer(buffer, Bounds.Y + y, value, focused && row == rows.RowOf(Caret.Line), metrics);
         }
@@ -92,13 +93,13 @@ sealed partial class EditorView
         for (var i = 0; i < width; i++) buffer.SetCell(x + i, y, new Rune(' '), style);
     }
 
-    void RenderLine(CellBuffer buffer, RowMap rows, int y, int row, bool focused, (Position Here, Position Other)? bracket, ref int match, in RenderMetrics metrics)
+    void RenderLine(CellBuffer buffer, RowMap rows, int y, int row, bool isActive, (Position Here, Position Other)? bracket, ref int match, in RenderMetrics metrics)
     {
         var (line, rowStart, rowEnd) = (rows[row], rows.StartOf(row), rows.EndOf(row));
         var text = Buffer[line];
         var shown = text.AsSpan(rowStart..(rowEnd ?? text.Length));
         var tinted = Decorations.LineBackground(line);
-        var background = tinted ?? (focused && line == Caret.Line && _selection.IsEmpty ? Palette.CurrentLine : Palette.Background);
+        var background = tinted ?? (isActive && line == Caret.Line && _selection.IsEmpty ? Palette.CurrentLine : Palette.Background);
         var plain = Style.None.WithForeground(Palette.Text).WithBackground(background);
         RenderGutter(buffer, y, Document, Decorations, line, continues: rowStart > 0, plain, metrics);
 

@@ -60,6 +60,7 @@ sealed partial class Workbench
 
     public void Watch(EditorView editor)
     {
+        editor.IsActive = () => ActiveEditor == editor;
         editor.Typed += (typed, text) => Typed?.Invoke(typed, text);
         editor.Moved += moved =>
         {

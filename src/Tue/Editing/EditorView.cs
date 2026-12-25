@@ -87,6 +87,8 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     int TabSize => Math.Max(1, Document.Indentation.Size);
 
     public Func<RowMap>? RowSource { get; set; }
+    /// <summary>Whether commands go to this view. It keeps the color of the current line then, also while another part of the window has the focus.</summary>
+    public Func<bool> IsActive { get; set; } = () => false;
 
     public event Action<EditorView>? Moved;
     /// <summary>Raised when the view comes on the screen or may have another size.</summary>

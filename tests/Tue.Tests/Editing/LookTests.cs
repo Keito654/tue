@@ -282,4 +282,28 @@ public class LookTests
         Change(app, "\"inlineBlame\": false");
         Assert.DoesNotContain("two   ⎇", app.Screen);
     }
+
+    [TestMethod]
+    public void The_current_line_keeps_its_color_in_the_group_that_was_used_last()
+    {
+        using var app = new TestApp(100, 20, ("a.txt", "\n\n\n\n\none"));
+        app.Open("a.txt").GoTo(new(5, 0));
+        app.Workbench.SplitActive(sideBySide: true);
+        app.Tick();
+        var (left, y) = app.Find("one");
+        var right = app.Screen.Split('\n')[y].LastIndexOf("one");
+        (Color?, Color?) Shown() => (Background(app, left, y), Background(app, right, y));
+        Assert.AreEqual((Palette.Background, Palette.CurrentLine), Shown());
+        app.Press("ctrl+f");
+        app.Type("zzz");
+        Assert.AreEqual((Palette.Background, Palette.CurrentLine), Shown(), "While searching.");
+        app.Press("esc");
+        app.Workbench.Commands["sidebar.focus"].Run();
+        app.Tick();
+        Assert.IsFalse(app.Editor.HasFocus);
+        Assert.AreEqual((Palette.Background, Palette.CurrentLine), Shown(), "While the sidebar has the focus.");
+        app.Driver.Click(left, y);
+        app.Tick();
+        Assert.AreEqual((Palette.CurrentLine, Palette.Background), Shown());
+    }
 }
