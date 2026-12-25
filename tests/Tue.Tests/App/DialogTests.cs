@@ -33,8 +33,8 @@ public class DialogTests
             "╭" + new string('─', 48) + "╮",
             "│ Sure?" + new string(' ', 42) + "│",
             "│" + new string(' ', 48) + "│",
-            // The label of the second one takes two cells for each character.
-            "│" + new string(' ', 30) + "Yes   キャンセル  │",
+            // The label of the first one takes two cells for each kana.
+            "│" + new string(' ', 27) + "キャンセル(C)   Yes  │",
             "╰" + new string('─', 48) + "╯",
         }, Box(app));
         Assert.AreEqual(25, LeftOfBox(app));
