@@ -89,7 +89,6 @@ public class CursorLookTests
     {
         using var inverted = Opened("0:|\nabcd\nabcd", """{ "editor": { "selectionStyle": "invert" } }""");
         inverted.Select(Selection.At(default), new(new(1, 1), new(1, 3)), new(new(2, 3), new(2, 1)));
-        // The caret in an inverted selection is the cell that is not inverted.
         AssertLooks(inverted, ".....", ".|||.", "..|..");
     }
 

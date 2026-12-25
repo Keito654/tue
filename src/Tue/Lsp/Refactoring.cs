@@ -43,10 +43,6 @@ sealed class Refactoring
     static IReadOnlyList<FileEdit> Merge(IReadOnlyList<FileEdit> files)
         => [.. files.GroupBy(file => FileNames.Canonical(file.Path)).Select(parts => new FileEdit(parts.Key, [.. parts.SelectMany(file => file.Edits).Distinct()]))];
 
-    /// <summary>Makes the edits of a server, in open files as an edit and in the others on the disk.</summary>
-    /// <param name="what">Tells the user what is about to happen, before anything on the disk changes.</param>
-    /// <param name="versions">Of the open files, when the server was asked. It cannot know about later ones.</param>
-    /// <param name="done">Learns whether the edits were made. Only the first call counts.</param>
     public void Apply(string what, IReadOnlyList<FileEdit> edited, IReadOnlyDictionary<Document, int> versions, LanguageServer server, Action<bool> done) => Try(() => Merge(edited), files =>
     {
         var (open, closed) = (new List<(Document Document, int Version, IReadOnlyList<TextEdit> Edits)>(), new List<FileEdit>());
@@ -86,7 +82,6 @@ sealed class Refactoring
         }
     }, done);
 
-    /// <summary>Works in the background and goes on with the result. After an error in either part the edits are not made.</summary>
     void Try<T>(Func<T> work, Action<T> then, Action<bool> done)
     {
         _workbench.Start(() => Task.FromResult(Guarded(work)), result => Guarded(() => { then(result); return true; }));
@@ -136,10 +131,8 @@ sealed class Refactoring
         return stuck.Count == 0 ? cause : new IOException($"{cause.Message} 元に戻せなかったファイル: {string.Join("、", stuck)}", cause);
     }
 
-    /// <summary>As in VS Code, a caret without a selection stands for its line.</summary>
     static TextSpan Whole(EditorView editor, Selection s) => s.IsEmpty ? new(s.Caret with { Column = 0 }, s.Caret with { Column = editor.Document.Buffer[s.Caret.Line].Length }) : s.Span;
 
-    /// <param name="parts">What to format, or null for the whole text.</param>
     void Format(EditorView editor, string feature, Func<EditorView, TextSpan?[]> parts)
     {
         if (_servers.Get(editor.Document, feature) is not { } known) return;

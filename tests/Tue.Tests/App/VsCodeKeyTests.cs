@@ -551,7 +551,6 @@ public class VsCodeKeyTests
         var clashes = from command in commands.All
                       from keys in command.DefaultKeys
                       from rival in commands.RivalsOf(command.Id, keys)
-                      // The smaller place wins, and so does a command that only sometimes wants its key. Two keys in a row can never follow one that runs a command.
                       where rival.When is null == command.When is null && (rival.Scope == command.Scope || rival.Keys.Any(other => other.First == keys.First && other.Second is null != keys.Second is null))
                       select $"{keys}: {command.Id}, {rival.Id}";
         Assert.IsEmpty(clashes.ToArray());

@@ -39,7 +39,6 @@ public sealed record CommentSyntax(string? Line, BlockComment? Block)
 /// <summary>Edits with block comments that follow the rules of VS Code. Each is one undo step and returns the new selections.</summary>
 public static class BlockCommentEdits
 {
-    /// <summary>Puts each selection in a comment, or removes the comment it is in.</summary>
     public static Selections Toggle(TextBuffer buffer, Selections selections, BlockComment tokens)
     {
         var comments = selections.Select(selection => CommentOf(buffer, selection.Span, tokens)).ToArray();

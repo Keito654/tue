@@ -3,7 +3,6 @@ using Tue.Settings;
 
 namespace Tue.App;
 
-/// <summary>The field of Ctrl+O. Below it are the folders that its path leads to, and those that were opened before.</summary>
 static class FolderPicker
 {
     static readonly char[] Separators = [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar];
@@ -34,7 +33,6 @@ static class FolderPicker
             rows.AddRange(from each in NamesIn(folder)
                           let folded = FileNames.Fold(each)
                           where folded.Contains(wanted, StringComparison.Ordinal)
-                          // Hidden folders are rarely the ones.
                           orderby !folded.StartsWith(wanted, StringComparison.Ordinal), each[0] == '.', folded
                           select Row(each, Path.Combine(folder, each), WithSeparator(typedFolder + each)));
             if (text != start) rows.AddRange(recent.Where(path => FileNames.Fold(path).Contains(FileNames.Fold(text), StringComparison.Ordinal)).Select(Recent));

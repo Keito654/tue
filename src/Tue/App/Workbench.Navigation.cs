@@ -11,7 +11,6 @@ sealed partial class Workbench
 
     Place? CurrentPlace => ActiveTab is FileTab { Editor: { Document: { IsReadOnly: false, Path: { } path } } editor } ? new(path, editor.Caret, Editors.Active) : null;
 
-    /// <summary>One key can open a file, select its tab and move the caret. Only where all that ends counts.</summary>
     void VisitSoon()
     {
         if (_isVisitDue) return;
@@ -25,15 +24,12 @@ sealed partial class Workbench
         if (CurrentPlace is { } place) _history.Visit(place, isJump);
     }
 
-    /// <summary>Keeps the places of a file at their text while it changes.</summary>
     Document Followed(Document document)
     {
         document.Buffer.Changed += change => { if (document.Path is { } path) _history.Follow(path, change); };
         return document;
     }
 
-    /// <summary>Opens a place that the user asked for, such as a definition. Going back returns from it even when it is near.</summary>
-    /// <param name="aside">Whether to open it in the group on the right.</param>
     public void JumpTo(string path, Position at, bool aside = false)
     {
         Visit();

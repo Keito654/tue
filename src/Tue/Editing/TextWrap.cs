@@ -1,7 +1,5 @@
 namespace Tue.Editing;
 
-/// <summary>How lines continue on more rows. The default keeps them on one.</summary>
-/// <param name="Beside">The cells of another view that has to stay level with this one.</param>
 readonly record struct Wrap(int Cells, int TabSize, bool InsideWords, int Beside = 0);
 
 static class TextWrap

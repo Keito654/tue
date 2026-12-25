@@ -154,7 +154,6 @@ sealed partial class EditorView
             if (other.Line == line) Paint(buffer, y, row, other.Column, other.Column + 1, Style.None.WithBackground(Palette.Bracket), metrics);
         }
         RenderSelection(buffer, y, row, Selection.Span, metrics);
-        // It is selected as well, and its text would not stand out from the color of a selection in every theme.
         if (hasMatch && ActiveMatch >= 0 && ActiveMatch < Matches.Count && Range(Matches[ActiveMatch], line, text.Length) is var (first, last)) Paint(buffer, y, row, first, Math.Min(last, text.Length), Palette.ActiveMatchText, metrics, replaces: true);
         if (metrics.Settings.IndentGuides && rowStart == 0) RenderGuides(buffer, y, line, metrics);
     }
@@ -178,7 +177,6 @@ sealed partial class EditorView
         }
     }
 
-    /// <summary>Draws one selection on a row whose text is drawn already.</summary>
     void RenderSelection(CellBuffer buffer, int y, int row, TextSpan selection, in RenderMetrics metrics)
     {
         if (Range(selection, Rows[row], Buffer[Rows[row]].Length) is not var (first, last)) return;
@@ -186,7 +184,6 @@ sealed partial class EditorView
         Paint(buffer, y, row, first, goesOn && metrics.Settings.FullLineSelection ? int.MaxValue : last, metrics.Settings.SelectionStyle == SelectionStyle.Invert ? Style.None | TextStyle.Invert : Palette.Select(Style.None), metrics);
     }
 
-    /// <summary>Puts a style on columns of a row that is drawn already. The column after the text is the line break, and all after it are the rest of the row.</summary>
     void Paint(CellBuffer buffer, int y, int row, int first, int last, Style style, in RenderMetrics metrics, bool replaces = false)
     {
         var (text, start, end) = (Buffer[Rows[row]], Rows.StartOf(row), Rows.EndOf(row));

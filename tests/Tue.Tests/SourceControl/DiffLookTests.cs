@@ -10,7 +10,6 @@ public class DiffLookTests
 
     static string Text(string nine, string twelve) => string.Concat(Enumerable.Range(1, 20).Select(i => (i switch { 9 => nine, 12 => twelve, _ => $"line {i}" }) + "\n"));
 
-    /// <summary>A diff over the whole width, with two changed lines.</summary>
     static TestApp Changed(string editor, (string Nine, string Twelve)? old = null, (string Nine, string Twelve)? @new = null, int rows = 30)
     {
         var (before, after) = (old ?? ("old", "two"), @new ?? ("new", "zwei"));
@@ -34,7 +33,6 @@ public class DiffLookTests
     static Color? Background(TestApp app, int x, int y) => app.Driver.Screen[x, y].Style.TryGetBackground(out var color) ? color : null;
 
     static string Line(TestApp app, int y) => app.RowsOf(app.Workbench.Editors)[y - app.Workbench.Editors.Bounds.Y];
-    /// <summary>The two sides of a row.</summary>
     static string[] Sides(TestApp app, int y) => [.. Line(app, y).Split('│').Select(side => side.TrimEnd())];
 
     [TestMethod]
@@ -68,7 +66,6 @@ public class DiffLookTests
         using var app = TestGit.AppWithCommit(("a.txt", "one\n"));
         app.Workbench.OpenTab(Tue.SourceControl.PatchTab.Create(app.Workbench, new("abc", "abc", "me", DateTimeOffset.Now, "x"), null, "+x", "diff --git a/a.txt b/a.txt\n@@ -1 +1 @@\n-old\n+new\n same"));
         app.Tick();
-        // The message looks like a line that was added, and is none.
         var (x, y) = app.Find("+x");
         Assert.AreEqual(Background(app, x, y - 1), Background(app, x, y));
         Assert.AreEqual((Color?)Palette.AddedMark, Foreground(app, app.Find("+1 −1").X, app.Find("+1 −1").Y));

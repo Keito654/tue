@@ -94,7 +94,6 @@ sealed class ChangesPanel : IPanel
         var (row, hasFiles) = (list.Selected, list == _list);
         switch (e.Key, e.Char)
         {
-            // The message is between the two lists, and only a key at the end of one gets here.
             case (TerminalKey.Down, _) when hasFiles && _bottom.IsVisible:
             case (TerminalKey.Up, _) when !hasFiles: _workbench.Focus(_message); return true;
             case (TerminalKey.Space, _) or (_, ' ' or 's'): row?.Toggle?.Invoke(); return true;

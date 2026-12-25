@@ -165,7 +165,6 @@ sealed class LanguageServers
         foreach (var known in _open.Values) known.Send();
     }
 
-    /// <summary>What to tell the user when no server can do something for a document. Empty when one can.</summary>
     public string WhyNot(Document document, string feature) => ServerOf(document).Server switch
     {
         null => "このファイルに使える言語サーバーがありません",
@@ -185,7 +184,6 @@ sealed class LanguageServers
         return _open.GetValueOrDefault(document);
     }
 
-    /// <summary>The documents of a server with the versions that it knows, after every edit was sent.</summary>
     public IReadOnlyDictionary<Document, int> Versions(LanguageServer server)
     {
         Send();

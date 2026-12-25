@@ -4,7 +4,6 @@ using Tue.Settings;
 
 namespace Tue.App;
 
-/// <summary>A character of the interface by its name in ttt. Like a <see cref="Tone"/> it becomes the one that the settings ask for when it is used.</summary>
 readonly record struct Icon
 {
     static readonly List<(string Name, string Plain, string Nerd)> Known = [];
@@ -19,7 +18,6 @@ readonly record struct Icon
 
     public static IEnumerable<string> Names => Known.Select(icon => icon.Name);
 
-    /// <returns>An error to show, when an override cannot be used.</returns>
     public static string? Resolve(AppearanceSettings settings)
     {
         var glyphs = Known.Select(icon => settings.Icons == IconSet.NerdFont ? icon.Nerd : icon.Plain).ToArray();
@@ -28,7 +26,6 @@ readonly record struct Icon
         {
             // Settings of ttt can name icons that only ttt has.
             if (Known.FindIndex(icon => icon.Name == name) is not (>= 0 and var index)) continue;
-            // Rows and tabs count on one cell for each icon.
             if (glyph.EnumerateRunes().Count() == 1 && CellText.WidthOf(glyph) == 1 && !char.IsControl(glyph[0])) glyphs[index] = glyph;
             else refused.Add($"{name} \"{glyph}\"");
         }
@@ -41,7 +38,6 @@ readonly record struct Icon
     public override string ToString() => this;
 }
 
-/// <summary>Every icon on the screen. They follow the settings, so nothing may keep the text of one past one drawing.</summary>
 static class Icons
 {
     public static readonly Icon ChevronRight = new("chevron-right", "›", "\uEAB6");
@@ -65,7 +61,6 @@ static class Icons
     public static readonly Icon PanelExplorer = new("panel-explorer", "⌂", "\uEAF0");
     public static readonly Icon PanelSearch = new("panel-search", "⌕", "\uEA6D");
     public static readonly Icon PanelChanges = new("panel-changes", "⎇", "\uEA68");
-    /// <summary>ttt shows pull requests in the panel for changes and has no icon for them.</summary>
     public static readonly Icon PanelPullRequest = new("panel-pull-request", "⇄", "\uEA64");
 
     public static readonly Icon Function = new("function", "ƒ", "\uEA8C");
@@ -81,17 +76,14 @@ static class Icons
 
     static Icons() => Use(new());
 
-    /// <returns>An error to show, when an override cannot be used.</returns>
     public static string? Use(AppearanceSettings settings)
     {
         _hasFileIcons = settings.Icons == IconSet.NerdFont;
         return Icon.Resolve(settings);
     }
 
-    /// <summary>Without a font for icons all kinds of completions look the same and only their color differs.</summary>
     public static string OfCompletion(Icon kind) => _hasFileIcons ? kind : "■";
 
-    /// <summary>The icon for a kind of file, or null when the settings ask for none.</summary>
     public static FileIcon? OfFile(string name) => _hasFileIcons ? FileIcon.OfFile(name) : null;
 
     public static FileIcon? OfFolder(string name, bool isOpen) => _hasFileIcons ? FileIcon.OfFolder(name, isOpen) : null;
@@ -104,7 +96,6 @@ readonly record struct FileIcon(string Glyph, Tone Color)
     static readonly FileIcon OpenFolder = new("\uE5FE", Palette.Text);
     static readonly Dictionary<string, Dictionary<string, FileIcon>> Known = Read();
 
-    /// <summary>A whole name wins over an ending, and a long ending such as "test.ts" over a short one.</summary>
     public static FileIcon OfFile(string name)
     {
         name = name.ToLowerInvariant();

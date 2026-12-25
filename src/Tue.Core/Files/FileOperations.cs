@@ -46,7 +46,6 @@ public static class FileOperations
     public static string CopyInto(string path, string folder)
     {
         CheckThere(path);
-        // The copy would never end.
         if (IsRealFolder(path) && FileNames.IsSameOrUnder(FileNames.Real(folder), FileNames.Real(path))) throw new IOException($"{Path.GetFileName(path)} を自分の中にコピーすることはできません");
         var target = Path.Combine(folder, Path.GetFileName(path));
         if (Exists(target)) target = FreeCopyName(target, IsRealFolder(path));

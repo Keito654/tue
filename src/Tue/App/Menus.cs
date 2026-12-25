@@ -12,11 +12,9 @@ namespace Tue.App;
 
 static class ContextMenu
 {
-    /// <summary>Opens a menu at a screen cell.</summary>
     public static void Show(Visual target, IEnumerable<MenuItem> items, int x, int y) => new MenuSheet(target.App!).Open([.. items], x, y);
 }
 
-/// <summary>An entry shows its icon before the text. Every entry of a menu moves over when one of them has any, so an entry that could be on has an empty one.</summary>
 static class Checks
 {
     public static MenuItem Checked(this MenuItem item, bool isOn)
@@ -28,7 +26,6 @@ static class Checks
     public static string TextOf(Visual? visual) => (visual as TextBlock)?.Text ?? "";
 }
 
-/// <summary>The titles of the menus in the first row of the window.</summary>
 sealed class MenuBar : Visual, IHasPointerShape
 {
     readonly List<(string Title, char Letter, Func<IReadOnlyList<MenuItem>> Items)> _menus = [];
@@ -38,7 +35,6 @@ sealed class MenuBar : Visual, IHasPointerShape
 
     public int Count => _menus.Count;
 
-    /// <param name="items">Makes the entries each time the menu opens, because they show settings and keys.</param>
     public int Add(string title, char letter, Func<IReadOnlyList<MenuItem>> items)
     {
         _menus.Add((title, letter, items));
@@ -51,7 +47,6 @@ sealed class MenuBar : Visual, IHasPointerShape
     public void Redraw() => _version.Value++;
 
     public void Open(int menu) => new MenuSheet(App!).Open(this, menu);
-    /// <summary>Selects the first title. Arrow keys and letters go on from there.</summary>
     public void Enter() => new MenuSheet(App!).Enter(this);
 
     IEnumerable<(int Menu, int Start, int End)> Places
@@ -105,14 +100,12 @@ sealed class MenuBar : Visual, IHasPointerShape
     }
 }
 
-/// <summary>Lies over the whole window while a menu is open, and draws it with its submenus. What an entry does runs after the sheet is gone and the focus is back.</summary>
 /// <remarks>The menus of the framework have no place for keys on the right side or for check marks.</remarks>
 sealed class MenuSheet : Visual, IModalVisual
 {
     sealed class Level(IReadOnlyList<MenuItem> items, int row = 0)
     {
         public IReadOnlyList<MenuItem> Items => items;
-        /// <summary>Which entry of the level before opened this one.</summary>
         public int Row => row;
         public int Selected { get; set; } = -1;
         public int Top { get; set; }
@@ -146,7 +139,6 @@ sealed class MenuSheet : Visual, IModalVisual
         Show();
     }
 
-    /// <summary>Opens a list below a control, as wide as the control or wider.</summary>
     public void Open(IReadOnlyList<MenuItem> items, Rectangle control, int selected)
     {
         (_at, _control) = ((control.X, control.Bottom), control);
@@ -185,7 +177,6 @@ sealed class MenuSheet : Visual, IModalVisual
 
     void Redraw() => _version.Value++;
 
-    /// <summary>Goes to another title of the menu bar.</summary>
     void Turn(int menu, bool open)
     {
         (_menu, _at) = ((menu + _bar!.Count) % _bar.Count, default);
@@ -281,7 +272,6 @@ sealed class MenuSheet : Visual, IModalVisual
         else if (RowAt(e.UiX, e.UiY) is (var level, >= 0 and var row) && !IsOpenAt(level, row)) Point(level, row);
     }
 
-    /// <summary>Whether an entry is selected, and its submenu is open if it has one. The first entry of a menu is selected before the pointer comes to it.</summary>
     bool IsOpenAt(Level level, int row) => level.Selected == row && (level.Items[row].Items.Count == 0 || level != _levels[^1]);
 
     void Point(Level level, int row)
@@ -301,12 +291,10 @@ sealed class MenuSheet : Visual, IModalVisual
         else if (row >= 0 && !IsOpenAt(level, row))
         {
             Point(level, row);
-            // In a small window the submenu can still open over the pointer.
             _isArmed = RowAt(e.UiX, e.UiY)?.Level == level;
         }
     }
 
-    /// <summary>Entries run when the button is let go, so a press on the title can go on to an entry. The click that opened the menu does not count.</summary>
     protected override void OnPointerReleased(PointerEventArgs e)
     {
         if (_isArmed && e.Button == TerminalMouseButton.Left && RowAt(e.UiX, e.UiY) is (var level, >= 0 and var row) && level.Items[row].Items.Count == 0) Run(level.Items[row]);
@@ -320,7 +308,6 @@ sealed class MenuSheet : Visual, IModalVisual
         Redraw();
     }
 
-    /// <summary>The first entry that shows. A window that has grown since the menu scrolled has room for some of those above it.</summary>
     static int TopOf(Level level, Rectangle box) => Math.Clamp(level.Top, 0, Math.Max(0, level.Items.Count - box.Height + 2));
 
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
@@ -347,7 +334,6 @@ sealed class MenuSheet : Visual, IModalVisual
             if (x + width > window.Right) x = parent.X - width + 1;
             if (x < window.X)
             {
-                // Next to the entry rather than over it, because the pointer is there.
                 x = window.Right - width;
                 y += y + 2 + height <= window.Bottom ? 2 : 1 - height;
             }
@@ -355,7 +341,6 @@ sealed class MenuSheet : Visual, IModalVisual
         else
         {
             (x, y) = _at;
-            // Above the pointer or the control rather than over it.
             if (_bar is null && y + height > window.Bottom && y - _control.Height - height >= window.Y) y -= _control.Height + height;
         }
         var top = _bar is null ? window.Y : Math.Min(_at.Y, window.Bottom - 3);
@@ -366,7 +351,6 @@ sealed class MenuSheet : Visual, IModalVisual
     protected override void RenderOverride(CellBuffer buffer)
     {
         _ = _version.Value;
-        // Also for a menu bar that is hidden, so it shows where the arrow keys go.
         _bar?.Draw(buffer, _bar.Bounds.Y, Bounds.Width, _menu);
         for (var i = 0; i < _levels.Count; i++) Draw(buffer, _levels[i], BoxOf(i));
     }
@@ -397,7 +381,6 @@ sealed class MenuSheet : Visual, IModalVisual
             buffer.Write(start, y, CellText.Fit(Checks.TextOf(item.Header), end - start), style);
             if (item.Items.Count > 0) buffer.Write(box.Right - 3, y, Icons.ChevronRight, style);
         }
-        // More of them than rows.
         if (top > 0) buffer.Write(box.Right - 3, box.Y, Icons.ChevronUp, line);
         if (top + box.Height - 2 < level.Items.Count) buffer.Write(box.Right - 3, box.Bottom - 1, Icons.ChevronDown, line);
     }

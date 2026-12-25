@@ -4,7 +4,6 @@ using XenoAtom.Terminal.UI.Styling;
 
 namespace Tue.App;
 
-/// <summary>Collects the lines of a frame and picks the glyph that joins those that meet in a cell. Lines that share cells become one.</summary>
 sealed class LineJoints
 {
     [Flags]
@@ -12,13 +11,11 @@ sealed class LineJoints
 
     readonly Dictionary<(int X, int Y), Arms> _cells = [];
 
-    /// <summary>A line from the cell to the right. It joins a line across its first or last cell only from its own side.</summary>
     public void AddHorizontal(int x, int y, int length)
     {
         for (var i = 0; i < length; i++) Add(x + i, y, Arms.IsFlat | (i > 0 ? Arms.Left : 0) | (i < length - 1 ? Arms.Right : 0));
     }
 
-    /// <summary>A line from the cell down.</summary>
     public void AddVertical(int x, int y, int length)
     {
         for (var i = 0; i < length; i++) Add(x, y + i, (i > 0 ? Arms.Up : 0) | (i < length - 1 ? Arms.Down : 0));

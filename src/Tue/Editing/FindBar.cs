@@ -39,7 +39,6 @@ sealed class FindBar
     }
 
     public Visual View => _box;
-    /// <summary>Where the box goes on an area with text.</summary>
     public Rectangle PlaceOn(Rectangle text) => _box.PlaceOn(text);
     public bool MatchesCase => _matchCase;
 
@@ -69,7 +68,6 @@ sealed class FindBar
         _focus(_find);
         _find.SelectAll();
         if (!Scan(editor) || editor.Matches.Count == 0) return;
-        // The caret stays, as in VS Code. After Escape the user types on where they were, and not over a match.
         var at = editor.Selection.Span;
         Show(editor, editor.Matches.ToList().FindIndex(m => m.Start <= at.Start && at.End <= m.End));
     }
@@ -93,28 +91,23 @@ sealed class FindBar
         Go(editor, next >= 0 ? next : direction > 0 ? 0 : editor.Matches.Count - 1);
     }
 
-    /// <summary>The match that is shown as the current one, unless the caret left it. Then the selection.</summary>
     static TextSpan PlaceOf(EditorView editor)
     {
         var at = editor.Selection.Span;
         return editor.ActiveMatch >= 0 && editor.Matches[editor.ActiveMatch] is var match && match.Start <= at.Start && at.End <= match.End ? match : at;
     }
 
-    /// <summary>Goes to another place with the selected text, or with the word at the caret.</summary>
     public void StepToSelected(int direction)
     {
         if (_editor() is { } editor) TakeFrom(editor);
         Step(direction);
     }
 
-    /// <summary>Puts the selected text into the field, or else the word at the caret. Without one, the field keeps what it has.</summary>
     void TakeFrom(EditorView editor)
     {
         if (editor.TextToFind is { } text) _find.SetText(_isRegex ? Regex.Escape(text) : text);
     }
 
-    /// <summary>Selects every match and goes to the editor, to edit all of them.</summary>
-    /// <inheritdoc cref="EditorView.SelectAll(bool)" path="/returns"/>
     public bool SelectAll()
     {
         if (_editor() is not { } editor || !Scan(editor) || editor.Matches.Count == 0) return true;
@@ -123,7 +116,6 @@ sealed class FindBar
         return isAll;
     }
 
-    /// <summary>Goes to the first match from the caret on.</summary>
     void Search()
     {
         if (_editor() is not { } editor || !Scan(editor) || editor.Matches.Count == 0) return;
@@ -164,7 +156,6 @@ sealed class FindBar
         Show(editor, index);
     }
 
-    /// <summary>Says which match is the current one, or how many there are when there is none.</summary>
     void Show(EditorView editor, int index)
     {
         if (index >= 0) editor.KeepClearOf(_box.Bounds);

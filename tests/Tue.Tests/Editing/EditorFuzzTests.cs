@@ -91,7 +91,6 @@ public class EditorFuzzTests
         RunCommands(app, seed, [.. app.Workbench.Editors.Tabs.Select(tab => tab.Editor!)], Switches);
     }
 
-    /// <summary>Here rows come and go without an edit, and some of them have no line.</summary>
     [TestMethod]
     [DataRow(45)]
     [DataRow(47)]
@@ -143,7 +142,6 @@ public class EditorFuzzTests
             }
             catch (Exception e) { throw new AssertFailedException(Trail(), e); }
 
-            // Some commands ask for something.
             if (app.Workbench.Focused is not EditorView) { app.Press("escape"); app.Workbench.Focus(editable); app.Tick(); }
             foreach (var view in views) AssertInOrder(view, Trail());
             if (OnlyMoving.Contains(step)) CollectionAssert.AreEquivalent(before, buffer.Lines.ToArray(), Trail());

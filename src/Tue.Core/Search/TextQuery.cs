@@ -11,7 +11,6 @@ public sealed partial record TextQuery(string Pattern, bool MatchCase = false, b
     /// <summary>What "\w" means to ripgrep.</summary>
     internal static bool IsOfWord(Rune rune) => Rune.IsLetterOrDigit(rune) || Rune.GetUnicodeCategory(rune) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark or UnicodeCategory.LetterNumber or UnicodeCategory.ConnectorPunctuation;
 
-    /// <summary>The options and the pattern for ripgrep.</summary>
     internal string[] ForRipgrep()
     {
         if (IsRegex) return [.. IsWholeWord ? ["--word-regexp"] : Array.Empty<string>(), "--regexp", Pattern];
@@ -105,7 +104,6 @@ public sealed partial class TextMatcher
         return (char)(0xD800 + (at >= 0 ? at * (shared + 1) + shared : ~at * (shared + 1) + character % shared));
     }
 
-    /// <summary>As in VS Code, a match is not a whole word when a word goes on across one of its ends. An end that is a symbol is fine.</summary>
     bool Fits(ReadOnlySpan<char> line, int start, int end) => !_isWholeWord || !GoesOn(line, start) && !GoesOn(line, end);
 
     static bool GoesOn(ReadOnlySpan<char> line, int at)

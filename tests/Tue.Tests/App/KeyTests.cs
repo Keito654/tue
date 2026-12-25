@@ -18,7 +18,6 @@ public class KeyTests
 
     const string NothingToGoBackTo = "戻る場所がありません";
 
-    /// <summary>Every key with every modifier. Each has a command, and pressing the key must run it.</summary>
     [TestMethod]
     [DataRow(KeyEncoding.Vt)]
     [DataRow(KeyEncoding.Kitty)]
@@ -151,7 +150,6 @@ public class KeyTests
         app.Press("ctrl+k ctrl+i");
         Assert.Contains("使える言語サーバーがありません", app.Screen);
         Assert.AreEqual("text", app.Text);
-        // Ctrl+C alone would copy.
         app.Workbench.Copy("clip");
         app.Press("ctrl+k ctrl+c");
         Assert.AreEqual("clip", app.Workbench.Copied);
@@ -224,7 +222,6 @@ public class KeyTests
         app.Open("b.txt");
         app.Press("ctrl+pagedown");
         Assert.AreEqual("a.txt", app.Workbench.ActiveTab!.Title);
-        // Alt+C belongs to the options of the find bar, and means nothing elsewhere.
         app.Press("ctrl+f");
         app.Type("ab");
         Assert.Contains("1/2", app.Screen);
@@ -324,7 +321,6 @@ public class KeyTests
     {
         using var app = new TestApp(KeyEncoding.Kitty, isMac, 100, 30, _ => { }, ("a.txt", "one two"));
         app.Open("a.txt");
-        // This key moves by words on macOS, and goes back on the others.
         app.Press("end", "alt+left");
         Assert.AreEqual(columnAfterAltLeft, app.Editor.Caret.Column);
         Assert.AreEqual(!isMac, app.Screen.Contains(NothingToGoBackTo));

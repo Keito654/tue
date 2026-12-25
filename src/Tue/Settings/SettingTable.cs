@@ -4,24 +4,17 @@ namespace Tue.Settings;
 
 enum SettingKind { Toggle, Number, Text, Choice, File, Command }
 
-/// <summary>A line in the settings tab. The menu "オプション" takes its labels and choices from here too.</summary>
-/// <param name="Key">The key in settings.json, or the ID of a command.</param>
 sealed record SettingItem(SettingKind Kind, string Key, string Label)
 {
     public IReadOnlyList<(string Value, string Label)> Choices { get; init; } = [];
     public (int Min, int Max) Range { get; init; } = (0, int.MaxValue);
-    /// <summary>What the user has to know before the change shows, such as "再起動後".</summary>
     public string Note { get; init; } = "";
-    /// <summary>Whether it can also have no value of its own, an empty text here. Then another setting counts.</summary>
     public bool CanBeUnset { get; init; }
-    /// <summary>The command that changes only this setting. Its name is the one of ttt.</summary>
     public string Command { get; init; } = "";
 
-    /// <summary>A text as a value for settings.json, or what is wrong with it.</summary>
     public (JsonNode? Value, string? Error) Parse(string text)
     {
         if (CanBeUnset && text.Trim() == "") return (null, null);
-        // A switch that can be unset is a choice of three.
         if (Kind == SettingKind.Toggle || CanBeUnset && Kind == SettingKind.Choice) return (text == "true", null);
         if (Kind != SettingKind.Number) return (text, null);
         if (int.TryParse(text.Trim(), out var number) && number >= Range.Min && number <= Range.Max) return (number, null);
@@ -33,7 +26,6 @@ sealed record SettingSection(string Title, params SettingItem[] Items);
 
 sealed record SettingPage(string Title, params SettingSection[] Sections);
 
-/// <summary>Every setting with its place in the settings tab. A test compares this with <see cref="AppSettings"/>.</summary>
 static class SettingTable
 {
     static SettingItem Toggle(string key, string label, string command = "") => new(SettingKind.Toggle, key, label) { Command = command };
@@ -129,7 +121,6 @@ static class SettingTable
 
     public static SettingItem? Find(string key) => _byKey.GetValueOrDefault(key);
 
-    /// <summary>The value of a setting as a text that <see cref="SettingItem.Parse"/> takes.</summary>
     public static string TextOf(this JsonObject settings, SettingItem item) => settings.At(item.Key) switch
     {
         JsonValue value when value.TryGetValue<bool>(out var isOn) => isOn ? "true" : "false",

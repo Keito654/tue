@@ -1,6 +1,5 @@
 namespace Tue.Text;
 
-/// <summary>What the selection grows to, step by step. VS Code finds the same without a language server.</summary>
 public static class Expansion
 {
     /// <summary>The spans around a selection, each inside of the next one: a part of a name, the word, brackets with and without what is in them, lines, and the whole text.</summary>
@@ -38,7 +37,6 @@ public static class Expansion
 
     static bool IsLarger(TextSpan span, TextSpan other) => span != other && span.Start <= other.Start && span.End >= other.End;
 
-    /// <summary>The pair together with what stands before it on its first line, or on the line above when it starts a line itself.</summary>
     static IEnumerable<TextSpan> WithHead(TextBuffer buffer, TextSpan pair)
     {
         var first = pair.Start.Line;

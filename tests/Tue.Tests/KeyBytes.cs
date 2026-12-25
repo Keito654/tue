@@ -2,7 +2,6 @@ using Tue.App;
 
 namespace Tue.Tests;
 
-/// <summary>What terminals send for a key.</summary>
 static class KeyBytes
 {
     const string Shifted = "~!@#$%^&*()_+{}|:\"<>?";

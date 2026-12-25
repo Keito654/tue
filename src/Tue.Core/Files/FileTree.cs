@@ -72,7 +72,6 @@ public sealed class FileTree
         return depth;
     }
 
-    /// <summary>The folder that shares the row of the folder it is in.</summary>
     FileNode? JoinedIn(FileNode folder)
         => JoinsFolders() && folder is { Parent: not null, IsLink: false, Children: { } children }
             && children.Where(child => !IsHidden(child)).Take(2).ToArray() is [{ IsFolder: true, IsLink: false } only] ? only : null;

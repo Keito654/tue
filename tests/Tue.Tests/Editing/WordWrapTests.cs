@@ -61,7 +61,6 @@ public class WordWrapTests
     {
         using var app = Opened(Fox, path, settings);
         app.WaitFor(() => app.RowsOf(app.Editor)[1].Contains("jumps over") == wraps, "the language to be known");
-        // The key changes what is on the screen, whichever setting that comes from.
         app.Press("alt+z");
         Assert.AreEqual(!wraps, app.RowsOf(app.Editor)[1].Contains("jumps over"), app.Screen);
         app.Press("alt+z");
@@ -336,7 +335,6 @@ public class WordWrapTests
         using var app = Opened("lazy fox " + Fox);
         app.Press("ctrl+f");
         app.Type("lazy");
-        // The box would cover it in such a narrow window.
         app.Workbench.Editors.Active.Find.View.IsVisible = false;
         app.Tick();
         var (x, y) = app.Find("the lazy dog");

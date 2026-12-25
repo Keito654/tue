@@ -2,7 +2,6 @@ using Tue.App;
 
 namespace Tue.Lsp;
 
-/// <summary>How a list shows what a <see cref="CompletionItem"/> is. ttt groups the kinds of the protocol like this.</summary>
 static class CompletionLook
 {
     static readonly string[] Names =

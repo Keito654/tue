@@ -3,13 +3,10 @@ using Tue.Text;
 
 namespace Tue.Editing;
 
-/// <summary>Brackets and quotes that come in pairs while typing. The rules are those of ttt.</summary>
 sealed partial class EditorView
 {
-    /// <summary>With more carets than this, moving every pair along with every edit would make typing slow.</summary>
     const int MostPairs = 1000;
 
-    /// <summary>The closers that were put in automatically. Any other one in the text belongs to the user, so typing or deleting never treats it as part of a pair.</summary>
     readonly List<(Position Open, Position Close, string Closer)> _pairs = [];
 
     static string? CloserOf(string opener) => opener switch { "(" => ")", "[" => "]", "{" => "}", "\"" or "'" => opener, _ => null };
@@ -22,7 +19,6 @@ sealed partial class EditorView
         foreach (var key in KeysOf(text)) InsertKey(key);
     }
 
-    /// <summary>Splits a text before and after every character that can do more than go into the text, and where typing starts a new undo step.</summary>
     IEnumerable<string> KeysOf(string text)
     {
         var start = 0;
@@ -99,7 +95,6 @@ sealed partial class EditorView
         return (before.Length - before.TrimEnd('\\').Length) % 2 == 1;
     }
 
-    /// <summary>What Backspace deletes at a caret.</summary>
     TextSpan DoomedBefore(Position caret)
         => _pairs.Count > 0 && Settings().AutoClosing.DeletePairs && _pairs.Exists(pair => pair.Close == caret && pair.Open == caret with { Column = caret.Column - 1 } && Closes(pair.Closer))
             ? new(caret with { Column = caret.Column - 1 }, caret with { Column = caret.Column + 1 })

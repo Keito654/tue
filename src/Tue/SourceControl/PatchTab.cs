@@ -18,7 +18,6 @@ sealed class PatchTab : Tab
         document.Changed += RaiseChanged;
     }
 
-    /// <summary>A whole commit has its message above the patch, as in ttt.</summary>
     public static PatchTab Create(Workbench workbench, Commit commit, Change? file, string message, string patch)
     {
         var (title, lines) = (file is null ? $"コミット {commit.ShortId}" : $"{Path.GetFileName(file.Path)} @ {commit.ShortId}", TextBuffer.SplitLines(patch));
@@ -45,7 +44,6 @@ sealed class PatchTab : Tab
         _view.Detach();
     }
 
-    /// <summary>Which lines of a patch were added and removed, and how many files it has.</summary>
     sealed class PatchCounts
     {
         public PatchCounts(IReadOnlyList<string> patch)

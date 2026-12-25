@@ -23,7 +23,6 @@ sealed partial class Workbench
         OpenFile(KeybindingsPath);
     }
 
-    /// <summary>Gives a command other keys and writes them to keybindings.json. An empty list takes its keys away, and null brings the default ones back.</summary>
     public bool SetKeys(string id, IReadOnlyList<Shortcut>? keys)
     {
         if (keys is not null && keys.SequenceEqual(Commands[id].DefaultKeys)) keys = null;

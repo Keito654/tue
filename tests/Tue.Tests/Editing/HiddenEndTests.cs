@@ -5,7 +5,6 @@ using static Tue.Tests.Editing.MarkedText;
 
 namespace Tue.Tests.Editing;
 
-/// <summary>With <c>editor.showTrailingNewline</c> off, the empty line after the last line break is only not to be seen. What edits do to the text is the same.</summary>
 [TestClass]
 public class HiddenEndTests
 {
@@ -24,14 +23,12 @@ public class HiddenEndTests
         "backspace", "ctrl+backspace", "enter", "ctrl+enter", "ctrl+shift+enter", "ctrl+k ctrl+x", "x", "(", "\e[200~x\ny\n\e[201~",
     ];
 
-    /// <summary>These look for a line below. One that nobody sees is none, so they do what they do in a text without a line break at its end.</summary>
     static readonly string[] Reaching = ["alt+down", "ctrl+k j", "delete", "ctrl+delete"];
 
     sealed record Result(Selections From, string Text);
 
     static bool Reaches(string keys, Selections from) => Reaching.Contains(keys) && (!keys.EndsWith("delete") || from.All(s => s.IsEmpty));
 
-    /// <summary>What the edits make of a text, from where the caret is or from what is selected with it.</summary>
     static Dictionary<(Position At, string Selecting, string Edit), Result> Run(string settings, string text, IEnumerable<string> edits, Func<(Position, string, string), Selections>? from = null)
     {
         var results = new Dictionary<(Position, string, string), Result>();
@@ -72,7 +69,6 @@ public class HiddenEndTests
         }
     }
 
-    /// <summary>The files are those of ttt.</summary>
     [TestMethod]
     [DataRow("ctrl+a", "\e[200~x\ny\n\e[201~", "x\ny\n")]
     [DataRow("ctrl+a backspace", "", "")]

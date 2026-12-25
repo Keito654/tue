@@ -91,7 +91,6 @@ sealed class DiffView
         }
     }
 
-    /// <summary>The rows of one side depend on the width of the other too.</summary>
     Wrap WrapOf(bool isOld)
     {
         if (!_workbench.Settings.Editor.DiffWordWrap) return default;
@@ -100,7 +99,6 @@ sealed class DiffView
         return isOld ? old with { Beside = @new.Cells } : @new with { Beside = old.Cells };
     }
 
-    /// <summary>With other rows each side keeps its own place, so they have to meet again.</summary>
     void KeepLevel()
     {
         if (WrapOf(isOld: false) is var wrap && wrap == _followed) return;
@@ -249,7 +247,6 @@ sealed class DiffView
         return _emphasis[newLine] = ([.. old.Select(p => (p.Start, p.End, Palette.RemovedText))], [.. @new.Select(p => (p.Start, p.End, Palette.AddedText))]);
     }
 
-    /// <summary>One color for a whole line, in place of those of its tokens.</summary>
     public static StyledSpan[] HighContrast(Tone color) => [new(0, int.MaxValue, Style.None.WithForeground(color))];
 
     sealed class Look(DiffView diff, bool isOld) : EditorDecorations

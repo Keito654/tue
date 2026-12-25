@@ -7,7 +7,6 @@ using XenoAtom.Terminal.UI.Rendering;
 
 namespace Tue.Editing;
 
-/// <summary>The columns of the gutter, laid out as in ttt. Without line numbers, and in the minimal style, one column shows the fold or else the mark.</summary>
 readonly record struct Gutter
 {
     public Gutter(EditorSettings settings, int digits, int margin)
@@ -32,11 +31,9 @@ readonly record struct Gutter
     public int NumberEnd { get; }
     public int Mark { get; }
     public int Fold { get; }
-    /// <summary>Where a diff has its + and −, or -1.</summary>
     public int Sign { get; }
 }
 
-/// <summary>What a diff changes in the gutter of a line. The number keeps its color without one here.</summary>
 readonly record struct GutterLook(Color? Number, Color Background, char Sign, Color SignColor);
 
 sealed partial class EditorView
@@ -54,7 +51,6 @@ sealed partial class EditorView
         return digits;
     }
 
-    /// <summary>Open folds show their arrow only while the pointer is over the gutter.</summary>
     void HoverAt(int x, int y)
     {
         var row = _topRow + y;

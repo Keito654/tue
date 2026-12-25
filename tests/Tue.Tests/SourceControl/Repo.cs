@@ -69,7 +69,6 @@ static class Repo
         return (DiffTab)app.Workbench.ActiveTab!;
     }
 
-    /// <summary>The rows of the editors below their tabs.</summary>
     public static string[] Rows(this TestApp app) => app.RowsOf(app.Workbench.Editors)[TabStrip.Rows..];
     public static string Row(this TestApp app, string text) => app.Screen.Split('\n').First(row => row.Contains(text));
 }

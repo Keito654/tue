@@ -292,7 +292,6 @@ public sealed partial class LanguageServer
     public Task<IReadOnlyList<Symbol>> SymbolsAsync(string uri) => AskAsync("textDocument/documentSymbol", new() { ["textDocument"] = Named(uri) }, Protocol.ReadSymbols);
 
     /// <param name="typed">The character that led to the question, or null when it was a command or another edit.</param>
-    /// <param name="isShown">Whether the user already sees a signature.</param>
     public Task<Signature?> SignatureAsync(string uri, Position at, string? typed, bool isShown)
     {
         var parameters = At(uri, at);
@@ -302,7 +301,6 @@ public sealed partial class LanguageServer
         return AskAsync("textDocument/signatureHelp", parameters, Protocol.ReadSignature);
     }
 
-    /// <param name="problems">The ones at the span, where they are now.</param>
     public Task<IReadOnlyList<CodeAction>> ActionsAsync(string uri, TextSpan span, IEnumerable<Diagnostic> problems)
     {
         var resolves = Capabilities.ResolvesActions;

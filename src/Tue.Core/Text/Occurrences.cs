@@ -1,7 +1,5 @@
 namespace Tue.Text;
 
-/// <summary>Looks for a text as it is, which may go over several lines.</summary>
-/// <param name="isWord">Leaves out the text where it is only a part of a word.</param>
 public sealed class Occurrences(string text, bool matchCase, bool isWord)
 {
     readonly string[] _lines = text.Split('\n');

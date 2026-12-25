@@ -40,7 +40,6 @@ public class TextQueryTests
         Assert.AreEqual("a", buffer[0]);
     }
 
-    /// <summary>Text and pattern, the matches and whether ripgrep has the same.</summary>
     internal static IEnumerable<object[]> WholeWords =>
     [
         ["foo", "foo food foo_1 (foo) foo", false, new[] { 0, 16, 21 }],

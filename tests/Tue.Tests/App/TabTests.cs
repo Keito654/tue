@@ -41,7 +41,6 @@ public class TabTests
         using var app = new TestApp(KeyEncoding.Kitty, [.. Enumerable.Range(0, 22).Select(i => ($"{i}.txt", $"{i}"))]);
         for (var i = 0; i < 22; i++) app.Open($"{i}.txt");
         for (var i = 0; i < 22; i++) app.Press("ctrl+w");
-        // The one that closes again and again takes one place.
         for (var i = 0; i < 3; i++) app.Press("ctrl+shift+t", "ctrl+w");
         for (var i = 0; i < 20; i++) app.Press("ctrl+shift+t");
         Assert.AreEqual("0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19", string.Join(' ', app.Workbench.Editors.Tabs.Select(tab => Path.GetFileNameWithoutExtension(tab.Title)).OrderBy(int.Parse)));
@@ -72,7 +71,6 @@ public class TabTests
         Assert.AreEqual("*a b c [d]", Tabs(app));
         app.Press(next);
         Assert.AreEqual("*a b [c] d", Tabs(app));
-        // Typing ends the way back.
         app.Type("x");
         app.Press(next);
         Assert.AreEqual("*a [b] c d", Tabs(app));
@@ -105,7 +103,6 @@ public class TabTests
         Assert.AreEqual("*a b [c]", Tabs(app));
         app.Press("alt+1", "ctrl+9", "ctrl+3");
         Assert.AreEqual("*a b [c]", Tabs(app));
-        // The number after the last group makes a new one.
         app.Press("ctrl+2");
         Assert.AreEqual("a b [c] | *", Tabs(app));
         app.Open("d.txt");
@@ -221,7 +218,6 @@ public class TabTests
         Assert.HasCount(2, app.Screen.Split("one a"));
         app.Press("ctrl+k ctrl+m");
         Assert.IsLessThan(all / 2, app.Workbench.Editors.Active.Bounds.Width);
-        // Another group brings all of them back.
         app.Press("ctrl+k x", "ctrl+k left");
         Assert.HasCount(4, app.Screen.Split("one a"));
         Assert.AreEqual(app.Workbench.Editors.Groups[1], app.Workbench.Editors.Active);

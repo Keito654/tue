@@ -6,7 +6,6 @@ using XenoAtom.Terminal.UI.Input;
 
 namespace Tue.App;
 
-/// <summary>A list to choose from below a field. What the field says decides which rows there are.</summary>
 sealed class Picker(Workbench workbench, Func<string, IReadOnlyList<ListRow>> find)
 {
     const int MostRows = 10;
@@ -20,22 +19,14 @@ sealed class Picker(Workbench workbench, Func<string, IReadOnlyList<ListRow>> fi
 
     public string? Title { get; init; }
     public string Placeholder { get; init; } = "";
-    /// <summary>What the field starts with, such as "> ".</summary>
     public string Text { get; init; } = "";
-    /// <summary>Whether the first letter replaces <see cref="Text"/>.</summary>
     public bool SelectsText { get; init; }
-    /// <summary>The list says this when no row fits.</summary>
     public Func<string> Nothing { get; init; } = () => "見つかりませんでした";
-    /// <summary>Stays below the rows, unless it is empty.</summary>
     public Func<string> Footer { get; init; } = () => "";
-    /// <summary>Stops what still looks for rows.</summary>
     public CancellationToken Closed => _closed.Token;
-    /// <summary>Another row was selected, or none is left.</summary>
     public Action<ListRow?>? Moved { get; init; }
-    /// <summary>Takes Enter before the list. Returns whether it did something with the text and closed the picker.</summary>
     public Func<string, bool>? Entered { get; init; }
     public Action? Cancelled { get; init; }
-    /// <summary>Gets every key first. Returns whether it did something with it.</summary>
     public Func<KeyEventArgs, bool>? Key { get; init; }
     public int Width { get; init; } = 60;
 
@@ -77,7 +68,6 @@ sealed class Picker(Workbench workbench, Func<string, IReadOnlyList<ListRow>> fi
 
     ListRow? Selected => _list.Selected >= 0 && _list.Selected < _rows.Count ? _rows[_list.Selected] : null;
 
-    /// <summary>Asks for the rows again, for example because more of them are known now.</summary>
     public void Refresh() => Refresh(Math.Max(0, _list.Selected));
 
     public void Close()
@@ -88,13 +78,11 @@ sealed class Picker(Workbench workbench, Func<string, IReadOnlyList<ListRow>> fi
 
     public Rectangle Bounds => _dialog!.Bounds;
 
-    /// <summary>Goes to the next row, and from the last one back to the first.</summary>
     public void Step(int step)
     {
         if (_rows.Count > 0) _list.Select((_list.Selected + step + _rows.Count) % _rows.Count);
     }
 
-    /// <summary>Opens the selected row beside the active editor.</summary>
     public void OpenAside() => Open(_list.Selected, aside: true);
 
     public void Refresh(int selected)

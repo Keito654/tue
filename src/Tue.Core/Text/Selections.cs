@@ -25,7 +25,6 @@ public readonly record struct Selection(Position Anchor, Position Caret)
 }
 
 /// <summary>The selections of one view, in text order and without overlaps. One of them is the main one, which stays when the others go away.</summary>
-/// <remarks>A single selection is kept without an array, because that is what nearly every edit and every move works with.</remarks>
 public readonly struct Selections : IReadOnlyList<Selection>, IEquatable<Selections>
 {
     readonly Selection _main;
@@ -79,7 +78,6 @@ public readonly struct Selections : IReadOnlyList<Selection>, IEquatable<Selecti
     /// <summary>Adds a selection, which joins the ones it touches.</summary>
     public Selections With(Selection added) => Of([.. this, added], _mainIndex);
 
-    /// <summary>Puts another selection in the place of one.</summary>
     public Selections Replace(int index, Selection selection) => Of([.. this.Select((s, i) => i == index ? selection : s)], _mainIndex);
 
     /// <summary>Takes one away. The first of the others becomes the main one when it was the main one.</summary>
@@ -116,13 +114,10 @@ public readonly struct Selections : IReadOnlyList<Selection>, IEquatable<Selecti
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 }
 
-/// <summary>Selections that move with the text while edits are made at one after the other.</summary>
-/// <remarks>The ones further down share a single shift, so an edit costs the same however many follow it.</remarks>
 sealed class SelectionWalk(Selections selections)
 {
     readonly Selection[] _places = [.. selections];
     int _next;
-    /// <summary>What the places from <see cref="_next"/> on still have to move by. An edit moves columns on one line only.</summary>
     (int Lines, int Line, int Columns) _shift = (0, -1, 0);
 
     public Selections EditEach(Func<Selection, int, Selection> edit)
@@ -139,7 +134,6 @@ sealed class SelectionWalk(Selections selections)
     public void Follow(TextChange change)
     {
         var (start, end) = change.Old;
-        // The place that is being edited now is not one of the finished ones. Its edit returns where it goes.
         var finished = _next - 1;
         var isBelowFinished = finished < 1 || start >= _places[finished - 1].Span.End;
         var isAboveOthers = _next == _places.Length || Shifted(_places[_next]).Span.Start is var next && end <= next && start < next;

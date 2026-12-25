@@ -7,15 +7,12 @@ using XenoAtom.Terminal.UI.Styling;
 
 namespace Tue.Editing;
 
-/// <summary>Rows to mark in the scroll bar. The highest rank shows where several fall on one place.</summary>
 readonly record struct ScrollMark(int Row, int Count, Color Color, int Rank);
 
-/// <summary>The scroll bar of an editor, a list or a terminal. Marks are an eighth of a cell high, as in ttt.</summary>
 readonly ref struct ScrollBar(int height, int total, int topRow, ReadOnlySpan<ScrollMark> marks)
 {
     const int Slots = 8;
 
-    /// <summary>Glyphs that fill the eighths of a cell from the first to the last.</summary>
     static readonly (Rune Glyph, int First, int Last)[] Blocks =
         [(new('█'), 0, 7), (new('▀'), 0, 3), (new('▄'), 4, 7), (new('▔'), 0, 0), (new('▁'), 7, 7), (new('▂'), 6, 7), (new('▃'), 5, 7), (new('▅'), 3, 7), (new('▆'), 2, 7), (new('▇'), 1, 7)];
 
@@ -47,13 +44,11 @@ readonly ref struct ScrollBar(int height, int total, int topRow, ReadOnlySpan<Sc
             var back = IsThumb(y) ? Palette.ScrollThumb : Palette.ScrollTrack;
             var (glyph, style) = (new Rune(' '), Style.None.WithBackground(back));
             if ((y + 1) * Slots <= owners.Length && owners.Slice(y * Slots, Slots) is var slots && BestOf(slots) is >= 0 and var best)
-                // Marks never cover the thumb. It keeps the left half of the cell.
                 (glyph, style) = IsThumb(y) ? (new('▐'), style.WithForeground(_marks[best].Color)) : Cell(slots, back, glyphs == ScrollbarGlyphs.Legacy ? Legacy : Blocks);
             buffer.SetCell(x, top + y, glyph, style);
         }
     }
 
-    /// <summary>The first row of the mark that shows at a height of the bar, but not beside the thumb.</summary>
     public int? MarkAt(int y)
     {
         if (_marks.IsEmpty || y < 0 || y >= Math.Min(height, 1000) || IsThumb(y)) return null;
@@ -62,7 +57,6 @@ readonly ref struct ScrollBar(int height, int total, int topRow, ReadOnlySpan<Sc
         return BestOf(owners.Slice(y * Slots, Slots)) is >= 0 and var best ? _marks[best].Row : null;
     }
 
-    /// <summary>Finds the mark for every eighth of a cell, or -1. Every mark gets at least one.</summary>
     void FillOwners(Span<int> owners)
     {
         owners.Fill(-1);
@@ -103,7 +97,6 @@ readonly ref struct ScrollBar(int height, int total, int topRow, ReadOnlySpan<Sc
         return best;
     }
 
-    /// <summary>To hide some of a mark is worse than to paint over some of the track, and no color may be missing altogether.</summary>
     static int CostOf(ReadOnlySpan<Color> wanted, Color track, int first, int last, Color front, Color back)
     {
         var cost = 0;

@@ -8,7 +8,6 @@ using XenoAtom.Terminal.UI.Styling;
 
 namespace Tue.App;
 
-/// <summary>A color by its place in the theme. It turns into the color of the current theme when it is used, so rows that are kept until they are drawn hold tones, not colors.</summary>
 readonly record struct Tone
 {
     static readonly List<string> Paths = [];
@@ -25,14 +24,11 @@ readonly record struct Tone
     public static implicit operator Color(Tone tone) => _colors[tone._index];
 }
 
-/// <summary>Every color and line character on the screen. All of them follow the theme, so nothing may keep a <see cref="Color"/> or a <see cref="Style"/> from here past one drawing.</summary>
 static class Palette
 {
     public static readonly Tone Text = new("default.fg");
-    /// <summary>The background of the terminal itself when editor.transparentBackground is on.</summary>
     public static readonly Tone Background = new("default.bg");
     public static readonly Tone Panel = new("default.bg");
-    /// <summary>Never transparent. For what lies over other things, and for text in reversed colors.</summary>
     public static readonly Tone Popup = new(Opaque);
     public static readonly Tone Muted = new("muted.fg");
     public static readonly Tone Accent = new("accent.fg");
@@ -91,10 +87,8 @@ static class Palette
     public static readonly Tone TerminalText = new("terminal.foreground");
     public static readonly Tone TerminalBackground = new("terminal.background");
     public static readonly Tone TerminalSelection = new("terminal.selection");
-    /// <summary>The 16 colors that programs in the terminal name by number.</summary>
     public static readonly Tone[] Ansi = [.. ThemeFile.AnsiNames.Select(name => new Tone($"terminal.{name}"))];
 
-    /// <summary>Colors of nested brackets from the outside, to be repeated.</summary>
     public static IReadOnlyList<Color> Brackets { get; private set; } = [];
 
     public static Style Base => Style.None.WithForeground(Text).WithBackground(Background);
@@ -105,7 +99,6 @@ static class Palette
     public static Style SidebarHeader => Of("sidebar.header");
     public static Style ActiveTab => Of("tabs.active");
     public static Style InactiveTab => Of("tabs.inactive");
-    /// <summary>The tab that the keyboard is on.</summary>
     public static Style FocusedTab => Of("tabs.selected");
     public static Style SelectedRow => Of("sidebar.selected");
     public static Style PopupSelectedRow => Of("dialog.selected", isPopup: true);
@@ -135,12 +128,10 @@ static class Palette
     public static Style HoverItalic => Of("hover.italic", isPopup: true);
     public static Style HoverCode => Of("hover.code", isPopup: true);
 
-    /// <summary>What editor.borderStyle draws frames with. <see cref="LineJoints"/> picks the glyph where lines meet.</summary>
     public static LineGlyphs Lines { get; private set; }
 
     public static ScrollbarGlyphs ScrollbarGlyphs { get; private set; }
 
-    /// <summary>The colors and lines for the controls of the framework.</summary>
     public static Theme Theme { get; private set; } = new();
 
     public static ThemeFile Source { get; private set; } = ThemeFile.Default;
@@ -168,7 +159,6 @@ static class Palette
         };
     }
 
-    /// <summary>Gives the controls of the framework below a visual the look of the theme.</summary>
     public static void Dress(Visual root)
     {
         root.Style(Theme);
@@ -176,13 +166,10 @@ static class Palette
         root.Style(ButtonStyle.Default with { Padding = new(1, 0, 1, 0), Normal = Button, Hovered = ButtonFocused, Pressed = ButtonFocused, Focused = ButtonFocused });
     }
 
-    /// <summary>The color of a kind of token by its name in ttt themes, such as "comment".</summary>
     public static Style Syntax(string slot) => Of($"syntax.{slot}", hasBackground: false);
 
-    /// <summary>Text in a selection. It keeps its color unless the theme has one for this.</summary>
     public static Style Select(Style style) => Source["editor.selection.fg"] == "" ? style.WithBackground(Selection) : style | SelectedText;
 
-    /// <summary>A part of a row in its own color. A selected row has one color for all of it, because the theme picked that one to go with the background.</summary>
     public static Style Tint(Style row, Tone color) => color == Text || row == SelectedRow || row == PopupSelectedRow ? row : row.WithForeground(color);
 
     public static Tone Of(FileState state, bool dimsStaged) => state switch
@@ -213,7 +200,6 @@ static class Palette
     static Color ColorOf(string path)
     {
         if (path == Opaque) return Parse(Source["default.bg"]);
-        // A scroll bar is drawn also when its color is that of the background.
         var isBackground = path.EndsWith(".bg") && path != "scrollbar.bg" || path == "terminal.background";
         return _isTransparent && isBackground && Source[path] == Source["default.bg"] ? Color.Default : Parse(Source[path]);
     }

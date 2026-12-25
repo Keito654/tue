@@ -5,7 +5,6 @@ using XenoAtom.Terminal.UI.Controls;
 
 namespace Tue.App;
 
-/// <summary>The places of the window: the menu bar, the sidebar, the editors and what lies below them.</summary>
 sealed partial class Workbench
 {
     const int PanelHeight = 15;
@@ -17,15 +16,12 @@ sealed partial class Workbench
     readonly PointerShapes _pointer;
     AppSettings _laidOutFor;
     double _otherPanelSize = PanelWidth;
-    /// <summary>What was open before everything but the text was hidden. Null while it is not.</summary>
     (bool Sidebar, bool Panel)? _hidden;
 
     TimeSpan SlideTime => Settings.Appearance.Animations ? TimeSpan.FromMilliseconds(Settings.Appearance.AnimationDuration) : default;
 
-    /// <summary>Follows the settings. What the user dragged stays as it is until the setting itself changes.</summary>
     void LayOut()
     {
-        // A menu bar without a row still knows where its menus are, so the keys open them at the top of the window.
         _menuBar.MaxHeight = Settings.Editor.MenuBar && !IsZen ? int.MaxValue : 0;
         if (Settings.Sidebar.Width != _laidOutFor.Sidebar.Width) _body.PaneSize = Settings.Sidebar.Width;
         if (Settings.Panel.Position == PanelPosition.Right != _main.IsSideBySide)
@@ -50,7 +46,6 @@ sealed partial class Workbench
         {
             _hidden = null;
             if (_status.Message.StartsWith(ZenTitle, StringComparison.Ordinal)) Info("");
-            // Both come back without the focus, which stays in the text.
             if (hadSidebar) ShowSidebar(true);
             if (hadPanel) _main.Open(true, SlideTime);
         }
@@ -76,7 +71,6 @@ sealed partial class Workbench
         else if (hadFocus) Editors.FocusActive();
     }
 
-    /// <summary>Gives a panel the place of the editors as well, or gives it back.</summary>
     public void MaximizeBottomPanel(IPanel panel)
     {
         ShowPanel(panel);
@@ -90,7 +84,6 @@ sealed partial class Workbench
         if (!visible && hadFocus) FocusMain();
     }
 
-    /// <summary>Brings a panel out, wherever it lives, and gives it the focus.</summary>
     public void ShowPanel(IPanel panel)
     {
         var (dock, pane) = BottomPanels.Panels.Contains(panel) ? (BottomPanels, _main) : (Sidebar, _body);

@@ -9,7 +9,6 @@ using XenoAtom.Terminal.UI.Rendering;
 
 namespace Tue.App;
 
-/// <param name="IsFlexible">Gets the space that the other items on its side leave, and gives it to messages.</param>
 sealed record StatusItem(Func<string> Text, Action? Click = null, bool IsFlexible = false);
 
 sealed class StatusBar : Visual, IHasPointerShape
@@ -26,7 +25,6 @@ sealed class StatusBar : Visual, IHasPointerShape
     public string Message => _message.Text;
     /// <summary>Takes the place of the message while it is not empty.</summary>
     public Func<string> Hint { get; set; } = () => "";
-    /// <summary>Whether the row is there only for a message or a hint.</summary>
     public Func<bool> IsHidden { get; set; } = () => false;
 
     public void Redraw() => _version.Value++;
@@ -68,7 +66,6 @@ sealed class StatusBar : Visual, IHasPointerShape
             var text = item.Text();
             var width = CellText.Width(text, 4);
             if (width == 0) continue;
-            // A message soon goes away again, and nobody can scroll to what did not fit.
             if (right - rightGap - width < left + (message.Length > 0 ? CellText.Width(message, 4) + leftGap : 0)) break;
             right -= rightGap + width;
             Draw(text, item.Click, right, Bounds.Right);

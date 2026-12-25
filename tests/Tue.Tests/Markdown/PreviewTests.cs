@@ -62,7 +62,6 @@ public class PreviewTests
         app.WaitFor(() => ColorOf("int x") != ColorOf("int y"), "the colors");
         Assert.AreEqual(In(Palette.Syntax("keyword")), ColorOf("int x"));
         Assert.AreEqual(In(Palette.Syntax("code")), ColorOf("int y"));
-        // What a language gives no color looks like any code.
         Assert.AreEqual(ColorOf("int y"), ColorOf(";"));
         app.Workbench.ChangeSettings(("editor.syntaxHighlight", false));
         app.Tick();

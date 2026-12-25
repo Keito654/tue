@@ -28,7 +28,6 @@ public class KeybindingsTests
     {
         var app = With(json);
         Assert.AreEqual(app.Workbench.Commands["sidebar.search"].Keys[0].Shown, app.Workbench.Commands.ShortcutOf("sidebar.search"));
-        // The default key of another command, and of this one.
         app.Press("ctrl+t");
         Assert.IsInstanceOfType<Tue.Search.SearchPanel>(app.Workbench.Sidebar.Current);
         Assert.IsFalse(app.Workbench.IsBottomPanelVisible);
@@ -86,7 +85,6 @@ public class KeybindingsTests
         _app.Press("alt+9");
         Assert.AreEqual(!wasVisible, _app.Workbench.Sidebar.IsVisible);
 
-        // A broken file keeps the last keys that worked.
         _app.Press("ctrl+a");
         _app.Workbench.Copy("{");
         _app.Press("ctrl+v", "ctrl+s");
@@ -115,7 +113,6 @@ public class KeybindingsTests
         var app = With("""{ "file.save": ["ctrl+shift+1", "alt+9"], "file.new": "ctrl+shift+2" }""");
         app.Press("alt+f");
         Assert.Contains("Alt+9", app.Screen);
-        // The terminal cannot send it as far as we know, but the user chose it.
         Assert.Contains("Ctrl+Shift+2", app.Screen);
     }
 
@@ -228,7 +225,6 @@ public class KeybindingsTests
         Assert.AreSequenceEqual((string[])["file.save"], Rivals("file.new", "ctrl+s"));
         Assert.AreSequenceEqual((string[])["command.palette"], Rivals("file.new", "f1"));
         Assert.IsEmpty(Rivals("file.new", "alt+="));
-        // A key that starts others would make them useless.
         Assert.Contains("sidebar.explorer", Rivals("file.new", "ctrl+k"));
     }
 }

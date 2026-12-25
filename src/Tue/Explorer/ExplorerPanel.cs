@@ -54,7 +54,6 @@ sealed class ExplorerPanel : IPanel
     }
 
     public string Id => "explorer";
-    /// <remarks>Short, so that the changes have room next to it.</remarks>
     public string Title => "ファイル";
     public Icon? Icon => Icons.PanelExplorer;
     public Visual View { get; }
@@ -163,7 +162,6 @@ sealed class ExplorerPanel : IPanel
 
     int IndentOf(FileNode node, int width) => Math.Min(_tree.DepthOf(node) * 2, width / 2);
 
-    /// <summary>Files begin below the arrows of the folders beside them. With icons on both, the icons stand below each other.</summary>
     int LabelStart(FileNode node, int width)
         => IndentOf(node, width) + (node.IsFolder || (HasFolderIcons && Icons.OfFile(node.Name) is not null) ? 2 : 0) + (IconOf(node) is null ? 0 : 2);
 
@@ -175,12 +173,10 @@ sealed class ExplorerPanel : IPanel
         return settings.GitStatusColors ? Palette.Of(state, settings.DimStagedGitColors) : Palette.Text;
     }
 
-    /// <summary>The folder at a cell of a row, which can hold several.</summary>
     FileNode NodeAt(FileNode row, int x)
     {
         var end = LabelStart(row, _list.RowWidth);
         var folders = _tree.FoldersOf(row);
-        // Before the first one there is the arrow, which belongs to the whole row.
         if (x < end) return row;
         foreach (var folder in folders)
         {
@@ -347,7 +343,6 @@ sealed class ExplorerPanel : IPanel
         yield return _workbench.Commands.Entry("explorer.revealActiveFile");
     }
 
-    /// <summary>Commands work on the selected row. A menu that was opened with the mouse can be about another folder of it.</summary>
     public Action OnCurrent(Action<FileNode> run) => () => { if (Current is { } node) run(node); };
 
     public void OpenToSide(FileNode node)
@@ -422,7 +417,6 @@ sealed class ExplorerPanel : IPanel
     public void Paste(FileNode node)
     {
         if (_held is not var (path, isCut)) { _workbench.Info("貼り付けるファイルがありません。先にエクスプローラーでコピーするか切り取ってください"); return; }
-        // On the copied folder itself, the copy lands next to it, as in VS Code.
         var folder = node.Parent is { } parent && (!node.IsFolder || FileNames.IsSame(node.Path, path)) ? parent : node;
         if (isCut) _workbench.Post(() => Move(path, folder));
         else CopyInto(path, folder.Path);
@@ -491,7 +485,6 @@ sealed class ExplorerPanel : IPanel
         return true;
     }
 
-    /// <summary>Selects the file in the editor once each time another one comes there, so that the selection stays free to move.</summary>
     void FollowActiveFile()
     {
         if (!_workbench.Settings.Explorer.AutoReveal || !IsShown || _filterRow.IsVisible || ActivePath == _revealed) return;

@@ -5,7 +5,6 @@ namespace Tue.App;
 
 sealed partial class Workbench
 {
-    /// <summary>Commands for the text that is edited, with the keys of VS Code.</summary>
     void RegisterEditorCommands()
     {
         void Editor(string id, string title, string? keys, Action<EditorView> run) => Commands.Add(id, title, keys, Scope.Editor, () => { if (ActiveEditor is { } editor) run(editor); });
@@ -69,7 +68,6 @@ sealed partial class Workbench
         Commands.Add("editor.goToLastEdit", "最後に編集した場所へ移動", "ctrl+k ctrl+q", Scope.App, GoToLastEdit);
     }
 
-    /// <summary>The path, or the title of a file without one, and where the caret was after the edit.</summary>
     (string File, Position At)? _lastEdit;
 
     static string NameOf(Document document) => document.Path ?? document.Title;

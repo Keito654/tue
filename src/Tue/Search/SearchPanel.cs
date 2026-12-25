@@ -54,7 +54,6 @@ sealed class SearchPanel : IPanel
         _list = new RowList
         {
             Scope = Scope.Search, Count = () => _rows.Count, Draw = Draw, Pressed = OnPressed, DoubleClicked = OnDoubleClicked, Key = OnListKey, Placeholder = () => _error,
-            // The keys of the fields work on the selected row.
             ShowsSelection = () => true,
         };
         foreach (var field in (InputBox[])[_find, _replace, _include, _exclude])
@@ -316,7 +315,6 @@ sealed class SearchPanel : IPanel
         if (_rows[row].Match < 0) Toggle(_rows[row].File); else OpenMatch(row, focus: true);
     }
 
-    /// <summary>Opens the next result, wherever the focus is.</summary>
     public void Step(int step)
     {
         for (var row = _list.Selected + step; row >= 0 && row < _rows.Count; row += step)
@@ -373,7 +371,6 @@ sealed class SearchPanel : IPanel
     }
 }
 
-/// <summary>A line with a button at its end, which shows the fields that narrow the search down to some files.</summary>
 sealed class FilterButton : Visual
 {
     const int Width = 3;
@@ -394,7 +391,6 @@ sealed class FilterButton : Visual
     {
         var button = Bounds.Right - Width;
         for (var x = Bounds.X; x < button; x++) buffer.SetCell(x, Bounds.Y, Palette.Lines.Horizontal, Palette.PanelBase.WithForeground(Palette.Border));
-        // Fields that are hidden still count, so the button tells when they hold something.
         buffer.Write(button, Bounds.Y, $" {(_isOpen() ? Icons.ChevronDown : Icons.ChevronLeft)} ", Palette.PanelBase.WithForeground(_isInUse() ? Palette.Accent : Palette.Muted));
     }
 

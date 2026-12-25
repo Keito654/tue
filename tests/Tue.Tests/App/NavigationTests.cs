@@ -26,7 +26,6 @@ public class NavigationTests
         using var app = Start();
         app.Open("a.txt");
         GoTo(app, 41);
-        // Near moves only shift the place.
         app.Press("down", "down");
         app.Open("b.txt");
         app.Press("alt+left");

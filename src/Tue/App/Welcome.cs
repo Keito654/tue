@@ -9,10 +9,8 @@ using XenoAtom.Terminal.UI.Rendering;
 
 namespace Tue.App;
 
-/// <summary>What an editor group shows while no file is open: the name of the program and commands to begin with.</summary>
 sealed class Welcome : Visual, IHasPointerShape
 {
-    // Gives way to a smaller one before the space between the commands does.
     static readonly string[][] Titles =
     [
         [
@@ -114,7 +112,6 @@ sealed class Welcome : Visual, IHasPointerShape
     protected override void OnPointerPressed(PointerEventArgs e)
     {
         if (e.Button != TerminalMouseButton.Left || Array.FindIndex(_rows, row => row.Contains(e.UiX, e.UiY)) is not (>= 0 and var at)) return;
-        // The group above still wants to become the active one.
         _selected.Value = at;
         if (!e.IsSecondReport() && App is { } app) app.Post(Items[at].Run);
     }

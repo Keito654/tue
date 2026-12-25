@@ -6,14 +6,12 @@ namespace Tue.App;
 /// <summary>A command by its ID, a setting by its key, "-" for a line, or a submenu when it has parts. IDs that no feature registered leave no trace.</summary>
 sealed record MenuPart(string Text, params MenuPart[] Parts)
 {
-    /// <summary>What to show instead of the name of the command.</summary>
     public string? Label { get; init; }
     public static implicit operator MenuPart(string id) => new(id);
 }
 
 sealed partial class Workbench
 {
-    /// <summary>Like the menus of ttt. What ttt lacks stands in submenus.</summary>
     static readonly (string Title, char Letter, MenuPart[] Parts)[] MenuParts =
     [
         ("ファイル(F)", 'f',
@@ -65,7 +63,6 @@ sealed partial class Workbench
         ]),
     ];
 
-    /// <summary>The settings below "オプション", by their keys. Commands go there by their IDs.</summary>
     static readonly MenuPart[] OptionParts =
     [
         new("外観",
@@ -94,7 +91,6 @@ sealed partial class Workbench
         "settings.open",
     ];
 
-    /// <summary>Choices that stand in the menu themselves, not in a submenu.</summary>
     static readonly string[] Unfolded = ["editor.diffMode", "editor.diffContext", "git.fileView"];
 
     public MenuBar MenuBar => _menuBar;

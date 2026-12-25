@@ -29,7 +29,6 @@ sealed partial class EditorView
         return (width, true);
     }
 
-    /// <summary>A blank line belongs to the deeper one of the texts around it.</summary>
     int GuidesOf(int line)
     {
         if (IndentOf(line) is var (width, isBlank) && !isBlank) return width;
@@ -43,7 +42,6 @@ sealed partial class EditorView
         }
     }
 
-    /// <summary>The guide of the block around the caret.</summary>
     Guide? GuideAt(int line)
     {
         if (GuidesOf(line) is not (> 0 and var width)) return null;

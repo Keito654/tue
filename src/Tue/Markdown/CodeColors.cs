@@ -39,7 +39,6 @@ sealed class CodeColors(Action<Action> post, Action loaded)
     public ReadOnlySpan<StyledSpan> SpansOf(MarkdownRow row)
     {
         if (row.Code is not var (_, block, line, start) || block >= _blocks.Count || _blocks[block].Highlighter.SpansOf(line) is not { Length: > 0 } tokens) return row.Spans;
-        // What the grammar leaves out looks like code without a language.
         var code = row.Spans[^1];
         List<StyledSpan> spans = [.. row.Spans.AsSpan(..^1)];
         var at = start;

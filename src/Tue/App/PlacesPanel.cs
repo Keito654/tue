@@ -4,8 +4,6 @@ using XenoAtom.Terminal.UI;
 
 namespace Tue.App;
 
-/// <summary>A list of places in files, below the editors. It stays there while the user goes from one place to the next.</summary>
-/// <param name="empty">What stands there without any rows.</param>
 sealed class PlacesPanel : IPanel
 {
     readonly Workbench _workbench;

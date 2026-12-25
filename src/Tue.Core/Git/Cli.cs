@@ -68,7 +68,6 @@ public static class Cli
         try { process.Kill(entireProcessTree: true); } catch (Exception e) when (e is InvalidOperationException or Win32Exception) { }
     }
 
-    /// <returns>Whether there were more names than wanted.</returns>
     static async Task<bool> CollectAsync(Stream from, Chunks to, int mostNames = int.MaxValue)
     {
         try

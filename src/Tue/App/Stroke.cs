@@ -3,19 +3,15 @@ using XenoAtom.Terminal.UI;
 
 namespace Tue.App;
 
-/// <summary>How the terminal sends keys.</summary>
 enum KeyEncoding
 {
     /// <summary>The bytes that terminals have always sent. Many keys look the same, and some send nothing.</summary>
     Vt,
-    /// <summary>The kitty keyboard protocol.</summary>
     Kitty,
     /// <summary>The Windows console, which sends the same bytes with a few differences.</summary>
     Windows,
 }
 
-/// <summary>One key press under its name in keybindings.json, such as "ctrl+shift+p", "alt+left" or "f12".</summary>
-/// <remarks>A symbol goes by the key that has it on a US keyboard, so "ctrl+?" is the same as "ctrl+shift+/".</remarks>
 readonly record struct Stroke(string Key, TerminalModifiers Modifiers = TerminalModifiers.None)
 {
     const string Shifted = "~!@#$%^&*()_+{}|:\"<>?";
@@ -35,7 +31,6 @@ readonly record struct Stroke(string Key, TerminalModifiers Modifiers = Terminal
         _ => KeyEncoding.Vt,
     };
 
-    /// <exception cref="FormatException">With a message for the user.</exception>
     public static Stroke Parse(string text)
     {
         var (key, modifiers) = (text.ToLowerInvariant(), TerminalModifiers.None);
@@ -64,7 +59,6 @@ readonly record struct Stroke(string Key, TerminalModifiers Modifiers = Terminal
         _ => new(c.ToString(), modifiers),
     };
 
-    /// <summary>The key that an event stands for, or null when it has no name.</summary>
     public static Stroke? From(TerminalKeyEvent e, KeyEncoding encoding)
     {
         const TerminalModifiers ctrl = TerminalModifiers.Ctrl, shift = TerminalModifiers.Shift;
@@ -101,7 +95,6 @@ readonly record struct Stroke(string Key, TerminalModifiers Modifiers = Terminal
         ? new TerminalKeyEvent { Key = e.Char == 'b' ? TerminalKey.Left : TerminalKey.Right, Modifiers = TerminalModifiers.Alt }
         : e;
 
-    /// <summary>What else the user may have pressed as the second of two keys, where nothing depends on the key itself.</summary>
     public Stroke AsSecond(KeyEncoding encoding) => this switch
     {
         // CapsLock.
@@ -149,10 +142,8 @@ readonly record struct Stroke(string Key, TerminalModifiers Modifiers = Terminal
     public string Shown => string.Join('+', ToString().Split('+').Select(part => part switch { "pageup" => "PageUp", "pagedown" => "PageDown", _ => char.ToUpperInvariant(part[0]) + part[1..] }));
 }
 
-/// <summary>One key, or two that are pressed one after the other.</summary>
 readonly record struct Shortcut(Stroke First, Stroke? Second = null)
 {
-    /// <exception cref="FormatException">With a message for the user.</exception>
     public static Shortcut Parse(string text) => text.Split(' ', StringSplitOptions.RemoveEmptyEntries) switch
     {
         [var only] => new(Stroke.Parse(only)),

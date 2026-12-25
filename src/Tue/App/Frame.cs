@@ -10,15 +10,12 @@ using XenoAtom.Terminal.UI.Rendering;
 
 namespace Tue.App;
 
-/// <summary>A part of the window that leaves room for lines. The one <see cref="Frame"/> around all parts draws them, so that they join.</summary>
 interface IFramed
 {
-    /// <summary>How many rows at a top corner stay open, because tabs stand there instead of a line.</summary>
     int OpenRows(bool atLeft) => 0;
     void AddLines(FrameLines lines);
 }
 
-/// <summary>Collects the lines of all parts. A line that ends next to one across joins it, so each part knows only its own rectangle.</summary>
 sealed class FrameLines(Rectangle area)
 {
     readonly List<(int X, int Y, int Length, bool Joins)> _horizontal = [];
@@ -26,7 +23,6 @@ sealed class FrameLines(Rectangle area)
     readonly List<(Rectangle Area, Tone Color)> _colors = [];
     Rectangle _area = area;
 
-    /// <param name="joins">False for the top of a tab, which stands apart from the lines next to it.</param>
     public void AddHorizontal(int x, int y, int length, bool joins = true)
     {
         var end = Math.Min(x + length, _area.Right);
@@ -41,10 +37,8 @@ sealed class FrameLines(Rectangle area)
         if (end > y && x >= _area.X && x < _area.Right) _vertical.Add((x, y, end - y));
     }
 
-    /// <summary>Colors the lines in an area. The last call for a cell counts.</summary>
     public void Color(Rectangle area, Tone color) => _colors.Add((area, color));
 
-    /// <summary>Adds the lines of a part without what lies outside of the area, as while it slides in.</summary>
     public void Add(Visual? part, Rectangle area)
     {
         if (part is not IFramed framed) return;
@@ -79,7 +73,6 @@ sealed class FrameLines(Rectangle area)
     }
 }
 
-/// <summary>Everything between the menu bar and the status bar, in one frame that its parts share.</summary>
 sealed class Frame : Visual
 {
     readonly Visual _content;
@@ -98,7 +91,6 @@ sealed class Frame : Visual
         AddHandler(PointerPressedEvent, (_, _) => Used?.Invoke(), handledEventsToo: true);
     }
 
-    /// <summary>Something inside got a click or a paste.</summary>
     public event Action? Used;
 
     public required Func<AppearanceSettings> Look { get; init; }

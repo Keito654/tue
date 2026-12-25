@@ -97,7 +97,6 @@ public sealed record EditorSettings
 
     const string Markdown = "markdown";
     static readonly LanguageOverride Prose = new() { WordWrap = true };
-    /// <summary>One object for all, so that settings without the key are equal.</summary>
     static readonly Dictionary<string, LanguageOverride> Defaults = new() { [Markdown] = Prose };
 
     LanguageOverride Of(string? language) => language is null ? new() : LanguageOverrides.GetValueOrDefault(language) ?? new();
@@ -121,7 +120,6 @@ public sealed record EditorSettings
     [JsonIgnore] public Indentation Indentation => new(!InsertSpaces, Math.Clamp(TabSize, 1, 16));
 }
 
-/// <summary>The settings that files of one language have for themselves. The rest is as in every file.</summary>
 public sealed record LanguageOverride
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? WordWrap { get; init; }
@@ -234,7 +232,6 @@ public sealed record LspSettings
 
 public sealed record AutocompleteSettings
 {
-    /// <summary>Whether to show how to call a function while its arguments are typed.</summary>
     public bool SignatureHelp { get; init; } = true;
 }
 
@@ -248,21 +245,18 @@ public sealed record ServerSettings
     public JsonElement? Settings { get; init; }
 }
 
-/// <summary>Reads and writes a choice by its name in ttt, and refuses anything else, also numbers.</summary>
 sealed class Choice<T>() : JsonStringEnumConverter<T>(JsonNamingPolicy.KebabCaseLower, allowIntegerValues: false) where T : struct, Enum;
 
 [JsonConverter(typeof(Choice<IconSet>))] public enum IconSet { None, NerdFont }
 [JsonConverter(typeof(Choice<ScrollbarGlyphs>))] public enum ScrollbarGlyphs { Blocks, Legacy }
 [JsonConverter(typeof(Choice<ColorDepth>))] public enum ColorDepth { Auto, Truecolor, [JsonStringEnumMemberName("256")] Palette }
 [JsonConverter(typeof(Choice<WordWrapBreak>))] public enum WordWrapBreak { Word, Character }
-/// <summary>The default leaves the shape to the terminal.</summary>
 [JsonConverter(typeof(Choice<CursorStyle>))] public enum CursorStyle { [JsonStringEnumMemberName("")] Default, Block, Underline, Bar }
 [JsonConverter(typeof(Choice<TabBarStyle>))] public enum TabBarStyle { Extended, Hidden, AutoHide }
 [JsonConverter(typeof(Choice<GutterStyle>))] public enum GutterStyle { Minimal, Compact, Extended }
 [JsonConverter(typeof(Choice<BorderLines>))] public enum BorderLines { Default, Theme, Rounded, Sharp, Double, Bold, Ascii, None }
 [JsonConverter(typeof(Choice<SelectionStyle>))] public enum SelectionStyle { Background, Invert }
 [JsonConverter(typeof(Choice<DiffMode>))] public enum DiffMode { Split, Unified }
-/// <summary>Whether unchanged regions are hidden.</summary>
 [JsonConverter(typeof(Choice<DiffContext>))] public enum DiffContext { Changes, Full }
 [JsonConverter(typeof(Choice<SidebarTabStyle>))] public enum SidebarTabStyle { Label, LabelIcon, Icon }
 [JsonConverter(typeof(Choice<PanelPosition>))] public enum PanelPosition { Bottom, Right }
@@ -301,7 +295,6 @@ public static class SettingsFile
 
     static byte[] Empty => [.. "{}"u8, .. Encoding.UTF8.GetBytes(Environment.NewLine)];
 
-    /// <summary>A file with nothing in it says as much as one with no settings.</summary>
     static byte[] WithoutBlank(byte[] json) => json.AsSpan().IndexOfAnyExcept(" \t\r\n"u8) < 0 ? Empty : json;
 
     /// <summary>Half of a character in a text makes the JSON reader throw an InvalidOperationException.</summary>
@@ -310,7 +303,7 @@ public static class SettingsFile
     static (AppSettings Settings, IReadOnlyList<string> Refused) Read(byte[] json)
     {
         try { return (JsonSerializer.Deserialize(json, SettingsJson.Default.AppSettings) ?? new(), []); }
-        catch (JsonException) { /* One value is enough for this. */ }
+        catch (JsonException) { }
 
         using var file = JsonDocument.Parse(json, new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
         if (file.RootElement.ValueKind != JsonValueKind.Object) throw new JsonException("{ で始まっていません");
@@ -340,7 +333,6 @@ public static class SettingsFile
         }
     }
 
-    /// <summary>The settings as they would be in the file, with every key.</summary>
     public static JsonObject ToJson(AppSettings settings) => (JsonObject)JsonSerializer.SerializeToNode(settings, SettingsJson.Default.AppSettings)!;
 
     /// <summary>The value at a key such as "editor.wordWrap".</summary>
@@ -375,7 +367,6 @@ public static class SettingsFile
             return settings;
         }
         if (path is not ["editor", "languageOverrides", _, ..]) return JsonEdit.Set(json, path, value, At(defaults, path));
-        // An entry takes the place of the whole default one, which then has to be in the file too.
         if (At(JsonNode.Parse(json, documentOptions: new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }), path.AsSpan(..3)) is null && At(defaults, path.AsSpan(..3)) is JsonObject entry)
             foreach (var (name, initial) in entry) json = JsonEdit.Set(json, [.. path[..3], name], initial, null);
         return JsonEdit.Set(json, path, value, null);
@@ -404,7 +395,6 @@ public static class SettingsFile
 
     public static void EnsureExists(string path)
     {
-        // Without the defaults, as in ttt. Written out they would stay when a later version has better ones.
         if (!File.Exists(path)) Replace(path, Empty);
     }
 }

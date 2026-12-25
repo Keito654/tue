@@ -8,7 +8,6 @@ using XenoAtom.Terminal.UI.Input;
 
 namespace Tue.App;
 
-/// <summary>The field of Ctrl+P. Its first character says what it looks for: ">" a command, "@" a symbol in the file, ":" a line, anything else a file.</summary>
 sealed partial class QuickOpen
 {
     const int MostRows = 100;
@@ -59,7 +58,6 @@ sealed partial class QuickOpen
         picker.Show();
         _workbench.Start(async () =>
         {
-            // The rows that are known already do not wait for a folder that went away.
             try { return await FileList.ReadAsync(root, settings.ShowHidden, settings.ShowGitIgnored, picker.Closed).ConfigureAwait(false); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return ([], false); }
         }, found =>
@@ -109,7 +107,6 @@ sealed partial class QuickOpen
 
     bool IsKeyOf(string command, Stroke stroke) => _workbench.Commands[command].Keys.Any(keys => keys == new Shortcut(stroke));
 
-    /// <summary>Paths from the folder with "/", or whole ones for files elsewhere. The file on the screen is left out, so that Enter goes back to the one before it.</summary>
     string[] RecentNames(IEnumerable<string> paths)
         => [.. from path in paths.Distinct()
                where path != _workbench.ActiveTab?.Document?.Path && File.Exists(path)

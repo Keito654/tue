@@ -27,7 +27,6 @@ sealed class PointerShapes : ContentVisual
         AddHandler(PointerReleasedEvent, (_, e) => { if (_isOn()) Show(ShapeAt(content.HitTest(e.UiX, e.UiY), e.UiX, e.UiY)); }, handledEventsToo: true);
     }
 
-    /// <summary>A menu or a dialog came up, or the program ends.</summary>
     public void Reset() => Show(Default);
 
     protected override void OnHoveredChanged(bool value)

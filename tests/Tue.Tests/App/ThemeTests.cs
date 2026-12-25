@@ -16,12 +16,10 @@ public class ThemeTests
     const string Markdown = "# 見出し\n\n本文と `code` と [link](https://example.com)\n\n```\nblock\n```\n";
     const string Code = "namespace A;\n\n// メモ\npublic class B(int x)\n{\n    string s = \"文字\" + x;\n}\n";
 
-    /// <summary>Every row with its text and then its colors. The name of the test's folder is left out.</summary>
     static string Look(TestApp app)
     {
         var screen = app.Driver.Screen;
         return string.Join('\n', app.Screen.Replace(Path.GetFileName(app.Root), "").Split('\n').Take(screen.Height)
-            // Who wrote a line appears in the status bar only after git has answered.
             .Select((text, y) => $"{(y < screen.Height - 1 ? text : "")}|{string.Join(' ', Enumerable.Range(0, screen.Width).Select(x => $"{Short(ColorsOf(app, x, y))} {screen[x, y].Style.TextStyle}"))}"));
     }
 
@@ -43,7 +41,6 @@ public class ThemeTests
 
     static Color Hex(string color) => Palette.Parse(color);
 
-    /// <summary>The colors of code come from the background, line by line.</summary>
     static void WaitForColors(TestApp app)
     {
         app.Tick();
@@ -61,7 +58,6 @@ public class ThemeTests
 
     static void Open(TestApp app, string what)
     {
-        // Git does not know the settings.
         WaitForGit(app, ".settings", Palette.Success);
         switch (what)
         {
@@ -76,7 +72,6 @@ public class ThemeTests
                 break;
             case "diff":
                 app.Write("a.cs", Code.Replace("int x", "long y"));
-                // Otherwise the explorer notices the change at some point within its next two seconds.
                 app.Workbench.NotifyFilesChanged();
                 WaitForGit(app, "a.cs", Palette.Warning);
                 app.Unstaged("a.cs");
@@ -91,7 +86,6 @@ public class ThemeTests
     static void WaitForLook(TestApp app, string expected)
     {
         try { app.WaitFor(() => Look(app) == expected, "the look"); }
-        // The message of the wait shows the text alone, and most often a color is what differs.
         catch (AssertFailedException) { foreach (var (row, now) in expected.Split('\n').Zip(Look(app).Split('\n'))) Assert.AreEqual(row, now); throw; }
     }
 
@@ -336,7 +330,6 @@ public class ThemeTests
         using var app = new TestApp(
             (".settings/themes/a.json", """{ "default": { "bg": "#101010" }, "terminal": { "green": "#10d810", "blue": "#1010d8" }, "editor": { "selection": { "bg": "#123456" } }, "borderActive": { "fg": "#6464c8" } }"""),
             (".settings/themes/b.json", """{ "diff": { "current": { "fg": "#ffffff" }, "incoming": { "bg": "#123456" } } }"""));
-        // The expected values stand in the tests of ttt.
         var a = ThemeFile.Load(app.PathOf(".settings/themes"), "a").Theme!;
         Assert.AreEqual(("#10d810", "#102e10", "#104c10"), (a["diff.current.fg"], a["diff.current.bg"], a["diff.currentMarker.bg"]));
         Assert.AreEqual(("#1010d8", "#10102e", "#10104c"), (a["diff.incoming.fg"], a["diff.incoming.bg"], a["diff.incomingMarker.bg"]));
@@ -348,7 +341,6 @@ public class ThemeTests
 
     const string Damage = "(damage)";
 
-    /// <summary>The theme once for every value in it, with a mark in the place of that value.</summary>
     static IEnumerable<JsonNode> Damaged(JsonNode theme)
     {
         yield return JsonValue.Create(Damage);

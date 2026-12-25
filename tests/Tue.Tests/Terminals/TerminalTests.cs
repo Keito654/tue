@@ -91,7 +91,6 @@ public class TerminalTests
         _app.ClickLikeATerminal(pane.X + 20, pane.Y + 1);
         CollectionAssert.AreEqual(whole, Around(), string.Join('\n', Around()));
 
-        // The terminal scrolls in the same frame in which the text in the group on the right changes.
         _app.Workbench.Focus(_app.Workbench.ActiveTab!.View);
         _app.Tick();
         whole = Around();
@@ -488,7 +487,7 @@ public class TerminalTests
     {
         Start(settings: ", \"scrollback\": 50");
         Run("seq 1 200");
-        WaitFor("│ 200\n"); // At the start of a line, so not the command itself.
+        WaitFor("│ 200\n");
         _app.Driver.SendRaw("\e[5;2~"); // Shift+PageUp
         _app.Tick();
         Assert.DoesNotContain("│ 200\n", Screen);

@@ -61,7 +61,6 @@ public class MergeTabTests
     {
         const string path = "a.txt";
         using var app = Repo.Conflict(path, Base, Current, Incoming);
-        // One of the two conflicts is resolved already, so there is a row less until the merge starts again.
         app.Write(path, app.Read(path).Replace("<<<<<<< HEAD\n二 ours\n=======\n二 theirs\n>>>>>>> topic\n", "二\n"));
         app.OpenConflict(path);
         StringAssert.Contains(app.Screen, "0/1 確認済み");

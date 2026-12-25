@@ -11,7 +11,6 @@ using XenoAtom.Terminal.UI.Rendering;
 
 namespace Tue.Settings;
 
-/// <summary>Every command with its keys. The user presses the new ones. What changes is saved at once.</summary>
 sealed class KeybindingsDialog
 {
     const int DialogWidth = 70, MostRows = 12;
@@ -58,13 +57,11 @@ sealed class KeybindingsDialog
 
     ListRow RowOf(Command command, bool isSelected)
     {
-        // The user knows better which keys arrive.
         var keys = string.Join("、", command.Keys.Where(keys => command.OwnKeys is not null || keys.IsSentBy(Encoding)).Select(keys => keys.Shown));
         if (command.OwnKeys is not null) keys = $"* {(keys.Length > 0 ? keys : "なし")}";
         return new((command.Title, Palette.Text)) { Right = [isSelected && _footer.IsRecording ? (_footer.Pressed?.Shown ?? "キーを押してください…", Palette.Text) : (keys, Palette.Muted)] };
     }
 
-    /// <summary>What else to know about the selected command or the keys that were just pressed.</summary>
     (string Text, bool IsWarning) NoteOf()
     {
         if (Selected is not { } command) return ("", false);
@@ -132,7 +129,6 @@ sealed class KeyNote : Visual
     }
 }
 
-/// <summary>The buttons below the commands. While the user presses new keys it has the focus and takes every key.</summary>
 sealed class KeyRecorder : Visual
 {
     readonly CommandTable _commands;
@@ -143,7 +139,6 @@ sealed class KeyRecorder : Visual
     Func<Shortcut, bool> _asks = _ => false;
     int _selected;
 
-    /// <param name="left">The focus goes back to the field.</param>
     public KeyRecorder(CommandTable commands, Action<Shortcut> done, Action left, params (string Label, Action Run)[] buttons)
     {
         (_commands, _done, _left, _buttons) = (commands, done, left, buttons);
@@ -155,7 +150,6 @@ sealed class KeyRecorder : Visual
     public Shortcut? Pressed { get; private set; }
     public string? Problem { get; private set; }
 
-    /// <param name="asks">Whether two keys need Enter too, because the user should see what they mean already.</param>
     public void Record(Func<Shortcut, bool> asks)
     {
         (IsRecording, Pressed, Problem, _asks) = (true, null, null, asks);
@@ -179,7 +173,6 @@ sealed class KeyRecorder : Visual
     protected override void OnKeyDown(KeyEventArgs e)
     {
         e.Handled = true;
-        // The character must not end up in the field, which has the focus again when it arrives.
         if (e.Char is { } c && !char.IsControl(c)) TextGate.DropTextOf(c);
         if (_commands.StrokeOf(e.RawEvent) is not { } stroke) return;
         if (IsRecording) Take(stroke);
@@ -197,7 +190,6 @@ sealed class KeyRecorder : Visual
             if (!_asks(Pressed.Value)) _done(Pressed.Value);
             return;
         }
-        // Without this the user could never type the character again.
         var types = (stroke.Key.Length == 1 || stroke.Key == "space") && !stroke.Ctrl && !stroke.Alt && !stroke.Cmd;
         Pressed = types ? null : new Shortcut(stroke);
         Problem = types ? "文字のキーは、Ctrl か Alt と一緒に押してください" : null;

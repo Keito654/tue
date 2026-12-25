@@ -47,7 +47,6 @@ public sealed class FoldSet
         return false;
     }
 
-    /// <summary>The regions that <paramref name="line"/> starts or is in, from the innermost one outwards.</summary>
     static IEnumerable<(int Start, int End)> Around(IReadOnlyList<string> lines, int line)
     {
         if (RegionEnd(lines, line) is { } own) yield return (line, own);
@@ -60,7 +59,6 @@ public sealed class FoldSet
         }
     }
 
-    /// <summary>Every region that starts between two lines, and how many are around each of them, counting itself.</summary>
     static List<(int Start, int End, int Depth)> Regions(IReadOnlyList<string> lines, int first, int last)
     {
         var regions = new List<(int Start, int End, int Depth)>();
