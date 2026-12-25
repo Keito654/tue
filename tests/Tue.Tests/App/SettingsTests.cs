@@ -183,6 +183,7 @@ public class SettingsTests
     [TestMethod]
     public void A_file_without_write_permission_stays_as_it_is()
     {
+        if (!OperatingSystem.IsWindows() && Environment.IsPrivilegedProcess) Assert.Inconclusive("Root writes to every file.");
         using var app = With("{}");
         File.SetAttributes(app.PathOf(Settings), FileAttributes.ReadOnly);
         try
