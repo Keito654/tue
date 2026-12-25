@@ -106,6 +106,19 @@ public class CaretCommandTests
     }
 
     [TestMethod]
+    [DataRow(10, -2)]
+    [DataRow(1, 2)]
+    public void A_description_opens_above_the_word_where_there_is_room(int line, int distance)
+    {
+        using var lsp = new LspApp("\"textDocument/hover\": { \"contents\": { \"kind\": \"plaintext\", \"value\": \"about it\" } }", files: ("a.fk", string.Concat(Enumerable.Repeat("foo\n", 20))));
+        lsp.Open("a.fk");
+        lsp.App.Editor.GoTo(new(line, 0));
+        lsp.App.Press("ctrl+k i");
+        lsp.App.WaitFor(() => lsp.App.Screen.Contains("│ about it │"), "the description");
+        Assert.AreEqual(lsp.App.Cursor!.Value.Y + distance, lsp.App.Find("about it").Y);
+    }
+
+    [TestMethod]
     public void A_long_description_scrolls_and_opens_above_the_last_line()
     {
         var text = string.Join("\\n", Enumerable.Range(1, 40).Select(i => $"row {i}."));

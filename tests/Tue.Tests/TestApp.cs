@@ -12,6 +12,7 @@ namespace Tue.Tests;
 
 sealed class TestApp : IDisposable
 {
+    readonly InMemoryTerminalBackend _backend;
     readonly TerminalInstance _terminal;
     readonly KeyEncoding _keys;
 
@@ -32,7 +33,7 @@ sealed class TestApp : IDisposable
         prepare(Root);
         Workbench = new Workbench(Root, PathOf(".settings/settings.json"), isMac);
         Features.Register(Workbench);
-        _terminal = new TerminalInstance(new InMemoryTerminalBackend(new TerminalSize(columns, rows)));
+        _terminal = new TerminalInstance(_backend = new InMemoryTerminalBackend(new TerminalSize(columns, rows)));
         Driver = new TerminalAppDriver(new TerminalApp(Workbench.View, _terminal, Workbench.Options));
         Workbench.Attach(Driver.App);
         Driver.Start();
@@ -53,6 +54,8 @@ sealed class TestApp : IDisposable
     public EditorView Editor => Workbench.ActiveEditor ?? throw new AssertFailedException("No editor is open.");
     public string Text => string.Join('\n', Editor.Document.Buffer.Lines);
     public string Screen => Driver.Screen.GetText();
+    /// <summary>Everything that went to the terminal so far, with its escape sequences.</summary>
+    public string Output => _backend.GetOutText();
 
     public string PathOf(string path) => Path.Combine(Root, path);
     public string Read(string path) => File.ReadAllText(PathOf(path));
@@ -139,6 +142,9 @@ sealed class TestApp : IDisposable
 
     /// <summary>Clicks the way a terminal reports it, so that quick clicks at one place also count as a double click.</summary>
     public void ClickLikeATerminal(int x, int y) => Type($"\e[<0;{x + 1};{y + 1}M\e[<0;{x + 1};{y + 1}m");
+
+    /// <summary>Moves the pointer without a button.</summary>
+    public void Point(int x, int y) => Type($"\e[<35;{x + 1};{y + 1}M");
 
     public void Dispose()
     {

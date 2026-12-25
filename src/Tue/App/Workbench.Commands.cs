@@ -49,6 +49,8 @@ sealed partial class Workbench
         Editor("editor.goToMatchingBracket", "対応する括弧へ移動", "ctrl+shift+\\|shift+cmd+\\|ctrl+k m", e => e.GoToBrackets());
 
         RegisterEditorCommands();
+        Editor("view.scrollUp", "上へスクロール", null, e => e.ScrollBy(-1));
+        Editor("view.scrollDown", "下へスクロール", null, e => e.ScrollBy(1));
         App("options.toggleWordWrap", "右端での折り返しの切り替え", "alt+z", () =>
         {
             Settings = Settings with { Editor = Settings.Editor with { WordWrap = !Settings.Editor.WordWrap } };

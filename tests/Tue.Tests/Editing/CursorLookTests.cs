@@ -74,4 +74,32 @@ public class CursorLookTests
         app.Select(Selection.At(new(0, 0)), new(new(1, 0), new(1, 2)), new(new(1, 2), new(1, 4)));
         AssertLooks(app, "......", "##@#|.");
     }
+
+    [TestMethod]
+    public void A_caret_shows_in_an_inverted_selection()
+    {
+        using var inverted = Opened("0:|\nabcd\nabcd", """{ "editor": { "selectionStyle": "invert" } }""");
+        inverted.Select(Selection.At(default), new(new(1, 1), new(1, 3)), new(new(2, 3), new(2, 1)));
+        // The caret in an inverted selection is the cell that is not inverted.
+        AssertLooks(inverted, ".....", ".|||.", "..|..");
+    }
+
+    [TestMethod]
+    public void Every_selection_can_reach_the_end_of_the_screen()
+    {
+        using var full = Opened("0:|\n^ab\n|cd", """{ "editor": { "fullLineSelection": true } }""");
+        AssertLooks(full, "......", "######", "|.....");
+    }
+
+    [TestMethod]
+    public void The_empty_line_at_the_end_shows_while_any_caret_is_on_it()
+    {
+        using var app = Opened("a|\nb|", """{ "editor": { "showTrailingNewline": false } }""");
+        app.Press("enter");
+        Assert.AreEqual("a\n|\nb\n|", app.Marked());
+        Assert.AreEqual(4, app.Editor.Rows.Count);
+        app.Press("escape");
+        Assert.AreEqual("a\n|\nb\n", app.Marked());
+        Assert.AreEqual(3, app.Editor.Rows.Count);
+    }
 }

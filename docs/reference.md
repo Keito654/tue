@@ -564,7 +564,7 @@ Ctrl+K , で設定の画面が開きます。上の見出しで分類を選び�
 | `editor.wordWrapBreak` | `"word"` | `"word"` は単語の切れ目で、`"character"` は文字単位で折り返す |
 | `editor.indentGuides` | `false` | インデントの縦線を引く |
 | `editor.highlightFirstIndentGuide` | `true` | いちばん外側のインデントの縦線も、カーソルがあるときに目立たせる |
-| `editor.scrollLines` | `0` | 上下にスクロールするコマンドで動く行数。`0` は表示の高さの半分 |
+| `editor.scrollLines` | `0` | コマンド「上へスクロール」(`view.scrollUp`) と「下へスクロール」(`view.scrollDown`) で動く行数。`0` は表示の高さの半分 |
 | `editor.mouseScrollLines` | `3` | ホイール1目盛りで動く行数。1 から 20 |
 | `editor.showTrailingNewline` | `true` | 末尾の改行の後ろの空行を表示する |
 | `editor.cursorStyle` | `""` | カーソルの形。`"block"`、`"underline"`、`"bar"`。空なら端末の設定に従う |
@@ -578,7 +578,7 @@ Ctrl+K , で設定の画面が開きます。上の見出しで分類を選び�
 | `editor.borderStyle` | `"rounded"` | 枠の線。`"theme"` と `"default"` はテーマの線、ほかに `"sharp"`、`"double"`、`"bold"`、`"ascii"`、`"none"` |
 | `editor.selectionStyle` | `"background"` | 選択範囲の見せ方。`"invert"` は文字と背景の色を入れ替える |
 | `editor.fullLineSelection` | `false` | 改行を含む選択を、行の右端まで塗る |
-| `editor.bracketPairColorization` | `false` | 括弧の色を深さで変える |
+| `editor.bracketPairColorization` | `false` | 括弧の色を深さで変える。1万行を超えるファイルでは変えない |
 | `editor.previewTabs` | `true` | 1回のクリックで開いたファイルを、次に開くファイルと入れ替わるタブに出す |
 | `editor.focusOnOpen` | `false` | 1回のクリックでファイルを開いたときにエディタへ移る |
 | `editor.autoClosing.brackets` | `false` | 開き括弧を打ったときに閉じ括弧も入れる。行の終わり、空白の前、`)` `]` `}` の前でだけ働く |
@@ -596,7 +596,7 @@ Ctrl+K , で設定の画面が開きます。上の見出しで分類を選び�
 | `editor.trimTrailingWhitespace` | `false` | 保存するときに行末の空白を消す |
 | `editor.diffMode` | `"split"` | 差分の並べ方。`"split"` は左右、`"unified"` は上下 |
 | `editor.diffContext` | `"changes"` | `"changes"` は変更の周辺だけ、`"full"` はファイル全体を表示する |
-| `editor.diffWordWrap` | `false` | 差分の長い行を折り返す |
+| `editor.diffWordWrap` | `false` | 差分の長い行を折り返す。折り返す桁と切れ目は `editor.wordWrapColumn` と `editor.wordWrapBreak` に従う |
 | `editor.diffHighContrast` | `false` | 差分の行の文字にも赤と緑を使う |
 | `editor.diffEmphasizeCollapsedRows` | `false` | 差分で隠した行の見出しを目立たせる |
 | `editor.diffSigns` | `false` | 差分の行に `+` と `-` を出す |
@@ -648,7 +648,7 @@ Ctrl+K Ctrl+T で一覧から選べます。選んでいる間は画面の色が
   "editor": { "selection": { "bg": "#434c5e" }, "bracketColors": ["yellow", "magenta", "#88c0d0"] },
   // コードの色。"bold" と "italic" も書ける
   "syntax": { "comment": { "fg": "#616e88", "italic": true } },
-  // VS Code のテーマの tokenColors もそのまま書ける。当てはまる規則があれば "syntax" より優先する
+  // VS Code のテーマの tokenColors もそのまま書ける。書いたときは "syntax" を使わず、当てはまる規則のない部分は標準の文字色になる
   "tokenColors": [{ "scope": "keyword.control", "settings": { "foreground": "#81a1c1" } }]
 }
 ```
@@ -680,6 +680,7 @@ Ctrl+K Ctrl+T で一覧から選べます。選んでいる間は画面の色が
 | `add`、`remove`、`discard` | ステージ、ステージ解除、変更の破棄 |
 | `replace`、`replace-all` | 置換、すべて置換 |
 | `branch`、`commit` | ブランチ、コミット |
+| `git-merge` | 行の右に出す、最後に変えた人の前 |
 | `panel-explorer`、`panel-search`、`panel-changes`、`panel-pull-request` | サイドバーの見出し |
 | `function`、`class`、`interface`、`module`、`field`、`constant`、`variable`、`string`、`keyword`、`snippet`、`symbol` | 補完候補の種類 |
 

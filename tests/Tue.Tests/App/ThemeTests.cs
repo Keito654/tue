@@ -169,28 +169,47 @@ public class ThemeTests
     }
 
     [TestMethod]
-    public void Tokens_without_a_rule_have_the_syntax_color()
+    public void Tokens_without_a_rule_have_the_color_of_plain_text_in_a_theme_with_rules()
     {
         using var app = new TestApp((".settings/themes/mine.json", """
             {
-              "syntax": { "comment": { "fg": "#0000c0" }, "string": { "fg": "#0000c1" }, "keyword": { "fg": "#0000c2", "italic": true }, "punctuation": { "fg": "#0000c3" } },
+              "default": { "fg": "#0000c0" },
+              "syntax": { "comment": { "fg": "#c00000" }, "string": { "fg": "#c00000" }, "keyword": { "fg": "#c00000", "italic": true }, "punctuation": { "fg": "#c00000" } },
               "tokenColors": [
                 { "scope": "keyword.other", "settings": { "fontStyle": "underline" } },
                 { "scope": "string, punctuation.definition.comment", "settings": { "foreground": "#0000d0" } },
-                { "scope": ["source.cs keyword.control", "source.other keyword"], "settings": { "foreground": "#fafafa", "fontStyle": "bold" } }
+                { "scope": ["source.cs keyword.control", "source.other keyword"], "settings": { "foreground": "#fafafa", "fontStyle": "bold" } },
+                { "scope": "storage", "settings": { "foreground": "#0000d1" } },
+                { "scope": "storage.type", "settings": { "fontStyle": "italic" } }
               ]
             }
-            """), (Settings, """{ "theme": "mine" }"""), ("a.cs", "using A;\n// メモ\nstring s = \"文字\";\nreturn;"));
+            """), (Settings, """{ "theme": "mine" }"""), ("a.cs", "using A;\n// メモ\nclass B { string s = \"文字\"; void C() { return; } }"));
         app.Open("a.cs");
         WaitForColors(app);
 
-        Assert.AreEqual((Hex("#0000c2"), TextStyle.Italic | TextStyle.Underline), (ColorsOf(app, "using").Text, StyleAt(app, "using")), "The rule has no color, so only its line is added.");
+        Assert.AreEqual((Hex("#0000c0"), TextStyle.Underline), (ColorsOf(app, "using").Text, StyleAt(app, "using")), "The rule has no color, so only its line is added.");
         Assert.AreEqual(Hex("#0000d0"), ColorsOf(app, "// メモ").Text);
         Assert.AreEqual(Hex("#0000c0"), ColorsOf(app, "メモ").Text, "Only the slashes match a rule.");
         Assert.AreEqual(Hex("#0000d0"), ColorsOf(app, "文字").Text);
         Assert.AreEqual(Hex("#0000d0"), ColorsOf(app, "\"文字").Text, "The quote is in a string, so the rule for strings counts.");
-        Assert.AreEqual(Hex("#0000c3"), ColorsOf(app, ";").Text);
-        Assert.AreEqual(Hex("#fafafa"), ColorsOf(app, "return").Text, "A rule counts also when it names the color of plain text.");
+        Assert.AreEqual(Hex("#0000c0"), ColorsOf(app, ";").Text);
+        Assert.AreEqual((Hex("#fafafa"), TextStyle.Bold), (ColorsOf(app, "return").Text, StyleAt(app, "return")));
+        Assert.AreEqual((Hex("#0000d1"), TextStyle.Italic), (ColorsOf(app, "class").Text, StyleAt(app, "class")), "The color comes from the rule for the shorter scope.");
+    }
+
+    [TestMethod]
+    public void A_theme_without_rules_colors_tokens_with_its_syntax_colors()
+    {
+        using var app = new TestApp((".settings/themes/mine.json", """
+            { "syntax": { "comment": { "fg": "#0000c0" }, "string": { "fg": "#0000c1", "italic": true }, "keyword": { "fg": "#0000c2" }, "control": { "bold": true } } }
+            """), (Settings, """{ "theme": "mine" }"""), ("a.cs", "using A;\n// メモ\nstring s = \"文字\";\nreturn;"));
+        app.Open("a.cs");
+        WaitForColors(app);
+
+        Assert.AreEqual((Hex("#0000c2"), TextStyle.None), (ColorsOf(app, "using").Text, StyleAt(app, "using")));
+        Assert.AreEqual(Hex("#0000c0"), ColorsOf(app, "メモ").Text);
+        Assert.AreEqual((Hex("#0000c1"), TextStyle.Italic), (ColorsOf(app, "文字").Text, StyleAt(app, "文字")));
+        Assert.AreEqual((Hex("#fafafa"), TextStyle.Bold), (ColorsOf(app, "return").Text, StyleAt(app, "return")), "Its style has no color.");
     }
 
     [TestMethod]

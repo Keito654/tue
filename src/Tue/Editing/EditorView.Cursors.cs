@@ -1,5 +1,7 @@
 using Tue.App;
+using Tue.Settings;
 using Tue.Text;
+using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Rendering;
 using XenoAtom.Terminal.UI.Styling;
 
@@ -18,7 +20,7 @@ sealed partial class EditorView
     /// <param name="AreOfLines">Whether they are counted from the start of the line and not of the row, which only differs where lines wrap.</param>
     sealed record Cells(Dictionary<Position, int> At, bool AreOfLines);
 
-    Dictionary<Position, int>? WantedCells(bool ofLines) => _run is Cells cells && (cells.AreOfLines == ofLines || _wrapWidth == 0) ? cells.At : null;
+    Dictionary<Position, int>? WantedCells(bool ofLines) => _run is Cells cells && (cells.AreOfLines == ofLines || _wrap.Cells == 0) ? cells.At : null;
 
     /// <summary>The run of a block selection: the row and the cell where it started, and where it is now.</summary>
     sealed record Box(int FromRow, int FromCell, int ToRow, int ToCell);
@@ -208,35 +210,21 @@ sealed partial class EditorView
     });
 
     /// <summary>Draws the selections besides the main one, and the carets that the terminal does not show, over a row that is drawn already.</summary>
-    void RenderOthers(CellBuffer buffer, int y, int row, bool focused, int x0, int width)
+    /// <param name="terminalCaret">The caret that the terminal shows, or null when no caret is to be seen.</param>
+    void RenderOthers(CellBuffer buffer, int y, int row, Position? terminalCaret, in RenderMetrics metrics)
     {
         var (line, start, end) = (Rows[row], Rows.StartOf(row), Rows.EndOf(row));
         var text = Buffer[line];
-        var terminalCaret = ShownCaret;
-        var next = _selections.IndexFrom(new(line, start));
-        var walker = new CellText.Walker(text.AsSpan(start..(end ?? text.Length)), TabSize);
-        for (var isText = true; isText;)
+        var shown = text.AsSpan(start..(end ?? text.Length));
+        // A long line can have thousands of selections beside the screen.
+        var (first, last) = (start + CellText.ColumnAt(shown, _leftCell, TabSize), start + CellText.ColumnAt(shown, _leftCell + metrics.TextWidth, TabSize));
+        for (var i = _selections.IndexFrom(new(line, first)); i < _selections.Count && _selections[i] is var selection && selection.Span.Start <= new Position(line, last); i++)
         {
-            isText = walker.MoveNext();
-            // The line break has a cell too.
-            if (!isText && end is not null) return;
-            var at = new Position(line, start + (isText ? walker.Column : walker.EndColumn));
-            var from = (isText ? walker.Cell : walker.EndCell) - _leftCell;
-            while (next < _selections.Count && _selections[next].Span.End < at) next++;
-            if (from >= width || next == _selections.Count || _selections[next].Span.Start.Line > line) return;
-            var (isSelected, hasCaret) = (false, false);
-            for (var i = next; i < _selections.Count && _selections[i] is var selection && selection.Span.Start <= at; i++)
-            {
-                isSelected |= i != _selections.MainIndex && at < selection.Span.End;
-                hasCaret |= focused && selection.Caret == at && at != terminalCaret;
-            }
-            if (!isSelected && !hasCaret) continue;
-            for (var x = Math.Max(from, 0); x < Math.Min(from + (isText ? walker.Width : 1), width); x++)
-            {
-                var style = buffer.GetCell(x0 + x, y).Style;
-                if (isSelected) style = Palette.Select(style);
-                buffer.OverlayCellStyle(x0 + x, y, hasCaret ? style | TextStyle.Invert : style);
-            }
+            if (i != _selections.MainIndex) RenderSelection(buffer, y, row, selection.Span, metrics);
+            if (terminalCaret is null || selection.Caret == terminalCaret || selection.Caret.Line != line) continue;
+            var column = selection.Caret.Column;
+            var isInverted = metrics.Settings.SelectionStyle == SelectionStyle.Invert && selection.Caret < selection.Anchor;
+            Paint(buffer, y, row, column, CellText.Snap(text, column + 1, forward: true), isInverted ? Style.None : Style.None | TextStyle.Invert, metrics, replaces: isInverted);
         }
     }
 }

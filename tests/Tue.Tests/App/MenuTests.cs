@@ -190,12 +190,12 @@ public class MenuTests
     {
         using var app = new TestApp((".settings/settings.json", "{ }"), ("a.txt", "text"));
         app.Open("a.txt");
-        Assert.Contains("  1   text", app.Screen);
+        Assert.Contains("  1  text", app.Screen);
         Choose(app, "エディタ", "行番号", "✓ 行番号");
-        Assert.DoesNotContain("  1   text", app.Screen);
+        Assert.DoesNotContain("  1  text", app.Screen);
         Assert.Contains("\"lineNumbers\": false", app.Read(".settings/settings.json"));
         Choose(app, "エディタ", "行番号", "  行番号");
-        Assert.Contains("  1   text", app.Screen);
+        Assert.Contains("  1  text", app.Screen);
         Assert.Contains("\"lineNumbers\": true", app.Read(".settings/settings.json"));
 
         app.ClickOn("オプション(O)");
@@ -223,7 +223,7 @@ public class MenuTests
         using var app = new TestApp((".settings/keybindings.json", """{ "options.toggleLineNumbers": "ctrl+k q" }"""), ("a.txt", "text"));
         app.Open("a.txt");
         app.Press("ctrl+k q");
-        Assert.DoesNotContain("  1   text", app.Screen);
+        Assert.DoesNotContain("  1  text", app.Screen);
         app.ClickOn("オプション(O)");
         app.ClickOn("エディタ");
         Assert.MatchesRegex(" 行番号 +Ctrl\\+K Q +│", app.Screen);

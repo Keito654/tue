@@ -16,22 +16,22 @@ namespace Tue.Editing;
 
 readonly record struct StyledSpan(int Start, int End, Style Style);
 
-/// <summary>Rules for the colors of tokens. The colors of "tokenColors" stand in the background too, which shows nowhere, and the names of ttt's "syntax" colors only in the foreground. So a token without a background has the "syntax" color that its foreground names.</summary>
-sealed class TokenRules(IEnumerable<TokenRules.Rule> rules, string? include) : IRawTheme
+/// <summary>The colors of tokens: the "tokenColors" of a theme alone or, for a theme without them, its "syntax" colors.</summary>
+sealed class TokenRules : IRawTheme
 {
-    public sealed record Rule(string? Scope, string? Foreground, string? Background = null, string? FontStyle = null) : IRawThemeSetting, IThemeSetting
+    /// <remarks>TextMateSharp ignores a rule without a foreground for longer scopes than its own. So the color stands in the background, which may be left out.</remarks>
+    sealed record Rule(string? Scope, string? Color, string? FontStyle) : IRawThemeSetting, IThemeSetting
     {
         string? IRawThemeSetting.GetName() => null;
         object? IRawThemeSetting.GetScope() => Scope;
         IThemeSetting IRawThemeSetting.GetSetting() => this;
         object? IThemeSetting.GetFontStyle() => FontStyle;
-        string? IThemeSetting.GetBackground() => Background;
-        string? IThemeSetting.GetForeground() => Foreground;
+        string? IThemeSetting.GetBackground() => Color;
+        string? IThemeSetting.GetForeground() => NoColor;
     }
 
-    /// <summary>This and the names of "syntax" colors are longer than a color of a theme, so they cannot be mistaken for one.</summary>
+    /// <summary>Longer than a color of a theme, so it cannot be mistaken for one.</summary>
     public const string NoColor = "#00000000";
-    const string Included = "syntax";
 
     static readonly (string Slot, string[] Scopes)[] Slots =
     [
@@ -77,21 +77,18 @@ sealed class TokenRules(IEnumerable<TokenRules.Rule> rules, string? include) : I
         ("invalid", ["invalid"]),
     ];
 
-    readonly Rule[] _rules = [.. rules];
+    readonly Rule[] _rules;
 
-    public static TokenRules Syntax { get; } = new(from slot in Slots.Index() from scope in slot.Item.Scopes select new Rule(scope, $"#{slot.Index + 1:x6}00"), null);
-
-    // A rule without a foreground would not count for longer scopes than its own.
-    public static TokenRules Of(ThemeFile theme)
-        => new([new(null, NoColor, NoColor), .. theme.TokenColors.Select(rule => new Rule(rule.Scope, rule.Foreground ?? NameFor(rule.Scope), rule.Foreground, rule.FontStyle))], Included);
-
-    static string? NameFor(string selector)
+    public TokenRules(ThemeFile theme)
     {
-        var scope = selector[(selector.LastIndexOf(' ') + 1)..] + ".";
-        return Syntax._rules.Where(rule => scope.StartsWith(rule.Scope + ".", StringComparison.Ordinal)).MaxBy(rule => rule.Scope!.Length)?.Foreground;
+        IEnumerable<TokenColor> colors = theme.TokenColors is { Count: > 0 } own ? own
+            : from slot in Slots
+              let style = $"syntax.{slot.Slot}"
+              from scope in slot.Scopes
+              select new TokenColor(scope, theme[$"{style}.fg"] is { Length: > 0 } color ? color : NoColor,
+                  $"{(theme[$"{style}.bold"] != "" ? "bold" : "")} {(theme[$"{style}.italic"] != "" ? "italic" : "")}");
+        _rules = [new(null, NoColor, null), .. colors.Select(c => new Rule(c.Scope, c.Foreground, c.FontStyle))];
     }
-
-    public static string SlotOf(string name) => Slots[Convert.ToInt32(name[1..7], 16) - 1].Slot;
 
     /// <summary>TextMateSharp wants the scope of a selector with parents to stand among its parents as well, and so such a selector never matches.</summary>
     public void Repair(Theme theme)
@@ -105,7 +102,7 @@ sealed class TokenRules(IEnumerable<TokenRules.Rule> rules, string? include) : I
         }
     }
 
-    public string? GetInclude() => include;
+    public string? GetInclude() => null;
     public string? GetName() => null;
     public ICollection<IRawThemeSetting> GetSettings() => [];
     public ICollection<IRawThemeSetting> GetTokenColors() => _rules;
@@ -135,8 +132,7 @@ sealed class LanguageOptions() : RegistryOptions(ThemeName.DarkPlus), IRegistryO
     IRawGrammar IRegistryOptions.GetGrammar(string scopeName)
         => scopeName == "source.sln" ? GrammarReader.ReadGrammarSync(new StreamReader(new MemoryStream(SolutionGrammar.ToArray()))) : GetGrammar(scopeName);
 
-    IRawTheme IRegistryOptions.GetDefaultTheme() => TokenRules.Of(Palette.Source);
-    IRawTheme IRegistryOptions.GetTheme(string name) => TokenRules.Syntax;
+    IRawTheme IRegistryOptions.GetDefaultTheme() => new TokenRules(Palette.Source);
 }
 
 sealed class Languages
@@ -169,11 +165,10 @@ sealed class Languages
         // Grammars load in the background and are kept in the same registry.
         lock (_registry)
         {
-            var rules = TokenRules.Of(source);
+            var rules = new TokenRules(source);
             _registry.SetTheme(rules);
             (_source, _theme) = (source, _registry.GetTheme());
             rules.Repair(_theme);
-            TokenRules.Syntax.Repair(_theme);
         }
         _styles.Clear();
     }
@@ -202,7 +197,6 @@ sealed class Languages
         if (_styles.TryGetValue(metadata, out var style)) return style;
         style = Style.None;
         if (_theme.GetColor(EncodedTokenAttributes.GetBackground(metadata)) is var color and not TokenRules.NoColor) style = style.WithForeground(Palette.Parse(color));
-        else if (_theme.GetColor(EncodedTokenAttributes.GetForeground(metadata)) is var name and not TokenRules.NoColor) style = Palette.Syntax(TokenRules.SlotOf(name));
         var font = EncodedTokenAttributes.GetFontStyle(metadata);
         if (font > 0 && font.HasFlag(FontStyle.Bold)) style |= TextStyle.Bold;
         if (font > 0 && font.HasFlag(FontStyle.Italic)) style |= TextStyle.Italic;

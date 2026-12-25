@@ -1,6 +1,7 @@
 using Tue.App;
 using Tue.Diff;
 using Tue.Editing;
+using Tue.Settings;
 using Tue.Text;
 using XenoAtom.Terminal.UI;
 
@@ -10,7 +11,7 @@ sealed class DiffView
 {
     const int Context = 3;
 
-    sealed record Layout(IReadOnlyList<Hunk> Hunks, List<DiffGap> Gaps, RowMap Old, RowMap New);
+    sealed record Layout(IReadOnlyList<Hunk> Hunks, List<DiffGap> Gaps, RowMap Old, RowMap New, Wrap OldWrap, Wrap NewWrap);
 
     readonly Workbench _workbench;
     readonly Action _changed;
@@ -24,6 +25,8 @@ sealed class DiffView
     bool _edited;
     bool _following;
     bool _closed;
+    int? _hoveredGap;
+    Wrap _followed;
 
     public DiffView(Workbench workbench, Document old, Document @new, Action changed)
     {
@@ -33,10 +36,12 @@ sealed class DiffView
         _diff = new LiveDiff(lines, @new.Buffer, LineDiff.Compute(lines, @new.Buffer.Lines));
         old.Buffer.Changed += OnOldChanged;
         @new.Buffer.Changed += OnNewChanged;
-        Old = new EditorView(old, () => workbench.Settings.Editor) { RowSource = () => Rows.Old, Decorations = new Look(this, isOld: true) };
-        New = _active = new EditorView(@new, () => workbench.Settings.Editor) { RowSource = () => Rows.New, Decorations = new Look(this, isOld: false) };
+        Old = new EditorView(old, () => workbench.Settings.Editor) { RowSource = () => Rows.Old, WrapSource = () => WrapOf(isOld: true), Decorations = new Look(this, isOld: true) };
+        New = _active = new EditorView(@new, () => workbench.Settings.Editor) { RowSource = () => Rows.New, WrapSource = () => WrapOf(isOld: false), Decorations = new Look(this, isOld: false) };
         Old.Moved += OnMoved;
         New.Moved += OnMoved;
+        Old.Placed += KeepLevel;
+        New.Placed += KeepLevel;
     }
 
     public EditorView Old { get; }
@@ -60,7 +65,8 @@ sealed class DiffView
     {
         get
         {
-            if (_layout is not null) return _layout;
+            var (oldWrap, newWrap) = (WrapOf(isOld: true), WrapOf(isOld: false));
+            if (_layout is not null && _layout.OldWrap == oldWrap && _layout.NewWrap == newWrap) return _layout;
             var hunks = _diff.Hunks;
             var (oldLines, newLines) = (Old.Document.Buffer.LineCount, New.Document.Buffer.LineCount);
             var gaps = Gaps();
@@ -72,10 +78,34 @@ sealed class DiffView
             }
             _edited = false;
             var (old, @new) = _unified ? (RowMap.Plain(oldLines), DiffLayout.Unified(hunks, gaps, oldLines, newLines)) : DiffLayout.SideBySide(hunks, gaps, oldLines, newLines);
-            return _layout = new(hunks, gaps, old, @new);
+            if (newWrap.Cells > 0)
+            {
+                int[] OldBreaks(int line) => TextWrap.Breaks(Old.Document.Buffer[line], oldWrap);
+                int[] NewBreaks(int line) => TextWrap.Breaks(New.Document.Buffer[line], newWrap);
+                if (_unified) @new = DiffLayout.Wrap(@new, newLines, OldBreaks, NewBreaks);
+                else (old, @new) = DiffLayout.Wrap(old, @new, oldLines, newLines, OldBreaks, NewBreaks);
+            }
+            return _layout = new(hunks, gaps, old, @new, oldWrap, newWrap);
 
             List<DiffGap> Gaps() => _full ? [] : DiffLayout.Gaps(hunks, oldLines, _opened);
         }
+    }
+
+    /// <summary>The rows of one side depend on the width of the other too.</summary>
+    Wrap WrapOf(bool isOld)
+    {
+        if (!_workbench.Settings.Editor.DiffWordWrap) return default;
+        var (old, @new) = (Old.FittingWrap, New.FittingWrap);
+        if (_unified || old.Cells == 0) return @new;
+        return isOld ? old with { Beside = @new.Cells } : @new with { Beside = old.Cells };
+    }
+
+    /// <summary>With other rows each side keeps its own place, so they have to meet again.</summary>
+    void KeepLevel()
+    {
+        if (WrapOf(isOld: false) is var wrap && wrap == _followed) return;
+        _followed = wrap;
+        BindingManager.Current.RunAfterTracking(() => { if (!_closed) Follow(Active); });
     }
 
     void Outdate(DiffGap? keep = null)
@@ -105,7 +135,7 @@ sealed class DiffView
 
     public void Show(bool unified, bool full)
     {
-        if ((_unified, _full) == (unified, full)) return;
+        if ((_unified, _full) == (unified, full)) { KeepLevel(); return; }
         (_unified, _full) = (unified, full);
         if (unified) _active = New;
         Rebuild();
@@ -188,7 +218,16 @@ sealed class DiffView
     int RowOf(Hunk hunk)
     {
         if (!_unified) return hunk.NewCount > 0 ? Rows.New.RowOf(hunk.NewStart) : Rows.Old.RowOf(hunk.OldStart);
-        return (hunk.NewStart < New.Document.Buffer.LineCount ? Rows.New.RowOf(hunk.NewStart) : Rows.New.Count) - hunk.OldCount;
+        var row = hunk.NewStart < New.Document.Buffer.LineCount ? Rows.New.RowOf(hunk.NewStart) : Rows.New.Count;
+        while (row > 0 && RowMap.RemovedLine(Rows.New[row - 1]) >= hunk.OldStart) row--;
+        return row;
+    }
+
+    int LastRowOf(Hunk hunk)
+    {
+        var last = hunk.NewCount > 0 ? Rows.New.LastRowOf(Rows.New.RowOf(hunk.NewEnd - 1)) : -1;
+        if (_unified) return last >= 0 ? last : (hunk.NewStart < New.Document.Buffer.LineCount ? Rows.New.RowOf(hunk.NewStart) : Rows.New.Count) - 1;
+        return hunk.OldCount > 0 ? Math.Max(last, Rows.Old.LastRowOf(Rows.Old.RowOf(hunk.OldEnd - 1))) : last;
     }
 
     Hunk? HunkAt(bool isOld, int line)
@@ -210,12 +249,27 @@ sealed class DiffView
         return _emphasis[newLine] = ([.. old.Select(p => (p.Start, p.End, Palette.RemovedText))], [.. @new.Select(p => (p.Start, p.End, Palette.AddedText))]);
     }
 
+    /// <summary>One color for a whole line, in place of those of its tokens.</summary>
+    public static StyledSpan[] HighContrast(Tone color) => [new(0, int.MaxValue, Style.None.WithForeground(color))];
+
     sealed class Look(DiffView diff, bool isOld) : EditorDecorations
     {
-        public override Color? LineBackground(int line) => diff.HunkAt(isOld, line) is null ? null : isOld ? Palette.RemovedLine : Palette.AddedLine;
+        EditorSettings Settings => diff._workbench.Settings.Editor;
+        Tone LineColor => isOld ? Palette.RemovedLine : Palette.AddedLine;
+        Tone MarkColor => isOld ? Palette.RemovedMark : Palette.AddedMark;
 
-        public override (string Glyph, Color Color)? Mark(Document document, int line)
-            => diff.HunkAt(isOld, line) is null ? null : ("▎", isOld ? Palette.RemovedMark : Palette.AddedMark);
+        public override ReadOnlySpan<StyledSpan> Styles(Document document, int line)
+            => Settings.DiffHighContrast && diff.HunkAt(isOld, line) is not null ? HighContrast(MarkColor) : base.Styles(document, line);
+
+        public override Color? LineBackground(int line) => diff.HunkAt(isOld, line) is null ? null : LineColor;
+
+        public override GutterLook? Gutter(int line)
+        {
+            if (diff.HunkAt(isOld, line) is null) return null;
+            var settings = Settings;
+            return new(settings.DiffColorGutterNumbers ? MarkColor : null, settings.DiffGutterHighlight ? LineColor : Palette.Background,
+                settings.DiffSigns ? isOld ? '−' : '+' : '\0', settings.DiffSignsColor ? MarkColor : Palette.LineNumber);
+        }
 
         public override IReadOnlyList<(int Start, int End, Tone Color)> Emphasis(int line)
         {
@@ -224,13 +278,23 @@ sealed class DiffView
             return isOld ? old : @new;
         }
 
-        public override IEnumerable<(int Row, Color Color)> ScrollMarks(Document document, RowMap rows)
-            => from hunk in diff.Hunks
-               let color = hunk.OldCount == 0 ? Palette.AddedMark : hunk.NewCount == 0 ? Palette.RemovedMark : Palette.ModifiedMark
-               from row in Enumerable.Range(diff.RowOf(hunk), diff._unified ? hunk.OldCount + hunk.NewCount : Math.Max(hunk.OldCount, hunk.NewCount))
-               select (row, (Color)color);
+        public override IEnumerable<ScrollMark> ScrollMarks(Document document, RowMap rows)
+            => !Settings.DiffScrollbarGitMarks ? [] :
+               from hunk in diff.Hunks
+               let mark = hunk.OldCount == 0 ? LineMark.Added : hunk.NewCount == 0 ? LineMark.RemovedAbove : LineMark.Modified
+               let row = diff.RowOf(hunk)
+               select new ScrollMark(row, diff.LastRowOf(hunk) - row + 1, ChangeLook.ColorOf(mark), (int)mark);
 
         public override string GapText(int id) => $"⋯ {diff.Rows.Gaps[id].Count} 行 ⋯";
+        public override char GapSign => '›';
+        public override Style GapStyle(int id) => diff._hoveredGap == id ? Palette.CollapsedRowHover : Settings.DiffEmphasizeCollapsedRows ? Palette.CollapsedRow : Palette.Base.WithForeground(Palette.Muted);
+
+        public override void HoverGap(int? id)
+        {
+            diff._hoveredGap = id;
+            diff.Old.Redraw();
+            diff.New.Redraw();
+        }
 
         public override void OpenGap(int id)
         {

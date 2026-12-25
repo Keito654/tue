@@ -9,8 +9,6 @@ namespace Tue.Markdown;
 /// <summary><see cref="Document"/> is the source, so saving and closing treat this tab like any other tab of that document.</summary>
 sealed class PreviewTab : Tab
 {
-    const int MaxWidth = 80;
-
     readonly Workbench _workbench;
     readonly EditorView _view;
     readonly Debounce _pause;
@@ -24,13 +22,14 @@ sealed class PreviewTab : Tab
     {
         (_workbench, Document, _pause) = (workbench, source, new(workbench, 150));
         var rendered = Document.FromText(Title, Title, [], workbench.Settings, workbench.Post, source.Format);
-        _view = new EditorView(rendered, () => workbench.Settings.Editor with { LineNumbers = false })
+        _view = new EditorView(rendered, () => workbench.Settings.Editor with { LineNumbers = false, GutterStyle = GutterStyle.Compact })
         {
             Decorations = new Look(this), RowSource = () => RowMap.Plain(rendered.Buffer.LineCount),
         };
         _view.Placed += Refresh;
         source.Changed += OnSourceChanged;
         workbench.ThemeChanged += Refresh;
+        workbench.SettingsChanged += Refresh;
     }
 
     public override string Title => $"{Document.Title} (プレビュー)";
@@ -53,6 +52,7 @@ sealed class PreviewTab : Tab
     {
         Document.Changed -= OnSourceChanged;
         _workbench.ThemeChanged -= Refresh;
+        _workbench.SettingsChanged -= Refresh;
         _view.Detach();
         _pause.Cancel();
         _requests++;
@@ -75,7 +75,7 @@ sealed class PreviewTab : Tab
     {
         if (_view.App is null || _view.TextWidth <= 0) return;
         // Two cells stay free, so the caret at the end of a full row does not scroll the view.
-        var now = (Document.Buffer.Version, Math.Clamp(_view.TextWidth - 2, 1, MaxWidth), Palette.Source);
+        var now = (Document.Buffer.Version, Math.Clamp(_view.TextWidth - 2, 1, _workbench.Settings.Markdown.WrapWidth), Palette.Source);
         if (now == _asked) return;
         var isFirst = _asked == default;
         _asked = now;
