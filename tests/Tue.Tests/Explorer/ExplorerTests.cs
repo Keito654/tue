@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using Tue.App;
 using Tue.Files;
+using Tue.Tests.SourceControl;
 using XenoAtom.Terminal;
 using XenoAtom.Terminal.UI;
+using XenoAtom.Terminal.UI.Styling;
 
 namespace Tue.Tests.Explorer;
 
@@ -32,10 +34,10 @@ public class ExplorerTests
         app.Tick();
     }
 
-    static void ChooseToMove(TestApp app, string name)
+    static void Cut(TestApp app, string name)
     {
         ShowMenu(app, name);
-        app.ClickOn("移動 ");
+        app.ClickOn("切り取り");
     }
 
     static bool Shows(TestApp app, string name) => Panel(app).Contains(name);
@@ -170,24 +172,24 @@ public class ExplorerTests
         using var app = Start([.. Files, ("資料/x.txt", "")]);
         app.Press("down", "right", "down", "down", "enter");
         app.Type("変更 ");
-        ChooseToMove(app, "src");
+        Cut(app, "src");
         ShowMenu(app, "資料");
-        app.ClickOn("src をここに移動");
+        app.ClickOn("貼り付け");
         app.Press("ctrl+s");
         Assert.AreEqual("変更 class 猫;\n", app.Read("資料/src/main.cs"));
         Assert.IsFalse(Directory.Exists(app.PathOf("src")));
         Assert.IsTrue(Shows(app, "src"));
         ShowMenu(app, "資料");
-        Assert.IsFalse(app.Screen.Contains("src をここに移動"));
+        Assert.AreNotEqual(StyleOf(app, "新しいフォルダ…"), StyleOf(app, "貼り付け"));
     }
 
     [TestMethod]
     public void Moving_does_not_replace_another_file()
     {
         using var app = Start([.. Files, ("資料/a.txt", "other")]);
-        ChooseToMove(app, "a.txt");
+        Cut(app, "a.txt");
         ShowMenu(app, "資料");
-        app.ClickOn("a.txt をここに移動");
+        app.ClickOn("貼り付け");
         StringAssert.Contains(app.Screen, "既にあります");
         Assert.AreEqual("a", app.Read("a.txt"));
         Assert.AreEqual("other", app.Read("資料/a.txt"));
@@ -198,23 +200,88 @@ public class ExplorerTests
     {
         using var app = Start([.. Files, ("資料/x.txt", "")]);
         app.Press("down", "right");
-        ChooseToMove(app, "src");
+        Cut(app, "src");
         foreach (var (name, isOffered) in new[] { ("src", false), ("deep", false), (Path.GetFileName(app.Root), false), ("資料", true) })
         {
             ShowMenu(app, name);
-            StringAssert.Contains(app.Screen, "新しいフォルダ…");
-            Assert.AreEqual(isOffered, app.Screen.Contains("src をここに移動"), name);
+            Assert.AreEqual(isOffered, StyleOf(app, "新しいフォルダ…") == StyleOf(app, "貼り付け"), name);
             app.Press("escape");
         }
+    }
+
+    [TestMethod]
+    public void Copied_files_get_free_names_and_replace_nothing()
+    {
+        using var app = Start([("a.txt", "new"), ("資料/a.txt", "old"), ("資料/深い/x.txt", "x")]);
+        app.Press("end", "ctrl+c", "home", "down", "ctrl+v");
+        app.WaitFor(() => File.Exists(app.PathOf("資料/a copy.txt")), "the copy");
+        app.WaitFor(() => Shows(app, "a copy.txt"), "its row");
+        // A file stands for its folder, and what was copied can be pasted again.
+        app.Press("ctrl+v");
+        app.WaitFor(() => File.Exists(app.PathOf("資料/a copy 2.txt")), "another copy");
+        CollectionAssert.AreEqual(new[] { "new", "old", "new", "new" }, new[] { "a.txt", "資料/a.txt", "資料/a copy.txt", "資料/a copy 2.txt" }.Select(app.Read).ToArray());
+    }
+
+    [TestMethod]
+    public void A_copied_folder_goes_next_to_itself_or_elsewhere_but_not_into_itself()
+    {
+        using var app = Start([.. Files, ("資料/x.txt", "")]);
+        app.Press("down", "ctrl+c", "ctrl+v");
+        app.WaitFor(() => Shows(app, "src copy"), "the copy");
+        Assert.AreEqual("x", app.Read("src copy/deep/x.cs"));
+        app.Press("up", "right", "down", "ctrl+v");
+        app.WaitForText("src を自分の中にコピーすることはできません");
+        CollectionAssert.AreEqual(new[] { "x.cs" }, Directory.GetFileSystemEntries(app.PathOf("src/deep")).Select(Path.GetFileName).ToArray());
+        ShowMenu(app, "資料");
+        app.ClickOn("貼り付け");
+        app.WaitFor(() => File.Exists(app.PathOf("資料/src/deep/x.cs")), "the copy elsewhere");
+    }
+
+    [TestMethod]
+    public void Cut_files_look_faint_until_they_are_pasted_or_given_up()
+    {
+        using var app = Start(Files);
+        app.Press("ctrl+v");
+        Assert.Contains("貼り付けるファイルがありません", app.Screen);
+        var plain = StyleOf(app, "a.txt");
+        app.Press("end", "up", "ctrl+x", "home");
+        Assert.AreNotEqual(plain, StyleOf(app, "a.txt"));
+        app.Press("escape");
+        Assert.AreEqual(plain, StyleOf(app, "a.txt"));
+        app.Press("ctrl+v");
+        Assert.IsTrue(File.Exists(app.PathOf("a.txt")));
+        app.Press("end", "up", "ctrl+x", "ctrl+v");
+        Assert.AreEqual("a", app.Read("a.txt"));
+        app.Press("ctrl+x", "up", "ctrl+v");
+        Assert.AreEqual("a", app.Read("src/a.txt"));
+        Assert.IsFalse(File.Exists(app.PathOf("a.txt")));
+        app.Press("home");
+        Assert.AreEqual(plain, StyleOf(app, "a.txt"));
+    }
+
+    [TestMethod]
+    public void Space_opens_a_file_and_stays_in_the_list()
+    {
+        using var app = Start(Files);
+        app.Press("end", "space");
+        Assert.AreEqual("b", app.Text);
+        app.Press("up", "space");
+        Assert.AreEqual("a", app.Text);
+        // The second one took the place of the first, as with a click.
+        Assert.HasCount(1, app.Workbench.Editors.Active.Tabs);
+        app.Press("up", "space");
+        Assert.IsTrue(Shows(app, "main.cs"));
+        app.Press("space");
+        Assert.IsFalse(Shows(app, "main.cs"));
     }
 
     [TestMethod]
     public void A_name_that_looks_like_markup_can_be_moved()
     {
         using var app = Start([("[bold].tsx", "page"), ("資料/x.txt", "")]);
-        ChooseToMove(app, "[bold].tsx");
+        Cut(app, "[bold].tsx");
         ShowMenu(app, "資料");
-        app.ClickOn("[bold].tsx をここに移動");
+        app.ClickOn("貼り付け");
         Assert.AreEqual("page", app.Read("資料/[bold].tsx"));
         Assert.IsFalse(File.Exists(app.PathOf("[bold].tsx")));
     }
@@ -285,6 +352,19 @@ public class ExplorerTests
         app.Type("d");
         app.WaitFor(() => !Directory.Exists(app.PathOf("src")) && !Shows(app, "src"), "the deletion");
         Assert.IsNull(app.Workbench.ActiveTab);
+    }
+
+    [TestMethod]
+    public void Shift_Delete_never_uses_the_trash()
+    {
+        using var app = Start(Files);
+        app.Press("end", "shift+delete");
+        Assert.Contains("b.txt を完全に削除しますか？ この操作は元に戻せません。", app.Screen);
+        app.Press("enter");
+        Assert.IsTrue(File.Exists(app.PathOf("b.txt")));
+        app.Press("shift+delete", "d");
+        app.WaitFor(() => !File.Exists(app.PathOf("b.txt")), "the deletion");
+        app.WaitForText("b.txt を削除しました");
     }
 
     [TestMethod]

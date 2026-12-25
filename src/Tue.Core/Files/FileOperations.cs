@@ -32,6 +32,7 @@ public static class FileOperations
 
     public static void Rename(string from, string to)
     {
+        CheckThere(from);
         // Where the file system ignores case, a.txt "exists" when a file is renamed to A.txt.
         if (!FileNames.IsSame(from, to)) CheckFree(to);
         if (Directory.Exists(from)) Directory.Move(from, to);
@@ -39,9 +40,16 @@ public static class FileOperations
     }
 
     /// <summary>Copies a file or a whole folder next to itself and returns the new path.</summary>
-    public static string Duplicate(string path)
+    public static string Duplicate(string path) => CopyInto(path, Path.GetDirectoryName(path)!);
+
+    /// <summary>Copies a file or a whole folder into a folder and returns the new path. Where the name is taken, the copy gets a free one.</summary>
+    public static string CopyInto(string path, string folder)
     {
-        var target = FreeCopyName(path);
+        CheckThere(path);
+        // The copy would never end.
+        if (IsRealFolder(path) && FileNames.IsSameOrUnder(FileNames.Real(folder), FileNames.Real(path))) throw new IOException($"{Path.GetFileName(path)} を自分の中にコピーすることはできません");
+        var target = Path.Combine(folder, Path.GetFileName(path));
+        if (Exists(target)) target = FreeCopyName(target, IsRealFolder(path));
         try { Copy(path, target); }
         catch when (Exists(target))
         {
@@ -51,10 +59,10 @@ public static class FileOperations
         return target;
     }
 
-    static string FreeCopyName(string path)
+    static string FreeCopyName(string path, bool isFolder)
     {
         var (folder, name) = (Path.GetDirectoryName(path)!, Path.GetFileName(path));
-        var dot = IsRealFolder(path) ? -1 : name.LastIndexOf('.');
+        var dot = isFolder ? -1 : name.LastIndexOf('.');
         var (stem, extension) = dot > 0 ? (name[..dot], name[dot..]) : (name, "");
         for (var i = 1; ; i++)
             if (Path.Combine(folder, $"{stem} copy{(i == 1 ? "" : $" {i}")}{extension}") is var target && !Exists(target)) return target;
@@ -194,6 +202,11 @@ public static class FileOperations
 
     static bool IsRealFolder(string path) => new DirectoryInfo(path) is { Exists: true, LinkTarget: null } dir && (dir.Attributes & FileAttributes.ReparsePoint) == 0;
     static bool Exists(string path) => Path.Exists(path) || new FileInfo(path).LinkTarget is not null || new DirectoryInfo(path).LinkTarget is not null;
+
+    static void CheckThere(string path)
+    {
+        if (!Exists(path)) throw new FileNotFoundException($"ファイルが見つかりません: {path}", path);
+    }
 
     static void CheckFree(string path)
     {
