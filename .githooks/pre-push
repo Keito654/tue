@@ -1,0 +1,19 @@
+#!/bin/sh
+# usage: git runs this before a push. It refuses a branch whose content has not passed tests/check.sh.
+passed=$(git rev-parse --git-common-dir)/tue-checked
+status=0
+while read -r _ commit branch _; do
+  case $branch in refs/heads/*) ;; *) continue ;; esac
+  case $commit in *[!0]*) ;; *) continue ;; esac
+  [ -e "$passed/$(git rev-parse "$commit^{tree}")" ] && continue
+  echo "pushを止めました。${branch#refs/heads/} の内容 (${commit%"${commit#???????}"}) は、まだ tests/check.sh に通っていません。" >&2
+  status=1
+done
+if [ $status != 0 ]; then
+  cat >&2 <<'END'
+pushするコミットをチェックアウトし、次のコマンドが通ってから、もう一度pushしてください。
+    tests/check.sh
+確認した後の変更や、コミットし忘れたファイルがあるときも止まります。git status で確かめてください。
+END
+fi
+exit $status
