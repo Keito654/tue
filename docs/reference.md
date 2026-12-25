@@ -7,6 +7,7 @@
 
 `Ctrl+K E` は、Ctrl+K を押して離してから E を押す操作です。
 Ctrl+K を押すと、画面の下に「次のキーを待っています」と出ます。待つ時間に制限はありません。Esc で取り消せます。
+割り当てのないキーを続けて押したときは、何もせずにそのことを知らせます。日本語入力で確定した文字と貼り付けは、本文に入ります。
 Ctrl+K で始まるキーは、Ctrl の代わりに Cmd でも押せます。
 
 メニューは Alt+E のように、Alt と表示されている文字のキーで開きます。F10 でメニューバーに移り、矢印キーか文字のキーで選ぶこともできます。
@@ -42,6 +43,23 @@ Ctrl+/ はキー入力が文字を送る環境や ConPTY で動きます。Windo
 | macOS の Ghostty | Cmd と A、C、D、E、F、G、J、K、N、Q、T、V、W、Z、数字、Enter、`,`、`[`、`]` の組み合わせ。Shift+Cmd と F、G、J、P、V、Z、`[`、`]` の組み合わせ |
 
 Cmd を使うキーは、kitty keyboard protocol に対応する端末が自分で使わずに渡したときだけ動きます。端末が使うキーでは Ctrl を使ってください。
+macOS の VS Code では、Ctrl+B や Ctrl+N のような Ctrl+文字でカーソルを動かします。tue では macOS でも、これらを Windows 版と同じ操作に使います。次の Ctrl+E と Ctrl+U だけは macOS に合わせました。
+
+Ghostty は既定で、Cmd と矢印などの組み合わせを Ctrl+文字と同じ符号で送ります。
+
+| 押すキー | 届くキー | tue での働き |
+|---|---|---|
+| Cmd+Right | Ctrl+E | 行末へ移動 |
+| Cmd+Backspace | Ctrl+U | 行頭まで削除 |
+| Cmd+Left | Ctrl+A | **すべて選択** |
+
+Cmd+Left を押したあとに文字を打つと、ファイル全体が置き換わります (Ctrl+Z で戻せます)。行頭へ移動するキーにするには、Ghostty の設定ファイルに次の行を足してください。
+
+```
+keybind = cmd+left=text:\x1b[H
+```
+
+この行は Home と同じ符号を送るので、シェルでも行頭へ移動します。
 Mac で Alt を使うキーには、Option を Alt として送るように端末を設定します。
 
 ### キーの変更
@@ -84,7 +102,7 @@ Ctrl+K Ctrl+S で、すべてのコマンドとキーの一覧が開きます。
 
 | キー | Cmd を使うキー | 操作 |
 |---|---|---|
-| Ctrl+P、Ctrl+E | Cmd+P | ファイルを名前で開く |
+| Ctrl+P、Ctrl+E (macOS 以外)、Ctrl+K Ctrl+P | Cmd+P、Alt+Cmd+Tab | ファイルを名前で開く |
 | Ctrl+Shift+P、F1 | Shift+Cmd+P | コマンドパレット |
 | Ctrl+Shift+O、Ctrl+K Shift+O | Shift+Cmd+O | シンボルへ移動 |
 | Ctrl+N | Cmd+N | 新しいファイル |
@@ -117,9 +135,11 @@ Ctrl+Enter で決めると、右のグループに開きます。Ctrl+Enter が�
 
 クラスや関数の一覧は[言語サーバー](#言語サーバー)が作ります。一覧で選んでいる間は、本文がその場所を見せます。Esc で閉じると、元の場所に戻ります。
 
-一覧に出すファイルは [`quickOpen`](#設定) で変えられます。最近開いたファイルと使ったコマンドは、終了するときに settings.json と同じフォルダの state.json に残します。端末のウィンドウを閉じて終わったときも残ります。
+一覧に出すファイルは [`quickOpen`](#設定) で変えられます。最近開いたファイルとフォルダ、使ったコマンドは、終了するときに settings.json と同じフォルダの state.json に残します。端末のウィンドウを閉じて終わったときも残ります。
 
-Ctrl+O の欄には、フォルダのほかにファイルのパスも書けます。
+Ctrl+O では、最近開いたフォルダと、今のフォルダの中のフォルダが一覧に出ます。Enter で選んだフォルダを開きます。
+Tab を押すと、選んだフォルダのパスが欄に入り、その中のフォルダが並びます。`..` は1つ上のフォルダです。
+欄には、フォルダの名前の一部のほかに、`~/work` のようなパスも打てます。ファイルのパスを打つと、そのファイルを開きます。
 
 「前の場所へ戻る」は、ほかのファイルへ移ったとき、定義などへ移動したとき、10 行以上離れた所へ移ったときの元の場所へ戻ります。
 
@@ -135,9 +155,9 @@ Ctrl+O の欄には、フォルダのほかにファイルのパスも書けま�
 | Ctrl+K U | | 保存済みのタブを閉じる |
 | Ctrl+K W | | グループのタブをすべて閉じる |
 | Ctrl+K Ctrl+W、Ctrl+K Ctrl+Shift+W | | すべてのタブを閉じる |
-| Ctrl+K Enter | | タブを固定 |
-| Ctrl+PageDown、Alt+. | Shift+Cmd+] | 次のタブ |
-| Ctrl+PageUp、Alt+, | Shift+Cmd+[ | 前のタブ |
+| Ctrl+K Enter | | タブを開いたままにする |
+| Ctrl+PageDown、Alt+.、Ctrl+K Ctrl+PageDown | Shift+Cmd+] | 次のタブ |
+| Ctrl+PageUp、Alt+,、Ctrl+K Ctrl+PageUp | Shift+Cmd+[ | 前のタブ |
 | Ctrl+Tab、Ctrl+K L | | 前に使ったタブへ移動 |
 | Ctrl+Shift+Tab、Ctrl+K Shift+L | | いちばん前に使ったタブへ移動 |
 | Alt+1、Ctrl+1 (macOS) | | 1 番目のタブへ移動 |
@@ -178,7 +198,7 @@ Ctrl+Tab は押すとすぐ前のタブへ移り、続けて押すとさらに�
 分割を閉じても、中のタブは隣のグループに残ります。
 
 一覧で選んだだけのファイルは仮のタブで開き、次に選んだファイルと入れ替わります (`editor.previewTabs`)。
-編集するか、ダブルクリックするか、固定すると残ります。
+編集するか、ダブルクリックするか、「タブを開いたままにする」を実行すると残ります。
 
 ### 編集
 
@@ -204,6 +224,8 @@ Ctrl+Tab は押すとすぐ前のタブへ移り、続けて押すとさらに�
 | Ctrl+] | Cmd+] | 行の字下げを増やす |
 | Ctrl+[ | Cmd+[ | 行の字下げを減らす |
 | Ctrl+K Ctrl+X | | 行末の空白を削除 |
+| Ctrl+E (macOS) | | 行末へ移動 |
+| Ctrl+U (macOS) | Cmd+Backspace | 行頭まで削除 |
 | Alt+Delete | | 単語の終わりまで削除 |
 | Alt+Backspace | | 単語の始まりまで削除 |
 | Ctrl+Shift+K、Ctrl+K K | Shift+Cmd+K | 行を削除 |
@@ -241,7 +263,7 @@ Ctrl+Tab は押すとすぐ前のタブへ移り、続けて押すとさらに�
 選択範囲がないときの切り取りとコピーは、行全体が対象です。
 選択範囲は、カーソルのある単語、括弧の中、括弧を含む範囲、行、全体の順に広がります。狭めると、広げる前に順に戻ります。
 選択の起点は Esc で取り消せます。
-右端での折り返しは、Alt+Z か「表示」メニューで、開いているすべてのファイルについて一時的に切り替えられます。settings.json は書き換えません。ずっと変えるときは「オプション」メニューの「エディタ」で切り替えてください。次に起動したときか `editor.wordWrap` を変えたときに、その値に戻ります。
+右端での折り返しは、Alt+Z か「表示」メニューで、開いているすべてのファイルについて一時的に切り替えられます。Markdown のように[言語ごとの設定](#言語ごとの設定)がある言語では、その言語のファイルだけが切り替わります。settings.json は書き換えません。ずっと変えるときは「オプション」メニューの「エディタ」か「Markdown」で切り替えてください。次に起動したときか、その設定を変えたときに、設定の値に戻ります。
 Alt を押しながらホイールを回すと、横にスクロールします。Shift でも同じですが、Windows Terminal や VS Code のターミナルのように、Shift を押している間のホイールをアプリに渡さない端末では動きません。
 Alt+Backspace (Mac では Option+Delete) は、macOS・Linux では kitty keyboard protocol 対応端末で動き、Windows でもそのまま動きます。単語削除には Ctrl+Backspace も使えます。ほかの端末では Ctrl+Shift+Left (macOS では Shift+Alt+Left) で単語を選択してから削除します。
 CSS、HTML、XML、Markdown のように行コメントがない種類のファイルでは、行コメントの各キーは、対象の行全体を1つのブロックコメントで囲みます。
@@ -256,7 +278,7 @@ CSS、HTML、XML、Markdown のように行コメントがない種類のファ�
 | Ctrl+Alt+Up、Ctrl+Shift+Up | | カーソルを上に追加 |
 | Ctrl+Alt+Down、Ctrl+Shift+Down | | カーソルを下に追加 |
 | Shift+Alt+I | | 選択した行の終わりにカーソルを追加 |
-| Ctrl+U | Cmd+U | カーソルの操作を元に戻す |
+| Ctrl+U (macOS 以外)、Ctrl+K Shift+U | Cmd+U | カーソルの操作を元に戻す |
 | Esc | | カーソルを1つに戻す |
 | Ctrl+Shift+Alt+Up | | 矩形選択を上へ広げる |
 | Ctrl+Shift+Alt+Down | | 矩形選択を下へ広げる |
@@ -313,6 +335,7 @@ Ctrl+F と Ctrl+H は、選択した文字を検索欄に入れます。選択�
 
 保存していない内容も表示し、編集すると少し遅れて追いつきます。
 プレビューの中でも、選択、コピー、検索、保存ができます。書き換えはできません。
+コードは、書いてある言語の色で表示します。
 文章はペインの幅、広いときは80桁で折り返します。表とコードは折り返さないので、横にスクロールしてください。
 折り返した行をコピーすると、折り返しの位置に改行が入ります。検索も画面の行ごとに行います。
 
@@ -417,11 +440,16 @@ Zen モードでは、サイドバー、下のパネル、メニューバー、�
 
 | キー | Cmd を使うキー | 操作 |
 |---|---|---|
-| Enter、Space | | ファイルを開く、フォルダを開閉する |
+| Enter | | ファイルを開く、フォルダを開閉する |
+| Space | | Enter と同じ。ファイルを開いても、フォーカスは一覧に残る |
 | Ctrl+Enter | | 横に開く |
 | Left、Right | | フォルダを閉じる、開く |
-| F2 | | 名前の変更 |
+| Ctrl+X | Cmd+X | 切り取り |
+| Ctrl+C | Cmd+C | コピー |
+| Ctrl+V | Cmd+V | 貼り付け |
+| F2、Ctrl+K N | | 名前の変更 |
 | Delete | Cmd+Backspace | 削除 |
+| Shift+Delete | Alt+Cmd+Backspace | 完全に削除 |
 | Shift+Alt+C、Ctrl+Alt+C (macOS 以外)、Ctrl+K Ctrl+Alt+C | Alt+Cmd+C | パスをコピー |
 | Ctrl+K Ctrl+Shift+C、Ctrl+Shift+Alt+C (macOS 以外)、Ctrl+K Ctrl+Shift+Alt+C | Shift+Alt+Cmd+C | 相対パスをコピー |
 | Shift+Alt+R、Ctrl+Alt+R (macOS 以外) | Alt+Cmd+R | ファイルマネージャーで開く |
@@ -429,8 +457,14 @@ Zen モードでは、サイドバー、下のパネル、メニューバー、�
 | M、Shift+Enter | | 選択した項目のメニュー |
 | R | | 最新の状態に更新 |
 
-メニューには、上の操作のほかに、作成、移動、複製、すべてのフォルダを閉じる操作があります。右クリックでも開きます。端末から F2 や Ctrl+Enter が届かないときも、メニューから選べます。
-移動するには、ファイルやフォルダのメニューで「移動」を選び、移動先のフォルダのメニューで「ここに移動」を選びます。
+メニューには、上の操作のほかに、作成、複製、すべてのフォルダを閉じる操作があります。右クリックでも開きます。端末から F2 や Ctrl+Enter が届かないときも、メニューから選べます。
+
+切り取り、コピー、貼り付けは、選んだファイルやフォルダに働きます。貼り付け先は選んだフォルダで、ファイルを選んでいるときはそのファイルのあるフォルダです。
+切り取って貼り付けると移動します。貼り付けるまでは薄く表示し、Esc で取りやめます。
+貼り付け先に同じ名前のファイルがあっても、上書きしません。コピーには `a copy.txt` のような空いている名前を付け、移動は中止します。
+コピーと切り取りは tue の中だけで使えます。ほかのアプリとの間では貼り付けられません。
+
+「完全に削除」は、設定 `explorer.useTrash` に関係なくゴミ箱を使いません。
 
 フォルダが1つだけ入ったフォルダは、開くと `a/b/c` のように1行になります (`explorer.compactFolders`)。右クリックしたときのメニューは、マウスの位置にあるフォルダが対象です。
 
@@ -572,13 +606,12 @@ Linux でターミナルを使うには、カーネル 5.3 以降が必要です
 | Alt+F3、Shift+Alt+F3 | 変更を本文の中の小さな窓で見る | Alt+F5 で次の変更へ移る |
 | Ctrl+K C | クリップボードと比較する | Ctrl+K D で保存した内容と比較する |
 | Ctrl+K M | 言語を変える | ファイルの名前で決まる |
-| Ctrl+R | 最近使ったフォルダを開く | Ctrl+O でパスを打つ |
+| Ctrl+R | 最近使ったフォルダを開く | Ctrl+O の一覧から選ぶ |
 | Ctrl+K F、Ctrl+Shift+N、Ctrl+K O | フォルダを閉じる、新しいウィンドウを開く | 端末の別のタブで tue を開く |
-| Ctrl+K E、Ctrl+K Ctrl+P | 開いているエディタの一覧 | Ctrl+P に最近開いた順に並ぶ |
+| Ctrl+K E | 開いているエディタの一覧 | Ctrl+P に最近開いた順に並ぶ |
 | Ctrl+K Shift+Enter | タブを左端にピン留めする | 代わりはない |
 | Ctrl+K Ctrl+Shift+\、Shift+Alt+0 | 1つのタブの中を分割する、分割の縦と横を入れ替える | Ctrl+\ と Ctrl+K Ctrl+\ で分割する |
 | Ctrl+K Left | グループを並べ替える | Ctrl+Alt+Right などでタブを移す |
-| Ctrl+C、Ctrl+X、Ctrl+V | エクスプローラーでファイルをコピーする、移す | エクスプローラーのメニューにある |
 | Shift+Alt+F | エクスプローラーで選んだフォルダの中を検索する | 検索する条件にフォルダを書く |
 | Delete、Ctrl+C、Ctrl+Enter | 検索結果から外す、コピーする、横に開く | Enter で開く |
 | Ctrl+Shift+L、Alt+Enter | 検索結果をまとめて編集する | パネルの置換を使う |
@@ -634,6 +667,7 @@ JSON として読めないときは、ステータスバーに理由を表示し
 | `editor.wordWrap` | `false` | 長い行を右端で折り返して表示する。ファイルの内容は変わらない。コミットの内容の表示も折り返す。差分、競合の解決画面、Markdown プレビューには影響しない |
 | `editor.wordWrapColumn` | `0` | 折り返す桁。`0` は表示の右端 |
 | `editor.wordWrapBreak` | `"word"` | `"word"` は単語の切れ目で、`"character"` は文字単位で折り返す |
+| `editor.languageOverrides.markdown.wordWrap` | `true` | Markdown のファイルの長い行を折り返す。ほかの言語と項目は「[言語ごとの設定](#言語ごとの設定)」に書いてある |
 | `editor.indentGuides` | `false` | インデントの縦線を引く |
 | `editor.highlightFirstIndentGuide` | `true` | いちばん外側のインデントの縦線も、カーソルがあるときに目立たせる |
 | `editor.scrollLines` | `0` | コマンド「上へスクロール」(`view.scrollUp`) と「下へスクロール」(`view.scrollDown`) で動く行数。`0` は表示の高さの半分 |
@@ -703,6 +737,26 @@ JSON として読めないときは、ステータスバーに理由を表示し
 | `lsp.enabled` | `true` | 言語サーバーを使う |
 | `lsp.servers` | `{}` | 言語サーバーの追加と変更 |
 | `autocomplete.signatureHelp` | `true` | `(` や `,` を打ったときに引数の説明を出す |
+
+### 言語ごとの設定
+
+`editor.languageOverrides` に書くと、その言語のファイルでだけ値が変わります。形は ttt と同じです。
+
+```json
+{
+  "editor": {
+    "languageOverrides": {
+      "markdown": { "wordWrap": true, "wordWrapColumn": 80, "autoSurround": { "extraPairs": [["*", "*"]] } },
+      "log": { "wordWrap": true, "wordWrapBreak": "character" }
+    }
+  }
+}
+```
+
+書けるのは `wordWrap`、`wordWrapColumn`、`wordWrapBreak`、`autoSurround` です。書かなかった項目は `editor` の同じ名前の項目に従います。`autoSurround.extraPairs` は `editor.autoSurround.extraPairs` に足されます。
+言語の名前は `markdown`、`typescript`、`csharp` のように、VS Code の言語 ID で書きます。
+
+Markdown は、`markdown` の項目を書かなければ折り返します。`"markdown": {}` と書くと、ほかのファイルと同じ設定に従います。
 
 ### テーマ
 
@@ -804,6 +858,9 @@ Ctrl+K Ctrl+T で一覧から選べます。選んでいる間は画面の色が
 保存していない変更があるときは更新せず、編集中の内容を残してステータスバーで知らせます。
 `editor.autoReload` を `false` にすると、タブの内容はそのままです。ただし、変更の破棄や置換など tue 自身の操作のあとには更新します。
 ほかのプログラムが変更したファイルに保存するときは、上書きする前に確認します。
+
+確認の画面では、Left と Right か Tab で選んで Enter を押すか、`削除(D)` のようにかっこの中の文字を押します。Esc はキャンセルです。
+元に戻せない操作の確認では、最初に「キャンセル」が選ばれています。
 
 CRLF や LF が混ざったファイルでは、変更していない行の改行をそのまま残します。
 ステータスバーには「改行混在」と表示されます。新しい行には、そのファイルで多いほうの改行を使います。

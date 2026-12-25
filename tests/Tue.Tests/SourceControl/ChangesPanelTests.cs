@@ -1,4 +1,5 @@
 using Tue.Git;
+using Tue.SourceControl;
 
 namespace Tue.Tests.SourceControl;
 
@@ -13,7 +14,6 @@ public class ChangesPanelTests
         app.Write("a.txt", "2\n");
         app.OpenChanges("変更 (2)");
         app.ClickOn("日本語 名.txt");
-        app.OpenChanges("変更 (2)");
         app.Type(" ");
         app.WaitForText("ステージ済み (1)");
         app.ClickOn("(main) に");
@@ -69,7 +69,7 @@ public class ChangesPanelTests
         app.Press("enter");
         app.WaitForText("すべてステージして");
         Assert.AreEqual("最初", app.Git("log", "-1", "--format=%s").Trim());
-        app.Press("enter");
+        app.Type("m");
         app.WaitForText("変更はありません");
         Assert.AreEqual("全部", app.Git("log", "-1", "--format=%s").Trim());
     }
@@ -126,7 +126,7 @@ public class ChangesPanelTests
         app.WaitForText("元に戻せません");
         app.Git("add", "--all");
         app.Git("commit", "--message=外で");
-        app.Press("enter");
+        app.Type("d");
         app.WaitForText("破棄していません");
         Assert.AreEqual("1\n", app.Read("new.txt"));
     }
@@ -143,6 +143,8 @@ public class ChangesPanelTests
         app.Press("escape");
         Assert.AreEqual("2\n", app.Read("a.txt"));
         app.Press("d", "enter");
+        Assert.AreEqual("2\n", app.Read("a.txt"));
+        app.Press("d", "right", "enter");
         app.WaitForText("変更はありません");
         Assert.AreEqual("1\n", app.Read("a.txt"));
         app.WaitFor(() => app.Text == "1\n", "the open file to follow");
@@ -161,7 +163,7 @@ public class ChangesPanelTests
         app.WaitForText("ステージ済み (1)");
         app.Type("D");
         app.WaitForText("件はファイルが削除されます");
-        app.Press("enter");
+        app.Type("d");
         app.WaitForStatus("M  staged.txt");
         app.WaitFor(() => app.Workbench.ActiveTab is null, "the tab of the deleted file to close");
     }
@@ -232,16 +234,54 @@ public class ChangesPanelTests
     {
         using var app = TestGit.AppWithCommit(("a.txt", "1\n"));
         app.Write("a.txt", "二\n");
-        app.Git("commit", "--all", "--message=二つ目");
+        app.Write("b.txt", "1\n2\n");
+        app.Git("add", "--all");
+        app.Git("commit", "--message=二つ目\n\n- 本文\ndiff --git a/偽 b/偽\n");
         app.OpenChanges("二つ目");
         app.ClickOn("二つ目");
-        app.WaitForText("Author: 山田 太郎");
+        app.WaitForText("コミット ");
+        // The heading of ttt. The message may look like a patch.
+        Assert.StartsWith("コミットメッセージ\n山田 太郎 が ", app.Text);
+        Assert.Contains(" に作成\n\n2 個のファイル · +3 −1\n\n二つ目\n\n- 本文\ndiff --git a/偽 b/偽\n\ndiff --git a/a.txt b/a.txt\n", app.Text);
         app.ClickOn("› ● 二つ目");
         app.WaitForText("M a.txt");
         app.ClickOn("M a.txt");
         app.WaitForText("a.txt @");
         app.WaitForText("+二");
         Assert.IsTrue(app.Editor.Document.IsReadOnly);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_click_moves_to_the_editor_only_when_the_setting_says_so(bool focusOnOpen)
+    {
+        using var app = TestGit.AppWithCommit(("a.txt", "1\n"), ("b.txt", "1\n"), (".settings/settings.json", $$"""{ "editor": { "focusOnOpen": {{(focusOnOpen ? "true" : "false")}} } }"""));
+        app.Write("a.txt", "2\n");
+        app.Write("b.txt", "2\n");
+        app.Write("c.txt", "2\n");
+        app.OpenChanges("変更 (3)");
+        foreach (var (row, shown) in (ReadOnlySpan<(string, string)>)[("M a.txt", "変更 1/1"), ("U c.txt", " c.txt ✕"), ("● 最初", "山田 太郎 が ")])
+        {
+            app.ClickOn(row);
+            app.WaitForText(shown);
+            Assert.AreEqual(focusOnOpen, app.Workbench.Editors.Active.HasFocusWithin, row);
+        }
+    }
+
+    [TestMethod]
+    public void Enter_and_a_double_click_move_to_the_editor()
+    {
+        using var app = TestGit.AppWithCommit(("a.txt", "1\n"));
+        app.Write("a.txt", "2\n");
+        app.OpenChanges("M a.txt");
+        var (x, y) = app.Find("M a.txt");
+        app.ClickLikeATerminal(x, y);
+        app.ClickLikeATerminal(x, y);
+        app.WaitFor(() => app.Workbench.Editors.Active.HasFocusWithin, "the diff to have the focus");
+        app.OpenChanges("● 最初");
+        app.Press("end", "down", "down", "enter");
+        app.WaitFor(() => app.Workbench.ActiveTab is PatchTab && app.Workbench.Editors.Active.HasFocusWithin, "the commit to have the focus");
     }
 
     [TestMethod]
@@ -401,7 +441,7 @@ public class ChangesPanelTests
         app.OpenChanges("変更 (2)");
         app.Press("down", "d");
         app.WaitForText("元に戻せません");
-        app.Press("enter");
+        app.Type("d");
         app.WaitForText("破棄に失敗しました");
         Assert.AreEqual("日本語のメモ\n", app.Read(untracked));
     }

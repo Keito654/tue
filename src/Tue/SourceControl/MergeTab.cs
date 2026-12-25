@@ -225,7 +225,7 @@ sealed class MergeTab : Tab, IHasChanges
 
     void Decide(IEnumerable<int> blocks, Action change)
     {
-        if (blocks.Any(_session.HasOwnText)) _workbench.Choose("手で直した内容を置き換えますか？", ("置き換える", Apply));
+        if (blocks.Any(_session.HasOwnText)) _workbench.Choose("手で直した内容を置き換えますか？", ("置き換える(R)", Apply));
         else Apply();
 
         void Apply()
@@ -278,14 +278,14 @@ sealed class MergeTab : Tab, IHasChanges
         var open = _session.Blocks.Count - _session.Confirmed;
         if (open > 0)
             _workbench.Choose($"確認していない競合が {open} 件あります。",
-                ("その競合へ移動", () => GoTo(_session.Blocks.ToList().FindIndex(b => b.Choice == Choice.Pending))),
-                ("今の内容で確定して完了", () =>
+                ("その競合へ移動(G)", () => GoTo(_session.Blocks.ToList().FindIndex(b => b.Choice == Choice.Pending))),
+                ("今の内容で確定して完了(F)", () =>
                 {
                     for (var i = 0; i < _session.Blocks.Count; i++) if (_session.Blocks[i].Choice == Choice.Pending) _session.Confirm(i);
                     Refresh();
                     Finish();
                 }));
-        else if (_session.HasMarkers) _workbench.Choose("競合の印 (<<<<<<< や >>>>>>>) が結果に残っています。このまま完了しますか？", ("完了する", Complete));
+        else if (_session.HasMarkers) _workbench.Choose("競合の印 (<<<<<<< や >>>>>>>) が結果に残っています。このまま完了しますか？", ("完了する(F)", Complete));
         else Complete();
     }
 

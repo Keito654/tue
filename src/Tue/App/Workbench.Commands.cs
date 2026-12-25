@@ -54,16 +54,18 @@ sealed partial class Workbench
         Editor("view.scrollDown", "下へスクロール", null, e => e.ScrollBy(1));
         App("options.toggleWordWrap", "右端での折り返しの切り替え", "alt+z", () =>
         {
-            _wordWrap = (_wordWrap?.Saved ?? Settings.Editor.WordWrap, !Settings.Editor.WordWrap);
-            Settings = Settings with { Editor = Settings.Editor with { WordWrap = _wordWrap.Value.Shown } };
+            var language = Settings.Editor.OwnerOfWordWrap(ActiveEditor?.Document.LanguageId);
+            var isOn = Settings.Editor.WordWrapIn(language).IsOn;
+            _wordWrap[language ?? ""] = (_wordWrap.TryGetValue(language ?? "", out var at) ? at.Saved : isOn, !isOn);
+            Settings = Settings with { Editor = Settings.Editor.WithWordWrap(language, !isOn) };
             foreach (var tab in Editors.Tabs) tab.Editor?.RefreshRows();
         });
 
         Global("sidebar.toggle", "サイドバーの切り替え", "ctrl+b|cmd+b", () => ShowSidebar(!Sidebar.IsVisible));
         App("sidebar.focus", "サイドバーへ移動", "pc:ctrl+0|cmd+0", () => { if (Sidebar.Current is { } panel) ShowPanel(panel); });
-        App("tab.next", "次のタブ", "ctrl+pagedown|shift+cmd+]|alt+.", () => StepTab(1));
-        App("tab.prev", "前のタブ", "ctrl+pageup|shift+cmd+[|alt+,", () => StepTab(-1));
-        App("tab.pin", "タブを固定", "ctrl+k enter", () => { if (ActiveTab is { } tab) { tab.IsPreview = false; Editors.Active.Redraw(); } });
+        App("tab.next", "次のタブ", "ctrl+pagedown|shift+cmd+]|alt+.|ctrl+k ctrl+pagedown", () => StepTab(1));
+        App("tab.prev", "前のタブ", "ctrl+pageup|shift+cmd+[|alt+,|ctrl+k ctrl+pageup", () => StepTab(-1));
+        App("tab.pin", "タブを開いたままにする", "ctrl+k enter", () => { if (ActiveTab is { } tab) { tab.IsPreview = false; Editors.Active.Redraw(); } });
         App("tab.close", "タブを閉じる", "ctrl+w|ctrl+f4|cmd+w", () => { if (ActiveTab is { } tab) Close(Editors.Active, tab); else { Editors.Collapse(Editors.Active); Editors.FocusActive(); } });
         RegisterTabs();
         App("tab.splitRight", "右に分割", "ctrl+\\|cmd+\\", () => SplitActive(sideBySide: true));

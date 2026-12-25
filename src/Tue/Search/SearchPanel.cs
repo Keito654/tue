@@ -350,7 +350,7 @@ sealed class SearchPanel : IPanel
         var (count, isMore) = (files.Sum(f => f.Matches.Count), files.Any(f => f.IsCut));
         var message = $"{files.Length:N0} 個のファイルの {count:N0} 件{(isMore ? "以上" : "")}を{(_replace.Value.Length > 0 ? "置換" : "削除")}しますか？\n開いていないファイルは元に戻せません。";
         if (_isCut) message += "\n検索を打ち切った残りのファイルは変わりません。";
-        _workbench.Choose(message, ("すべて置換", () => Replace(files, null)));
+        _workbench.Choose(message, ("すべて置換(R)", () => Replace(files, null)));
     }
 
     bool CanReplace()

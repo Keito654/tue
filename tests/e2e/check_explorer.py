@@ -51,7 +51,7 @@ def check_deleting_uses_the_trash_and_reports_failure(t):
         app = t.start("sub")
         app.press(*EXPLORER, DOWN, DOWN, SHIFT_ENTER)
         app.click("削除…")
-        app.press("\r")
+        app.press("m")
         app.wait("ゴミ箱に移しました")
         assert not os.path.exists(t.path("sub/ゴミ.txt"))
         found = subprocess.run(["find", t.base, "-name", "ゴミ.txt"], capture_output=True, text=True).stdout
@@ -62,7 +62,7 @@ def check_deleting_uses_the_trash_and_reports_failure(t):
     app.press(*EXPLORER)
     app.click("keep.txt", button=2)
     app.click("削除…")
-    app.press("\r")
+    app.press("m")
     app.wait("ゴミ箱に移せません")
     os.chmod(t.path("sub"), 0o755)
     assert os.path.exists(t.path("sub/keep.txt"))

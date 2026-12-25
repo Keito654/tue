@@ -60,7 +60,7 @@ public class EncodingTests
         CollectionAssert.AreEqual(@new, Bytes(app));
 
         app.WaitForText("⌄ 変更 (1)");
-        app.Press("d", "enter");
+        app.Press("d", "d");
         app.WaitForStatus("");
         CollectionAssert.AreEqual(old, Bytes(app));
     }

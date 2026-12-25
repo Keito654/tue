@@ -13,9 +13,13 @@ static class ExplorerFeature
         Add("openToSide", "横に開く", "ctrl+enter", panel.OpenToSide);
         Add("newFile", "新しいファイル…", null, panel.NewFile);
         Add("newFolder", "新しいフォルダ…", null, panel.NewFolder);
-        Add("rename", "名前の変更…", "f2", panel.Rename);
+        Add("cut", "切り取り", "ctrl+x|cmd+x", panel.Cut);
+        Add("copy", "コピー", "ctrl+c|cmd+c", panel.Copy);
+        Add("paste", "貼り付け", "ctrl+v|cmd+v", panel.Paste);
+        Add("rename", "名前の変更…", "f2|ctrl+k n", panel.Rename);
         Add("duplicate", "複製", null, panel.Duplicate);
         Add("delete", "削除…", "delete|mac:cmd+backspace", panel.Delete);
+        Add("deletePermanently", "完全に削除…", "shift+delete|mac:alt+cmd+backspace", panel.DeletePermanently);
         Add("reveal", "ファイルマネージャーで開く", "shift+alt+r|pc:ctrl+alt+r|mac:alt+cmd+r", panel.ShowInFileManager);
         Add("copyAbsolutePath", "パスをコピー", "shift+alt+c|pc:ctrl+alt+c|mac:alt+cmd+c|ctrl+k ctrl+alt+c", panel.CopyPath);
         Add("copyRelativePath", "相対パスをコピー", "ctrl+k ctrl+shift+c|pc:ctrl+shift+alt+c|mac:shift+alt+cmd+c|ctrl+k ctrl+shift+alt+c", panel.CopyRelativePath);

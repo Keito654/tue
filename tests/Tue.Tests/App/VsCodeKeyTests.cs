@@ -71,6 +71,8 @@ public class VsCodeKeyTests
         ("editor.action.insertCursorAbove", "multicursor.addCursorAbove"),
         ("editor.action.insertCursorBelow", "multicursor.addCursorBelow"),
         ("cursorUndo", "multicursor.undoCursor"),
+        ("cursorLineEnd", "editor.goToLineEnd"),
+        ("deleteAllLeft", "editor.deleteToLineStart"),
         ("editor.action.insertCursorAtEndOfEachLineSelected", "editor.splitSelectionToLines"),
         ("editor.action.selectAllMatches", "search.selectAllMatches"),
         ("cursorColumnSelectUp", "editor.columnSelectUp"),
@@ -98,12 +100,15 @@ public class VsCodeKeyTests
         ("workbench.action.toggleSidebarVisibility", "sidebar.toggle"),
         ("workbench.action.focusSideBar", "sidebar.focus"),
         ("workbench.action.nextEditor", "tab.next"),
+        ("workbench.action.nextEditorInGroup", "tab.next"),
         ("workbench.action.previousEditor", "tab.prev"),
+        ("workbench.action.previousEditorInGroup", "tab.prev"),
         ("workbench.action.keepEditor", "tab.pin"),
         ("workbench.action.closeActiveEditor", "tab.close"),
         ("workbench.action.splitEditor", "tab.splitRight"),
         ("workbench.action.splitEditorDown", "tab.splitDown"),
         ("workbench.action.quickOpen", "file.quickOpen"),
+        ("workbench.action.showAllEditors", "file.quickOpen"),
         ("workbench.action.navigateForward", "editor.navigateForward"),
         ("saveAll", "file.saveAll"),
         ("workbench.action.files.copyPathOfActiveFile", "file.copyAbsolutePath"),
@@ -148,8 +153,12 @@ public class VsCodeKeyTests
         ("workbench.action.focusBelowGroup", "focus.editorDown"),
         ("workbench.view.explorer", "sidebar.explorer"),
         ("explorer.openToSide", "explorer.openToSide"),
+        ("filesExplorer.cut", "explorer.cut"),
+        ("filesExplorer.copy", "explorer.copy"),
+        ("filesExplorer.paste", "explorer.paste"),
         ("renameFile", "explorer.rename"),
-        ("deleteFile", "explorer.delete"),
+        ("moveFileToTrash", "explorer.delete"),
+        ("deleteFile", "explorer.deletePermanently"),
         ("revealFileInOS", "explorer.reveal"),
         ("copyFilePath", "explorer.copyAbsolutePath"),
         ("copyRelativeFilePath", "explorer.copyRelativePath"),
@@ -214,25 +223,25 @@ public class VsCodeKeyTests
         ("view.scrollLineDown", "ctrl+pagedown", "macOS だけのキー。ほかの OS と同じ、次のタブへの移動に使う"),
         ("editor.joinLines", "ctrl+j", "macOS だけのキー。Windows の下のパネルの切り替えと重なる"),
         ("explorer.rename", "enter", "macOS だけのキー。どの OS でも Enter はファイルを開く"),
-        ("explorer.delete", "shift+delete", "ゴミ箱を使わない削除のキー。使うかどうかは explorer.useTrash で決める"),
-        ("explorer.delete", "alt+cmd+backspace", "Shift+Delete と同じ"),
+        ("explorer.deletePermanently", "delete", "ゴミ箱がないときのキー。explorer.delete が、explorer.useTrash が false なら完全に削除する"),
+        ("explorer.deletePermanently", "cmd+backspace", "Delete と同じ"),
         ("search.findNext", "enter", "検索欄が自分で受け取る"),
         ("search.findPrev", "shift+enter", "検索欄が自分で受け取る"),
         ("search.replaceOne", "enter", "置換欄が自分で受け取る"),
         ("tab.moveLeft", "cmd+k shift+cmd+left", "ライブラリが Cmd と矢印キーの組み合わせを捨てる"),
         ("tab.moveRight", "cmd+k shift+cmd+right", "tab.moveLeft と同じ"),
+        ("tab.next", "cmd+k alt+cmd+right", "tab.moveLeft と同じ"),
+        ("tab.prev", "cmd+k alt+cmd+left", "tab.moveLeft と同じ"),
         ("terminal.paste", "ctrl+v", "terminal.ctrlVPastes に従って、ターミナルが自分で受け取る"),
     ];
 
     /// <summary>Keys that do something else in VS Code.</summary>
     static readonly (string Tue, string Key, string Why)[] Different =
     [
-        ("view.scrollPageUp", "alt+pageup", "macOS の VS Code では一覧を送るキー。代わりの Cmd+PageUp は端末から届かない"),
-        ("view.scrollPageDown", "alt+pagedown", "Alt+PageUp と同じ"),
-        ("search.replace", "ctrl+r", "最近使ったフォルダの一覧がない。Ctrl+H が届かない端末で使う ttt のキー"),
+        ("editor.insertLineBelow", "ctrl+enter", "macOS の VS Code では一覧の項目を横に開くキー。エディタの中では何もしない"),
+        ("search.replace", "ctrl+r", "最近使ったフォルダは Ctrl+O の一覧に出る。Ctrl+H が届かない端末で使う ttt のキー"),
         ("terminal.toggle", "ctrl+t", "シンボルの検索がない。Ctrl+` が届かない端末で使う ttt のキー"),
         ("explorer.rename", "f2", "macOS の VS Code では Enter。ほかの OS と同じキーにした"),
-        ("explorer.delete", "delete", "macOS の VS Code では Cmd+Backspace だけ。ほかの OS と同じキーでも消せる"),
         ("diff.nextHunk", "f7", "VS Code も差分の中では F7 で次の変更へ移る。ほかの場所では語の強調がない"),
         ("diff.prevHunk", "shift+f7", "F7 と同じ"),
         ("terminal.next", "alt+pagedown", "ターミナルの中だけ。VS Code のキーはエディタの中だけ"),
@@ -247,6 +256,33 @@ public class VsCodeKeyTests
         ("sidebar.explorer", "ctrl+k e", "開いているエディタの一覧がない。Ctrl+Shift+E が届かない端末で使う ttt のキー"),
         ("sidebar.search", "ctrl+k f", "フォルダを閉じる操作がない。Ctrl+Shift+F が届かない端末で使う ttt のキー"),
         ("sidebar.searchReplace", "ctrl+k r", "Ctrl+Shift+H が届かない端末で使う ttt のキー。ファイルマネージャーは Shift+Alt+R で開く"),
+        // VS Code moves the caret with Ctrl on macOS, as Emacs does. Command does there what Ctrl does here, but most terminals keep Command to themselves.
+        .. from entry in ((string Tue, string Key, string VsCode)[])
+           [
+               ("editor.selectAll", "ctrl+a", "行頭へ移動する"),
+               ("editor.toggleBlockComment", "ctrl+shift+a", "行頭まで選択する"),
+               ("sidebar.toggle", "ctrl+b", "1文字左へ移動する"),
+               ("multicursor.selectNext", "ctrl+d", "1文字削除する"),
+               ("sidebar.explorer", "ctrl+shift+e", "行末まで選択する"),
+               ("search.find", "ctrl+f", "1文字右へ移動する"),
+               ("search.replace", "ctrl+h", "前の1文字を削除する"),
+               ("panel.toggle", "ctrl+j", "行を結合する"),
+               ("panel.problems", "ctrl+shift+m", "Tab キーの働きを変える"),
+               ("file.new", "ctrl+n", "下の行へ移動する"),
+               ("workspace.openFolder", "ctrl+o", "カーソルの後ろで改行する"),
+               ("file.quickOpen", "ctrl+p", "上の行へ移動する"),
+               ("editor.quit", "ctrl+q", "表示を選ぶ"),
+               ("tab.close", "ctrl+w", "ウィンドウを切り替える"),
+               ("tab.next", "ctrl+pagedown", "1行下へスクロールする"),
+               ("tab.prev", "ctrl+pageup", "1行上へスクロールする"),
+               ("terminal.next", "ctrl+pagedown", "1行下へスクロールする"),
+               ("terminal.prev", "ctrl+pageup", "1行上へスクロールする"),
+               ("tab.moveToNextGroup", "ctrl+alt+right", "単語の一部だけ右へ移動する"),
+               ("tab.moveToPrevGroup", "ctrl+alt+left", "単語の一部だけ左へ移動する"),
+               ("editor.columnSelectLeft", "ctrl+shift+alt+left", "単語の一部だけ左へ選択を広げる"),
+               ("editor.columnSelectRight", "ctrl+shift+alt+right", "単語の一部だけ右へ選択を広げる"),
+           ]
+           select (entry.Tue, entry.Key, $"macOS の VS Code では{entry.VsCode}。Cmd が届かない端末でも使えるよう、どの OS でも同じ働きにした"),
         ("sidebar.changes", "ctrl+k c", "クリップボードとの比較がない。Ctrl+Shift+G が届かない端末で使う ttt のキー"),
     ];
 
@@ -254,9 +290,9 @@ public class VsCodeKeyTests
     static readonly (string Tue, KeyEncoding Terminal, string Why)[] OutOfReach =
     [
         ("explorer.openToSide", KeyEncoding.Vt, "エクスプローラーのメニューにある"),
-        ("explorer.rename", KeyEncoding.Kitty, "ライブラリが F2 を捨てる。エクスプローラーのメニューにある"),
         ("explorer.copyRelativePath", KeyEncoding.Vt, "エクスプローラーのメニューにある"),
         ("explorer.copyRelativePath", KeyEncoding.Windows, "エクスプローラーのメニューにある"),
+        .. from terminal in Enum.GetValues<KeyEncoding>() select ("editor.deleteToLineStart", terminal, "macOS だけのキー。Shift+Home と Delete で同じことができる"),
         ("editor.insertLineBelow", KeyEncoding.Vt, "VS Code のキーだけ。End と Enter で同じことができる"),
         ("editor.insertLineAbove", KeyEncoding.Vt, "Ctrl+Enter と同じ符号で届く。Up、End、Enter で同じことができる"),
         ("editor.insertLineAbove", KeyEncoding.Windows, "Vt と同じ"),
@@ -328,10 +364,10 @@ public class VsCodeKeyTests
         ("Ctrl+K M", "workbench.action.editor.changeLanguageMode",
             "言語を変える", "ファイルの名前で決まる"),
         ("Ctrl+R", "workbench.action.openRecent",
-            "最近使ったフォルダを開く", "Ctrl+O でパスを打つ"),
+            "最近使ったフォルダを開く", "Ctrl+O の一覧から選ぶ"),
         ("Ctrl+K F、Ctrl+Shift+N、Ctrl+K O", "workbench.action.closeFolder workbench.action.newWindow workbench.action.copyEditorToNewWindow workbench.action.closeWindow workbench.action.switchWindow workbench.action.terminal.newInNewWindow",
             "フォルダを閉じる、新しいウィンドウを開く", "端末の別のタブで tue を開く"),
-        ("Ctrl+K E、Ctrl+K Ctrl+P", "workbench.files.action.focusOpenEditorsView workbench.action.showAllEditors",
+        ("Ctrl+K E", "workbench.files.action.focusOpenEditorsView",
             "開いているエディタの一覧", "Ctrl+P に最近開いた順に並ぶ"),
         ("Ctrl+K Shift+Enter", "workbench.action.pinEditor workbench.action.unpinEditor",
             "タブを左端にピン留めする", "代わりはない"),
@@ -339,8 +375,6 @@ public class VsCodeKeyTests
             "1つのタブの中を分割する、分割の縦と横を入れ替える", "Ctrl+\\ と Ctrl+K Ctrl+\\ で分割する"),
         ("Ctrl+K Left", "workbench.action.moveActiveEditorGroupDown workbench.action.moveActiveEditorGroupLeft workbench.action.moveActiveEditorGroupRight workbench.action.moveActiveEditorGroupUp views.moveViewDown views.moveViewLeft views.moveViewRight views.moveViewUp",
             "グループを並べ替える", "Ctrl+Alt+Right などでタブを移す"),
-        ("Ctrl+C、Ctrl+X、Ctrl+V", "filesExplorer.copy filesExplorer.cut filesExplorer.paste filesExplorer.cancelCut",
-            "エクスプローラーでファイルをコピーする、移す", "エクスプローラーのメニューにある"),
         ("Shift+Alt+F", "filesExplorer.findInFolder search.action.restrictSearchToFolder",
             "エクスプローラーで選んだフォルダの中を検索する", "検索する条件にフォルダを書く"),
         ("Delete、Ctrl+C、Ctrl+Enter", "search.action.remove search.action.copyMatch search.action.copyPath search.action.openResultToSide",
@@ -366,7 +400,7 @@ public class VsCodeKeyTests
             insertNextSuggestion insertPrevSuggestion selectNextCodeAction selectNextPageSuggestion selectNextSuggestion selectPrevCodeAction selectPrevPageSuggestion selectPrevSuggestion
             toggleSectionCodeAction editor.action.goToBottomHover editor.action.goToTopHover editor.action.pageDownHover editor.action.pageUpHover editor.action.scrollDownHover
             editor.action.scrollLeftHover editor.action.scrollRightHover editor.action.scrollUpHover list.* quickInput.* explorer.openAndPassFocus filesExplorer.openFilePreserveFocus
-            firstCompressedFolder lastCompressedFolder nextCompressedFolder previousCompressedFolder moveFileToTrash goToNextReference goToPreviousReference references-view.next
+            firstCompressedFolder lastCompressedFolder nextCompressedFolder previousCompressedFolder goToNextReference goToPreviousReference references-view.next
             references-view.prev revealReference openReferenceToSide problems.action.* scm.acceptInput scm.clearInput scm.clearValidation scm.forceViewNextCommit scm.forceViewPreviousCommit
             scm.viewNextCommit scm.viewPreviousCommit search.action.cancel search.action.focusQueryEditorWidget search.action.focusSearchFromResults search.action.openResult
             search.action.replace search.action.replaceAllInFile search.action.replaceAllInFolder search.focus.* workbench.action.closeQuickOpen workbench.action.quickInputBack
@@ -377,16 +411,16 @@ public class VsCodeKeyTests
             cursorBottom cursorBottomSelect cursorDown cursorDownSelect cursorEnd cursorEndSelect cursorHome cursorHomeSelect cursorLeft cursorLeftSelect cursorPageDown cursorPageDownSelect
             cursorPageUp cursorPageUpSelect cursorRight cursorRightSelect cursorTop cursorTopSelect cursorUp cursorUpSelect cursorWordEndRight cursorWordEndRightSelect cursorWordLeft
             cursorWordLeftSelect deleteLeft deleteRight deleteWordLeft deleteWordRight outdent tab execCopy execCut execPaste cancelSelection removeSecondaryCursors
-            editor.action.cancelSelectionAnchor workbench.action.exitZenMode editor.cancelOperation leaveEditorMessage
+            editor.action.cancelSelectionAnchor workbench.action.exitZenMode editor.cancelOperation leaveEditorMessage filesExplorer.cancelCut
             """),
         ("macOS だけのキー。Ctrl はどの OS でも同じ働きにした。単語の一部だけの移動と、Cmd だけの操作はない", """
-            cursorLineEnd cursorLineEndSelect cursorLineStart cursorLineStartSelect cursorWordPartLeft cursorWordPartLeftSelect cursorWordPartRight cursorWordPartRightSelect deleteAllLeft
+            cursorLineEndSelect cursorLineStart cursorLineStartSelect cursorWordPartLeft cursorWordPartLeftSelect cursorWordPartRight cursorWordPartRightSelect
             deleteAllRight deleteWordPartLeft deleteWordPartRight lineBreakInsert editor.action.transposeLetters actions.findWithSelection
             """),
         ("上の一覧にあるコマンドの別名か、その働きの一部", """
             editor.action.formatDocument.none workbench.action.files.openFile workbench.action.files.openFolderViaWorkspace workbench.action.files.openLocalFile
             workbench.action.files.openLocalFileFolder workbench.action.files.openLocalFolder workbench.action.files.revealActiveFileInWindows workbench.action.files.saveLocalFile
-            workbench.action.findInFiles workbench.action.nextEditorInGroup workbench.action.previousEditorInGroup workbench.action.showHover workbench.action.splitEditorLeft
+            workbench.action.findInFiles workbench.action.showHover workbench.action.splitEditorLeft
             workbench.action.splitEditorOrthogonal workbench.action.splitEditorRight workbench.action.splitEditorUp editor.action.pasteAsText
             """),
         ("ターミナルのプログラムへ送るか、ターミナルのメニューにある", """
@@ -430,6 +464,9 @@ public class VsCodeKeyTests
     ];
 
     readonly record struct Key(Shortcut Shortcut, string Systems, string Command);
+
+    /// <summary>The field of the command palette has keys that work nowhere else.</summary>
+    static bool IsForItsField(string command) => command.StartsWith("quickInput.", StringComparison.Ordinal);
 
     static readonly Lazy<Key[]> VsCode = new(() =>
     [
@@ -497,9 +534,9 @@ public class VsCodeKeyTests
         foreach (var isMac in (bool[])[false, true])
             different.AddRange(from command in ReferenceTests.CommandsOf(isMac).All
                                from keys in command.DefaultKeys
-                               // Ctrl means the same on every system here, but VS Code moves the caret with it on macOS. Two keys are the same there with Command.
-                               where !isMac || (!keys.First.Ctrl && keys.Second is null)
-                               let others = VsCode.Value.Where(key => key.Shortcut == keys && IsOn(key.Systems, isMac)).Select(key => key.Command).ToArray()
+                               // On macOS two keys begin with Command in VS Code. They are the ones of the other systems.
+                               where !isMac || keys.Second is null
+                               let others = VsCode.Value.Where(key => key.Shortcut == keys && IsOn(key.Systems, isMac) && !IsForItsField(key.Command)).Select(key => key.Command).ToArray()
                                where others.Length > 0 && !others.Intersect(same[command.Id]).Any()
                                select $"{command.Id}: {keys}");
         AssertExactly(Different.Select(entry => $"{entry.Tue}: {entry.Key}"), different, "Keys that VS Code uses for something else");

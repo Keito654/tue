@@ -29,7 +29,7 @@ sealed partial class PullRequestPanel : IPanel
     PullRequestPanel(Workbench workbench, PullRequestAddress address)
     {
         (_workbench, _address) = (workbench, address);
-        _list = new App.RowList { Count = () => Rows.Count, Draw = (buffer, row, area, style) => Rows[row].Draw(buffer, area, style), Pressed = (row, e) => { if (e.Button == TerminalMouseButton.Left) Open(row); }, Key = OnKey };
+        _list = new App.RowList { Count = () => Rows.Count, Draw = (buffer, row, area, style) => Rows[row].Draw(buffer, area, style), Pressed = OnPressed, DoubleClicked = OnDoubleClicked, Key = OnKey };
         workbench.SettingsChanged += Refresh;
     }
 
@@ -115,6 +115,16 @@ sealed partial class PullRequestPanel : IPanel
         if (row >= 0) Rows[row].Open?.Invoke();
     }
 
+    void OnPressed(int row, PointerEventArgs e)
+    {
+        if (row >= 0 && e.Button == TerminalMouseButton.Left) (Rows[row].Preview ?? Rows[row].Open)?.Invoke();
+    }
+
+    void OnDoubleClicked(int row, PointerEventArgs e)
+    {
+        if (Rows[row].Preview is not null) Open(row);
+    }
+
     bool OnKey(KeyEventArgs e)
     {
         if (e.Key is not (TerminalKey.Enter or TerminalKey.Space)) return false;
@@ -166,7 +176,7 @@ sealed partial class PullRequestPanel : IPanel
             return new ListRow(MarkOf(file), Icons.OfFile(name) is { } icon ? ($"{icon.Glyph} ", icon.Color) : ("", Palette.Text), (name, Palette.Text), (folder.Length > 0 ? $" {folder}" : "", Palette.Muted))
             {
                 Right = Counts(file.Additions, file.Deletions),
-                Open = () => Compare(request, file),
+                Open = () => Compare(request, file, focus: true), Preview = () => Compare(request, file, _workbench.Settings.Editor.FocusOnOpen),
             };
         }));
         return rows;
@@ -191,13 +201,13 @@ sealed partial class PullRequestPanel : IPanel
     [GeneratedRegex("<!--.*?-->", RegexOptions.Singleline)]
     private static partial Regex Comment();
 
-    void Compare(PullRequest request, ChangedFile file)
+    void Compare(PullRequest request, ChangedFile file, bool focus)
     {
         var address = _address;
         Task<Versions>? loaded = null;
         var name = file.Path.LastIndexOf('/') is >= 0 and var slash ? file.Path[(slash + 1)..] : file.Path;
         _workbench.OpenTab(new DiffTab(_workbench, new($"pr:{address.Url}:{request.HeadRefOid}:{file.Path}", $"{name} (#{address.Number})", file.Path,
-            request.BaseRefName, request.HeadRefName, () => loaded is null or { IsFaulted: true } ? loaded = Read() : loaded)) { IsPreview = true });
+            request.BaseRefName, request.HeadRefName, () => loaded is null or { IsFaulted: true } ? loaded = Read() : loaded)) { IsPreview = true }, focus);
 
         async Task<Versions> Read()
         {

@@ -137,12 +137,12 @@ sealed class LanguageOptions() : RegistryOptions(ThemeName.DarkPlus), IRegistryO
 
 sealed class Languages
 {
-    static readonly Dictionary<string, (string Scope, string Name)> DotNetFiles = new(StringComparer.OrdinalIgnoreCase)
+    static readonly Dictionary<string, (string Scope, string Name, string Id)> DotNetFiles = new(StringComparer.OrdinalIgnoreCase)
     {
-        [".config"] = ("text.xml", "XML"),
-        [".runsettings"] = ("text.xml", "XML"),
-        [".slnx"] = ("text.xml", "XML"),
-        [".sln"] = ("source.sln", "Solution"),
+        [".config"] = ("text.xml", "XML", "xml"),
+        [".runsettings"] = ("text.xml", "XML", "xml"),
+        [".slnx"] = ("text.xml", "XML", "xml"),
+        [".sln"] = ("source.sln", "Solution", "sln"),
     };
 
     static readonly Lazy<Languages> Shared = new(() => new Languages());
@@ -173,9 +173,16 @@ sealed class Languages
         _styles.Clear();
     }
 
-    public static Task<(IGrammar Grammar, string Name, Languages Languages)?> LoadAsync(string path) => Task.Run(() => Shared.Value.Load(path));
+    /// <summary>A name that a file in this language could have. Markdown names languages in many ways, such as "csharp", "C#" and "cs".</summary>
+    public static string FileNameOf(string language)
+    {
+        bool Is(string name) => name.Equals(language, StringComparison.OrdinalIgnoreCase);
+        return Shared.Value._options.GetAvailableLanguages().Find(known => Is(known.Id) || known.Aliases?.Exists(Is) == true)?.Extensions?.FirstOrDefault() ?? "." + language;
+    }
 
-    (IGrammar, string, Languages)? Load(string path)
+    public static Task<(IGrammar Grammar, string Name, string Id, Languages Languages)?> LoadAsync(string path) => Task.Run(() => Shared.Value.Load(path));
+
+    (IGrammar, string, string, Languages)? Load(string path)
     {
         var name = Path.GetFileName(path);
         lock (_registry)
@@ -183,10 +190,10 @@ sealed class Languages
             for (var at = 0; at >= 0; at = name.IndexOf('.', at + 1))
             {
                 var suffix = name[at..];
-                if (at > 0 && DotNetFiles.TryGetValue(suffix, out var file) && _registry.LoadGrammar(file.Scope) is { } dotNet) return (dotNet, file.Name, this);
+                if (at > 0 && DotNetFiles.TryGetValue(suffix, out var file) && _registry.LoadGrammar(file.Scope) is { } dotNet) return (dotNet, file.Name, file.Id, this);
                 if (_options.GetLanguageByExtension(at == 0 && suffix[0] != '.' ? "." + suffix.ToLowerInvariant() : suffix) is not { } language) continue;
                 if (_registry.LoadGrammar(_options.GetScopeByLanguageId(language.Id)) is { } grammar)
-                    return (grammar, language.Aliases is [var alias, ..] ? alias : language.Id, this);
+                    return (grammar, language.Aliases is [var alias, ..] ? alias : language.Id, language.Id, this);
             }
         }
         return null;
@@ -236,6 +243,7 @@ sealed class Highlighter
     }
 
     public string LanguageName { get; private set; } = "Plain Text";
+    public string? LanguageId { get; private set; }
     /// <summary>The theme has changed, so the text has to be read again from the start with <see cref="Advance"/>.</summary>
     public event Action? Restarted;
     public bool HasLanguage => _grammar is not null;
@@ -246,7 +254,7 @@ sealed class Highlighter
         if (path is null || await Languages.LoadAsync(path).ConfigureAwait(false) is not { } found) return;
         post(() =>
         {
-            (_grammar, LanguageName, _languages) = found;
+            (_grammar, LanguageName, LanguageId, _languages) = found;
             _theme = null;
             FollowTheme();
             loaded();

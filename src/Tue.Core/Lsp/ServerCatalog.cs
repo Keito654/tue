@@ -50,6 +50,8 @@ public static class ServerCatalog
         Server("zls", "zls", ".zig=zig"),
     ];
 
+    public static string? LanguageOf(string path) => BuiltIn.Select(server => server.LanguageOf(path)).FirstOrDefault(language => language is not null);
+
     static ServerDefinition Server(string name, string command, string languages, string? options = null)
         => new(name, command.Split(' '), Endings(languages.Split(' ').Select(pair => pair.Split('=')).Select(pair => KeyValuePair.Create(pair[0], pair[1]))), options);
 

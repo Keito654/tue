@@ -20,10 +20,12 @@ interface ITakesText
 sealed class TextGate(Visual field, Action<string> insert, Action<KeyEventArgs> press)
 {
     readonly record struct Input(char Letter, TerminalKeyEvent? Key = null, Action? Run = null);
+    /// <summary><see cref="Refused"/> is the second key of a shortcut that does not exist. Alone it is no text, but an input method may have sent it with others.</summary>
+    enum Use { Text, Command, Refused }
 
     static readonly TimeSpan LongestWait = TimeSpan.FromMilliseconds(50);
 
-    static readonly List<(char Letter, bool RanCommand)> _seen = [];
+    static readonly List<(char Letter, Use Use)> _seen = [];
     static List<Input> _waiting = [];
     readonly bool? _joinsSurrogateKeys;
     char _high;
@@ -35,7 +37,13 @@ sealed class TextGate(Visual field, Action<string> insert, Action<KeyEventArgs> 
     }
 
     /// <summary>Notes a letter that ran a command. The text that follows has it as well.</summary>
-    public static void DropTextOf(char letter) => _seen.Add((letter, true));
+    public static void DropTextOf(char letter) => _seen.Add((letter, Use.Command));
+
+    public static void Refuse(Visual? focused, char letter)
+    {
+        _seen.Add((letter, Use.Refused));
+        if (focused is ITakesText) _waiting.Add(new(letter));
+    }
 
     public static void InOrder(Visual? focused, Action run)
     {
@@ -108,7 +116,7 @@ sealed class TextGate(Visual field, Action<string> insert, Action<KeyEventArgs> 
             _high = '\0';
             press(e);
             if (e.Handled) DropTextOf(c);
-            else if ((e.Modifiers & (TerminalModifiers.Ctrl | TerminalModifiers.Alt | TerminalModifiers.Meta)) == 0) { _seen.Add((c, false)); _waiting.Add(new(c)); }
+            else if ((e.Modifiers & (TerminalModifiers.Ctrl | TerminalModifiers.Alt | TerminalModifiers.Meta)) == 0) { _seen.Add((c, Use.Text)); _waiting.Add(new(c)); }
         }
     }
 
@@ -132,7 +140,7 @@ sealed class TextGate(Visual field, Action<string> insert, Action<KeyEventArgs> 
         _seen.Clear();
         if (e.Text.Any(char.IsControl) || _waiting.Any(input => input.Key is not null || input.Run is not null)) { ProcessAll(withLetters: true); return; }
         _waiting = [];
-        var text = isSeen ? string.Concat(e.Text.Where((_, i) => !seen[i].RanCommand)) : e.Text;
+        var text = isSeen ? string.Concat(e.Text.Where((_, i) => seen[i].Use is Use.Text || seen[i].Use is Use.Refused && e.Text.Length > 1)) : e.Text;
         if (text.Length > 0) insert(text);
     }
 }

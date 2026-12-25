@@ -47,7 +47,7 @@ sealed partial class EditorView
             case TerminalKey.PageDown: Page(1, shift); break;
             case TerminalKey.Home: Move(s => word ? default : LineStart(s.Caret), shift); break;
             case TerminalKey.End when word: Select(_selections.Map(s => shift ? s with { Caret = Buffer.End } : Selection.At(Buffer.End))); break;
-            case TerminalKey.End: Move(s => s.Caret with { Column = Buffer[s.Caret.Line].Length }, shift); break;
+            case TerminalKey.End: Move(s => LineEnd(s.Caret), shift); break;
             case TerminalKey.Enter when GapOver(Caret.Line) is { } gap: Decorations.OpenGap(gap); break;
             case TerminalKey.Enter when Document.IsReadOnly: Decorations.Activate(Caret.Line); break;
             case TerminalKey.Enter: Edit((buffer, s) => LineEdits.NewLine(buffer, s, Document.Indentation, Settings().AutoIndent)); break;

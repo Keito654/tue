@@ -10,7 +10,7 @@ using XenoAtom.Terminal.UI.Rendering;
 
 namespace Tue.Terminals;
 
-/// <summary>One terminal at a time. With several, a column on the left has their numbers.</summary>
+/// <summary>One terminal at a time. A column on the left has the numbers of all of them.</summary>
 sealed class TerminalPanel : Visual, IPanel, IFramed
 {
     readonly Workbench _workbench;
@@ -36,7 +36,6 @@ sealed class TerminalPanel : Visual, IPanel, IFramed
 
     public string Id => "terminal";
     public string Title => "ターミナル";
-    public string Note => Current is { } pane ? $"{_selected + 1}: {pane.Title}" : "";
     public Visual View => this;
     public Visual FocusTarget => Current ?? (Visual)this;
     public Action Add => _workbench.Commands["terminal.new"].Run;
@@ -58,7 +57,8 @@ sealed class TerminalPanel : Visual, IPanel, IFramed
 
     public void Open(TerminalPane pane)
     {
-        pane.Retitled = _workbench.BottomPanels.Redraw;
+        // A tab that had it before shows its title, and this panel does not.
+        pane.Retitled = null;
         pane.Ended = () => Close(pane);
         pane.OwnerMenu = () => Menu;
         _panes.Insert(_selected + 1, pane);
@@ -115,7 +115,7 @@ sealed class TerminalPanel : Visual, IPanel, IFramed
         return SizeHints.Flex(Size.Zero, Size.Zero, new Size(int.MaxValue, int.MaxValue), 1, 1, 1, 1);
     }
 
-    int NumberCells => _panes.Count > 1 && Bounds.Width > 3 * TerminalNumbers.Cells ? TerminalNumbers.Cells : 0;
+    int NumberCells => _panes.Count > 0 && Bounds.Width > 3 * TerminalNumbers.Cells ? TerminalNumbers.Cells : 0;
 
     protected override void ArrangeCore(in Rectangle r)
     {

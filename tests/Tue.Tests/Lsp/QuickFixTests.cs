@@ -111,7 +111,8 @@ public class QuickFixTests
 
     [TestMethod]
     [DataRow("escape", false)]
-    [DataRow("enter", true)]
+    [DataRow("enter", false)]
+    [DataRow("r", true)]
     public void Files_that_are_not_open_change_only_after_a_question(string key, bool changes)
     {
         using var lsp = Start($$"""

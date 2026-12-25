@@ -12,13 +12,17 @@ sealed record SettingItem(SettingKind Kind, string Key, string Label)
     public (int Min, int Max) Range { get; init; } = (0, int.MaxValue);
     /// <summary>What the user has to know before the change shows, such as "再起動後".</summary>
     public string Note { get; init; } = "";
+    /// <summary>Whether it can also have no value of its own, an empty text here. Then another setting counts.</summary>
+    public bool CanBeUnset { get; init; }
     /// <summary>The command that changes only this setting. Its name is the one of ttt.</summary>
     public string Command { get; init; } = "";
 
     /// <summary>A text as a value for settings.json, or what is wrong with it.</summary>
     public (JsonNode? Value, string? Error) Parse(string text)
     {
-        if (Kind == SettingKind.Toggle) return (text == "true", null);
+        if (CanBeUnset && text.Trim() == "") return (null, null);
+        // A switch that can be unset is a choice of three.
+        if (Kind == SettingKind.Toggle || CanBeUnset && Kind == SettingKind.Choice) return (text == "true", null);
         if (Kind != SettingKind.Number) return (text, null);
         if (int.TryParse(text.Trim(), out var number) && number >= Range.Min && number <= Range.Max) return (number, null);
         return (null, Range.Max == int.MaxValue ? $"{Range.Min} 以上の数を入力してください" : $"{Range.Min} から {Range.Max} までの数を入力してください");
@@ -39,6 +43,7 @@ static class SettingTable
     static SettingItem Command(string id, string label) => new(SettingKind.Command, id, label);
     static SettingItem Choice(string key, string label, params (string, string)[] choices) => new(SettingKind.Choice, key, label) { Choices = choices };
 
+    public const string FollowsEditor = "エディタの設定に合わせる";
     static readonly (string, string)[] SelectionStyles = [("background", "背景色"), ("invert", "文字と背景を入れ替える")];
 
     public static IReadOnlyList<SettingPage> Pages { get; } =
@@ -60,14 +65,17 @@ static class SettingTable
                 Toggle("editor.autoSurround.enabled", "選択範囲を括弧や引用符で囲む"), File("editor.autoSurround.extraPairs", "囲むのに使う文字の追加")),
             new("表示",
                 Toggle("editor.wordWrap", "行の折り返し"), Number("editor.wordWrapColumn", "折り返す桁 (0 は右端)"),
-                Choice("editor.wordWrapBreak", "折り返す位置", ("word", "単語の切れ目"), ("character", "文字単位")),
+                Choice("editor.wordWrapBreak", "折り返す位置", ("word", "単語の切れ目"), ("character", "文字単位")), File("editor.languageOverrides", "言語ごとの設定"),
                 Toggle("editor.lineNumbers", "行番号", "options.toggleLineNumbers"), Toggle("editor.indentGuides", "インデントの縦線", "options.toggleIndentGuides"), Toggle("editor.highlightFirstIndentGuide", "外側のインデントの縦線も強調", "options.toggleHighlightFirstIndentGuide"),
                 Toggle("editor.showTrailingNewline", "末尾の改行の後ろの空行", "options.toggleShowTrailingNewline"), Toggle("editor.inlineBlame", "行ごとの変更者", "options.toggleInlineBlame"),
                 Number("editor.scrollLines", "コマンドで動く行数 (0 は半画面)"), Number("editor.mouseScrollLines", "ホイールで動く行数", 1, 20)),
             new("開き方", Toggle("editor.previewTabs", "仮のタブ"), Toggle("editor.focusOnOpen", "1回のクリックでエディタへ移る")),
             new("保存", Toggle("editor.insertFinalNewline", "末尾に改行を付ける"), Toggle("editor.trimTrailingWhitespace", "行末の空白を消す"))),
         new("Markdown",
-            new SettingSection("プレビュー", Number("markdown.wrapWidth", "行の最大の幅", 1))),
+            new("エディタ",
+                Choice("editor.languageOverrides.markdown.wordWrap", "行の折り返し", ("", FollowsEditor), ("true", "折り返す"), ("false", "折り返さない")) with { CanBeUnset = true },
+                Number("editor.languageOverrides.markdown.wordWrapColumn", "折り返す桁 (0 は右端)") with { CanBeUnset = true }),
+            new("プレビュー", Number("markdown.wrapWidth", "行の最大の幅", 1))),
         new("外観",
             new("テーマ",
                 Choice("theme", "テーマ"), Toggle("editor.transparentBackground", "背景を透過", "options.toggleTransparentBackground"),
@@ -75,7 +83,7 @@ static class SettingTable
             new("画面",
                 Toggle("editor.menuBar", "メニューバー", "menubar.toggle"),
                 Choice("editor.tabBarStyle", "タブバーの表示", ("extended", "3行"), ("hidden", "隠す"), ("auto-hide", "必要なときだけ")) with { Command = "options.tabBarStyle" },
-                Choice("editor.borderStyle", "枠線の種類", ("rounded", "角丸"), ("sharp", "直角"), ("double", "二重線"), ("bold", "太線"), ("ascii", "ASCII"), ("none", "なし"), ("default", "テーマの線")) with { Command = "options.borderStyle" },
+                Choice("editor.borderStyle", "枠線の種類", ("default", "テーマの線"), ("rounded", "角丸"), ("sharp", "直角"), ("double", "二重線"), ("bold", "太線"), ("ascii", "ASCII"), ("none", "なし")) with { Command = "options.borderStyle" },
                 Choice("panel.position", "下のパネルの場所", ("bottom", "下"), ("right", "右")),
                 Toggle("appearance.highlightActiveGroupBorder", "作業中の分割の枠を強調"), Toggle("appearance.highlightDividers", "動かせる境目を強調"),
                 Toggle("appearance.pointerShapes", "マウスポインターの形を変える"), Toggle("appearance.animations", "アニメーション", "options.toggleAnimations"), Number("appearance.animationDuration", "アニメーションの時間 (ミリ秒)", 1, 2000)),
@@ -120,4 +128,11 @@ static class SettingTable
     static readonly Dictionary<string, SettingItem> _byKey = Items.Where(item => item.Kind != SettingKind.Command).ToDictionary(item => item.Key);
 
     public static SettingItem? Find(string key) => _byKey.GetValueOrDefault(key);
+
+    /// <summary>The value of a setting as a text that <see cref="SettingItem.Parse"/> takes.</summary>
+    public static string TextOf(this JsonObject settings, SettingItem item) => settings.At(item.Key) switch
+    {
+        JsonValue value when value.TryGetValue<bool>(out var isOn) => isOn ? "true" : "false",
+        var value => value?.ToString() ?? "",
+    };
 }
