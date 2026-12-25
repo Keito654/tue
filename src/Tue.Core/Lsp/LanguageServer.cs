@@ -98,7 +98,7 @@ public sealed partial class LanguageServer
         {
             ServerCapabilities capabilities;
             try { capabilities = await rpc.RequestAsync("initialize", Introduction(), Protocol.ReadCapabilities, LongestStart, _stop.Token).ConfigureAwait(false); }
-            catch (IOException e) when (connection.IsCompleted) { return await ReasonAsync(process, e).ConfigureAwait(false); }
+            catch (IOException e) when (rpc.IsEnded) { return await ReasonAsync(process, e).ConfigureAwait(false); }
             rpc.Notify("initialized", new JsonObject());
             if (Definition.Settings is { } settings) rpc.Notify("workspace/didChangeConfiguration", new JsonObject { ["settings"] = JsonNode.Parse(settings) });
             Become(ServerState.Ready, () => Capabilities = capabilities);

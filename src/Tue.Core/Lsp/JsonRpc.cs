@@ -45,6 +45,8 @@ public sealed class JsonRpc(Stream input, Stream output)
         return _end!;
     }
 
+    public bool IsEnded => _end is not null;
+
     /// <summary>Closes the output, so that the other side knows that nothing follows, and fails every request that has no answer yet.</summary>
     public void End(IOException reason)
     {
