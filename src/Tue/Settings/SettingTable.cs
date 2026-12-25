@@ -83,7 +83,7 @@ static class SettingTable
             new("画面",
                 Toggle("editor.menuBar", "メニューバー", "menubar.toggle"),
                 Choice("editor.tabBarStyle", "タブバーの表示", ("extended", "3行"), ("hidden", "隠す"), ("auto-hide", "必要なときだけ")) with { Command = "options.tabBarStyle" },
-                Choice("editor.borderStyle", "枠線の種類", ("rounded", "角丸"), ("sharp", "直角"), ("double", "二重線"), ("bold", "太線"), ("ascii", "ASCII"), ("none", "なし"), ("default", "テーマの線")) with { Command = "options.borderStyle" },
+                Choice("editor.borderStyle", "枠線の種類", ("default", "テーマの線"), ("rounded", "角丸"), ("sharp", "直角"), ("double", "二重線"), ("bold", "太線"), ("ascii", "ASCII"), ("none", "なし")) with { Command = "options.borderStyle" },
                 Choice("panel.position", "下のパネルの場所", ("bottom", "下"), ("right", "右")),
                 Toggle("appearance.highlightActiveGroupBorder", "作業中の分割の枠を強調"), Toggle("appearance.highlightDividers", "動かせる境目を強調"),
                 Toggle("appearance.pointerShapes", "マウスポインターの形を変える"), Toggle("appearance.animations", "アニメーション", "options.toggleAnimations"), Number("appearance.animationDuration", "アニメーションの時間 (ミリ秒)", 1, 2000)),

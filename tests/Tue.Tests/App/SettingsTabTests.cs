@@ -143,7 +143,8 @@ public class SettingsTabTests
         app.ClickOn("外観");
         app.ClickOn("枠線の種類");
         var (x, y) = app.Find("❯ 角丸");
-        Assert.AreEqual("角", app.Driver.Screen[x + 1, y + 2].Text);
+        Assert.AreEqual("テ", app.Driver.Screen[x + 1, y + 2].Text);
+        Assert.AreEqual("角", app.Driver.Screen[x + 1, y + 3].Text);
         app.Press("down", "down", "enter");
         Assert.Contains("❯ 二重線", app.Screen);
         Assert.AreEqual("{ }", app.Read(Settings));
