@@ -47,7 +47,7 @@ sealed class Welcome : Visual, IHasPointerShape
         VerticalAlignment = Align.Stretch;
     }
 
-    Command[] Items => [.. from id in (string[])["workspace.openFolder", "file.new", "settings.open", "command.palette"] where _commands.Has(id) select _commands[id]];
+    Command[] Items => [.. from id in (string[])["workspace.openFolder", "file.new", "file.quickOpen", "settings.open", "command.palette"] where _commands.Has(id) select _commands[id]];
 
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
         => SizeHints.Flex(Size.Zero, Size.Zero, new Size(int.MaxValue, int.MaxValue), 1, 1, 1, 1);

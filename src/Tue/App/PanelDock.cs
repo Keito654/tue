@@ -43,7 +43,7 @@ sealed class PanelDock : Visual, IFramed
     {
         _header = new PanelHeader(this) { Select = panel => { Show(panel); focus(panel.FocusTarget); } };
         _add = new Chip(() => Icons.Add, () => Current?.Add?.Invoke());
-        _menu = new Chip(() => Icons.More, () => ContextMenu.Show(this, Current?.Menu.ToArray() is { Length: > 0 } items ? [.. items, MenuItem.Separator(), .. CommonMenu!()] : CommonMenu!(), Bounds.Right - 2, Bounds.Y + 2));
+        _menu = new Chip(() => Icons.More, OpenMenu);
         HorizontalAlignment = Align.Stretch;
         VerticalAlignment = Align.Stretch;
         AttachChild(_header);
@@ -67,6 +67,12 @@ sealed class PanelDock : Visual, IFramed
             var order = Order();
             return [.. _panels.OrderBy(panel => Array.IndexOf(order, panel.Id) is >= 0 and var at ? at : int.MaxValue)];
         }
+    }
+
+    public void OpenMenu()
+    {
+        IEnumerable<MenuItem> items = Current?.Menu.ToArray() is { Length: > 0 } own ? [.. own, MenuItem.Separator(), .. CommonMenu()] : CommonMenu();
+        ContextMenu.Show(this, items, Bounds.Right - 2, Bounds.Y + 2);
     }
 
     public void Add(IPanel panel)
