@@ -23,6 +23,7 @@ public sealed record AppSettings
     public TerminalSettings Terminal { get; init; } = new();
     public MarkdownSettings Markdown { get; init; } = new();
     public LspSettings Lsp { get; init; } = new();
+    public AutocompleteSettings Autocomplete { get; init; } = new();
 }
 
 public sealed record AppearanceSettings
@@ -188,6 +189,12 @@ public sealed record LspSettings
     public bool Enabled { get; init; } = true;
     /// <summary>Servers by name. One with the name of a built-in server replaces the parts that it states.</summary>
     public Dictionary<string, ServerSettings> Servers { get; init; } = [];
+}
+
+public sealed record AutocompleteSettings
+{
+    /// <summary>Whether to show how to call a function while its arguments are typed.</summary>
+    public bool SignatureHelp { get; init; } = true;
 }
 
 public sealed record ServerSettings

@@ -112,7 +112,7 @@ static class SettingTable
                 Toggle("editor.diffGutterHighlight", "行番号の背景の色", "options.toggleDiffGutterHighlight"), Toggle("editor.diffColorGutterNumbers", "行番号の文字の色", "options.toggleDiffColorGutterNumbers"),
                 Toggle("editor.diffEmphasizeCollapsedRows", "隠した行の見出しを強調", "options.toggleDiffCollapsedEmphasis"), Toggle("editor.diffScrollbarGitMarks", "差分のスクロールバーの印", "options.toggleDiffScrollbarGitMarks"))),
         new("言語サーバー",
-            new SettingSection("言語サーバー", Toggle("lsp.enabled", "言語サーバー", "options.toggleLSP"), File("lsp.servers", "サーバーの追加と変更"))),
+            new SettingSection("言語サーバー", Toggle("lsp.enabled", "言語サーバー", "options.toggleLSP"), Toggle("autocomplete.signatureHelp", "入力中に引数の説明を表示"), File("lsp.servers", "サーバーの追加と変更"))),
     ];
 
     public static IEnumerable<SettingItem> Items => Pages.SelectMany(page => page.Sections).SelectMany(section => section.Items);

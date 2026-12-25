@@ -185,7 +185,12 @@ sealed class LanguageServers
         return _open.GetValueOrDefault(document);
     }
 
-    public IReadOnlyDictionary<Document, int> Versions(LanguageServer server) => _open.Values.Where(known => known.Server == server).ToDictionary(known => known.Document, known => known.SentVersion);
+    /// <summary>The documents of a server with the versions that it knows, after every edit was sent.</summary>
+    public IReadOnlyDictionary<Document, int> Versions(LanguageServer server)
+    {
+        Send();
+        return _open.Values.Where(known => known.Server == server).ToDictionary(known => known.Document, known => known.SentVersion);
+    }
 
     public Text.Position? Map(Document document, int version, Text.Position position) => _open.GetValueOrDefault(document)?.Map(version, position);
 

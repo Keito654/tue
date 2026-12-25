@@ -16,6 +16,10 @@ sealed partial class Workbench
     public void Choose(string message, params (string Label, Action Run)[] choices)
         => Ask(null, Paragraphs(message), [.. choices, ("キャンセル", () => { })]);
 
+    /// <param name="closed">Runs when the question is gone, after what the choice does at once.</param>
+    public void Choose(string message, (string Label, Action Run)[] choices, Action closed)
+        => Ask(null, new VStack(Paragraphs(message), new Ending(() => Post(closed))), [.. choices, ("キャンセル", () => { })]);
+
     public void Report(string title, string text) => Ask(title, Paragraphs(text, maxLines: 15), [("閉じる", () => { })]);
 
     /// <summary>The first choice has the focus.</summary>
@@ -102,6 +106,13 @@ sealed partial class Workbench
 sealed class Gap : Visual
 {
     protected override SizeHints MeasureCore(in LayoutConstraints constraints) => SizeHints.Fixed(new Size(0, 1));
+}
+
+/// <summary>Takes no room, and tells when what it is in was closed in any way.</summary>
+sealed class Ending(Action closed) : Visual
+{
+    protected override SizeHints MeasureCore(in LayoutConstraints constraints) => SizeHints.Fixed(Size.Zero);
+    protected override void OnDetachedFromApp(TerminalApp app) => closed();
 }
 
 sealed class Heading(string text) : Visual

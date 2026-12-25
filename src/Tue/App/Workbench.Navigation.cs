@@ -33,9 +33,11 @@ sealed partial class Workbench
     }
 
     /// <summary>Opens a place that the user asked for, such as a definition. Going back returns from it even when it is near.</summary>
-    public void JumpTo(string path, Position at)
+    /// <param name="aside">Whether to open it in the group on the right.</param>
+    public void JumpTo(string path, Position at, bool aside = false)
     {
         Visit();
+        if (aside && !TurnToSide()) return;
         if (OpenFile(path, at, preview: true) is not null) Visit(isJump: true);
     }
 
