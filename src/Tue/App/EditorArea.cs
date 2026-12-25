@@ -9,7 +9,7 @@ using XenoAtom.Terminal.UI.Rendering;
 
 namespace Tue.App;
 
-sealed class EditorGroup : Visual
+sealed partial class EditorGroup : Visual, IHasMenu
 {
     readonly EditorArea _area;
     readonly TabStrip _strip;
@@ -27,17 +27,10 @@ sealed class EditorGroup : Visual
             Select = i => { Select(i); area.Focus(Current!.FocusTarget); },
             Close = i => area.RequestClose(this, _tabs[i]),
             Pin = i => { _tabs[i].IsPreview = false; Redraw(); },
-            Move = (from, to) =>
-            {
-                var tab = _tabs[from];
-                _tabs.RemoveAt(from);
-                _tabs.Insert(to, tab);
-                Selected = to;
-                Redraw();
-            },
-            Menu = i => { Select(i); return area.TabMenu(this); },
+            Move = Move,
+            Menu = i => { Select(i); return area.TabMenu(this, _tabs[i]); },
         };
-        _menu = new Chip("⋮", () => ContextMenu.Show(this, area.TabMenu(this), Bounds.Right - 2, Bounds.Y));
+        _menu = new Chip("⋮", OpenMenu);
         HorizontalAlignment = Align.Stretch;
         VerticalAlignment = Align.Stretch;
         AttachChild(_strip);
@@ -70,20 +63,21 @@ sealed class EditorGroup : Visual
         Select(Selected + 1);
     }
 
-    public void Remove(Tab tab)
+    /// <param name="close">False for a tab that goes on in another group.</param>
+    public void Remove(Tab tab, bool close = true)
     {
         var at = _tabs.IndexOf(tab);
         if (at < 0) return;
         _tabs.RemoveAt(at);
-        Release(tab);
+        Release(tab, close);
         Select(at < Selected ? Selected - 1 : Math.Min(Selected, _tabs.Count - 1));
     }
 
-    void Release(Tab tab)
+    void Release(Tab tab, bool close = true)
     {
         tab.Changed -= OnTabChanged;
         if (ReferenceEquals(_content, tab.View)) SetContent(null);
-        tab.OnClosed();
+        if (close) tab.OnClosed();
     }
 
     public void Select(int index)
@@ -145,7 +139,7 @@ sealed class EditorGroup : Visual
     protected override void OnPointerPressed(PointerEventArgs e) => _area.Active = this;
 }
 
-sealed class EditorArea : Visual
+sealed partial class EditorArea : Visual, IHasMenu
 {
     const int MaxGroups = 16;
 
@@ -164,7 +158,8 @@ sealed class EditorArea : Visual
     }
 
     public required Action<EditorGroup, Tab> RequestClose { get; init; }
-    public required Func<EditorGroup, IEnumerable<MenuItem>> TabMenu { get; init; }
+    /// <summary>What a tab offers, or without one the whole group.</summary>
+    public required Func<EditorGroup, Tab?, IEnumerable<MenuItem>> TabMenu { get; init; }
     public required Func<string, string?> ShortcutOf { get; init; }
     public event Action? ActiveChanged;
 
@@ -177,6 +172,7 @@ sealed class EditorArea : Visual
         set
         {
             if (_active == value) return;
+            ShowAll();
             var old = _active;
             _active = value;
             old.Redraw();
@@ -209,6 +205,7 @@ sealed class EditorArea : Visual
     public EditorGroup? Split(bool sideBySide)
     {
         if (Groups.Count >= MaxGroups) return null;
+        ShowAll();
         var (group, added) = (Active, new EditorGroup(this));
         var split = new SplitPane(sideBySide, SplitPane.Sizing.Ratio, 0.5);
         Swap(group, split);
@@ -221,6 +218,7 @@ sealed class EditorArea : Visual
     public void Collapse(EditorGroup group)
     {
         if (group.Tabs.Count > 0 || group.Parent is not SplitPane split) return;
+        ShowAll();
         var sibling = split.First == group ? split.Second! : split.First!;
         split.First = split.Second = null;
         Swap(split, sibling);
@@ -242,9 +240,12 @@ sealed class EditorArea : Visual
 
     public EditorGroup? Neighbor(int dx, int dy)
     {
-        var from = Active.Bounds;
-        return Groups.Where(g => g != Active && (dx < 0 ? g.Bounds.Right <= from.X : dx > 0 ? g.Bounds.X >= from.Right : dy < 0 ? g.Bounds.Bottom <= from.Y : g.Bounds.Y >= from.Bottom))
-            .MinBy(g => Math.Abs(g.Bounds.X - from.X) + Math.Abs(g.Bounds.Y - from.Y));
+        var here = PlaceOf(Active);
+        return (from g in Groups
+                let place = PlaceOf(g)
+                where g != Active && (dx < 0 ? place.Right <= here.X : dx > 0 ? place.X >= here.Right : dy < 0 ? place.Bottom <= here.Y : place.Y >= here.Bottom)
+                orderby Math.Abs(place.X - here.X) + Math.Abs(place.Y - here.Y)
+                select g).FirstOrDefault();
     }
 
     protected override int ChildrenCount => 1;

@@ -20,6 +20,11 @@ static class LspFeature
         _ = new Completion(workbench, servers);
         _ = new Refactoring(workbench, servers);
         workbench.Commands.Add("lsp.restart", "言語サーバーを再起動", null, Scope.App, () => { if (workbench.ActiveEditor is { } editor) servers.Restart(editor.Document); });
+        workbench.CodeMenu = editor =>
+        {
+            (string Feature, string Id)[] offers = [("definition", "editor.goToDefinition"), ("typeDefinition", "editor.goToTypeDefinition"), ("implementation", "editor.goToImplementation"), ("references", "editor.findReferences"), ("rename", "editor.rename"), ("documentFormatting", "editor.formatDocument")];
+            return offers.Where(offer => servers.Get(editor.Document, offer.Feature, isQuiet: true) is not null).Select(offer => offer.Id);
+        };
         workbench.DescribeLanguage = document => $"{document.Highlighter.LanguageName} {servers.Describe(document)}".Trim();
         workbench.LanguageClicked += () => { if (workbench.ActiveEditor is { } editor && servers.ProblemOf(editor.Document) is { } problem) workbench.Report("言語サーバーのエラー", problem); };
     }

@@ -94,7 +94,7 @@ interface IPanel
     IEnumerable<XenoAtom.Terminal.UI.Controls.MenuItem> Menu => [];
 }
 
-sealed class Sidebar : Visual
+sealed class Sidebar : Visual, IHasMenu
 {
     readonly TabStrip _strip;
     readonly Chip _menu;
@@ -108,11 +108,16 @@ sealed class Sidebar : Visual
         {
             Select = i => { Show(_panels[i]); focus(_panels[i].FocusTarget); },
         };
-        _menu = new Chip("⋮", () => { if (_current?.Menu.ToArray() is { Length: > 0 } items) ContextMenu.Show(this, items, Bounds.Right - 2, Bounds.Y + 1); });
+        _menu = new Chip("⋮", OpenMenu);
         HorizontalAlignment = Align.Stretch;
         VerticalAlignment = Align.Stretch;
         AttachChild(_strip);
         AttachChild(_menu);
+    }
+
+    public void OpenMenu()
+    {
+        if (_current?.Menu.ToArray() is { Length: > 0 } items) ContextMenu.Show(this, items, Bounds.Right - 2, Bounds.Y + 1);
     }
 
     public IPanel? Current => _current;

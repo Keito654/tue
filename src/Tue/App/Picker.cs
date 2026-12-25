@@ -1,6 +1,7 @@
 using XenoAtom.Terminal;
 using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Controls;
+using XenoAtom.Terminal.UI.Input;
 
 namespace Tue.App;
 
@@ -26,6 +27,8 @@ sealed class Picker(Workbench workbench, Func<string, IReadOnlyList<ListRow>> fi
     /// <summary>Takes Enter before the list. Returns whether it did something with the text and closed the picker.</summary>
     public Func<string, bool>? Entered { get; init; }
     public Action? Cancelled { get; init; }
+    /// <summary>Gets every key first. Returns whether it did something with it.</summary>
+    public Func<KeyEventArgs, bool>? Key { get; init; }
     public int Width { get; init; } = 60;
 
     /// <summary>Rows that hold every word of the text, which may start with something that is not part of the words.</summary>
@@ -49,6 +52,7 @@ sealed class Picker(Workbench workbench, Func<string, IReadOnlyList<ListRow>> fi
         _input.Edited += () => Refresh(0);
         _input.Intercept = e =>
         {
+            if (Key?.Invoke(e) == true) return true;
             if (e.Key == TerminalKey.Escape) { Close(); Cancelled?.Invoke(); return true; }
             if (e.Key != TerminalKey.Enter) return _list.Move(e.Key);
             if (Entered?.Invoke(_input.Value.Trim()) != true) Open(_list.Selected);
@@ -65,6 +69,15 @@ sealed class Picker(Workbench workbench, Func<string, IReadOnlyList<ListRow>> fi
     public void Refresh() => Refresh(Math.Max(0, _list.Selected));
 
     public void Close() => _dialog!.Close();
+
+    /// <summary>Goes to the next row, and from the last one back to the first.</summary>
+    public void Step(int step)
+    {
+        if (_rows.Count > 0) _list.Select((_list.Selected + step + _rows.Count) % _rows.Count);
+    }
+
+    /// <summary>Opens the selected row beside the active editor.</summary>
+    public void OpenAside() => Open(_list.Selected, aside: true);
 
     void Refresh(int selected)
     {
@@ -83,10 +96,10 @@ sealed class Picker(Workbench workbench, Func<string, IReadOnlyList<ListRow>> fi
     }
 
     /// <summary>The chosen row opens after the dialog has given the focus back.</summary>
-    void Open(int row)
+    void Open(int row, bool aside = false)
     {
         if (row < 0) return;
         Close();
-        workbench.Post(_rows[row].Open!);
+        workbench.Post((aside ? _rows[row].OpenAside : null) ?? _rows[row].Open!);
     }
 }

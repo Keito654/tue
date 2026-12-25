@@ -13,13 +13,12 @@ sealed partial class Workbench
         void Editor(string id, string title, string? keys, Action<EditorView> run) => Commands.Add(id, title, keys, Scope.Editor, () => { if (ActiveEditor is { } editor) run(editor); });
         void InEditor(string id, string title, string? keys, Action<EditorView> run) => Commands.Add(id, title, keys, Scope.App, () => { if (ActiveEditor is { } editor) run(editor); });
 
-        App("file.new", "新しいファイル", "ctrl+n|cmd+n", () => OpenTab(new FileTab(Document.Untitled(Settings, Post), () => Settings.Editor)));
-        App("workspace.openFolder", "フォルダを開く…", "ctrl+k ctrl+o|ctrl+o|cmd+o", () => Prompt("フォルダを開く", Root, OpenFolder));
+        App("file.new", "新しいファイル", "ctrl+n|cmd+n", () => OpenTab(new FileTab(Followed(Document.Untitled(Settings, Post)), () => Settings.Editor)));
         App("file.save", "保存", "ctrl+s|cmd+s", () => { if (ActiveTab?.Document is { } document) Save(document); else (ActiveTab as SettingsTab)?.Apply(); });
         App("file.saveAs", "名前を付けて保存…", "ctrl+shift+s|shift+cmd+s|ctrl+k shift+s", () => { if (ActiveTab?.Document is { IsReadOnly: false } document) SaveAs(document); });
         App("file.encoding", "文字コード…", null, ChangeEncoding);
         Global("editor.quit", "終了", "ctrl+q|cmd+q", Quit);
-        App("command.palette", "コマンドパレット", "ctrl+shift+p|f1|shift+cmd+p|ctrl+p", ShowCommandPalette);
+        RegisterNavigation();
 
         Editor("editor.undo", "元に戻す", "ctrl+z|cmd+z", e => e.Undo());
         Editor("editor.redo", "やり直し", "ctrl+y|ctrl+shift+z|shift+cmd+z", e => e.Redo());
@@ -35,12 +34,6 @@ sealed partial class Workbench
         InFind("search.toggleRegex", "正規表現を使う", "alt+r|alt+cmd+r", find => find.ToggleRegex());
         InFind("search.replaceOne", "1件を置換", "ctrl+shift+1|shift+cmd+1", find => find.ReplaceOne());
         InFind("search.replaceAll", "すべて置換", "ctrl+alt+enter|cmd+enter|alt+cmd+enter|alt+a", find => find.ReplaceAll());
-        InEditor("editor.goToLine", "行へ移動…", "ctrl+g", e => Prompt("行へ移動 (行[:列])", "", text =>
-        {
-            var parts = text.Split(':');
-            if (int.TryParse(parts[0], out var line)) e.GoToCharacter(line - 1, parts.Length > 1 && int.TryParse(parts[1], out var column) ? column - 1 : 0);
-            else Error("行番号を入力してください");
-        }));
 
         Editor("editor.selectAll", "すべて選択", "ctrl+a|cmd+a", e => e.SelectAll());
         Editor("editor.toggleComment", "行コメントの切り替え", "ctrl+/|cmd+/|ctrl+shift+/", e => e.Comment(CommentChange.Toggle));
@@ -67,14 +60,16 @@ sealed partial class Workbench
         });
 
         Global("sidebar.toggle", "サイドバーの切り替え", "ctrl+b|cmd+b", () => ShowSidebar(!Sidebar.IsVisible));
-        App("sidebar.focus", "サイドバーへ移動", "ctrl+0|cmd+0", () => { if (Sidebar.Current is { } panel) ShowPanel(panel); });
+        App("sidebar.focus", "サイドバーへ移動", "pc:ctrl+0|cmd+0", () => { if (Sidebar.Current is { } panel) ShowPanel(panel); });
         App("tab.next", "次のタブ", "ctrl+pagedown|shift+cmd+]|alt+.", () => StepTab(1));
         App("tab.prev", "前のタブ", "ctrl+pageup|shift+cmd+[|alt+,", () => StepTab(-1));
         App("tab.pin", "タブを固定", "ctrl+k enter", () => { if (ActiveTab is { } tab) { tab.IsPreview = false; Editors.Active.Redraw(); } });
-        App("tab.close", "タブを閉じる", "ctrl+w|ctrl+f4|cmd+w", () => { if (ActiveTab is { } tab) Close(Editors.Active, tab); });
+        App("tab.close", "タブを閉じる", "ctrl+w|ctrl+f4|cmd+w", () => { if (ActiveTab is { } tab) Close(Editors.Active, tab); else { Editors.Collapse(Editors.Active); Editors.FocusActive(); } });
+        RegisterTabs();
         App("tab.splitRight", "右に分割", "ctrl+\\|cmd+\\", () => SplitActive(sideBySide: true));
         App("tab.splitDown", "下に分割", "ctrl+k ctrl+\\", () => SplitActive(sideBySide: false));
         Global("panel.toggle", "下のパネルの切り替え", "ctrl+j|cmd+j|ctrl+k b", () => ShowBottomPanel(!IsBottomPanelVisible));
+        App("view.contextMenu", "メニューを表示", "shift+f10", ShowMenuOfFocus);
         Global("focus.nextGroup", "次の領域へ移動", "f6", () => FocusNextArea(1));
         Global("focus.prevGroup", "前の領域へ移動", "shift+f6", () => FocusNextArea(-1));
         foreach (var (name, title, dx, dy) in ((string, string, int, int)[])[("left", "左", -1, 0), ("right", "右", 1, 0), ("up", "上", 0, -1), ("down", "下", 0, 1)])
@@ -93,15 +88,6 @@ sealed partial class Workbench
         AddStatus(new(() => ActiveEditor?.Document.Indentation is { } i ? i.UseTabs ? "Tabs" : $"Spaces: {i.Size}" : ""), left: false);
         AddStatus(new(() => ActiveEditor is { } e ? $"Ln {e.Caret.Line + 1}, Col {CharacterOf(e) + 1}" : "", () => Commands["editor.goToLine"].Run()), left: false);
     }
-
-    void ShowCommandPalette() => new Picker(this, Picker.Among(
-        [.. from command in Commands.Available
-            where command.Id != "command.palette" && !command.Id.StartsWith("menu.", StringComparison.Ordinal)
-            select new ListRow((command.Title, Palette.Text), ($"  {command.Id}", Palette.Muted))
-            {
-                Right = [(Commands.ShortcutOf(command.Id) ?? "", Palette.Muted)],
-                Open = command.Run,
-            }], start: ">")) { Text = "> ", Placeholder = "名前、ID、キーで絞り込み" }.Show();
 
     static int CharacterOf(EditorView editor)
     {
