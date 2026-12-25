@@ -25,7 +25,7 @@ public class RecentFileTests
             CollectionAssert.AreEquivalent(new[] { "/old/a.txt", "/old/b.txt" }.Concat(Enumerable.Range(0, windows).Select(window => $"/new/{window}.txt")).ToArray(), recent.RecentFiles);
             CollectionAssert.AreEquivalent(Enumerable.Range(0, windows).Select(window => $"command.{window}").Append("file.save").ToArray(), recent.RecentCommands);
             CollectionAssert.AreEqual(new[] { "/old/a.txt", "/old/b.txt" }, recent.RecentFiles[^2..], "What is new comes first.");
-            CollectionAssert.AreEqual(new[] { "state.json" }, Directory.GetFiles(app.PathOf(".settings")).Select(Path.GetFileName).ToArray());
+            CollectionAssert.AreEqual(new[] { "state.json", "state.json.lock" }, Directory.GetFiles(app.PathOf(".settings")).Select(Path.GetFileName).Order().ToArray());
         }
     }
 }

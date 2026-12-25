@@ -32,14 +32,14 @@ public static class RecentFile
     /// <summary>Puts these in front of what the file has now. All tue in the windows of a terminal end with it at the same moment, so they take turns.</summary>
     public static void Add(string path, string[] commands, string[] files)
     {
-        const int tries = 50;
         if (commands.Length + files.Length == 0) return;
-        for (var i = 1; i <= tries; i++)
+        for (var tries = 50; tries > 0; tries--)
         {
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                using var turn = new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+                // The file stays. If it went away, one tue could lock the old one and another a new one.
+                using var turn = new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
                 var now = Read(path);
                 var next = new Recent
                 {
