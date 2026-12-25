@@ -99,6 +99,7 @@ sealed partial class EditorView
         // The editor sees what is meant for its popup before the popup does.
         if (e.Button != TerminalMouseButton.Left || e.OriginalSource != this) return;
         e.Handled = true;
+        if (Popup is not null && _popupBox.Contains(e.UiX, e.UiY)) return;
         if (e.IsSecondReport())
         {
             if (_drag == Drag.Text) StartDrag(Drag.Words, WordSpan(PositionAt(e.LocalX, e.LocalY)));

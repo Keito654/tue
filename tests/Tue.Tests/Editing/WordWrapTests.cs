@@ -290,9 +290,9 @@ public class WordWrapTests
         app.Editor.GoTo(new(0, 26));
         app.Editor.ShowPopup(new RowList { IsPopup = true, Count = () => 1, Draw = (buffer, _, area, style) => CellText.Write(buffer, area.X + 1, area.Y, "popup", style) }, new(0, 26), 8);
         app.Tick();
-        Assert.AreEqual((5 + 5, 2 + 2), app.Find("popup"));
+        Assert.AreEqual((5 + 5, 2 + 3), app.Find("popup"));
         app.Resize(48, 14);
-        Assert.AreEqual((5 + 26, 2 + 1), app.Find("popup"));
+        Assert.AreEqual((5 + 26, 2 + 2), app.Find("popup"));
     }
 
     [TestMethod]

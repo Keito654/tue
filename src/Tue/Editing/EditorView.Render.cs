@@ -40,6 +40,7 @@ sealed partial class EditorView
             AddProblemMarks(rows);
         }
         ScrollBar.Draw(buffer, Bounds.Right - 1, Bounds.Y, Palette.ScrollbarGlyphs);
+        RenderPopupBox(buffer);
     }
 
     ScrollBar ScrollBar => new(Bounds.Width > 0 ? Bounds.Height : 0, Rows.Count, _topRow, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_scrollMarks));

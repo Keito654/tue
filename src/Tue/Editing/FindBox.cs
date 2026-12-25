@@ -1,4 +1,3 @@
-using System.Text;
 using Tue.App;
 using XenoAtom.Terminal;
 using XenoAtom.Terminal.UI;
@@ -76,16 +75,9 @@ sealed class FindBox : Visual
 
     protected override void RenderOverride(CellBuffer buffer)
     {
-        var (r, lines, frame, inside) = (Bounds, Palette.Lines, Palette.Base.WithForeground(Palette.Border), Palette.Input);
-        if (r.Width < 2 || r.Height < 2) return;
-        for (var y = r.Y; y < r.Bottom; y++)
-        {
-            var (isTop, isBottom) = (y == r.Y, y == r.Bottom - 1);
-            buffer.SetCell(r.X, y, isTop ? lines.TopLeft : isBottom ? lines.BottomLeft : lines.Vertical, frame);
-            for (var x = r.X + 1; x < r.Right - 1; x++) buffer.SetCell(x, y, isTop || isBottom ? lines.Horizontal : new Rune(' '), isTop || isBottom ? frame : inside);
-            buffer.SetCell(r.Right - 1, y, isTop ? lines.TopRight : isBottom ? lines.BottomRight : lines.Vertical, frame);
-        }
-        if (r.Height < 3) return;
+        var (r, inside) = (Bounds, Palette.Input);
+        buffer.DrawBox(r, inside);
+        if (r.Width < 2 || r.Height < 3) return;
         var muted = inside.WithForeground(Palette.Muted);
         if (CanReplace() && r.Width > TextStart) buffer.SetCell(r.X + 2, r.Y + 1, _replace.IsVisible ? Icons.ChevronDown : Icons.ChevronRight, muted);
         buffer.Write(_find.Bounds.Right, r.Y + 1, $"{_shown.Count}{(_shown.HasArrows ? $" {Up} {Down}" : "")}{(_shown.HasClose ? $" {Icons.Close} " : "")}", muted);

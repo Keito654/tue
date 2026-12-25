@@ -29,7 +29,7 @@ sealed class CaretCommands
 
     void Hover(EditorView editor)
     {
-        const int widest = 72;
+        const int widest = 68;
         var at = editor.Caret;
         MarkdownRow[] problems = [.. editor.Document.Problems.Where(p => p.Span.Start <= at && at <= p.Span.End).OrderBy(p => p.Severity).SelectMany(p => TextWrap.Lines(p.Source.Length > 0 ? $"{p.Message} ({p.Source})" : p.Message, widest).Select(line => new MarkdownRow(line, [new(0, line.Length, XenoAtom.Terminal.UI.Style.None.WithForeground(p.Severity.ColorOf()))], 0, false)))];
         _box = null;
@@ -59,7 +59,7 @@ sealed class CaretCommands
                     return e.Key == TerminalKey.Escape;
                 },
             };
-            editor.ShowPopup(box, at, rows.Max(row => CellText.Width(row.Text, 4)) + 3);
+            editor.ShowPopup(box, at, rows.Max(row => CellText.Width(row.Text, 4)) + 2, new(LongestList: 12, IsAbove: true));
         }
     }
 

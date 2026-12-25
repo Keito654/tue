@@ -91,6 +91,9 @@ static class Icons
         return Icon.Resolve(settings);
     }
 
+    /// <summary>Without a font for icons all kinds of completions look the same and only their color differs.</summary>
+    public static string OfCompletion(Icon kind) => _hasFileIcons ? kind : "■";
+
     /// <summary>The icon for a kind of file, or null when the settings ask for none.</summary>
     public static FileIcon? OfFile(string name) => _hasFileIcons ? FileIcon.OfFile(name) : null;
 

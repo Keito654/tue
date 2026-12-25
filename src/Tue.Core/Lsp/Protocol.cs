@@ -19,9 +19,16 @@ public sealed record FileEdit(string Path, IReadOnlyList<TextEdit> Edits);
 
 /// <param name="Span">What the item replaces, or null for the word before the caret.</param>
 /// <param name="Additional">Edits at other places, such as an import. Null when only <see cref="LanguageServer.ResolveAsync"/> knows them.</param>
-public sealed record CompletionItem(string Label, string Kind, string Detail, string FilterText, string SortText, string Text, TextSpan? Span, IReadOnlyList<TextEdit>? Additional)
+public sealed record CompletionItem(string Label, CompletionKind Kind, string Detail, string FilterText, string SortText, string Text, TextSpan? Span, IReadOnlyList<TextEdit>? Additional)
 {
     internal JsonElement Raw { get; init; }
+}
+
+/// <summary>With the numbers of the protocol.</summary>
+public enum CompletionKind
+{
+    None, Text, Method, Function, Constructor, Field, Variable, Class, Interface, Module, Property, Unit, Value, Enum,
+    Keyword, Snippet, Color, File, Reference, Folder, EnumMember, Constant, Struct, Event, Operator, TypeParameter,
 }
 
 public sealed record CompletionList(IReadOnlyList<CompletionItem> Items, bool IsIncomplete);
@@ -39,12 +46,6 @@ public sealed record ServerCapabilities(IReadOnlySet<string> Features, SyncKind 
 /// <summary>Turns what a server sends into our types, with every form that the protocol allows. Throws what <see cref="JsonElement"/> throws when a value is of the wrong kind.</summary>
 static class Protocol
 {
-    static readonly string[] Kinds =
-    [
-        "", "テキスト", "メソッド", "関数", "コンストラクター", "フィールド", "変数", "クラス", "インターフェイス", "モジュール", "プロパティ", "単位", "値", "列挙型",
-        "キーワード", "スニペット", "色", "ファイル", "参照", "フォルダ", "列挙値", "定数", "構造体", "イベント", "演算子", "型引数",
-    ];
-
     static JsonElement? Get(this JsonElement element, string name)
         => element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined) ? value : null;
 
@@ -129,8 +130,8 @@ static class Protocol
     {
         var label = item.GetProperty("label").GetString()!;
         var edit = item.Get("textEdit");
-        var kind = item.Get("kind")?.GetInt32() ?? 0;
-        return new(label, kind > 0 && kind < Kinds.Length ? Kinds[kind] : "", string.Join(' ', new[] { item.Text("detail"), item.Get("labelDetails")?.Text("description") }.Where(text => text?.Length > 0).Distinct()),
+        var kind = (CompletionKind)(item.Get("kind")?.GetInt32() ?? 0);
+        return new(label, kind is > CompletionKind.None and <= CompletionKind.TypeParameter ? kind : CompletionKind.None, string.Join(' ', new[] { item.Text("detail"), item.Get("labelDetails")?.Text("description") }.Where(text => text?.Length > 0).Distinct()),
             item.Text("filterText") ?? label, item.Text("sortText") ?? label, edit?.Text("newText") ?? item.Text("insertText") ?? label,
             (edit?.Get("range") ?? edit?.Get("insert")) is { } range ? ReadSpan(range) : null,
             item.Get("additionalTextEdits") is { } additional ? ReadEdits(additional) : null) { Raw = item };

@@ -78,6 +78,16 @@ static class Palette
     public static readonly Tone IconBlue = new("fileIcons.blue.fg");
     public static readonly Tone IconMagenta = new("fileIcons.magenta.fg");
 
+    public static readonly Tone SyntaxFunction = new("syntax.function.fg");
+    public static readonly Tone SyntaxBuiltin = new("syntax.builtin.fg");
+    public static readonly Tone SyntaxVariable = new("syntax.variable.fg");
+    public static readonly Tone SyntaxNumber = new("syntax.number.fg");
+    public static readonly Tone SyntaxType = new("syntax.type.fg");
+    public static readonly Tone SyntaxTag = new("syntax.tag.fg");
+    public static readonly Tone SyntaxKeyword = new("syntax.keyword.fg");
+    public static readonly Tone SyntaxString = new("syntax.string.fg");
+    public static readonly Tone SyntaxComment = new("syntax.comment.fg");
+
     public static readonly Tone TerminalText = new("terminal.foreground");
     public static readonly Tone TerminalBackground = new("terminal.background");
     public static readonly Tone TerminalSelection = new("terminal.selection");
