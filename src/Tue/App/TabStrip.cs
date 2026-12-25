@@ -152,6 +152,8 @@ sealed class TabStrip : Visual, IFramed, IHasPointerShape
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
+        // The pressed tab is the selected one, unless it has closed or the user went to another since.
+        if (_pressed >= 0 && _pressed != _state().Selected) (_pressed, _isDragging) = (-1, false);
         if (_pressed < 0) return;
         _isDragging = true;
         if (Hit(e.UiX, Bounds.Y + 1) is not (Part.Tab or Part.Close, var over) || over == _pressed) return;
@@ -163,14 +165,26 @@ sealed class TabStrip : Visual, IFramed, IHasPointerShape
         _pressed = over;
     }
 
-    protected override void OnPointerReleased(PointerEventArgs e) => (_pressed, _isDragging) = (-1, false);
+    protected override void OnPointerReleased(PointerEventArgs e)
+    {
+        if (_pressed < 0) return;
+        (_pressed, _isDragging) = (-1, false);
+        // The tabs did not scroll during the drag, so a wide one may stick out until now.
+        Scrolled();
+    }
+
+    /// <summary>The box around the chosen tab belongs to the frame.</summary>
+    void Scrolled()
+    {
+        Redraw();
+        Frame.Around(this)?.Redraw();
+    }
 
     protected override void OnPointerWheel(PointerEventArgs e)
     {
         e.Handled = true;
         _leftBehind = Lay().Selected;
         _offset += e.WheelDelta > 0 ? -WheelCells : WheelCells;
-        Redraw();
-        Frame.Around(this)?.Redraw();
+        Scrolled();
     }
 }

@@ -256,7 +256,7 @@ sealed class SearchPanel : IPanel
             (text, start, end) = ("…" + text[cut..], start - cut + 1, end - cut + 1);
         text = CellText.Fit(text, room);
         buffer.Write(x, area.Y, text, style);
-        if (start < text.Length) buffer.Write(x + CellText.CellAt(text, start, 4), area.Y, text[start..Math.Min(end, text.Length)], style.WithBackground(Palette.Match));
+        if (start < text.Length) buffer.Write(x + CellText.CellAt(text, start, 4), area.Y, text[start..Math.Min(end, text.Length)], style | Palette.MatchText);
     }
 
     bool OnKey(Visual from, KeyEventArgs e)

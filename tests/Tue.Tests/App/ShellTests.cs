@@ -267,6 +267,42 @@ public class ShellTests
     }
 
     [TestMethod]
+    public void The_chosen_tab_is_whole_again_after_it_was_dragged()
+    {
+        using var app = Start();
+        Run(app, "sidebar.toggle");
+        string[] names = [.. Enumerable.Range(1, 4).Select(i => $"日本語の名前{i}.txt")];
+        foreach (var name in names) app.Write(name, "");
+        Open(app, names);
+        Run(app, "tab.next");
+        var (x, y) = app.Find(names[0]);
+        app.Type($"\e[<0;{x + 1};{y + 1}M");
+        app.Type($"\e[<32;51;{y + 1}M");
+        Assert.DoesNotContain($"{names[0]} ✕ │", Rows(app)[y]);
+        app.Type($"\e[<0;51;{y + 1}m");
+        Assert.AreEqual(names[0], app.Workbench.ActiveTab!.Title);
+        Assert.AreNotEqual(names[0], app.Workbench.Editors.Active.Tabs[0].Title);
+        var row = Rows(app)[y];
+        Assert.Contains($"│ {names[0]} ✕ │", row);
+        app.Resize(61, 16);
+        app.Resize(60, 16);
+        Assert.AreEqual(Rows(app)[y], row);
+    }
+
+    [TestMethod]
+    public void A_tab_that_closes_while_it_is_dragged_ends_the_drag()
+    {
+        using var app = Start();
+        Run(app, "sidebar.toggle");
+        Open(app, "a.txt", "b.txt", "c.txt");
+        var (x, y) = app.Find("c.txt");
+        app.Type($"\e[<0;{x + 1};{y + 1}M");
+        Run(app, "tab.close");
+        app.Type($"\e[<32;{app.Find("a.txt").X + 1};{y + 1}M");
+        CollectionAssert.AreEqual((string[])["a.txt", "b.txt"], app.Workbench.Editors.Active.Tabs.Select(tab => tab.Title).ToArray());
+    }
+
+    [TestMethod]
     public void Tabs_can_be_a_single_line_or_come_out_under_the_pointer()
     {
         using var app = Start("""{ "editor": { "tabBarStyle": "hidden" } }""");
@@ -455,6 +491,36 @@ public class ShellTests
         Run(app, "panel.problems", "panel.toggle");
         app.WaitFor(() => !app.Workbench.BottomPanels.IsVisible, "the panel to hide");
         Assert.IsFalse(app.Workbench.IsBottomPanelVisible);
+    }
+
+    [TestMethod]
+    public void A_panel_that_got_less_than_it_wanted_grows_at_the_first_step()
+    {
+        using var app = Start(columns: 80, rows: 24);
+        Open(app, "a.txt");
+        Run(app, "panel.problems");
+        var top = app.Find("問題  参照").Y;
+        Run(app, "panel.taller");
+        Assert.AreEqual(top - 1, app.Find("問題  参照").Y);
+    }
+
+    [TestMethod]
+    public void A_panel_that_slides_in_from_the_right_leaves_the_frame_whole()
+    {
+        using var app = Start("""{ "panel": { "position": "right" }, "appearance": { "animations": true, "animationDuration": 100 } }""", columns: 90);
+        Open(app, "a.txt");
+        Run(app, "panel.problems");
+        app.WaitFor(() => app.Workbench.Editors.Bounds.Width == 18, "the panel to open");
+        foreach (var width in (int[])[57, 18, 57, 18, 57])
+        {
+            Run(app, "panel.toggle");
+            app.WaitFor(() =>
+            {
+                foreach (var row in app.Shown.Split('\n')[4..^2]) Assert.EndsWith("│", row);
+                return app.Workbench.Editors.Bounds.Width == width;
+            }, "the panel to slide");
+            Assert.AreEqual(app.Screen, app.Shown);
+        }
     }
 
     [TestMethod]

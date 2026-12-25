@@ -85,6 +85,10 @@ static class CellText
         return Math.Max(1, TerminalTextUtility.GetWidth(element, TerminalWideRuneResolvers.Default));
     }
 
+    /// <summary>Whether a text is a single character that fills exactly one cell.</summary>
+    public static bool IsOneCell(string text)
+        => text.EnumerateRunes().Count() == 1 && !char.IsControl(text[0]) && TerminalTextUtility.GetWidth(text, TerminalWideRuneResolvers.Default) == 1;
+
     public static int Width(ReadOnlySpan<char> line, int tabSize) => CellAt(line, line.Length, tabSize);
 
     public static int CellAt(ReadOnlySpan<char> line, int column, int tabSize)

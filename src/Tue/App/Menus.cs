@@ -216,7 +216,7 @@ sealed class MenuSheet : Visual, IModalVisual
     void Select(Level level, int row)
     {
         level.Selected = row;
-        var rows = BoxOf(_levels.IndexOf(level)).Height - 2;
+        var rows = Math.Max(1, BoxOf(_levels.IndexOf(level)).Height - 2);
         level.Top = Math.Clamp(level.Top, Math.Max(0, row - rows + 1), Math.Max(0, row));
         Redraw();
     }
@@ -268,7 +268,7 @@ sealed class MenuSheet : Visual, IModalVisual
     {
         for (var i = _levels.Count - 1; i >= 0; i--)
             if (BoxOf(i) is var box && box.Contains(x, y))
-                return (_levels[i], y > box.Y && y < box.Bottom - 1 && x > box.X && x < box.Right - 1 ? _levels[i].Top + y - box.Y - 1 : -1);
+                return (_levels[i], y > box.Y && y < box.Bottom - 1 && x > box.X && x < box.Right - 1 ? TopOf(_levels[i], box) + y - box.Y - 1 : -1);
         return null;
     }
 
@@ -316,9 +316,12 @@ sealed class MenuSheet : Visual, IModalVisual
     {
         e.Handled = true;
         if (RowAt(e.UiX, e.UiY) is not var (level, _)) return;
-        level.Top = Math.Clamp(level.Top + (e.WheelDelta > 0 ? -1 : 1), 0, Math.Max(0, level.Items.Count - BoxOf(_levels.IndexOf(level)).Height + 2));
+        level.Top = TopOf(level, BoxOf(_levels.IndexOf(level))) + (e.WheelDelta > 0 ? -1 : 1);
         Redraw();
     }
+
+    /// <summary>The first entry that shows. A window that has grown since the menu scrolled has room for some of those above it.</summary>
+    static int TopOf(Level level, Rectangle box) => Math.Clamp(level.Top, 0, Math.Max(0, level.Items.Count - box.Height + 2));
 
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
         => SizeHints.Flex(Size.Zero, Size.Zero, new Size(int.MaxValue, int.MaxValue), 1, 1, 1, 1);
@@ -340,7 +343,7 @@ sealed class MenuSheet : Visual, IModalVisual
         if (index > 0)
         {
             var parent = BoxOf(index - 1);
-            (x, y) = (parent.Right - 1, parent.Y + level.Row - _levels[index - 1].Top);
+            (x, y) = (parent.Right - 1, parent.Y + level.Row - TopOf(_levels[index - 1], parent));
             if (x + width > window.Right) x = parent.X - width + 1;
             if (x < window.X)
             {
@@ -375,10 +378,11 @@ sealed class MenuSheet : Visual, IModalVisual
         var frame = new LineJoints();
         frame.AddBox(box);
         foreach (var (x, y, glyph) in frame.In(Palette.Lines)) buffer.SetCell(x, y, glyph, line);
+        var top = TopOf(level, box);
         for (var i = 0; i < box.Height - 2; i++)
         {
-            var (item, y) = (level.Items[level.Top + i], box.Y + 1 + i);
-            var isSelected = level.Top + i == level.Selected;
+            var (item, y) = (level.Items[top + i], box.Y + 1 + i);
+            var isSelected = top + i == level.Selected;
             var style = isSelected ? Palette.PopupSelectedRow : item.IsEnabled ? plain : Palette.PopupDim;
             for (var x = box.X + 1; x < box.Right - 1; x++) buffer.SetCell(x, y, item.IsSeparator ? Palette.Lines.Horizontal : new Rune(' '), item.IsSeparator ? line : style);
             if (item.IsSeparator) continue;
@@ -394,7 +398,7 @@ sealed class MenuSheet : Visual, IModalVisual
             if (item.Items.Count > 0) buffer.Write(box.Right - 3, y, Icons.ChevronRight, style);
         }
         // More of them than rows.
-        if (level.Top > 0) buffer.Write(box.Right - 3, box.Y, Icons.ChevronUp, line);
-        if (level.Top + box.Height - 2 < level.Items.Count) buffer.Write(box.Right - 3, box.Bottom - 1, Icons.ChevronDown, line);
+        if (top > 0) buffer.Write(box.Right - 3, box.Y, Icons.ChevronUp, line);
+        if (top + box.Height - 2 < level.Items.Count) buffer.Write(box.Right - 3, box.Bottom - 1, Icons.ChevronDown, line);
     }
 }

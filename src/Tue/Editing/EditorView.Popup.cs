@@ -83,7 +83,8 @@ sealed partial class EditorView
         if (y < Bounds.Y || y >= Bounds.Bottom || cells <= 0) return;
         var rows = TextWrap.Rows(text, cells).ToArray();
         var (width, height) = (rows.Max(row => CellText.Width(text.AsSpan(row.Start..row.End), 4)) + 2, rows.Length + 2);
-        var x = Math.Clamp(Bounds.X + GutterWidth + CaretCell - _leftCell, Bounds.X, Bounds.Right - 1 - width);
+        // A wide character can be wider than all the room there is.
+        var x = Math.Max(Bounds.X, Math.Min(Bounds.X + GutterWidth + CaretCell - _leftCell, Bounds.Right - 1 - width));
         if ((Fitting(y - height) ?? Fitting(y + 1)) is not { } box) return;
         buffer.DrawBox(box, Palette.PopupBase);
         foreach (var (i, (start, end)) in rows.Index())

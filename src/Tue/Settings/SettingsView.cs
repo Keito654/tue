@@ -30,6 +30,8 @@ sealed class SettingsTab(Workbench workbench) : Tab
 sealed class SettingsView : Visual, IHasScope
 {
     const int LabelWidth = 34, ControlWidth = 34;
+    /// <summary>In less room than this the lines above and below the settings, and the empty row before the first heading, make way for them. ttt keeps those and shows no setting at all.</summary>
+    const int LeastRows = 5;
 
     /// <summary>A row between the two dividers: an empty one, a heading or a setting.</summary>
     readonly record struct Line(string? Heading = null, SettingItem? Item = null);
@@ -207,7 +209,15 @@ sealed class SettingsView : Visual, IHasScope
         _workbench.Info("設定を適用しました");
     }
 
-    Rectangle Area => new(Bounds.X, Bounds.Y + 2, Bounds.Width, Math.Max(0, Bounds.Height - 4));
+    bool HasRules => Bounds.Height >= LeastRows + 4;
+    Rectangle Area => HasRules ? new(Bounds.X, Bounds.Y + 2, Bounds.Width, Bounds.Height - 4) : new(Bounds.X, Bounds.Y + 1, Bounds.Width, Math.Max(0, Bounds.Height - 2));
+
+    void ScrollTo(int top)
+    {
+        var first = HasRules ? 0 : 1;
+        _top = Math.Clamp(top, first, Math.Max(first, _lines.Count - Area.Height));
+    }
+
     int LineOf(SettingItem item) => _lines.ToList().FindIndex(line => line.Item == item);
     bool IsInView(int line) => line >= _top && line < _top + Area.Height;
 
@@ -230,10 +240,15 @@ sealed class SettingsView : Visual, IHasScope
     protected override void ArrangeCore(in Rectangle finalRect)
     {
         _ = _version.Value;
-        // The heading above the first setting comes into view with it.
-        if (_reveal && Selected is { } item && LineOf(item) is var selected) _top = Math.Clamp(_top, selected - Area.Height + 1, selected == 2 ? 0 : selected);
+        if (_reveal && Selected is { } item)
+        {
+            var selected = LineOf(item);
+            var least = selected - Area.Height + 1;
+            // The heading above the first setting comes into view with it, if there is room for both.
+            _top = Math.Clamp(_top, least, Math.Max(least, selected == 2 ? 0 : selected));
+        }
         _reveal = false;
-        _top = Math.Clamp(_top, 0, Math.Max(0, _lines.Count - Area.Height));
+        ScrollTo(_top);
         for (var i = 0; i < _lines.Count; i++)
             if (_lines[i].Item is { } setting && _fields.TryGetValue(setting.Key, out var field)) field.Arrange(IsInView(i) ? ControlAt(i) : new(Bounds.X, Bounds.Y, 0, 0));
     }
@@ -276,14 +291,15 @@ sealed class SettingsView : Visual, IHasScope
             buffer.Write(start, Bounds.Y, $" {SettingTable.Pages[page].Title} ", page != _page ? Palette.InactiveTab : _stop == 0 && HasFocus ? Palette.FocusedTab : Palette.ActiveTab);
         if (titles is [(> 0, _, _), ..]) buffer.Write(Bounds.X, Bounds.Y, Icons.ArrowLeft, Palette.InactiveTab);
         if (titles is [.., var last] && last.Page < SettingTable.Pages.Count - 1) buffer.Write(Bounds.Right - 1, Bounds.Y, Icons.ArrowRight, Palette.InactiveTab);
-        Rule(Bounds.X, Bounds.Y + 1);
+        if (HasRules) Rule(Bounds.X, Bounds.Y + 1);
 
         var area = Area;
         for (var i = _top; i < Math.Min(_lines.Count, _top + area.Height); i++)
         {
             var y = area.Y + i - _top;
-            if (_lines[i].Heading is { } heading)
+            if (_lines[i].Heading is { } title)
             {
+                var heading = CellText.Fit(title, Bounds.Width - 2);
                 buffer.Write(Bounds.X + 1, y, heading, plain.WithForeground(Palette.Muted));
                 for (var x = Bounds.X + 2 + CellText.Width(heading, 4); x < Bounds.Right - 2; x++) buffer.SetCell(x, y, Palette.Lines.Horizontal, line);
             }
@@ -292,7 +308,7 @@ sealed class SettingsView : Visual, IHasScope
         var scrollBar = new Editing.ScrollBar(area.Height, _lines.Count, _top, []);
         if (scrollBar.IsNeeded) scrollBar.Draw(buffer, Bounds.Right - 1, area.Y, default);
 
-        Rule(Bounds.X, Bounds.Bottom - 2);
+        if (HasRules) Rule(Bounds.X, Bounds.Bottom - 2);
         var buttons = Buttons.ToArray();
         foreach (var (stop, text, start, _) in buttons) buffer.Write(start, Bounds.Bottom - 1, text, _stop == stop && HasFocus ? Palette.ButtonFocused : Palette.Button);
         if (_changes.Count > 0) buffer.Write(Bounds.X + 1, Bounds.Bottom - 1, CellText.Fit($"適用していない変更: {_changes.Count} 件", buttons[0].Start - Bounds.X - 2), plain.WithForeground(Palette.Muted));
@@ -345,7 +361,7 @@ sealed class SettingsView : Visual, IHasScope
     protected override void OnPointerWheel(PointerEventArgs e)
     {
         e.Handled = true;
-        _top += e.WheelDelta > 0 ? -3 : 3;
+        ScrollTo(_top + (e.WheelDelta > 0 ? -3 : 3));
         Redraw();
     }
 }

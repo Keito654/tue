@@ -340,7 +340,7 @@ public class WordWrapTests
         app.Workbench.Editors.Active.Find.View.IsVisible = false;
         app.Tick();
         var (x, y) = app.Find("the lazy dog");
-        var marked = Enumerable.Range(0, 12).Where(i => app.Driver.Screen[x + i, y].Style.TryGetBackground(out var color) && color == Palette.Match);
+        var marked = Enumerable.Range(0, 12).Where(i => app.Driver.Screen[x + i, y].Style.TryGetBackground(out var color) && Palette.MatchText.TryGetBackground(out var match) && color == match);
         Assert.AreEqual("4 5 6 7", string.Join(' ', marked));
     }
 
