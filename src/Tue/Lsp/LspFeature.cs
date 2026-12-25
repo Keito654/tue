@@ -25,6 +25,7 @@ static class LspFeature
             (string Feature, string Id)[] offers = [("definition", "editor.goToDefinition"), ("typeDefinition", "editor.goToTypeDefinition"), ("implementation", "editor.goToImplementation"), ("references", "editor.findReferences"), ("rename", "editor.rename"), ("documentFormatting", "editor.formatDocument")];
             return offers.Where(offer => servers.Get(editor.Document, offer.Feature, isQuiet: true) is not null).Select(offer => offer.Id);
         };
+        workbench.SymbolsOf = document => servers.Get(document, "documentSymbol", isQuiet: true) is { } known ? known.Server.SymbolsAsync(known.Uri) : Task.FromException<IReadOnlyList<Symbol>>(new IOException(servers.WhyNot(document, "documentSymbol")));
         workbench.DescribeLanguage = document => $"{document.Highlighter.LanguageName} {servers.Describe(document)}".Trim();
         workbench.LanguageClicked += () => { if (workbench.ActiveEditor is { } editor && servers.ProblemOf(editor.Document) is { } problem) workbench.Report("言語サーバーのエラー", problem); };
     }

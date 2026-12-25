@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Tue.Editing;
 using Tue.Files;
+using Tue.Lsp;
 using Tue.Settings;
 using Tue.Text;
 using XenoAtom.Terminal;
@@ -216,6 +217,8 @@ sealed partial class Workbench
     public void RedrawStatus() => _status.Redraw();
     public Func<Document, string> DescribeLanguage { get; set; } = document => document.Highlighter.LanguageName;
     public event Action? LanguageClicked;
+    /// <summary>Asks for the symbols of a file. Fails with the reason when nothing knows them.</summary>
+    public Func<Document, Task<IReadOnlyList<Symbol>>> SymbolsOf { get; set; } = _ => Task.FromException<IReadOnlyList<Symbol>>(new IOException("シンボルを調べられません"));
 
     void FocusNextArea(int step)
     {

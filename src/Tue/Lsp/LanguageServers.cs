@@ -165,17 +165,20 @@ sealed class LanguageServers
         foreach (var known in _open.Values) known.Send();
     }
 
+    /// <summary>What to tell the user when no server can do something for a document. Empty when one can.</summary>
+    public string WhyNot(Document document, string feature) => ServerOf(document).Server switch
+    {
+        null => "このファイルに使える言語サーバーがありません",
+        { State: ServerState.Starting } => "言語サーバーを起動しています。少し待ってからやり直してください",
+        { State: ServerState.Failed } => "言語サーバーが止まっています。ステータスバーの言語名を押すと理由を表示します",
+        var server when !server.Can(feature) => $"{server.Name} はこの操作に対応していません",
+        _ => "",
+    };
+
     /// <summary>The document as its server knows it, with every edit sent. Otherwise null, and the user learns why unless it <paramref name="isQuiet"/>.</summary>
     public OpenDocument? Get(Document document, string feature, bool isQuiet = false)
     {
-        var problem = ServerOf(document).Server switch
-        {
-            null => "このファイルに使える言語サーバーがありません",
-            { State: ServerState.Starting } => "言語サーバーを起動しています。少し待ってからやり直してください",
-            { State: ServerState.Failed } => "言語サーバーが止まっています。ステータスバーの言語名を押すと理由を表示します",
-            var server when !server.Can(feature) => $"{server.Name} はこの操作に対応していません",
-            _ => "",
-        };
+        var problem = WhyNot(document, feature);
         if (problem.Length > 0 && !isQuiet) _workbench.Info(problem);
         if (problem.Length > 0) return null;
         Send();

@@ -86,6 +86,7 @@ Ctrl+K Ctrl+S で、すべてのコマンドとキーの一覧が開きます。
 |---|---|---|
 | Ctrl+P、Ctrl+E | Cmd+P | ファイルを名前で開く |
 | Ctrl+Shift+P、F1 | Shift+Cmd+P | コマンドパレット |
+| Ctrl+Shift+O、Ctrl+K Shift+O | Shift+Cmd+O | シンボルへ移動 |
 | Ctrl+N | Cmd+N | 新しいファイル |
 | Ctrl+K Ctrl+O、Ctrl+O | Cmd+O | フォルダを開く |
 | Ctrl+S | Cmd+S | 保存 |
@@ -110,6 +111,7 @@ Ctrl+Enter で決めると、右のグループに開きます。Ctrl+Enter が�
 |---|---|
 | `Program.cs:10:5` | ファイルを開いて、10 行目の 5 文字目へ移動する |
 | `:10` | 今のファイルの 10 行目へ移動する (Ctrl+G と同じ) |
+| `@` | 今のファイルのクラスや関数を探す (Ctrl+Shift+O と同じ) |
 | `>` | コマンドを探す (Ctrl+Shift+P と同じ)。最近使ったものから並ぶ |
 
 一覧に出すファイルは [`quickOpen`](#設定) で変えられます。最近開いたファイルと使ったコマンドは、終了するときに settings.json と同じフォルダの state.json に残します。端末のウィンドウを閉じて終わったときも残ります。

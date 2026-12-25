@@ -208,6 +208,8 @@ sealed record ListRow(params (string Text, Tone Color)[] Left)
     public Action? Open { get; init; }
     /// <summary>Opens it beside the active editor. Null when there is no difference.</summary>
     public Action? OpenAside { get; init; }
+    /// <summary>Shows what it opens while the user is still choosing.</summary>
+    public Action? Show { get; init; }
 
     public int Width => Left.Concat(Right).Sum(part => CellText.Width(part.Text, 4));
 

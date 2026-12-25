@@ -39,6 +39,13 @@ sealed partial class Workbench
         if (OpenFile(path, at, preview: true) is not null) Visit(isJump: true);
     }
 
+    public void JumpTo(EditorView editor, Position at)
+    {
+        Visit();
+        editor.GoTo(at);
+        Visit(isJump: true);
+    }
+
     void Navigate(int step)
     {
         Visit();
@@ -63,6 +70,7 @@ sealed partial class Workbench
         App("file.quickOpen", "ファイルを名前で開く…", "ctrl+p|ctrl+e|cmd+p", () => quickOpen.Show(""));
         App("command.palette", "コマンドパレット", "ctrl+shift+p|f1|shift+cmd+p", () => quickOpen.Show("> "));
         App("editor.goToLine", "行へ移動…", "ctrl+g", () => quickOpen.Show(":"));
+        App("editor.goToSymbol", "シンボルへ移動…", "ctrl+shift+o|shift+cmd+o|ctrl+k shift+o", () => quickOpen.Show("@"));
         App("editor.navigateBack", "前の場所へ戻る", "pc:alt+left|ctrl+alt+-|mac:ctrl+-|ctrl+k -", () => Navigate(-1));
         App("editor.navigateForward", "次の場所へ進む", "pc:alt+right|ctrl+shift+-|ctrl+k shift+-", () => Navigate(1));
 

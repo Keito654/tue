@@ -45,6 +45,7 @@ public class VsCodeKeyTests
         ("editor.action.replaceOne", "search.replaceOne"),
         ("editor.action.replaceAll", "search.replaceAll"),
         ("workbench.action.gotoLine", "editor.goToLine"),
+        ("workbench.action.gotoSymbol", "editor.goToSymbol"),
         ("editor.action.selectAll", "editor.selectAll"),
         ("editor.action.commentLine", "editor.toggleComment"),
         ("editor.action.blockComment", "editor.toggleBlockComment"),
