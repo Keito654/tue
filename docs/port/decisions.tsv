@@ -119,3 +119,4 @@ ts	phase	decision	why	evidence	result
 2026-12-25T21:18:23Z	git	コミットの内容は見出しだけ ttt に合わせ、本文は1列の差分のままにする	左右に並べてファイルごとにたたむ画面は作り直しになり、見出しほどの効果がない	ChangesPanelTests、DiffLookTests	ttt と違うまま残る
 2026-12-25T21:30:51Z	settings	設定画面は、低い窓では仕切り線より設定の行を優先する	ttt は 80x24 で下のパネルを開くと設定を1行も出さない。合わせると使えない	SettingsTabTests、WindowSizeTests	80x24 で設定が2行見える。5行以上入る高さでは ttt と同じ形
 2026-12-25T21:30:51Z	test	全角文字の欠けは、端末に届いた出力 (TestApp.Shown) か、右半分のない全角文字 (TestApp.HalfCharacters) で確かめる	ライブラリの記録では線が残っていて、画面のバッファを読むだけでは欠けが分からない	WindowSizeTests、TerminalTests	20 の状態を 324 通りの大きさで描いて、欠けと異常終了がない
+2026-12-25T21:58:07Z	settings	Windows では、state.json の置き換えがアクセス拒否になってもやり直す	ほかの tue が読んでいるだけで、共有違反ではなくこのエラーになる。最近のファイルを忘れていた	RecentFileTests (Wine 12 で、直す前は失敗、直した後は成功)	書けない場所では、終了が最大0.5秒遅れる
