@@ -232,7 +232,7 @@ sealed class KeyRecorder : Visual
         _ = _version.Value;
         for (var x = Bounds.X; x < Bounds.Right; x++) buffer.SetCell(x, Bounds.Y, new Rune(' '), Palette.PopupBase);
         if (IsRecording) buffer.Write(Bounds.X + 1, Bounds.Y, CellText.Fit(Pressed is null ? "新しいキーを押してください。Esc で取り消し" : Pressed.Value.Second is null ? "Enter で決定。続けてもう1つ押すと2つのキー。Esc で取り消し" : "Enter で決定。Esc で取り消し", Bounds.Width - 2), Palette.PopupDim);
-        else foreach (var (i, text, start, _) in Buttons) buffer.Write(start, Bounds.Y, text, i == _selected && HasFocus ? Palette.ButtonFocused : Palette.Button);
+        else foreach (var (i, text, start, _) in Buttons) buffer.Write(start, Bounds.Y, CellText.Fit(text, Bounds.Right - start), i == _selected && HasFocus ? Palette.ButtonFocused : Palette.Button);
     }
 
     protected override void OnPointerPressed(PointerEventArgs e)

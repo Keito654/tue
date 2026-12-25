@@ -301,8 +301,9 @@ sealed class SettingsView : Visual, IHasScope
         for (var i = _top; i < Math.Min(_lines.Count, _top + area.Height); i++)
         {
             var y = area.Y + i - _top;
-            if (_lines[i].Heading is { } heading)
+            if (_lines[i].Heading is { } title)
             {
+                var heading = CellText.Fit(title, Bounds.Width - 2);
                 buffer.Write(Bounds.X + 1, y, heading, plain.WithForeground(Palette.Muted));
                 for (var x = Bounds.X + 2 + CellText.Width(heading, 4); x < Bounds.Right - 2; x++) buffer.SetCell(x, y, Palette.Lines.Horizontal, line);
             }
