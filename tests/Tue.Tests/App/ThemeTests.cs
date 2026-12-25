@@ -207,7 +207,7 @@ public class ThemeTests
 
         app.Workbench.Commands["command.palette"].Execute(app.Workbench.View);
         app.Tick();
-        Assert.AreEqual(Hex("#1f1f1f"), ColorsOf(app, "コマンドパレット").Background);
+        Assert.AreEqual(Hex("#1f1f1f"), ColorsOf(app, "> ").Background);
 
         app.Workbench.ChangeSettings(("editor.transparentBackground", false));
         app.Press("escape");
@@ -242,14 +242,14 @@ public class ThemeTests
         app.Workbench.ChangeSettings(("editor.borderStyle", style));
         app.Tick();
 
-        var (screen, (x, y)) = (app.Driver.Screen, app.Find("確認"));
+        var (screen, (x, y)) = (app.Driver.Screen, app.Find("本当に?"));
         x -= 2;
-        var bottom = y + 1;
+        var bottom = y;
         while (Glyph(x, bottom) == glyphs[2]) bottom++;
         var right = x + 1;
         while (Glyph(right, bottom) == glyphs[3]) right++;
         Assert.AreEqual(glyphs[1], Glyph(right, bottom), app.Screen);
-        Assert.IsGreaterThan(y + 2, bottom);
+        Assert.AreEqual(y + 3, bottom);
 
         char Glyph(int column, int row) => screen[column, row].Text is [var c, ..] ? c : ' ';
     }
