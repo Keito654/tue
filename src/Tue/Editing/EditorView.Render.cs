@@ -26,7 +26,11 @@ sealed partial class EditorView
         {
             var row = _topRow + y;
             int? value = row < rows.Count ? rows[row] : null;
-            if (value >= 0) RenderLine(buffer, rows, Bounds.Y + y, row, focused, bracket, ref firstMatch, metrics);
+            if (value >= 0)
+            {
+                RenderLine(buffer, rows, Bounds.Y + y, row, focused, bracket, ref firstMatch, metrics);
+                if (_selections.Count > 1) RenderOthers(buffer, Bounds.Y + y, row, focused, Bounds.X + metrics.GutterWidth, metrics.TextWidth);
+            }
             else if (value is { } v && RowMap.RemovedLine(v) is { } removed && Decorations.Removed is var (document, look)) RenderRemoved(buffer, Bounds.Y + y, document, look, removed, metrics);
             else RenderSpacer(buffer, Bounds.Y + y, value, focused && row == rows.RowOf(Caret.Line), metrics);
         }

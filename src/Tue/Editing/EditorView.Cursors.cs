@@ -1,5 +1,7 @@
 using Tue.App;
 using Tue.Text;
+using XenoAtom.Terminal.UI.Rendering;
+using XenoAtom.Terminal.UI.Styling;
 
 namespace Tue.Editing;
 
@@ -204,4 +206,37 @@ sealed partial class EditorView
             return lines.Length == selections.Count ? lines : null;
         }
     });
+
+    /// <summary>Draws the selections besides the main one, and the carets that the terminal does not show, over a row that is drawn already.</summary>
+    void RenderOthers(CellBuffer buffer, int y, int row, bool focused, int x0, int width)
+    {
+        var (line, start, end) = (Rows[row], Rows.StartOf(row), Rows.EndOf(row));
+        var text = Buffer[line];
+        var terminalCaret = ShownCaret;
+        var next = _selections.IndexFrom(new(line, start));
+        var walker = new CellText.Walker(text.AsSpan(start..(end ?? text.Length)), TabSize);
+        for (var isText = true; isText;)
+        {
+            isText = walker.MoveNext();
+            // The line break has a cell too.
+            if (!isText && end is not null) return;
+            var at = new Position(line, start + (isText ? walker.Column : walker.EndColumn));
+            var from = (isText ? walker.Cell : walker.EndCell) - _leftCell;
+            while (next < _selections.Count && _selections[next].Span.End < at) next++;
+            if (from >= width || next == _selections.Count || _selections[next].Span.Start.Line > line) return;
+            var (isSelected, hasCaret) = (false, false);
+            for (var i = next; i < _selections.Count && _selections[i] is var selection && selection.Span.Start <= at; i++)
+            {
+                isSelected |= i != _selections.MainIndex && at < selection.Span.End;
+                hasCaret |= focused && selection.Caret == at && at != terminalCaret;
+            }
+            if (!isSelected && !hasCaret) continue;
+            for (var x = Math.Max(from, 0); x < Math.Min(from + (isText ? walker.Width : 1), width); x++)
+            {
+                var style = buffer.GetCell(x0 + x, y).Style;
+                if (isSelected) style = Palette.Select(style);
+                buffer.OverlayCellStyle(x0 + x, y, hasCaret ? style | TextStyle.Invert : style);
+            }
+        }
+    }
 }
