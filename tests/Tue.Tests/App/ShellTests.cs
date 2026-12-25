@@ -28,11 +28,7 @@ public class ShellTests
         app.Tick();
     }
 
-    static string[] Rows(TestApp app)
-    {
-        var name = Path.GetFileName(app.Root);
-        return [.. app.Screen.Split('\n').Select(row => row.Replace(name, "root".PadRight(name.Length)).TrimEnd())];
-    }
+    static string[] Rows(TestApp app) => [.. app.Screen.Split('\n').Select(row => row.Replace(Path.GetFileName(app.Root), "root      ").TrimEnd())];
 
     static void AssertRows(TestApp app, int from, string expected)
         => Assert.AreEqual(expected.ReplaceLineEndings("\n"), string.Join('\n', Rows(app)[from..(from + expected.Split('\n').Length)]), app.Screen);
