@@ -19,6 +19,7 @@ sealed class Document
         (Path, Title, Buffer, Format, Stamp, _post) = (path, title, buffer, format, stamp, post);
         Indentation = Indentation.Detect(buffer.Lines, settings.Editor.Indentation);
         Highlighter = new Highlighter(buffer);
+        Highlighter.Restarted += Pump;
         if (settings.Editor.SyntaxHighlight) LoadLanguage();
         buffer.Changed += change =>
         {

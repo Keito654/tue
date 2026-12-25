@@ -28,7 +28,6 @@ sealed partial class Workbench
     {
         (Root, SettingsPath) = (FileNames.Real(Path.GetFullPath(root)), FileNames.Canonical(settingsPath));
         (Settings, var error) = SettingsFile.Load(SettingsPath);
-        if (error is not null) _status.Show(error, true, Post);
         Commands = new CommandTable(() => Focused, Post);
         Editors = new EditorArea(Focus) { RequestClose = Close, TabMenu = TabMenu };
         Editors.ActiveChanged += () => { ActiveEditorChanged?.Invoke(); _status.Redraw(); };
@@ -39,6 +38,8 @@ sealed partial class Workbench
         _body.Used += Commands.EndShortcut;
         _status.Hint = () => Commands.IsShortcutOpen ? "次のキーを待っています (Esc で取り消し)" : "";
         View = new DockLayout(_menuBar, _body, _status);
+        error ??= UseTheme(Settings.Theme);
+        if (error is not null) _status.Show(error, true, Post);
         RegisterCommands();
     }
 
@@ -64,17 +65,12 @@ sealed partial class Workbench
 
     public void Run()
     {
-        using var session = Terminal.Open(options: TerminalOptions);
+        using var session = Terminal.Open(options: TerminalOptions(Settings.Appearance.ColorDepth));
         using var title = session.Instance.UseTitle(Title);
         // No update callback: passing one keeps the loop waking on a timer even when nothing happens.
         Attach(new TerminalApp(View, session.Instance, Options));
         _app!.Run();
     }
-
-    public static TerminalOptions TerminalOptions => new()
-    {
-        WindowsVtInputDecoder = TerminalWindowsVtInputDecoderMode.Enabled,
-    };
 
     public static TerminalAppOptions Options => new()
     {
@@ -85,7 +81,6 @@ sealed partial class Workbench
 
     public void Attach(TerminalApp app)
     {
-        View.Style(Palette.Theme);
         app.RemoveGlobalCommand(TerminalApp.DefaultQuitCommandId);
         foreach (var command in Commands.All) if (command.Gesture is not null) app.AddGlobalCommand(command);
         foreach (var (title, _, ids) in _menus) _menuBar.Items.Add(Commands.Menu(title, [.. ids]));

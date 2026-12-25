@@ -9,7 +9,7 @@ namespace Tue.Editing;
 
 static class SeverityColors
 {
-    public static Color ColorOf(this Severity severity) => severity switch { Severity.Error => Palette.Danger, Severity.Warning => Palette.Warning, Severity.Information => Palette.Accent, _ => Palette.Muted };
+    public static Tone ColorOf(this Severity severity) => severity switch { Severity.Error => Palette.ProblemError, Severity.Warning => Palette.ProblemWarning, Severity.Information => Palette.Accent, _ => Palette.Muted };
 }
 
 sealed partial class EditorView

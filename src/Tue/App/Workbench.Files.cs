@@ -210,6 +210,7 @@ sealed partial class Workbench
         var (settings, error) = SettingsFile.Load(SettingsPath);
         if (error is not null) { Error(error); return; }
         Settings = settings;
+        PreviewTheme(null);
         SettingsChanged?.Invoke();
         foreach (var tab in Editors.Tabs) tab.Editor?.RefreshRows();
     }

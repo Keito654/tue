@@ -389,6 +389,28 @@ Windows Terminal の既定のキー割り当ては、Alt+Up、Alt+Down、Alt+Lef
 | `lsp.enabled` | `true` | 言語サーバーを使う |
 | `lsp.servers` | `{}` | 言語サーバーの追加と変更 |
 
+### テーマ
+
+組み込みのテーマは [ttt](https://github.com/eugenioenko/ttt) のものです。`theme` には次の名前を書きます。
+
+`aurora`、`bubblegum`、`default-dark`、`default-light`、`dracula`、`high-contrast-dark`、`high-contrast-light`、`hotline`、`monokai`、`neon-dark`、`nord`、`one-dark`、`patagonia`、`rainy-day`、`rainy-day-dark`、`solarized-dark`、`solarized-light`、`turbo-vision`、`ukiyo-e`、`vermeer`、`virtru-dark`、`vscode-dark-plus`、`zenith`
+
+自分のテーマは、`settings.json` と同じフォルダの `themes/<名前>.json` に置きます。組み込みのテーマと同じ名前にすると、自分のテーマが使われます。
+形式は [ttt のテーマ](https://tttedit.dev/guides/themes/)と同じで、書かなかった色はほかの色から決まります。
+
+```jsonc
+{
+  "default": { "fg": "#d8dee9", "bg": "#2e3440" },
+  "editor": { "selection": { "bg": "#434c5e" }, "bracketColors": ["yellow", "magenta", "#88c0d0"] },
+  // コードの色。"bold" と "italic" も書ける
+  "syntax": { "comment": { "fg": "#616e88", "italic": true } },
+  // VS Code のテーマの tokenColors もそのまま書ける。当てはまる規則があれば "syntax" より優先する
+  "tokenColors": [{ "scope": "keyword.control", "settings": { "foreground": "#81a1c1" } }]
+}
+```
+
+設定やテーマの名前を変えると、開いている画面の色もすぐに変わります。テーマのファイルを書き直したときは、`settings.json` を保存し直すと読み直します。
+
 ### 言語サーバーの設定
 
 `lsp.servers` には、サーバーの名前ごとに次の項目を書きます。

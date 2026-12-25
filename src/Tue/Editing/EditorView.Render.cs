@@ -36,7 +36,7 @@ sealed partial class EditorView
     void RenderSpacer(CellBuffer buffer, int y, int? row, bool hasCaret, in RenderMetrics metrics)
     {
         var gap = row is { } value ? RowMap.GapId(value) : null;
-        var style = row is null ? Palette.Base : hasCaret ? Palette.Base.WithBackground(Palette.Border) : Style.None.WithForeground(Palette.Muted).WithBackground(Palette.Filler);
+        var style = row is null ? Palette.Base : hasCaret ? Palette.CollapsedRowHover : Style.None.WithForeground(Palette.Muted).WithBackground(Palette.Filler);
         Fill(buffer, Bounds.X, y, Bounds.Width - 1, style);
         if (gap is { } id) buffer.Write(Bounds.X + metrics.GutterWidth, y, CellText.Fit(Decorations.GapText(id), metrics.TextWidth), style);
     }
@@ -122,9 +122,9 @@ sealed partial class EditorView
                 foreach (var (start, end, color) in emphasis) if (column >= start && column < end) style = style.WithBackground(color);
                 while (nextMatch < Matches.Count && Matches[nextMatch].Start.Line == line && Matches[nextMatch].End.Column <= column) nextMatch++;
                 if (nextMatch < Matches.Count && Range(Matches[nextMatch], line, text.Length) is var (from, to) && column >= from && column < to)
-                    style = style.WithBackground(nextMatch == ActiveMatch ? Palette.ActiveMatch : Palette.Match);
+                    style |= nextMatch == ActiveMatch ? Palette.ActiveMatchText : Palette.MatchText;
                 if (bracket is var (here, other) && (here == new Position(line, column) || other == new Position(line, column))) style = style.WithBackground(Palette.Bracket);
-                if (selected is var (first, last) && column >= first && column < last) style = style.WithBackground(Palette.Selection);
+                if (selected is var (first, last) && column >= first && column < last) style = Palette.Select(style);
                 if (!DrawElement(buffer, x0, y, metrics.TextWidth, walker, style)) { reachedEnd = false; break; }
             }
         }
@@ -136,10 +136,10 @@ sealed partial class EditorView
         if (rowEnd is not null) return;
         var lineEnd = plain;
         foreach (var (start, _, _, color) in problems) if (start >= text.Length) lineEnd = lineEnd.WithForeground(color) | TextStyle.Underline;
-        if (selected is var (_, reach) && reach > text.Length) lineEnd = lineEnd.WithBackground(Palette.Selection);
+        if (selected is var (_, reach) && reach > text.Length) lineEnd = Palette.Select(lineEnd);
         if (endCell >= x0 && endCell < x0 + metrics.TextWidth) buffer.SetCell(endCell, y, new Rune(' '), lineEnd);
         if (Folds.EndOf(line) is { } hiddenEnd && endCell + 1 < x0 + metrics.TextWidth)
-            buffer.Write(Math.Max(x0, endCell + 1), y, CellText.Fit($"⋯ {hiddenEnd - line} 行", x0 + metrics.TextWidth - endCell - 1), plain.WithForeground(Palette.Muted).WithBackground(Palette.Border));
+            buffer.Write(Math.Max(x0, endCell + 1), y, CellText.Fit($"⋯ {hiddenEnd - line} 行", x0 + metrics.TextWidth - endCell - 1), plain.WithForeground(Palette.Muted).WithBackground(Palette.CurrentLine));
     }
 
     static (int Start, int End)? Range(TextSpan span, int line, int length)
@@ -162,7 +162,7 @@ sealed partial class EditorView
     void RenderGutter(CellBuffer buffer, int y, Document document, EditorDecorations look, int line, Style plain, in RenderMetrics metrics)
     {
         var x = Bounds.X;
-        var muted = plain.WithForeground((document == Document ? NumberColorOf(line) : null) ?? (document == Document && line == Caret.Line ? Palette.Text : Palette.Muted));
+        var muted = plain.WithForeground((document == Document ? NumberColorOf(line) : null) ?? (document == Document && line == Caret.Line ? Palette.Text : Palette.LineNumber));
         if (metrics.ShowLineNumbers)
         {
             Span<char> digits = stackalloc char[16];
@@ -183,7 +183,7 @@ sealed partial class EditorView
     {
         var at = (int)((long)row * height / total);
         var thumb = at >= top && at < top + size;
-        buffer.SetCell(x, Bounds.Y + at, new Rune('▐'), Palette.Base.WithForeground(color).WithBackground(thumb ? Palette.Muted : Palette.Background));
+        buffer.SetCell(x, Bounds.Y + at, new Rune('▐'), Palette.Base.WithForeground(color).WithBackground(thumb ? Palette.ScrollThumb : Palette.Background));
     }
 
     void RenderScrollBar(CellBuffer buffer, RowMap rows)
@@ -195,7 +195,7 @@ sealed partial class EditorView
         var size = scrolls ? Math.Max(1, height * height / total) : 0;
         var top = scrolls ? (int)((long)_topRow * (height - size) / Math.Max(1, total - height)) : 0;
         for (var i = 0; i < height; i++)
-            buffer.SetCell(x, Bounds.Y + i, new Rune(' '), Palette.Base.WithBackground(scrolls && i >= top && i < top + size ? Palette.Muted : Palette.Background));
+            buffer.SetCell(x, Bounds.Y + i, new Rune(' '), Palette.Base.WithBackground(scrolls && i >= top && i < top + size ? Palette.ScrollThumb : Palette.Background));
         if (!scrolls) return;
         var lastAt = -1;
         Color lastColor = default;
@@ -205,7 +205,7 @@ sealed partial class EditorView
             if (at == lastAt && color == lastColor) continue;
             (lastAt, lastColor) = (at, color);
             var thumb = at >= top && at < top + size;
-            buffer.SetCell(x, Bounds.Y + at, new Rune('▐'), Palette.Base.WithForeground(color).WithBackground(thumb ? Palette.Muted : Palette.Background));
+            buffer.SetCell(x, Bounds.Y + at, new Rune('▐'), Palette.Base.WithForeground(color).WithBackground(thumb ? Palette.ScrollThumb : Palette.Background));
         }
         DrawProblemScrollMarks(buffer, rows, x, height, total, top, size);
     }

@@ -16,7 +16,7 @@ sealed class DiffView
     readonly Action _changed;
     readonly LiveDiff _diff;
     readonly List<(int Start, int End)> _opened = [];
-    readonly Dictionary<int, (List<(int, int, Color)> Old, List<(int, int, Color)> New)> _emphasis = [];
+    readonly Dictionary<int, (List<(int, int, Tone)> Old, List<(int, int, Tone)> New)> _emphasis = [];
     Layout? _layout;
     EditorView _active;
     bool _unified;
@@ -203,7 +203,7 @@ sealed class DiffView
         return low < hunks.Count && (isOld ? hunks[low].OldStart : hunks[low].NewStart) <= line ? hunks[low] : null;
     }
 
-    (List<(int, int, Color)> Old, List<(int, int, Color)> New) EmphasisOf(int oldLine, int newLine)
+    (List<(int, int, Tone)> Old, List<(int, int, Tone)> New) EmphasisOf(int oldLine, int newLine)
     {
         if (_emphasis.TryGetValue(newLine, out var known)) return known;
         var (old, @new) = InlineDiff.Compute(Old.Document.Buffer[oldLine], New.Document.Buffer[newLine]);
@@ -215,9 +215,9 @@ sealed class DiffView
         public override Color? LineBackground(int line) => diff.HunkAt(isOld, line) is null ? null : isOld ? Palette.RemovedLine : Palette.AddedLine;
 
         public override (string Glyph, Color Color)? Mark(Document document, int line)
-            => diff.HunkAt(isOld, line) is null ? null : ("▎", isOld ? Palette.Danger : Palette.Success);
+            => diff.HunkAt(isOld, line) is null ? null : ("▎", isOld ? Palette.RemovedMark : Palette.AddedMark);
 
-        public override IReadOnlyList<(int Start, int End, Color Color)> Emphasis(int line)
+        public override IReadOnlyList<(int Start, int End, Tone Color)> Emphasis(int line)
         {
             if (diff.HunkAt(isOld, line) is not { } hunk || line - (isOld ? hunk.OldStart : hunk.NewStart) is var at && at >= Math.Min(hunk.OldCount, hunk.NewCount)) return [];
             var (old, @new) = diff.EmphasisOf(hunk.OldStart + at, hunk.NewStart + at);
@@ -226,9 +226,9 @@ sealed class DiffView
 
         public override IEnumerable<(int Row, Color Color)> ScrollMarks(Document document, RowMap rows)
             => from hunk in diff.Hunks
-               let color = hunk.OldCount == 0 ? Palette.Success : hunk.NewCount == 0 ? Palette.Danger : Palette.Accent
+               let color = hunk.OldCount == 0 ? Palette.AddedMark : hunk.NewCount == 0 ? Palette.RemovedMark : Palette.ModifiedMark
                from row in Enumerable.Range(diff.RowOf(hunk), diff._unified ? hunk.OldCount + hunk.NewCount : Math.Max(hunk.OldCount, hunk.NewCount))
-               select (row, color);
+               select (row, (Color)color);
 
         public override string GapText(int id) => $"⋯ {diff.Rows.Gaps[id].Count} 行 ⋯";
 
