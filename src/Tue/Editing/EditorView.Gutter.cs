@@ -75,7 +75,7 @@ sealed partial class EditorView
         var diff = look.Gutter(line);
         var isOwn = document == Document;
         var back = diff is { } change ? plain.WithBackground(change.Background) : plain;
-        var number = back.WithForeground((isOwn ? NumberColorOf(line) : null) ?? diff?.Number ?? (isOwn && metrics.IsActive && line == Caret.Line ? Palette.Text : Palette.LineNumber));
+        var number = back.WithForeground((isOwn ? NumberColorOf(line) : null) ?? diff?.Number ?? (isOwn && metrics.IsActive && line == VisibleCaret.Line ? Palette.Text : Palette.LineNumber));
         Span<char> digits = stackalloc char[16];
         var length = 0;
         if (gutter.Digits > 0 && !continues) (line + 1).TryFormat(digits, out length);

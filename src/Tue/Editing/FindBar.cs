@@ -114,11 +114,13 @@ sealed class FindBar
     }
 
     /// <summary>Selects every match and goes to the editor, to edit all of them.</summary>
-    public void SelectAll()
+    /// <inheritdoc cref="EditorView.SelectAll(bool)" path="/returns"/>
+    public bool SelectAll()
     {
-        if (_editor() is not { } editor || !Scan(editor) || editor.Matches.Count == 0) return;
-        editor.SelectMatches();
+        if (_editor() is not { } editor || !Scan(editor) || editor.Matches.Count == 0) return true;
+        var isAll = editor.SelectMatches();
         _focus(editor);
+        return isAll;
     }
 
     /// <summary>Goes to the first match from the caret on.</summary>

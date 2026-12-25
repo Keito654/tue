@@ -165,8 +165,11 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
 
     public int CaretCell => CellOf(Caret);
 
+    int RowOf(Position p) => Rows.RowOf(Visible(p));
+
     int CellOf(Position p)
     {
+        p = Visible(p);
         var row = Rows.RowOf(p);
         // A place on a folded line, such as the caret after selecting everything, has a row that shows another line.
         var start = Rows[row] == p.Line ? Rows.StartOf(row) : 0;
@@ -258,7 +261,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     void RevealCentered(Selection selection)
     {
         ShowLine(selection.Caret.Line);
-        var row = Rows.RowOf(selection.Caret);
+        var row = RowOf(selection.Caret);
         if (TextHeight > 0 && (row < _topRow || row >= _topRow + TextHeight)) _topRow = Math.Clamp(row - TextHeight / 2, 0, MaxTop);
         _revealAfterLayout |= TextHeight == 0;
         Reveal(selection);
@@ -284,18 +287,25 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         GoTo(new(line, column));
     }
 
-    Selection Whole(Selection s) => new(Whole(s.Anchor), Whole(s.Caret));
+    Selection Whole(Selection s) => s.IsEmpty && !_editing ? Selection.At(Visible(Whole(s.Caret))) : new(Whole(s.Anchor), Whole(s.Caret));
     Position Whole(Position p)
     {
         var inside = Buffer.Clamp(p);
-        if (inside.Line > LastLine && !_editing) inside = new(LastLine, Buffer[LastLine].Length);
         return inside with { Column = CellText.Snap(Buffer[inside.Line], inside.Column, forward: true) };
     }
 
-    /// <summary>Whether the empty line after the last line break is hidden. An edit may still leave the caret there, and then it shows.</summary>
+    /// <summary>
+    /// Whether the empty line after the last line break is hidden. A selection may still end there, so that it has the same text as with the line shown.
+    /// An edit may also leave a caret there, and then the line shows.
+    /// </summary>
     bool HidesEnd => RowSource is null && Buffer.LineCount > 1 && Buffer[Buffer.LineCount - 1].Length == 0 && !Settings().ShowTrailingNewline
-        && _selections[^1].Span.End.Line < Buffer.LineCount - 1;
+        && !(_selections[^1] is { IsEmpty: true } last && last.Caret.Line == Buffer.LineCount - 1);
+    /// <summary>The last line, apart from the hidden one at the end.</summary>
     public int LastLine => Buffer.LineCount - (HidesEnd ? 2 : 1);
+
+    /// <summary>Where a place shows. The hidden line is only a line break to the user, at the end of the line above it.</summary>
+    Position Visible(Position p) => p.Line == Buffer.LineCount - 1 && HidesEnd ? new(LastLine, Buffer[LastLine].Length) : p;
+    public Position VisibleCaret => Visible(Caret);
 
     public void ScrollTo(int topRow, int leftCell)
     {
@@ -310,12 +320,12 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     /// <summary>Scrolls when something on the screen, such as the box to search in, covers the selection.</summary>
     public void KeepClearOf(Rectangle cover)
     {
-        if (IsCovered(Selection.Span, cover)) ScrollTo(Rows.RowOf(Selection.Span.End) - Math.Max(cover.Bottom - Bounds.Y, TextHeight / 2), _leftCell);
+        if (IsCovered(Selection.Span, cover)) ScrollTo(RowOf(Selection.Span.End) - Math.Max(cover.Bottom - Bounds.Y, TextHeight / 2), _leftCell);
     }
 
     bool IsCovered(TextSpan span, Rectangle cover)
     {
-        var ((start, end), y) = (span, Bounds.Y + Rows.RowOf(span.End) - _topRow);
+        var ((start, end), y) = (span, Bounds.Y + RowOf(span.End) - _topRow);
         return y >= cover.Y && y < cover.Bottom && Bounds.X + GutterWidth + CellOf(end) - _leftCell > cover.X && (start.Line != end.Line || Bounds.X + GutterWidth + CellOf(start) - _leftCell < cover.Right);
     }
 
@@ -327,11 +337,11 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     void Reveal(Selections selections)
     {
         if (TextHeight <= 0 || TextWidth <= 0) { _revealAfterLayout = true; return; }
-        var (top, bottom) = (Rows.RowOf(selections[0].Caret), Rows.RowOf(selections[^1].Caret));
+        var (top, bottom) = (RowOf(selections[0].Caret), RowOf(selections[^1].Caret));
         if (bottom - top >= TextHeight)
         {
             if (selections.Any(s => IsOnScreen(s.Caret))) return;
-            (selections, top, bottom) = (selections.Main, Rows.RowOf(selections.Main.Caret), Rows.RowOf(selections.Main.Caret));
+            (selections, top, bottom) = (selections.Main, RowOf(selections.Main.Caret), RowOf(selections.Main.Caret));
         }
         if (top < _topRow) _topRow = top;
         else if (bottom >= _topRow + TextHeight) _topRow = bottom - TextHeight + 1;
@@ -344,7 +354,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         Redraw();
     }
 
-    bool IsOnScreen(Position p) => Rows.RowOf(p) - _topRow is var y && y >= 0 && y < TextHeight && CellOf(p) - _leftCell is var x && x >= 0 && x <= TextWidth;
+    bool IsOnScreen(Position p) => RowOf(p) - _topRow is var y && y >= 0 && y < TextHeight && CellOf(p) - _leftCell is var x && x >= 0 && x <= TextWidth;
 
     void OnBufferChanged(TextChange change)
     {
@@ -448,13 +458,16 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     Position NextInText(Position p) => p.Column < Buffer[p.Line].Length ? p with { Column = CellText.Next(Buffer[p.Line], p.Column) } : p.Line < LastLine ? new(p.Line + 1, 0) : p;
 
     Position PreviousOnScreen(Position p) => p.Column > 0 ? PreviousInText(p) : VisibleLine(p, -1) is var line && line < p.Line ? new(line, Buffer[line].Length) : p;
-    Position NextOnScreen(Position p) => p.Column < Buffer[p.Line].Length && GapOver(p.Line) is null ? NextInText(p) : VisibleLine(p, 1) is var line && line > p.Line ? new(line, 0) : p;
+    Position NextOnScreen(Position p) => p.Column < Buffer[p.Line].Length && GapOver(p.Line) is null ? NextInText(p) : VisibleLine(p, 1) is var line && line > p.Line ? new(line, 0) : HidesEnd ? Buffer.End : p;
     Position WordLeft(Position p) => p.Column > 0 ? p with { Column = CellText.Snap(Buffer[p.Line], Words.Previous(Buffer[p.Line], p.Column), forward: false) } : PreviousOnScreen(p);
     Position WordRight(Position p) => p.Column < Buffer[p.Line].Length ? p with { Column = CellText.Snap(Buffer[p.Line], Words.Next(Buffer[p.Line], p.Column), forward: true) } : NextOnScreen(p);
 
+    /// <summary>The row that moves up and down start from. The hidden line has the one after the last then, where it would show.</summary>
+    int RowToMoveFrom(Position p) => Visible(p) == p ? Rows.RowOf(p) : Rows.Count;
+
     int VisibleLine(Position p, int rows)
     {
-        var target = Rows.RowOf(p) + rows;
+        var target = RowToMoveFrom(p) + rows;
         return target < 0 || target >= Rows.Count ? p.Line : Rows.NearestLine(target, rows);
     }
 
@@ -465,9 +478,11 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
 
         Position ByRows(Position p)
         {
-            var cell = wanted?.TryGetValue(p, out var before) == true ? before : CellOf(p);
-            var row = Rows.RowOf(p) + rows;
+            var from = RowToMoveFrom(p);
+            var cell = wanted?.TryGetValue(p, out var before) == true ? before : from == Rows.Count ? 0 : CellOf(p);
+            var row = from + rows;
             var to = OutOfGap(row < 0 ? new(Rows.NearestLine(0, 1), 0)
+                : row >= Rows.Count && extend && HidesEnd ? Buffer.End
                 : row >= Rows.Count ? Rows.NearestLine(Rows.Count - 1, -1) is var line ? new(line, Buffer[line].Length) : p
                 : PositionIn(row, rows, cell));
             if (to != p) cells[to] = cell;
@@ -534,7 +549,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     {
         var caret = ShownCaret;
         x = Bounds.X + GutterWidth + CellOf(caret) - _leftCell;
-        y = Bounds.Y + Rows.RowOf(caret) - _topRow;
+        y = Bounds.Y + RowOf(caret) - _topRow;
         return HasFocus && x >= Bounds.X + GutterWidth && x < Bounds.Right && y >= Bounds.Y && y < Bounds.Bottom;
     }
 }

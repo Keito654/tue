@@ -106,3 +106,7 @@ ts	phase	decision	why	evidence	result
 2026-12-25T20:53:51Z	input	Ctrl+K D は、保存した内容との比較にする。diff.open はキーなし	VS Code と同じ。ttt の Ctrl+K D は既定のキーではなく、前の理由が誤りだった	VsCodeKeyTests、DiffTabTests	このファイルの差分は、変更の一覧、メニュー、パレットから開く
 2026-12-25T20:53:51Z	ui	Zen モード (Ctrl+K Z) は設定に書かない一時の表示にし、メッセージの行だけは出す	隠した状態のまま次に起動すると戻し方が分からない。エラーを隠さない	ShellTests、check_shell	端末の全画面にはしない
 2026-12-25T20:53:51Z	input	VS Code の既定キーの全コマンドを、同じ、ない (代わりを書く)、要らない、のどれかに分けてテストで守る	これまでの表は tue にある操作しか見ておらず、機能がないキーの漏れに気づけなかった	VsCodeKeyTests、docs/reference.md の「VS Code にあって tue にないキー」	キーを足すと、一覧から消すまでテストが落ちる
+2026-12-25T21:10:11Z	edit	まとめて届いた文字は、1文字ずつ届いたときと同じに扱う	遅い接続では打鍵がまとまって届き、閉じ括弧が余り、}; の字下げも戻らなかった。ttt も同じ結果になる	PairTests.Keys_that_arrive_together_do_the_same_as_one_by_one	選択中の { などは、まとめて届いても選択範囲を囲む。カーソル 10,000 個で foo(bar) がまとめて届くと 22 ms が 85 ms になる
+2026-12-25T21:10:11Z	edit	editor.showTrailingNewline: false は見た目だけの設定とし、選択範囲は隠れた改行を含む	貼り付けや全削除で、末尾の改行が増減していた。ttt と同じ結果にする	HiddenEndTests	下へ移動、結合、本文の終わりでの Delete は、隠れた行を行と数えない
+2026-12-25T21:10:11Z	edit	矩形選択は、画面の行の番号でなく本文の位置で覚える	差分の表示を切り替えると行の番号が指す先が変わり、異常終了や選択の飛びが起きた	CursorTests、DiffTabTests、MergeTabTests	折り返しを切り替えると、矩形の続きは切れる
+2026-12-25T21:10:11Z	edit	10,000 を超える一致は先頭だけを選び、そのことを下の行に出す	上限は入力の速さのために残す。黙って切ると、一部だけが書き換わる	CursorTests	すべて変えるには置換を使う

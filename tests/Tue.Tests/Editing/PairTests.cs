@@ -204,6 +204,59 @@ public class PairTests
     [TestMethod]
     public void Surrounding_can_be_turned_off() => Check("^word|", "(", "(|", """{ "editor": { "autoClosing": { "brackets": true }, "autoSurround": { "enabled": false } } }""");
 
+    /// <summary>What arrives at once is written here with spaces between it, and with ␣ for a space.</summary>
+    [TestMethod]
+    [DataRow("|", "f ( a)", "f(a)|")]
+    [DataRow("|", "g ( \" b\");", "g(\"b\");|")]
+    [DataRow("|", "f(a", "f(a|)")]
+    [DataRow("|", "(笑)(", "(笑)(|)")]
+    [DataRow("a|\nb|", "(x)[", "a(x)[|]\nb(x)[|]")]
+    [DataRow("^word|", "(x", "(x|)")]
+    [DataRow("^word|", "x(", "x(|)")]
+    [DataRow("^word|", "(\"", "(\"^word|\")")]
+    [DataRow("^word|", "👨‍👩‍👧x", "👨‍👩‍👧x|👧")]
+    [DataRow("if {\n    |", "};", "if {\n};|")]
+    [DataRow("if {\n    |", "a}", "if {\n    a}|")]
+    public void Keys_that_arrive_together_make_the_same_pairs(string text, string chunks, string after)
+    {
+        using var app = Typed(text, "", """{ "editor": { "autoClosing": { "brackets": true, "quotes": true }, "autoSurround": { "extraPairs": [["👨‍👩‍👧", "👧"]] } } }""");
+        foreach (var chunk in chunks.Split(' ')) app.Type(chunk);
+        Assert.AreEqual(after, app.Marked());
+    }
+
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    public void Keys_that_arrive_together_do_the_same_as_one_by_one(bool isKitty, bool closes)
+    {
+        var encoding = isKitty ? KeyEncoding.Kitty : KeyEncoding.Vt;
+        (string Name, string Sent)[] keys =
+        [
+            .. ((string[])["a", "b", "␣", "(", ")", "}", "\"", "あ", "𠮟"]).Select(text => (text, text.Replace('␣', ' '))),
+            .. ((string[])["left", "right", "up", "home", "backspace", "enter", "tab", "ctrl+z", "shift+left", "ctrl+d", "alt+up", "ctrl+/"]).Select(key => (key, KeyBytes.Of(key, encoding))),
+            ("paste", "\e[200~X\e[201~"),
+        ];
+        var random = new Random(5);
+        (string Name, string Sent)[][] pairs = [.. from first in keys from second in keys select ((string, string)[])[first, second]];
+        (string Name, string Sent)[][] triples = [.. Enumerable.Range(0, 200).Select(_ => random.GetItems(keys, 3))];
+
+        var on = closes ? "true" : "false";
+        using var app = Opened("", $$"""{ "editor": { "autoClosing": { "brackets": {{on}}, "quotes": {{on}}, "inStrings": true } } }""", encoding);
+        foreach (var typed in pairs.Concat(triples))
+            Assert.AreEqual(After([.. typed.Select(key => key.Sent)]), After([string.Concat(typed.Select(key => key.Sent))]), string.Join(' ', typed.Select(key => key.Name)));
+
+        string After(string[] reads)
+        {
+            var buffer = app.Editor.Document.Buffer;
+            buffer.Replace(new(default, buffer.End), "one two\n  one\nend");
+            buffer.ForgetEdits();
+            app.Editor.Select(Selection.At(new(1, 5)));
+            foreach (var read in reads) app.Type(read);
+            return app.Marked();
+        }
+    }
+
     [TestMethod]
     [DataRow("[[\"<!--\", \"-->\"]]")]
     [DataRow("[[\"*\"]]")]
