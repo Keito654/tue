@@ -481,7 +481,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     int TextHeight => Bounds.Height;
     /// <summary>For a view whose rows come from a <see cref="RowSource"/>, which has to break the lines at the same places.</summary>
     public Func<Wrap>? WrapSource { get; init; }
-    Wrap Wrap => WrapSource is { } source ? source() : RowSource is null && Settings().WordWrap ? FittingWrap : default;
+    Wrap Wrap => WrapSource is { } source ? source() : RowSource is null && Settings().WordWrapIn(Document.LanguageId).IsOn ? FittingWrap : default;
 
     /// <summary>How lines wrap to stay in this view. Some cells stay free, at least the one for the caret after a full row.</summary>
     public Wrap FittingWrap
@@ -491,7 +491,8 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
             var (width, settings) = (TextWidth, Settings());
             if (width <= 0) return default;
             var cells = Math.Max(1, width - (width <= 4 ? 1 : settings.GutterStyle switch { GutterStyle.Minimal => 1, GutterStyle.Compact => 2, _ => 3 }));
-            return new(settings.WordWrapColumn > 0 ? Math.Min(cells, settings.WordWrapColumn) : cells, TabSize, settings.WordWrapBreak == WordWrapBreak.Character);
+            var (_, column, at) = settings.WordWrapIn(Document.LanguageId);
+            return new(column > 0 ? Math.Min(cells, column) : cells, TabSize, at == WordWrapBreak.Character);
         }
     }
 

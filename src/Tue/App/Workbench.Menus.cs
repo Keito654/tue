@@ -87,7 +87,7 @@ sealed partial class Workbench
             "editor.diffContext", "-",
             "editor.diffWordWrap", "editor.diffHighContrast", "editor.diffSigns", "editor.diffSignsColor", "editor.diffGutterHighlight", "editor.diffColorGutterNumbers", "editor.diffEmphasizeCollapsedRows", "editor.diffScrollbarGitMarks"),
         new("Git のファイル", "git.fileView", "-", "explorer.folderIcons"),
-        new("Markdown", "markdown.wrapWidth"),
+        new("Markdown", "editor.languageOverrides.markdown.wordWrap", "editor.languageOverrides.markdown.wordWrapColumn", "-", new("markdown.wrapWidth") { Label = "プレビューの行の最大の幅" }),
         new("ターミナル", "terminal.ctrlVPastes", "-", "terminal.selectionStyle"),
         "-",
         "theme.switch",
@@ -127,7 +127,7 @@ sealed partial class Workbench
             if (part.Text == "-") { if (items is [.., { IsSeparator: false }]) items.Add(MenuItem.Separator()); }
             else if (part.Parts.Length > 0) { if (ItemsOf(part.Parts) is { Length: > 0 } inner) items.Add(Submenu(part.Text, inner)); }
             else if (Commands.Has(part.Text)) items.Add(Commands.EntryAs(part.Text, part.Label ?? Commands[part.Text].Title));
-            else if (SettingTable.Find(part.Text) is { } setting) items.AddRange(ItemsOf(setting));
+            else if (SettingTable.Find(part.Text) is { } setting) items.AddRange(ItemsOf(setting with { Label = part.Label ?? setting.Label }));
         }
         if (items is [.., { IsSeparator: true }]) items.RemoveAt(items.Count - 1);
         return [.. items];
@@ -142,20 +142,20 @@ sealed partial class Workbench
 
     IEnumerable<MenuItem> ItemsOf(SettingItem setting)
     {
-        var value = SettingsFile.ToJson(Settings).At(setting.Key);
+        var value = SettingsFile.ToJson(Settings).TextOf(setting);
         MenuItem Item(string label, Action run) => new(label, () => Post(run));
         switch (setting.Kind)
         {
             case SettingKind.Toggle:
-                var isOn = value!.GetValue<bool>();
+                var isOn = value == "true";
                 var item = Item(setting.Label, () => ChangeSettings((setting.Key, !isOn))).Checked(isOn);
                 if (Commands.Has(setting.Command)) item.Shortcut = Commands.ShortcutOf(setting.Command) ?? "";
                 return [item];
             case SettingKind.Choice:
-                var choices = setting.Choices.Select(choice => Item(choice.Label, () => ChangeSettings((setting.Key, choice.Value))).Checked(choice.Value == value!.GetValue<string>()));
+                var choices = setting.Choices.Select(choice => Item(choice.Label, () => ChangeSettings((setting.Key, setting.Parse(choice.Value).Value))).Checked(choice.Value == value));
                 return Unfolded.Contains(setting.Key) ? choices : [Submenu(setting.Label, choices)];
             default:
-                return [Item(setting.Label + "…", () => Prompt(setting.Label, value!.ToString(), text =>
+                return [Item(setting.Label + "…", () => Prompt(setting.Label, value, text =>
                 {
                     if (setting.Parse(text) is (var parsed, null)) ChangeSettings((setting.Key, parsed));
                     else Error(setting.Parse(text).Error!);

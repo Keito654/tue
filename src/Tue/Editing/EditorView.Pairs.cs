@@ -51,7 +51,7 @@ sealed partial class EditorView
         return selection.Caret == start ? new(last, first) : new(first, last);
     }
 
-    string? SurroundingOf(string opener) => Settings().AutoSurround is not { Enabled: true } settings ? null
+    string? SurroundingOf(string opener) => Settings().AutoSurroundIn(Document.LanguageId) is not { Enabled: true } settings ? null
         : opener == "`" ? opener
         : CloserOf(opener) ?? settings.ExtraPairs.LastOrDefault(pair => pair[0] == opener)?[1];
 

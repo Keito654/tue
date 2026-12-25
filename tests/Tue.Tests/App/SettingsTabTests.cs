@@ -18,14 +18,15 @@ public class SettingsTabTests
         return app;
     }
 
+    /// <summary>The default for Markdown is not a setting but an entry of one.</summary>
     static IEnumerable<(string Key, JsonNode? Value)> Leaves(JsonObject section, string prefix = "")
-        => section.SelectMany(setting => setting.Value is JsonObject { Count: > 0 } inner ? Leaves(inner, $"{prefix}{setting.Key}.") : [($"{prefix}{setting.Key}", setting.Value)]);
+        => section.SelectMany(setting => setting.Value is JsonObject { Count: > 0 } inner && setting.Key != "languageOverrides" ? Leaves(inner, $"{prefix}{setting.Key}.") : [($"{prefix}{setting.Key}", setting.Value)]);
 
     [TestMethod]
     public void The_table_has_every_setting_once_and_nothing_else()
     {
         var expected = Leaves(SettingsFile.ToJson(new())).Select(setting => setting.Key).Order().ToArray();
-        CollectionAssert.AreEqual(expected, SettingTable.Items.Where(item => item.Kind != SettingKind.Command).Select(item => item.Key).Order().ToArray());
+        CollectionAssert.AreEqual(expected, SettingTable.Items.Where(item => item is { Kind: not SettingKind.Command, CanBeUnset: false }).Select(item => item.Key).Order().ToArray());
     }
 
     [TestMethod]
@@ -57,7 +58,7 @@ public class SettingsTabTests
             ["sidebar.tabStyle"] = typeof(SidebarTabStyle), ["panel.position"] = typeof(PanelPosition), ["git.fileView"] = typeof(GitFileView), ["editor.encoding"] = typeof(Tue.Text.TextEncoding),
         };
         using var app = new TestApp((Settings, "{ }"));
-        foreach (var item in SettingTable.Items.Where(item => item.Kind == SettingKind.Choice && item.Key != "theme"))
+        foreach (var item in SettingTable.Items.Where(item => item is { Kind: SettingKind.Choice, CanBeUnset: false, Key: not "theme" }))
         {
             // "theme" draws the same borders as "default".
             Assert.HasCount(Enum.GetNames(types[item.Key]).Length - (item.Key == "editor.borderStyle" ? 1 : 0), item.Choices, item.Key);
@@ -108,6 +109,31 @@ public class SettingsTabTests
         Assert.AreEqual("""{"editor":{"insertSpaces":false,"tabSize":8}}""", JsonSerializer.Serialize(saved));
         Assert.AreEqual((8, false), (app.Workbench.Settings.Editor.TabSize, app.Workbench.Settings.Editor.InsertSpaces));
         Assert.AreEqual("設定", app.Workbench.ActiveTab!.Title);
+    }
+
+    [TestMethod]
+    public void Markdown_can_follow_the_settings_of_every_file_or_have_its_own()
+    {
+        using var app = Opened();
+        app.ClickOn("Markdown");
+        Assert.MatchesRegex("行の折り返し +❯ 折り返す ", app.Screen);
+        Assert.MatchesRegex("折り返す桁 .+❯ エディタの設定に合わせる", app.Screen);
+        // The default entry has to stay when the first value of the user makes one in the file.
+        app.Press("tab", "tab");
+        app.Type("60");
+        app.Press("ctrl+s");
+        Assert.AreEqual((true, 60, WordWrapBreak.Word), app.Workbench.Settings.Editor.WordWrapIn("markdown"));
+        Assert.AreEqual((false, 0, WordWrapBreak.Word), app.Workbench.Settings.Editor.WordWrapIn("csharp"));
+        app.ClickOn("❯ 折り返す");
+        app.ClickOn(" エディタの設定に合わせる ");
+        app.ClickOn("❯ 60");
+        app.Press("backspace", "ctrl+s");
+        Assert.AreEqual((false, 0, WordWrapBreak.Word), app.Workbench.Settings.Editor.WordWrapIn("markdown"));
+        Assert.MatchesRegex("行の折り返し +❯ エディタの設定に合わせる", app.Screen);
+        app.ClickOn("❯ エディタの設定に合わせる");
+        app.ClickOn(" 折り返す ");
+        app.Press("ctrl+s");
+        Assert.IsTrue(app.Workbench.Settings.Editor.WordWrapIn("markdown").IsOn);
     }
 
     [TestMethod]
