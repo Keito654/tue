@@ -89,7 +89,7 @@ public sealed partial class LanguageServer
 
     async Task<string> TalkAsync(Process process)
     {
-        _ = KeepErrorsAsync(process.StandardError);
+        var errors = KeepErrorsAsync(process.StandardError);
         var rpc = _rpc = new JsonRpc(process.StandardOutput.BaseStream, process.StandardInput.BaseStream) { OnRequest = Answer, OnNotification = OnNotification };
         var connection = rpc.RunAsync();
         // A process that the server started may keep the output open after the server is gone.
@@ -98,11 +98,11 @@ public sealed partial class LanguageServer
         {
             ServerCapabilities capabilities;
             try { capabilities = await rpc.RequestAsync("initialize", Introduction(), Protocol.ReadCapabilities, LongestStart, _stop.Token).ConfigureAwait(false); }
-            catch (IOException e) when (connection.IsCompleted) { return await ReasonAsync(process, e).ConfigureAwait(false); }
+            catch (IOException e) when (rpc.HasEnded) { return await ReasonAsync(process, errors, e).ConfigureAwait(false); }
             rpc.Notify("initialized", new JsonObject());
             if (Definition.Settings is { } settings) rpc.Notify("workspace/didChangeConfiguration", new JsonObject { ["settings"] = JsonNode.Parse(settings) });
             Become(ServerState.Ready, () => Capabilities = capabilities);
-            return await ReasonAsync(process, await connection.WaitAsync(_stop.Token).ConfigureAwait(false)).ConfigureAwait(false);
+            return await ReasonAsync(process, errors, await connection.WaitAsync(_stop.Token).ConfigureAwait(false)).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -119,9 +119,9 @@ public sealed partial class LanguageServer
         }
     }
 
-    static async Task<string> ReasonAsync(Process process, IOException end)
+    static async Task<string> ReasonAsync(Process process, Task errors, IOException end)
     {
-        await Task.WhenAny(process.WaitForExitAsync(), Task.Delay(LongestStop)).ConfigureAwait(false);
+        await Task.WhenAny(Task.WhenAll(process.WaitForExitAsync(), errors), Task.Delay(LongestStop)).ConfigureAwait(false);
         return process.HasExited ? $"言語サーバーが終了しました (終了コード {process.ExitCode})" : end.Message;
     }
 

@@ -31,6 +31,7 @@ public sealed class JsonRpc(Stream input, Stream output)
     /// <summary>Answers a request of the other side, or throws an <see cref="RpcException"/>.</summary>
     public required Func<string, JsonElement, JsonNode?> OnRequest { get; init; }
     public required Action<string, JsonElement> OnNotification { get; init; }
+    public bool HasEnded => _end is not null;
 
     /// <summary>Reads and writes until the connection ends, and returns the reason.</summary>
     public async Task<IOException> RunAsync()
