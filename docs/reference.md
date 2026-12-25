@@ -303,8 +303,8 @@ Windows Terminal の既定のキー割り当ては、Alt+Up、Alt+Down、Alt+Lef
 | 項目 | 既定値 | 内容 |
 |---|---|---|
 | `theme` | `"default-dark"` | 色のテーマの名前。組み込みのテーマか、[自分で足したテーマ](#テーマ) |
-| `appearance.icons` | `"none"` | `"nerd-font"` は Nerd Font のアイコンを使う |
-| `appearance.overrides` | `{}` | アイコンの名前と、代わりに出す文字の組 |
+| `appearance.icons` | `"none"` | `"nerd-font"` は [Nerd Font](https://www.nerdfonts.com) の記号を使い、ファイルの種類のアイコンも出す。端末のフォントが Nerd Font でないと四角になる |
+| `appearance.overrides` | `{}` | 記号の名前と、代わりに出す文字の組。[記号の名前](#記号) |
 | `appearance.scrollbarGlyphs` | `"blocks"` | スクロールバーの Git の印に使う文字。`"legacy"` は対応するフォントで位置がより細かくなる |
 | `appearance.colorDepth` | `"auto"` | 端末に送る色の数。`"truecolor"` は約1677万色、`"256"` は256色。次に起動したときから変わる |
 | `appearance.pointerShapes` | `true` | マウスポインターの形を場所に合わせて変える |
@@ -410,6 +410,34 @@ Windows Terminal の既定のキー割り当ては、Alt+Up、Alt+Down、Alt+Lef
 ```
 
 設定やテーマの名前を変えると、開いている画面の色もすぐに変わります。テーマのファイルを書き直したときは、`settings.json` を保存し直すと読み直します。
+
+### 記号
+
+`appearance.overrides` で、画面の記号を好きな文字に変えられます。`appearance.icons` がどちらの値でも、ここに書いた文字が優先されます。
+書けるのは半角1文字だけです。それ以外の文字や知らない名前は使わず、ステータスバーで知らせます。
+
+```json
+{
+  "appearance": { "overrides": { "chevron-right": "▸", "chevron-down": "▾" } }
+}
+```
+
+| 名前 | 使う場所 |
+|---|---|
+| `chevron-right`、`chevron-down` | 閉じた項目と開いた項目 |
+| `chevron-left` | 閉じた検索の条件 |
+| `chevron-up` | 開いた選択肢 |
+| `arrow-left`、`arrow-right` | はみ出したタブの送り |
+| `close` | 閉じるボタン |
+| `dirty` | 保存していない変更 |
+| `lock` | 読み取り専用のタブ |
+| `more` | メニューを開くボタン |
+| `ellipsis` | 省略した行 |
+| `add`、`remove`、`discard` | ステージ、ステージ解除、変更の破棄 |
+| `replace`、`replace-all` | 置換、すべて置換 |
+| `branch`、`commit` | ブランチ、コミット |
+| `panel-explorer`、`panel-search`、`panel-changes`、`panel-pull-request` | サイドバーの見出し |
+| `function`、`class`、`interface`、`module`、`field`、`constant`、`variable`、`string`、`keyword`、`snippet`、`symbol` | 補完候補の種類 |
 
 ### 言語サーバーの設定
 
