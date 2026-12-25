@@ -52,9 +52,7 @@ static class Icons
     public static readonly Icon ArrowRight = new("arrow-right", "›", "\uEB70");
     public static readonly Icon Close = new("close", "✕");
     public static readonly Icon Dirty = new("dirty", "●");
-    public static readonly Icon Lock = new("lock", "⚿", "\uEA75");
     public static readonly Icon More = new("more", "⋮");
-    public static readonly Icon Ellipsis = new("ellipsis", "⋯");
     public static readonly Icon Add = new("add", "+");
     public static readonly Icon Remove = new("remove", "−");
     public static readonly Icon Discard = new("discard", "✕");
@@ -72,15 +70,12 @@ static class Icons
 
     public static readonly Icon Function = new("function", "ƒ", "\uEA8C");
     public static readonly Icon Class = new("class", "◆", "\uEB5B");
-    public static readonly Icon Interface = new("interface", "◇", "\uEB61");
     public static readonly Icon Module = new("module", "▤", "\uEA8B");
     public static readonly Icon Field = new("field", "▪", "\uEB5F");
     public static readonly Icon Constant = new("constant", "●", "\uEB5D");
     public static readonly Icon Variable = new("variable", "●", "\uEA88");
-    public static readonly Icon String = new("string", "§", "\uEB8D");
     public static readonly Icon Keyword = new("keyword", "■", "\uEB62");
     public static readonly Icon Snippet = new("snippet", "■", "\uEB66");
-    public static readonly Icon Symbol = new("symbol", "•", "\uEB63");
 
     static bool _hasFileIcons;
 

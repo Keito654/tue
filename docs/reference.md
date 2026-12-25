@@ -558,8 +558,8 @@ JSON として読めないときは、ステータスバーに理由を表示し
 | `appearance.pointerShapes` | `true` | マウスポインターの形を場所に合わせて変える |
 | `appearance.highlightActiveGroupBorder` | `true` | 作業中の分割の枠を目立たせる |
 | `appearance.highlightDividers` | `true` | 幅を変えられる境目を、ポインターが載ったときに目立たせる |
-| `appearance.animations` | `false` | 画面の動きを付ける |
-| `appearance.animationDuration` | `150` | 動きにかけるミリ秒。1 から 2000 |
+| `appearance.animations` | `false` | アニメーションを付ける |
+| `appearance.animationDuration` | `150` | アニメーションにかけるミリ秒。1 から 2000 |
 | `editor.tabSize` | `4` | インデントの幅。既存のファイルでは中身から判断する |
 | `editor.insertSpaces` | `true` | タブの代わりに空白を入れる |
 | `editor.autoIndent` | `true` | 改行したときにインデントを引き継ぐ |
@@ -579,9 +579,9 @@ JSON として読めないときは、ステータスバーに理由を表示し
 | `editor.inlineBlame` | `false` | カーソルのある行の右に、最後に変えた人と時期を出す |
 | `editor.menuBar` | `true` | メニューバーを表示する |
 | `editor.transparentBackground` | `false` | 背景を塗らず、端末の背景を見せる |
-| `editor.tabBarStyle` | `"extended"` | タブの並び。`"extended"` は3行、`"hidden"` は区切りの1行だけ、`"auto-hide"` はポインターを載せたときだけ出す |
+| `editor.tabBarStyle` | `"extended"` | タブバーの表示。`"extended"` は3行、`"hidden"` は区切りの1行だけ、`"auto-hide"` はポインターを載せたときだけ出す |
 | `editor.gutterStyle` | `"compact"` | 行番号の左右の余白。`"minimal"`、`"compact"`、`"extended"` の順に広い |
-| `editor.borderStyle` | `"rounded"` | 枠の線。`"theme"` と `"default"` はテーマの線、ほかに `"sharp"`、`"double"`、`"bold"`、`"ascii"`、`"none"` |
+| `editor.borderStyle` | `"rounded"` | 枠線の種類。`"theme"` と `"default"` はテーマの線、ほかに `"sharp"`、`"double"`、`"bold"`、`"ascii"`、`"none"` |
 | `editor.selectionStyle` | `"background"` | 選択範囲の見せ方。`"invert"` は文字と背景の色を入れ替える |
 | `editor.fullLineSelection` | `false` | 改行を含む選択を、行の右端まで塗る |
 | `editor.bracketPairColorization` | `false` | 括弧の色を深さで変える。1万行を超えるファイルでは変えない |
@@ -680,15 +680,13 @@ Ctrl+K Ctrl+T で一覧から選べます。選んでいる間は画面の色が
 | `arrow-left`、`arrow-right` | はみ出したタブの送り |
 | `close` | 閉じるボタン |
 | `dirty` | 保存していない変更 |
-| `lock` | 読み取り専用のタブ |
 | `more` | メニューを開くボタン |
-| `ellipsis` | 省略した行 |
 | `add`、`remove`、`discard` | ステージ、ステージ解除、変更の破棄 |
 | `replace`、`replace-all` | 置換、すべて置換 |
 | `branch`、`commit` | ブランチ、コミット |
 | `git-merge` | 行の右に出す、最後に変えた人の前 |
 | `panel-explorer`、`panel-search`、`panel-changes`、`panel-pull-request` | サイドバーの見出し |
-| `function`、`class`、`interface`、`module`、`field`、`constant`、`variable`、`string`、`keyword`、`snippet`、`symbol` | 補完候補の種類 |
+| `function`、`class`、`module`、`field`、`constant`、`variable`、`keyword`、`snippet` | 補完候補の種類 |
 
 ### 言語サーバーの設定
 
