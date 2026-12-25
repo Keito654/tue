@@ -88,17 +88,17 @@ sealed class ChangesPanel : IPanel
     bool OnKey(ChangeList list, KeyEventArgs e)
     {
         if ((e.Modifiers & (TerminalModifiers.Ctrl | TerminalModifiers.Alt)) != 0) return false;
-        var row = list.Selected;
+        var (row, hasFiles) = (list.Selected, list == _list);
         switch (e.Key, e.Char)
         {
             // The message is between the two lists, and only a key at the end of one gets here.
-            case (TerminalKey.Down, _) when list == _list && _bottom.IsVisible:
-            case (TerminalKey.Up, _) when list == _commits: _workbench.Focus(_message); return true;
+            case (TerminalKey.Down, _) when hasFiles && _bottom.IsVisible:
+            case (TerminalKey.Up, _) when !hasFiles: _workbench.Focus(_message); return true;
             case (TerminalKey.Space, _) or (_, ' ' or 's'): row?.Toggle?.Invoke(); return true;
-            case (_, 'a'): StageAll(); return true;
-            case (_, 'u'): UnstageAll(); return true;
-            case (_, 'd'): row?.Discard?.Invoke(); return true;
-            case (_, 'D'): DiscardAll(); return true;
+            case (_, 'a') when hasFiles: StageAll(); return true;
+            case (_, 'u') when hasFiles: UnstageAll(); return true;
+            case (_, 'd') when hasFiles: row?.Discard?.Invoke(); return true;
+            case (_, 'D') when hasFiles: DiscardAll(); return true;
             case (_, 'o'): (row?.OpenFile ?? row?.Open)?.Invoke(); return true;
             case (_, 'r'): _model.Refresh(); return true;
             default: return false;
