@@ -35,7 +35,7 @@ Ctrl+/ はキー入力が文字を送る環境や ConPTY で動きます。Windo
 
 | 端末 | 既定で自分の操作に使うキー |
 |---|---|
-| Windows Terminal | Alt+矢印、Alt+Shift+矢印、Ctrl+Alt+Left、Ctrl+0、Ctrl+-、Ctrl+,、Ctrl+Insert、Shift+Insert、Ctrl+Alt+数字、Ctrl+Tab。Ctrl+Shift と A、C、D、F、K、M、N、P、T、V、W、数字の組み合わせ |
+| Windows Terminal | Alt+矢印、Alt+Shift+矢印、Ctrl+Alt+Left、Ctrl+0、Ctrl+-、Ctrl+,、Ctrl+Insert、Shift+Insert、Ctrl+Alt+数字、Ctrl+Tab、Ctrl+V (貼り付け。結果は同じ)。Ctrl+Shift と A、C、D、F、K、M、N、P、T、V、W、数字の組み合わせ |
 | macOS の Ghostty | Cmd と A、C、D、E、F、G、J、K、N、Q、T、V、W、Z、数字、Enter、`,`、`[`、`]` の組み合わせ。Shift+Cmd と F、G、J、P、V、Z、`[`、`]` の組み合わせ |
 
 Cmd を使うキーは、kitty keyboard protocol に対応する端末が自分で使わずに渡したときだけ動きます。端末が使うキーでは Ctrl を使ってください。
