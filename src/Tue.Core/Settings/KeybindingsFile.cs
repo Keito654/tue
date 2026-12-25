@@ -70,6 +70,8 @@ public static class KeybindingsFile
             var (own, isList) = Parse(text);
             var json = isList ? own.Aggregate("{\n}\n"u8.ToArray(), (json, entry) => JsonEdit.Set(json, [entry.Key], NodeOf(entry.Value), null)) : Encoding.UTF8.GetBytes(text);
             var edited = keys is null ? JsonEdit.Remove(json, command) : JsonEdit.Set(json, [command], NodeOf(keys), null);
+            var written = Parse(Encoding.UTF8.GetString(edited)).Keys.GetValueOrDefault(command);
+            if (keys is null ? written is not null : written?.SequenceEqual(keys) != true) throw new JsonException($"{command} を書き換えられません");
             if (edited != json) SettingsFile.Replace(path, edited);
             return null;
         }

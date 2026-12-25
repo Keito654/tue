@@ -120,7 +120,4 @@ static class SettingTable
     static readonly Dictionary<string, SettingItem> _byKey = Items.Where(item => item.Kind != SettingKind.Command).ToDictionary(item => item.Key);
 
     public static SettingItem? Find(string key) => _byKey.GetValueOrDefault(key);
-
-    /// <summary>The value at a key such as "editor.wordWrap".</summary>
-    public static JsonNode? At(this JsonObject settings, string key) => key.Split('.').Aggregate((JsonNode?)settings, (node, name) => (node as JsonObject)?[name]);
 }

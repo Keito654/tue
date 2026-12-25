@@ -201,12 +201,15 @@ sealed partial class Workbench
     void ReloadSettings()
     {
         var (settings, error) = SettingsFile.Load(SettingsPath);
-        if (error is not null) { Error(error); return; }
-        Settings = settings;
-        PreviewTheme(null);
-        if (Icons.Use(settings.Appearance) is { } refused) Error(refused);
-        SettingsChanged?.Invoke();
-        foreach (var tab in Editors.Tabs) tab.Editor?.RefreshRows();
+        if (settings is not null)
+        {
+            Settings = settings;
+            PreviewTheme(null);
+            if (Icons.Use(settings.Appearance) is { } refused) Error(refused);
+            SettingsChanged?.Invoke();
+            foreach (var tab in Editors.Tabs) tab.Editor?.RefreshRows();
+        }
+        if (error is not null) Error(error);
     }
 
     /// <summary>Opens settings.json itself. The first time it gets every setting with its default.</summary>

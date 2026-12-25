@@ -101,6 +101,8 @@ public class SettingsTests
     [DataRow("[]")]
     [DataRow("null")]
     [DataRow("")]
+    [DataRow("""{ "terminal": { "shell": "\ud800" } }""")]
+    [DataRow("""{ "\ud800": 1, "editor": { "tabSize": "2" } }""")]
     public void A_broken_file_is_not_written(string broken)
     {
         using var app = With(broken);
@@ -119,7 +121,7 @@ public class SettingsTests
     [DataRow("""{ "editor": { "tabSize": 2, "encoding": "utf-9" }, "theme": "nord" }""", "editor.encoding \"utf-9\"")]
     [DataRow("""{ "editor": { "tabSize": 2 }, "theme": "nord", "terminal": 5 }""", "terminal 5")]
     [DataRow("""{ "editor": { "tabSize": 2 }, "theme": "nord", "terminal": { "args": "-l" } }""", "terminal.args \"-l\"")]
-    [DataRow("""{ "editor": { "tabSize": 2 }, "theme": "nord", "lsp": { "servers": { "good": { "command": ["x"] }, "bad": { "command": "x" } } } }""", "lsp.servers.bad {\"command\":\"x\"}")]
+    [DataRow("""{ "editor": { "tabSize": 2 }, "theme": "nord", "lsp": { "servers": { "good": { "command": ["x"], "languages": { ".x": "x" } }, "bad": { "command": "x" } } } }""", "lsp.servers.bad {\"command\":\"x\"}")]
     [DataRow("""{ "editor": { "tabSize": "2", "tabSize": 2 }, "theme": 3, "theme": "nord", "sidebar": { "width": 1.5 } }""", "editor.tabSize \"2\"、theme 3、sidebar.width 1.5")]
     public void A_value_that_cannot_be_used_leaves_the_others_alone_and_is_named(string settings, string named)
     {

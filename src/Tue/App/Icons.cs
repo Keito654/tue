@@ -26,13 +26,14 @@ readonly record struct Icon
         var refused = new List<string>();
         foreach (var (name, glyph) in settings.Overrides)
         {
-            var index = Known.FindIndex(icon => icon.Name == name);
+            // Settings of ttt can name icons that only ttt has.
+            if (Known.FindIndex(icon => icon.Name == name) is not (>= 0 and var index)) continue;
             // Rows and tabs count on one cell for each icon.
-            if (index >= 0 && glyph.EnumerateRunes().Count() == 1 && CellText.WidthOf(glyph) == 1 && !char.IsControl(glyph[0])) glyphs[index] = glyph;
-            else refused.Add(name);
+            if (glyph.EnumerateRunes().Count() == 1 && CellText.WidthOf(glyph) == 1 && !char.IsControl(glyph[0])) glyphs[index] = glyph;
+            else refused.Add($"{name} \"{glyph}\"");
         }
         _glyphs = glyphs;
-        return refused.Count == 0 ? null : $"appearance.overrides には、アイコンの名前と半角1文字の組を書いてください: {string.Join(", ", refused)}";
+        return refused.Count == 0 ? null : $"appearance.overrides の記号は半角1文字で書いてください: {string.Join("、", refused)}";
     }
 
     public static implicit operator string(Icon icon) => _glyphs[icon._index];
