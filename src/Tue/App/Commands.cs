@@ -55,6 +55,8 @@ sealed class CommandTable(Func<Visual?> focus, Func<KeyEncoding> encoding, Actio
     /// <summary>Whether the first of two strokes was pressed, so the next key may be the second.</summary>
     public bool IsShortcutOpen => _first.Value is not null;
     public void EndShortcut() => _first.Value = null;
+    /// <summary>Two keys were pressed that have no command here.</summary>
+    public event Action<Shortcut>? Missed;
 
     /// <param name="keys">
     /// Several keys go apart with "|", the most important one first: "ctrl+shift+e|shift+cmd+e|ctrl+k e". "mac:" and "pc:" before
@@ -118,6 +120,7 @@ sealed class CommandTable(Func<Visual?> focus, Func<KeyEncoding> encoding, Actio
         return null;
     }
 
+    public bool IsMac => isMac;
     /// <summary>Shells know ESC b and ESC f themselves.</summary>
     public bool TakesOptionArrows => isMac && Here != Scope.Terminal;
 
@@ -143,6 +146,13 @@ sealed class CommandTable(Func<Visual?> focus, Func<KeyEncoding> encoding, Actio
         {
             if (stroke == new Stroke("escape")) { EndShortcut(); return true; }
             if ((Find(first, stroke) ?? Find(first, stroke.AsSecond(encoding()))) is var (_, second)) { Run(second, key); return true; }
+            EndShortcut();
+            var typed = key is { Char: >= ' ' and not '\x7f' and var c, Modifiers: TerminalModifiers.None or TerminalModifiers.Shift } ? c : '\0';
+            // No key has a name outside ASCII, so this is a text from an input method.
+            if (typed > '\x7f') return false;
+            Missed?.Invoke(new(first, stroke));
+            if (typed != '\0') TextGate.Refuse(focus(), typed);
+            return true;
         }
         if (Find(null, stroke) is not var (keys, command)) { EndShortcut(); return false; }
         if (keys.Second is null) Run(command, key);
@@ -216,4 +226,5 @@ sealed class CommandRoot : ContentVisual
 
     public static bool Press(Visual focused, KeyEventArgs e) => e.Handled = Above(focused)?.Press(e.RawEvent) == true;
     public static bool TakesOptionArrows(Visual focused) => Above(focused)?.TakesOptionArrows ?? OperatingSystem.IsMacOS();
+    public static bool IsMac(Visual focused) => Above(focused)?.IsMac ?? OperatingSystem.IsMacOS();
 }

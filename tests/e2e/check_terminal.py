@@ -75,7 +75,7 @@ def check_japanese_in_vi(t):
     app.press(KANA)
     assert app.wait(KANA) == app.cursor(), app.cursor()
     app.press("\x1b", ":wq\r")
-    app.wait_gone("1: ")
+    app.wait_gone("[>1]")
     assert t.read("日本語.txt") == typed + KANA + "\n", t.read("日本語.txt")
 
 
@@ -151,10 +151,10 @@ def check_flood_keeps_the_editor_responsive(t):
 
 def check_program_follows_the_window_size(t):
     app = start(t, "trap 'stty size' WINCH; stty size; while :; do sleep 0.05; done")
-    app.wait("12 85")
+    app.wait("12 80")
     app.press("\x1bt")
-    app.wait("34 85")
+    app.wait("34 80")
     app.press("\x02")
-    app.wait("34 116")
+    app.wait("34 111")
     app.resize(24, 80)
-    app.wait("18 76")
+    app.wait("18 71")

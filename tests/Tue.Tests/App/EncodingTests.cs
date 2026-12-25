@@ -101,7 +101,7 @@ public class EncodingTests
         app.Press("ctrl+k r", "tab");
         app.Type("表示");
         app.ClickOn("⟳すべて");
-        app.Press("enter");
+        app.Type("r");
         app.WaitForText("3 個のファイルで 3 件を置換しました");
         Assert.AreEqual("あ 表示 abc\n", app.Read("utf8.txt"));
         CollectionAssert.AreEqual(Sjis("表 表示 abc\r\nabc\r\n"), Bytes(app, "sjis.txt"));
@@ -147,7 +147,7 @@ public class EncodingTests
         app.Press("ctrl+k r", "tab");
         app.Type("から");
         app.ClickOn("⟳すべて");
-        app.Press("enter");
+        app.Type("r");
         app.WaitForText("2 個のファイルで 4 件を置換しました");
         CollectionAssert.AreEqual(Sjis("10から20\n"), Bytes(app, "closed.txt"));
         Assert.AreEqual("1から2\n3から4\n5から6", app.Text);
@@ -165,7 +165,7 @@ public class EncodingTests
         app.Press("ctrl+k r", "tab");
         app.Type("猫");
         app.ClickOn("⟳すべて");
-        app.Press("enter");
+        app.Type("r");
         app.WaitForText("2 個のファイルで 2 件を置換しました");
         Assert.AreEqual("one\r\n猫\nthree\r\nfour\r", app.Read("mixed.txt"));
         CollectionAssert.AreEqual((byte[])[.. secondCodes, .. "\n"u8, .. secondCodes, .. Sjis("猫"), .. secondCodes], Bytes(app, "sjis.txt"));

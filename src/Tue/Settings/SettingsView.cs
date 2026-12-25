@@ -74,11 +74,7 @@ sealed class SettingsView : Visual, IHasScope
 
     void Redraw() => _version.Value++;
 
-    string SavedText(SettingItem item) => _saved.At(item.Key) switch
-    {
-        JsonValue value when value.TryGetValue<bool>(out var isOn) => isOn ? "true" : "false",
-        var value => value?.ToString() ?? "",
-    };
+    string SavedText(SettingItem item) => _saved.TextOf(item);
 
     string TextOf(SettingItem item) => _changes.GetValueOrDefault(item.Key) ?? SavedText(item);
 
@@ -100,7 +96,7 @@ sealed class SettingsView : Visual, IHasScope
         _items = [.. _lines.Select(line => line.Item).OfType<SettingItem>()];
         foreach (var item in _items.Where(item => item.Kind is SettingKind.Number or SettingKind.Text))
         {
-            var field = new InputBox(text: TextOf(item)) { HasPrompt = true, Intercept = Move };
+            var field = new InputBox(item.CanBeUnset ? SettingTable.FollowsEditor : "", TextOf(item)) { HasPrompt = true, Intercept = Move };
             field.Edited += () => { _reveal = true; Change(item, field.Value); };
             _fields.Add(item.Key, field);
             AttachChild(field);

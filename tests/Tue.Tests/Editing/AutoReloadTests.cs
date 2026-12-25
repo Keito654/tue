@@ -79,7 +79,7 @@ public class AutoReloadTests
         app.OpenChanges("M a.txt");
         app.Press("down", "d");
         app.WaitForText("元に戻せません");
-        app.Press("enter");
+        app.Type("d");
         app.WaitFor(() => app.Text == "one\n", "the open file to follow");
     }
 

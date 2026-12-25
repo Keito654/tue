@@ -40,11 +40,11 @@ public class WorkbenchTests
     }
 
     [TestMethod]
-    [DataRow("q", "qone")]
+    [DataRow("q", "one")]
     [DataRow("あ", "あone")]
     [DataRow("\e[C", "one")]
     [DataRow("\e", "one")]
-    public void Another_key_ends_a_shortcut_and_does_its_own_work(string key, string expected)
+    public void Another_key_ends_a_shortcut_and_only_text_is_typed(string key, string expected)
     {
         using var app = new TestApp(("a.txt", "one"));
         app.Open("a.txt");
@@ -128,7 +128,7 @@ public class WorkbenchTests
         }
         Assert.AreEqual("somebody else's work\n", app.Read("a.txt"));
         Assert.Contains("上書きしますか", app.Screen);
-        app.Press("enter");
+        app.Type("o");
         Assert.EndsWith("Xone\n", app.Read("a.txt"));
     }
 
@@ -225,6 +225,32 @@ public class WorkbenchTests
     }
 
     [TestMethod]
+    [DataRow("n", "one")]
+    [DataRow("N", "one")]
+    [DataRow("c", "one")]
+    [DataRow("s", "xone\n")]
+    [DataRow("\r", "xone\n")]
+    [DataRow("\e[D\r", "one")]
+    public void A_letter_or_Enter_answers_a_question_and_is_not_typed(string keys, string saved)
+    {
+        using var app = new TestApp(("a.txt", "one"), ("b.txt", "two"));
+        app.Open("b.txt");
+        app.Open("a.txt");
+        app.Type("x");
+        app.Press("ctrl+w");
+        // The order is the one of ttt, with the answer that loses nothing as the default.
+        Assert.MatchesRegex(@"保存しない\(N\) +キャンセル\(C\) +保存\(S\)", app.Screen);
+        app.Type("z");
+        app.Type(keys);
+        Assert.DoesNotContain("保存しますか", app.Screen);
+        Assert.AreEqual(saved, app.Read("a.txt"));
+        var isCancelled = keys is "c" or "\e[D\r";
+        Assert.AreEqual(isCancelled ? "xone" : "two", app.Text);
+        app.Type("y");
+        Assert.AreEqual(isCancelled ? "xyone" : "ytwo", app.Text);
+    }
+
+    [TestMethod]
     public void Saving_over_a_file_changed_on_disk_asks_first()
     {
         using var app = new TestApp(("a.txt", "one"));
@@ -233,9 +259,9 @@ public class WorkbenchTests
         app.Write("a.txt", "someone else");
         app.Press("ctrl+s");
         StringAssert.Contains(app.Screen, "上書きしますか");
-        app.Press("escape");
+        app.Press("enter");
         Assert.AreEqual("someone else", app.Read("a.txt"));
-        app.Press("ctrl+s", "enter");
+        app.Press("ctrl+s", "right", "enter");
         Assert.AreEqual("日one\n", app.Read("a.txt"));
     }
 

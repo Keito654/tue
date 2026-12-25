@@ -29,8 +29,8 @@ sealed class ChangesPanel : IPanel
         (_workbench, _model) = (workbench, model);
         _fileRows = new FileRows(() => workbench.Settings.Git.FileView == GitFileView.Tree, Render);
         _history = new CommitHistory(workbench, _fileRows, Render);
-        _list = new ChangeList(e => OnKey(_list!, e), () => Menu);
-        _commits = new ChangeList(e => OnKey(_commits!, e), () => Menu);
+        _list = new ChangeList(workbench, e => OnKey(_list!, e), () => Menu);
+        _commits = new ChangeList(workbench, e => OnKey(_commits!, e), () => Menu);
         _message.Intercept = e =>
         {
             if (e.Key == TerminalKey.Enter) Commit();
@@ -102,7 +102,8 @@ sealed class ChangesPanel : IPanel
             case (_, 'u') when hasFiles: UnstageAll(); return true;
             case (_, 'd') when hasFiles: row?.Discard?.Invoke(); return true;
             case (_, 'D') when hasFiles: DiscardAll(); return true;
-            case (_, 'o'): (row?.OpenFile ?? row?.Open)?.Invoke(); return true;
+            case (_, 'o') when row?.OpenFile is { } open: open(); return true;
+            case (_, 'o'): row?.Activate(focus: true); return true;
             case (_, 'r'): _model.Refresh(); return true;
             default: return false;
         }
@@ -161,14 +162,15 @@ sealed class ChangesPanel : IPanel
     Row FileRow(GitRepository repository, string group, Change change)
     {
         var path = change.Path;
-        void OpenFile() => _workbench.OpenFile(repository.Absolute(path), preview: true);
-        Action open = group switch
+        void OpenFile(bool focus) => _workbench.OpenFile(repository.Absolute(path), preview: true, focus: focus);
+        void MoveToFile() => OpenFile(focus: true);
+        Action<bool> open = group switch
         {
-            Conflicts => () => Comparisons.OpenConflict(_workbench, repository, path),
-            Staged => () => Comparisons.OpenStaged(_workbench, repository, path),
-            _ when change.IsNestedRepository => () => _workbench.Info($"{path} は別のリポジトリです"),
+            Conflicts => focus => Comparisons.OpenConflict(_workbench, repository, path, focus),
+            Staged => focus => Comparisons.OpenStaged(_workbench, repository, path, focus),
+            _ when change.IsNestedRepository => _ => _workbench.Info($"{path} は別のリポジトリです"),
             _ when change.Kind == ChangeKind.Untracked => OpenFile,
-            _ => () => Comparisons.OpenUnstaged(_workbench, repository, path),
+            _ => focus => Comparisons.OpenUnstaged(_workbench, repository, path, focus),
         };
         Action toggle = group switch
         {
@@ -177,13 +179,13 @@ sealed class ChangesPanel : IPanel
             _ => () => Stage(repository, [change]),
         };
         Action? discard = group == Unstaged ? () => Discard(repository, [change]) : null;
-        List<MenuItem> menu = [Item(change.Kind == ChangeKind.Untracked ? "開く" : "変更を開く", "Enter", open)];
-        if (change.Kind is not (ChangeKind.Deleted or ChangeKind.Untracked)) menu.Add(Item("ファイルを開く", "O", OpenFile));
+        List<MenuItem> menu = [Item(change.Kind == ChangeKind.Untracked ? "開く" : "変更を開く", "Enter", () => open(true))];
+        if (change.Kind is not (ChangeKind.Deleted or ChangeKind.Untracked)) menu.Add(Item("ファイルを開く", "O", MoveToFile));
         menu.Add(Item(group == Staged ? "ステージ解除" : "ステージ", "Space", toggle));
         if (discard is not null) menu.Add(Item("変更を破棄…", "D", discard));
         return FileRows.Of(group, path, change, open) with
         {
-            Buttons = [(group == Staged ? Icons.Remove : Icons.Add, toggle)], Toggle = toggle, Discard = discard, OpenFile = OpenFile, Menu = menu,
+            Buttons = [(group == Staged ? Icons.Remove : Icons.Add, toggle)], Toggle = toggle, Discard = discard, OpenFile = MoveToFile, Menu = menu,
         };
     }
 
@@ -204,7 +206,7 @@ sealed class ChangesPanel : IPanel
         var file = repository.Absolute(change.Path);
         _workbench.Start(() => Task.FromResult(File.Exists(file) && File.ReadLines(file).Any(line => line.StartsWith("<<<<<<< ", StringComparison.Ordinal))), hasMarkers =>
         {
-            if (hasMarkers) _workbench.Choose($"{change.Path} には競合の印 (<<<<<<<) が残っています。解決済みとしてステージしますか？", ("ステージ", () => Stage(repository, [change])));
+            if (hasMarkers) _workbench.Choose($"{change.Path} には競合の印 (<<<<<<<) が残っています。解決済みとしてステージしますか？", ("ステージ(S)", () => Stage(repository, [change])));
             else Stage(repository, [change]);
         });
     }
@@ -227,7 +229,7 @@ sealed class ChangesPanel : IPanel
             (_, 0) => $"{changes.Count} 件のファイルの変更を破棄しますか？ 元に戻せません。",
             _ => $"{changes.Count} 件のファイルの変更を破棄しますか？ 元に戻せません。未追跡の {untracked.Length} 件はファイルが削除されます。",
         };
-        _workbench.Choose(question, (untracked.Length == changes.Count ? "削除" : "破棄", () => _model.Run($"{Describe(changes)} の変更の破棄", () => repository.DiscardAsync(changes), () =>
+        _workbench.Choose(question, (untracked.Length == changes.Count ? "削除(D)" : "破棄(D)", () => _model.Run($"{Describe(changes)} の変更の破棄", () => repository.DiscardAsync(changes), () =>
         {
             foreach (var path in untracked.Select(c => repository.Absolute(c.Path)).Where(path => _workbench.FindDocument(path) is not null)) _workbench.OnPathDeleted(path);
         })));
@@ -240,7 +242,7 @@ sealed class ChangesPanel : IPanel
         if (message.Length == 0) { _workbench.Info("コミットメッセージを入力してください"); _workbench.Focus(_message); }
         else if (status.Conflicts.Count > 0) _workbench.Error("競合を解決してからコミットしてください");
         else if (status.Staged.Count > 0 || status.Unstaged.Count == 0 || repository.IsMerging) Run([]);
-        else _workbench.Choose($"ステージ済みの変更がありません。{status.Unstaged.Count} 件の変更をすべてステージしてコミットしますか？", ("コミット", () => Run(status.Unstaged)));
+        else _workbench.Choose($"ステージ済みの変更がありません。{status.Unstaged.Count} 件の変更をすべてステージしてコミットしますか？", ("コミット(M)", () => Run(status.Unstaged)));
 
         void Run(IReadOnlyCollection<Change> toStage) => _model.Run("コミット", async () =>
         {

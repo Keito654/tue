@@ -13,22 +13,34 @@ sealed partial class Workbench
     const int DialogWidth = 50;
     const int WidestDialog = 74;
 
-    public void Choose(string message, params (string Label, Action Run)[] choices)
-        => Ask(null, Paragraphs(message), [.. choices, ("キャンセル", () => { })]);
+    static readonly (string Label, Action Run) Cancel = ("キャンセル(C)", () => { });
+
+    /// <summary>Asks before something that may not be undone, so an Enter too many has to cancel it.</summary>
+    /// <param name="choices">A label can end with the letter that chooses it, as in "保存(S)".</param>
+    public void Choose(string message, params (string Label, Action Run)[] choices) => Ask(message, 0, [Cancel, .. choices]);
 
     /// <param name="closed">Runs when the question is gone, after what the choice does at once.</param>
-    public void Choose(string message, (string Label, Action Run)[] choices, Action closed)
-        => Ask(null, new VStack(Paragraphs(message), new Ending(() => Post(closed))), [.. choices, ("キャンセル", () => { })]);
+    public void Choose(string message, (string Label, Action Run)[] choices, Action closed) => Ask(null, new VStack(Paragraphs(message), new Ending(() => Post(closed))), 0, [Cancel, .. choices]);
 
-    public void Report(string title, string text) => Ask(title, Paragraphs(text, maxLines: 15), [("閉じる", () => { })]);
+    public void Report(string title, string text) => Ask(title, Paragraphs(text, maxLines: 15), 0, ("閉じる(C)", () => { }));
 
-    /// <summary>The first choice has the focus.</summary>
-    void Ask(string? title, Visual body, (string Label, Action Run)[] choices)
+    void Ask(string message, Index focused, params (string Label, Action Run)[] choices) => Ask(null, Paragraphs(message), focused, choices);
+
+    void Ask(string? title, Visual body, Index focused, params (string Label, Action Run)[] choices)
     {
         Dialog dialog = null!;
         var buttons = ButtonsOf(choices, () => dialog);
         dialog = Show(title, body, new Gap(), RightOf(buttons));
-        Focus(buttons[0]);
+        dialog.KeyDown((_, e) =>
+        {
+            if (e.Handled || e.Char is not { } typed || (e.Modifiers & (TerminalModifiers.Ctrl | TerminalModifiers.Meta)) != 0) return;
+            if (Array.Find(choices, choice => choice.Label is [.., '(', var letter, ')'] && letter == char.ToUpperInvariant(typed)).Run is not { } run) return;
+            e.Handled = true;
+            TextGate.DropTextOf(typed);
+            dialog.Close();
+            run();
+        });
+        Focus(buttons[focused]);
     }
 
     public void Prompt(string title, string initial, Action<string> then)

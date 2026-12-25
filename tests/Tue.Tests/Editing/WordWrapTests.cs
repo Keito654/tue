@@ -48,6 +48,38 @@ public class WordWrapTests
     }
 
     [TestMethod]
+    [DataRow("a.md", "{ }", true)]
+    [DataRow("a.txt", "{ }", false)]
+    [DataRow("a.md", """{ "editor": { "languageOverrides": { "csharp": { "wordWrap": true } } } }""", true)]
+    [DataRow("a.md", """{ "editor": { "languageOverrides": { "markdown": { "wordWrap": false } } } }""", false)]
+    [DataRow("a.md", """{ "editor": { "languageOverrides": { "markdown": { } } } }""", false)]
+    [DataRow("a.md", """{ "editor": { "wordWrap": true, "languageOverrides": { "markdown": { } } } }""", true)]
+    [DataRow("a.md", """{ "editor": { "wordWrap": true, "languageOverrides": { "markdown": { "wordWrap": false } } } }""", false)]
+    [DataRow("a.cs", """{ "editor": { "languageOverrides": { "csharp": { "wordWrap": true } } } }""", true)]
+    [DataRow("a.log", """{ "editor": { "languageOverrides": { "log": { "wordWrap": true } } } }""", true)]
+    public void A_language_can_have_its_own_setting(string path, string settings, bool wraps)
+    {
+        using var app = Opened(Fox, path, settings);
+        app.WaitFor(() => app.RowsOf(app.Editor)[1].Contains("jumps over") == wraps, "the language to be known");
+        // The key changes what is on the screen, whichever setting that comes from.
+        app.Press("alt+z");
+        Assert.AreEqual(!wraps, app.RowsOf(app.Editor)[1].Contains("jumps over"), app.Screen);
+        app.Press("alt+z");
+        Assert.AreEqual(wraps, app.RowsOf(app.Editor)[1].Contains("jumps over"), app.Screen);
+    }
+
+    [TestMethod]
+    public void A_language_can_also_wrap_elsewhere_and_surround_with_other_characters()
+    {
+        using var app = Opened("one two three", "a.md", """{ "editor": { "autoSurround": { "extraPairs": [["%", "%"]] }, "languageOverrides": { "markdown": { "wordWrap": true, "wordWrapColumn": 6, "wordWrapBreak": "character", "autoSurround": { "extraPairs": [["*", "*"]] } } } } }""");
+        AssertRows(app, "  1  one tw", "     o thre", "     e");
+        app.Press("ctrl+shift+right");
+        app.Type("*");
+        app.Type("%");
+        Assert.AreEqual("*%one%* two three", app.Text);
+    }
+
+    [TestMethod]
     public void Only_the_display_changes()
     {
         using var app = Opened(Fox + "\n");
@@ -215,6 +247,24 @@ public class WordWrapTests
         AssertRows(app, wrapped);
         ChangeSettings(app, Off);
         AssertRows(app, unwrapped);
+    }
+
+    [TestMethod]
+    public void Alt_z_on_a_language_with_its_own_setting_lasts_until_that_one_changes()
+    {
+        using var app = Opened(Fox, "a.md", "{ }");
+        bool Wraps() => app.RowsOf(app.Editor)[1].Contains("jumps over");
+        app.WaitFor(Wraps, "the language to be known");
+        app.Press("alt+z");
+        foreach (var other in new[] { "editor.lineNumbers", "editor.wordWrap" })
+        {
+            Assert.IsTrue(app.Workbench.ChangeSettings((other, true)));
+            app.Tick();
+            Assert.IsFalse(Wraps(), other);
+        }
+        Assert.IsTrue(app.Workbench.ChangeSettings(("editor.languageOverrides.markdown.wordWrap", true)));
+        app.Tick();
+        Assert.IsTrue(Wraps());
     }
 
     [TestMethod]

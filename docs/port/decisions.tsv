@@ -110,3 +110,10 @@ ts	phase	decision	why	evidence	result
 2026-12-25T21:10:11Z	edit	editor.showTrailingNewline: false は見た目だけの設定とし、選択範囲は隠れた改行を含む	貼り付けや全削除で、末尾の改行が増減していた。ttt と同じ結果にする	HiddenEndTests	下へ移動、結合、本文の終わりでの Delete は、隠れた行を行と数えない
 2026-12-25T21:10:11Z	edit	矩形選択は、画面の行の番号でなく本文の位置で覚える	差分の表示を切り替えると行の番号が指す先が変わり、異常終了や選択の飛びが起きた	CursorTests、DiffTabTests、MergeTabTests	折り返しを切り替えると、矩形の続きは切れる
 2026-12-25T21:10:11Z	edit	10,000 を超える一致は先頭だけを選び、そのことを下の行に出す	上限は入力の速さのために残す。黙って切ると、一部だけが書き換わる	CursorTests	すべて変えるには置換を使う
+2026-12-25T21:18:23Z	input	macOS だけ、Ctrl+E は行末へ、Ctrl+U は行頭まで削除にする	Ghostty が Cmd+Right と Cmd+Backspace をこの符号で送る。VS Code の macOS 版の Ctrl+E とも同じ	KeyTests、VsCodeKeyTests	Cmd+Left は Ctrl+A と同じ符号で、すべて選択のまま。直す Ghostty の設定例を docs/reference.md に書いた
+2026-12-25T21:18:23Z	input	Ctrl+K の次に割り当てのないキーを押しても、何もせずに知らせる	VS Code と同じ。文字が本文に入ったり、別の操作が動いたりしていた	KeyTests	IME で確定した文字と貼り付けは本文に入る
+2026-12-25T21:18:23Z	input	ターミナルの中の Ctrl+K はシェルへ渡す	行末までの削除として使う人が多い。VS Code も macOS では渡す	KeyTests	ターミナルの中では Ctrl+K で始まるキーを使えない。本文へ戻るか F1 を使う
+2026-12-25T21:18:23Z	ui	元に戻せない操作の確認は、キャンセルを選んだ状態で始める	Enter を1回余分に押しただけで、ファイルが完全に消えていた。ttt と同じ	WorkbenchTests、ChangesPanelTests	保存を聞く窓だけは、失うものがない「保存」から始める (VS Code と同じ)
+2026-12-25T21:18:23Z	settings	editor.languageOverrides を足し、Markdown は既定で折り返す	ttt と VS Code の既定と同じ	WordWrapTests、SettingsTabTests	効く項目は wordWrap、wordWrapColumn、wordWrapBreak、autoSurround
+2026-12-25T21:18:23Z	explorer	エクスプローラーの「移動」を、切り取りと貼り付けに置き換える	VS Code と同じキー。同じことをする操作が2つ要らない	ExplorerTests	OS のクリップボードとはつながない。同じ名前があっても上書きしない
+2026-12-25T21:18:23Z	git	コミットの内容は見出しだけ ttt に合わせ、本文は1列の差分のままにする	左右に並べてファイルごとにたたむ画面は作り直しになり、見出しほどの効果がない	ChangesPanelTests、DiffLookTests	ttt と違うまま残る

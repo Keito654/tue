@@ -16,6 +16,8 @@ class EditorDecorations
     public virtual IReadOnlyList<(int Start, int End, Tone Color)> Emphasis(int line) => [];
     public virtual (string Glyph, Color Color)? Mark(Document document, int line) => null;
     public virtual GutterLook? Gutter(int line) => null;
+    /// <summary>Blank cells between the gutter and the text, where there are no line numbers.</summary>
+    public virtual int Margin => 0;
     public virtual IEnumerable<ScrollMark> ScrollMarks(Document document, RowMap rows) => [];
     public virtual string GapText(int id) => "";
     public virtual Style GapStyle(int id) => Style.None.WithForeground(Palette.Muted).WithBackground(Palette.Filler);
@@ -397,6 +399,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
 
     void DeleteTo(Func<Position, Position> target) => Edit((buffer, s) => LineEdits.Delete(buffer, s, target));
 
+    public void DeleteToLineStart() => Edit((buffer, s) => LineEdits.DeleteToLineStart(buffer, s));
     public void DeleteWordLeft() => DeleteTo(p => p.Column > 0 ? WordLeft(p) : PreviousInText(p));
     public void DeleteWordRight() => DeleteTo(p => p.Column < Buffer[p.Line].Length ? WordRight(p) : NextInText(p));
     public void Undo()
@@ -487,6 +490,9 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         }
     }
 
+    public void GoToLineEnd() => Move(s => LineEnd(s.Caret), extend: false);
+    Position LineEnd(Position p) => p with { Column = Buffer[p.Line].Length };
+
     Position LineStart(Position p)
     {
         var text = Text.Indentation.Leading(Buffer[p.Line]).Length;
@@ -505,7 +511,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     int TextHeight => Bounds.Height;
     /// <summary>For a view whose rows come from a <see cref="RowSource"/>, which has to break the lines at the same places.</summary>
     public Func<Wrap>? WrapSource { get; init; }
-    Wrap Wrap => WrapSource is { } source ? source() : RowSource is null && Settings().WordWrap ? FittingWrap : default;
+    Wrap Wrap => WrapSource is { } source ? source() : RowSource is null && Settings().WordWrapIn(Document.LanguageId).IsOn ? FittingWrap : default;
 
     /// <summary>How lines wrap to stay in this view. Some cells stay free, at least the one for the caret after a full row.</summary>
     public Wrap FittingWrap
@@ -515,7 +521,8 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
             var (width, settings) = (TextWidth, Settings());
             if (width <= 0) return default;
             var cells = Math.Max(1, width - (width <= 4 ? 1 : settings.GutterStyle switch { GutterStyle.Minimal => 1, GutterStyle.Compact => 2, _ => 3 }));
-            return new(settings.WordWrapColumn > 0 ? Math.Min(cells, settings.WordWrapColumn) : cells, TabSize, settings.WordWrapBreak == WordWrapBreak.Character);
+            var (_, column, at) = settings.WordWrapIn(Document.LanguageId);
+            return new(column > 0 ? Math.Min(cells, column) : cells, TabSize, at == WordWrapBreak.Character);
         }
     }
 

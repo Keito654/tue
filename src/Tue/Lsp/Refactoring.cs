@@ -64,7 +64,7 @@ sealed class Refactoring
         {
             var isChosen = false;
             _workbench.Choose($"{what}\n開いていない {read.Count} 個のファイルはディスク上で書き換えます。\nディスク上の変更は元に戻せません。\n\n{string.Join('\n', read.Take(8).Select(file => _workbench.Shown(file.Path)))}{(read.Count > 8 ? "\n…" : "")}",
-                [("変更", () => { isChosen = true; Try(() => { Write(read); return read; }, Finish, done); })], closed: () => { if (!isChosen) done(false); });
+                [("変更(R)", () => { isChosen = true; Try(() => { Write(read); return read; }, Finish, done); })], closed: () => { if (!isChosen) done(false); });
         }, done);
 
         void Finish(IReadOnlyList<ClosedFile> written)

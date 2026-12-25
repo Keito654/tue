@@ -286,7 +286,7 @@ public class EditorTests
         if (OperatingSystem.IsWindows()) return;
         app.Open("a.txt");
         app.Press("ctrl+t");
-        app.WaitForText("1: sh");
+        app.WaitForText("[>1]");
         app.Workbench.Commands["terminal.fullscreen"].Run();
         app.Tick();
         Assert.IsFalse(app.Screen.Contains("code"));
@@ -354,12 +354,14 @@ public class EditorTests
     }
 
     [TestMethod]
-    public void A_shortcut_of_one_stroke_still_works_after_the_first_of_two()
+    public void A_shortcut_of_one_stroke_does_nothing_after_the_first_of_two()
     {
         using var app = new TestApp(("a.cs", "int x;\n"));
         app.Open("a.cs");
         app.Type("// ");
         app.Press("ctrl+k ctrl+z");
+        Assert.AreEqual("// int x;\n", app.Text);
+        app.Press("ctrl+z");
         Assert.AreEqual("int x;\n", app.Text);
         app.Press("ctrl+c");
         Assert.AreEqual("int x;\n", app.Workbench.Copied);

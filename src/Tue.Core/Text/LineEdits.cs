@@ -61,6 +61,13 @@ public static class LineEdits
         return buffer.Edit(selections, () => buffer.EditEach(doomed, s => Selection.At(buffer.Replace(s.Span, ""))), typing: selections.All(s => s.IsEmpty));
     }
 
+    /// <summary>Deletes from the start of the line to the end of each selection. A caret at the start of a line takes the line break before it.</summary>
+    public static Selections DeleteToLineStart(TextBuffer buffer, Selections selections)
+    {
+        var doomed = selections.Map(s => new(s is { IsEmpty: true, Caret: { Column: 0, Line: > 0 and var line } } ? new(line - 1, buffer[line - 1].Length) : s.Span.Start with { Column = 0 }, s.Span.End));
+        return buffer.Edit(selections, () => buffer.EditEach(doomed, s => Selection.At(buffer.Replace(s.Span, ""))));
+    }
+
     public static Selections Indent(TextBuffer buffer, Selections selections, Indentation indent)
         => EditLines(buffer, selections,
             from block in Blocks(selections)

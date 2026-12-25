@@ -26,6 +26,7 @@ sealed partial class Workbench
     {
         (Root, SettingsPath) = (FileNames.Real(Path.GetFullPath(root)), FileNames.Canonical(settingsPath));
         KeybindingsPath = KeybindingsFile.PathBeside(SettingsPath);
+        OpenedFolders = [Root];
         var (settings, error) = SettingsFile.Load(SettingsPath);
         Settings = settings ?? new();
         Commands = new CommandTable(() => Focused, () => Stroke.EncodingOf(_app), Post, isMac ?? OperatingSystem.IsMacOS());
@@ -43,6 +44,7 @@ sealed partial class Workbench
         _body = new SplitPane(sideBySide: true, SplitPane.Sizing.First, Settings.Sidebar.Width) { IsFramed = true, First = Sidebar, Second = _main };
         _frame = new Frame(_body) { Look = () => Settings.Appearance };
         _frame.Used += Commands.EndShortcut;
+        Commands.Missed += keys => Info($"{keys.Shown} は割り当てられていません");
         _status.Hint = () => Commands.IsShortcutOpen ? "次のキーを待っています (Esc で取り消し)" : "";
         _status.IsHidden = () => IsZen;
         View = new CommandRoot(Commands, _pointer = new PointerShapes(new DockLayout(_menuBar, _frame, _status), () => Settings.Appearance.PointerShapes)) { EscapedTwice = () => { if (IsZen) ToggleZen(); } };
@@ -66,6 +68,8 @@ sealed partial class Workbench
     public string KeybindingsPath { get; }
 
     public string Root { get; private set; }
+    /// <summary>Of this run, the latest first. Like the lists of <see cref="QuickOpen"/>, the array never changes.</summary>
+    public string[] OpenedFolders { get; private set; }
 
     // On Unix the title goes into an escape sequence as it is, and a folder name may hold control characters.
     string Title => "tue:" + string.Concat((Path.GetFileName(Root) is { Length: > 0 } name ? name : Root).Select(c => char.IsControl(c) ? '\uFFFD' : c));

@@ -44,9 +44,13 @@ def check_discard_and_new_branch(t):
     app = t.start(env=ENV)
     app.press(*CHANGES)
     app.click("議事録 ぎ.txt")
-    app.press(*CHANGES, "d")
+    app.wait("(差分)")
+    app.press("d")  # A click leaves the focus in the list.
     app.wait("元に戻せません")
-    app.press(ENTER)
+    app.press(ENTER)  # The question starts on "キャンセル".
+    app.wait_gone("元に戻せません")
+    assert t.read("議事録 ぎ.txt") == "一\n"
+    app.press("d", "d")
     app.wait("変更はありません")
     assert t.read("議事録 ぎ.txt") == "一\n二\n三\n"
     t.write("消える.txt", "x\n")
@@ -54,7 +58,7 @@ def check_discard_and_new_branch(t):
     app.click("U 消える.txt", button=2)
     app.click("変更を破棄…")
     app.wait("ファイルが削除され")
-    app.press(ENTER)
+    app.press("d")
     app.wait("変更はありません")
     assert not os.path.exists(t.path("消える.txt"))
     choose(app, "新しいブランチ…")

@@ -94,7 +94,7 @@ def check_the_changes_panel_opens_files_in_their_encoding(t):
         app.click(f"M {name}")
         app.wait(f"{name} (差分)")
         assert "元の行" in rows(app, "予定の行")[0], "The versions are not side by side."
-        app.press(END)
+        app.press("\r", END)
         typed[name] = app.type_japanese(f"diff of {name}", ["日本語", "ﾊﾞﾅﾅ", "が"])
         app.press(CTRL_S)
         app.wait("保存しました")
@@ -109,7 +109,7 @@ def check_the_changes_panel_opens_files_in_their_encoding(t):
 
     app.click("! 競合.txt")
     app.wait("競合.txt (競合)")
-    app.press(" ", F6, F6, END)
+    app.press("\r", " ", F6, F6, END)
     text = app.type_japanese("result", ["日本語", "ﾊﾞﾅﾅ", "が"])
     app.click("完了")
     app.wait("ステージしました")

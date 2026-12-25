@@ -50,7 +50,7 @@ sealed class MenuBar : Visual, IHasPointerShape
 
     public void Redraw() => _version.Value++;
 
-    public void Open(int menu, bool byKey = true) => new MenuSheet(App!).Open(this, menu, byKey);
+    public void Open(int menu) => new MenuSheet(App!).Open(this, menu);
     /// <summary>Selects the first title. Arrow keys and letters go on from there.</summary>
     public void Enter() => new MenuSheet(App!).Enter(this);
 
@@ -101,7 +101,7 @@ sealed class MenuBar : Visual, IHasPointerShape
     {
         if (e.Button != TerminalMouseButton.Left || MenuAt(e.UiX) is not (>= 0 and var menu)) return;
         e.Handled = true;
-        if (!e.IsSecondReport()) Open(menu, byKey: false);
+        if (!e.IsSecondReport()) Open(menu);
     }
 }
 
@@ -142,6 +142,7 @@ sealed class MenuSheet : Visual, IModalVisual
     {
         _at = (x, y);
         _levels.Add(new(items));
+        Step(1);
         Show();
     }
 
@@ -154,17 +155,17 @@ sealed class MenuSheet : Visual, IModalVisual
         Show();
     }
 
-    public void Open(MenuBar bar, int menu, bool byKey)
+    public void Open(MenuBar bar, int menu)
     {
         _bar = bar;
-        Turn(menu, open: true, byKey);
+        Turn(menu, open: true);
         Show();
     }
 
     public void Enter(MenuBar bar)
     {
         _bar = bar;
-        Turn(0, open: false, byKey: true);
+        Turn(0, open: false);
         Show();
     }
 
@@ -185,13 +186,16 @@ sealed class MenuSheet : Visual, IModalVisual
     void Redraw() => _version.Value++;
 
     /// <summary>Goes to another title of the menu bar.</summary>
-    void Turn(int menu, bool open, bool byKey)
+    void Turn(int menu, bool open)
     {
         (_menu, _at) = ((menu + _bar!.Count) % _bar.Count, default);
         _at = (_bar.StartOf(_menu), _bar.Bounds.Y + 1);
         _levels.Clear();
-        if (open) _levels.Add(new(_bar.ItemsOf(_menu)));
-        if (open && byKey) Step(1);
+        if (open)
+        {
+            _levels.Add(new(_bar.ItemsOf(_menu)));
+            Step(1);
+        }
         Redraw();
     }
 
@@ -217,12 +221,11 @@ sealed class MenuSheet : Visual, IModalVisual
         Redraw();
     }
 
-    bool OpenSubmenu(bool byKey)
+    bool OpenSubmenu()
     {
         if (_levels is not [.., { Selected: >= 0 and var row } level] || level.Items[row].Items is not { Count: > 0 } items) return false;
         _levels.Add(new([.. items], row));
-        if (byKey) Step(1);
-        Redraw();
+        Step(1);
         return true;
     }
 
@@ -239,21 +242,21 @@ sealed class MenuSheet : Visual, IModalVisual
         {
             case "escape" when _levels.Count > 1: _levels.RemoveAt(_levels.Count - 1); Redraw(); break;
             case "escape" or "f10": Close(); break;
-            case "down" or "up" or "enter" or "space" when _levels.Count == 0: Turn(_menu, open: true, byKey: true); break;
+            case "down" or "up" or "enter" or "space" when _levels.Count == 0: Turn(_menu, open: true); break;
             case "tab" or "shift+tab" or "home" or "end" when _levels.Count == 0: break;
             case "down" or "tab": Step(1); break;
             case "up" or "shift+tab": Step(-1); break;
             case "home": _levels[^1].Selected = -1; Step(1); break;
             case "end": _levels[^1].Selected = -1; Step(-1); break;
-            case "right" when _levels.Count > 0 && OpenSubmenu(byKey: true): break;
-            case "right" when _bar is not null: Turn(_menu + 1, _levels.Count > 0, byKey: true); break;
+            case "right" when _levels.Count > 0 && OpenSubmenu(): break;
+            case "right" when _bar is not null: Turn(_menu + 1, _levels.Count > 0); break;
             case "left" when _levels.Count > 1: _levels.RemoveAt(_levels.Count - 1); Redraw(); break;
-            case "left" when _bar is not null: Turn(_menu - 1, _levels.Count > 0, byKey: true); break;
+            case "left" when _bar is not null: Turn(_menu - 1, _levels.Count > 0); break;
             case "enter" or "space":
-                if (!OpenSubmenu(byKey: true) && _levels[^1] is { Selected: >= 0 and var row } level) Run(level.Items[row]);
+                if (!OpenSubmenu() && _levels[^1] is { Selected: >= 0 and var row } level) Run(level.Items[row]);
                 break;
             default:
-                if (_bar is not null && key is { Key: [var letter], Modifiers: TerminalModifiers.Alt or TerminalModifiers.None } && _bar.IndexOf(letter) is >= 0 and var menu) Turn(menu, open: true, byKey: true);
+                if (_bar is not null && key is { Key: [var letter], Modifiers: TerminalModifiers.Alt or TerminalModifiers.None } && _bar.IndexOf(letter) is >= 0 and var menu) Turn(menu, open: true);
                 break;
         }
     }
@@ -274,15 +277,18 @@ sealed class MenuSheet : Visual, IModalVisual
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         _isArmed = true;
-        if (TitleAt(e.UiX, e.UiY) is >= 0 and var menu) { if (menu != _menu) Turn(menu, _levels.Count > 0, byKey: false); }
-        else if (RowAt(e.UiX, e.UiY) is (var level, >= 0 and var row) && level.Selected != row) Point(level, row);
+        if (TitleAt(e.UiX, e.UiY) is >= 0 and var menu) { if (menu != _menu) Turn(menu, _levels.Count > 0); }
+        else if (RowAt(e.UiX, e.UiY) is (var level, >= 0 and var row) && !IsOpenAt(level, row)) Point(level, row);
     }
+
+    /// <summary>Whether an entry is selected, and its submenu is open if it has one. The first entry of a menu is selected before the pointer comes to it.</summary>
+    bool IsOpenAt(Level level, int row) => level.Selected == row && (level.Items[row].Items.Count == 0 || level != _levels[^1]);
 
     void Point(Level level, int row)
     {
         _levels.RemoveRange(_levels.IndexOf(level) + 1, _levels.Count - _levels.IndexOf(level) - 1);
         Select(level, IsChoice(level.Items[row]) ? row : -1);
-        OpenSubmenu(byKey: false);
+        OpenSubmenu();
     }
 
     protected override void OnPointerPressed(PointerEventArgs e)
@@ -290,9 +296,9 @@ sealed class MenuSheet : Visual, IModalVisual
         e.Handled = true;
         if (e.IsSecondReport()) return;
         _isArmed = true;
-        if (TitleAt(e.UiX, e.UiY) is >= 0 and var menu && (menu != _menu || _levels.Count == 0)) Turn(menu, open: true, byKey: false);
+        if (TitleAt(e.UiX, e.UiY) is >= 0 and var menu && (menu != _menu || _levels.Count == 0)) Turn(menu, open: true);
         else if (RowAt(e.UiX, e.UiY) is not var (level, row)) Close();
-        else if (row >= 0 && level.Selected != row)
+        else if (row >= 0 && !IsOpenAt(level, row))
         {
             Point(level, row);
             // In a small window the submenu can still open over the pointer.

@@ -66,9 +66,13 @@ public class DiffLookTests
     public void The_patch_of_a_commit_has_the_same_contrast()
     {
         using var app = TestGit.AppWithCommit(("a.txt", "one\n"));
-        app.Workbench.OpenTab(Tue.SourceControl.PatchTab.Create(app.Workbench, new("abc", "abc", "me", DateTimeOffset.Now, "x"), null, "diff --git a/a.txt b/a.txt\n@@ -1 +1 @@\n-old\n+new\n same"));
+        app.Workbench.OpenTab(Tue.SourceControl.PatchTab.Create(app.Workbench, new("abc", "abc", "me", DateTimeOffset.Now, "x"), null, "+x", "diff --git a/a.txt b/a.txt\n@@ -1 +1 @@\n-old\n+new\n same"));
         app.Tick();
-        var (x, y) = app.Find("-old");
+        // The message looks like a line that was added, and is none.
+        var (x, y) = app.Find("+x");
+        Assert.AreEqual(Background(app, x, y - 1), Background(app, x, y));
+        Assert.AreEqual((Color?)Palette.AddedMark, Foreground(app, app.Find("+1 −1").X, app.Find("+1 −1").Y));
+        (x, y) = app.Find("-old");
         Change(app, "\"diffHighContrast\": true");
         Assert.AreEqual((Color?)Palette.RemovedMark, Foreground(app, x + 1, y));
         Assert.AreEqual((Color?)Palette.AddedMark, Foreground(app, x + 1, y + 1));

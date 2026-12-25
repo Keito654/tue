@@ -91,7 +91,8 @@ sealed class InputBox : Visual, ICursorProvider, IHasScope, ITakesText
         e.Handled = true;
         if (Intercept?.Invoke(e) == true) return;
         var shift = e.Modifiers.HasFlag(TerminalModifiers.Shift);
-        var word = e.Modifiers.HasFlag(TerminalModifiers.Ctrl) || e.Modifiers.HasFlag(TerminalModifiers.Alt);
+        var ctrl = e.Modifiers.HasFlag(TerminalModifiers.Ctrl);
+        var word = ctrl || e.Modifiers.HasFlag(TerminalModifiers.Alt);
         var caret = _selection.Caret.Column;
         var left = word ? CellText.Snap(Value, Words.Previous(Value, caret), forward: false) : caret > 0 ? CellText.Previous(Value, caret) : 0;
         var right = word ? CellText.Snap(Value, Words.Next(Value, caret), forward: true) : CellText.Next(Value, caret);
@@ -103,9 +104,11 @@ sealed class InputBox : Visual, ICursorProvider, IHasScope, ITakesText
             case (TerminalKey.Right, _): MoveTo(_selection.IsEmpty || shift ? right : _selection.Span.End.Column); break;
             case (TerminalKey.Home, _): MoveTo(0); break;
             case (TerminalKey.End, _): MoveTo(Value.Length); break;
-            case (TerminalKey.Backspace, _): DeleteTo(left); break;
+            case (TerminalKey.Backspace, _): DeleteTo(e.Modifiers == TerminalModifiers.Meta ? 0 : left); break;
             case (TerminalKey.Delete, _): DeleteTo(right); break;
             case (_, TerminalChar.CtrlA): SelectAll(); break;
+            case (_, TerminalChar.CtrlE) when ctrl && CommandRoot.IsMac(this): MoveTo(Value.Length); break;
+            case (_, TerminalChar.CtrlU) when ctrl && CommandRoot.IsMac(this): DeleteTo(0); break;
             case (_, TerminalChar.CtrlC): if (!_selection.IsEmpty) Clipboard.Copy(App, _buffer.GetText(_selection.Span)); break;
             case (_, TerminalChar.CtrlX) when !_selection.IsEmpty: Clipboard.Copy(App, _buffer.GetText(_selection.Span)); DeleteTo(0); break;
             case (_, TerminalChar.CtrlV): Replace(_selection.Span, Clipboard.Text(App).TrimEnd('\n')); break;

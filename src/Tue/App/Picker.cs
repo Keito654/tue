@@ -22,6 +22,8 @@ sealed class Picker(Workbench workbench, Func<string, IReadOnlyList<ListRow>> fi
     public string Placeholder { get; init; } = "";
     /// <summary>What the field starts with, such as "> ".</summary>
     public string Text { get; init; } = "";
+    /// <summary>Whether the first letter replaces <see cref="Text"/>.</summary>
+    public bool SelectsText { get; init; }
     /// <summary>The list says this when no row fits.</summary>
     public Func<string> Nothing { get; init; } = () => "見つかりませんでした";
     /// <summary>Stays below the rows, unless it is empty.</summary>
@@ -53,13 +55,14 @@ sealed class Picker(Workbench workbench, Func<string, IReadOnlyList<ListRow>> fi
         _list = new RowList
         {
             IsPopup = true, Count = () => _rows.Count, Draw = (buffer, row, area, style) => _rows[row].Draw(buffer, area, style),
-            Pressed = (row, e) => { if (e.Button == TerminalMouseButton.Left) Open(row); }, Placeholder = Nothing, Moved = Tell,
+            Pressed = (row, e) => { if (e.Button == TerminalMouseButton.Left) Open(row); }, Placeholder = Nothing, Moved = _ => Tell(),
         };
         _input.Edited += () => Refresh(0);
         _input.Intercept = e =>
         {
             if (Key?.Invoke(e) == true) return true;
             if (e.Key == TerminalKey.Escape) { Close(); Cancelled?.Invoke(); return true; }
+            if (e.Key == TerminalKey.Tab && Selected?.Completion is { } text) { _input.SetText(text); Refresh(0); return true; }
             if (e.Key != TerminalKey.Enter) return _list.Move(e.Key);
             if (Entered?.Invoke(_input.Value.Trim()) != true) Open(_list.Selected);
             return true;
@@ -69,7 +72,10 @@ sealed class Picker(Workbench workbench, Func<string, IReadOnlyList<ListRow>> fi
         _dialog = workbench.Show(new VStack(content) { VerticalAlignment = Align.Stretch }, Title is null ? default : new(1, 0, 1, 0), Width);
         Refresh(selected);
         workbench.Focus(_input);
+        if (SelectsText) _input.SelectAll();
     }
+
+    ListRow? Selected => _list.Selected >= 0 && _list.Selected < _rows.Count ? _rows[_list.Selected] : null;
 
     /// <summary>Asks for the rows again, for example because more of them are known now.</summary>
     public void Refresh() => Refresh(Math.Max(0, _list.Selected));
@@ -97,15 +103,14 @@ sealed class Picker(Workbench workbench, Func<string, IReadOnlyList<ListRow>> fi
         var cells = _dialog!.Width!.Value - 4;
         _dialog.Height = 2 + (Title is null ? 2 : 5) + (_rows.Count > 0 ? Math.Min(_rows.Count, MostRows) : Note.HeightOf(Nothing(), cells)) + (Footer() is { Length: > 0 } footer ? Note.HeightOf(footer, cells) : 0);
         _list.Select(selected);
-        Tell(_list.Selected);
+        Tell();
     }
 
-    void Tell(int row)
+    void Tell()
     {
-        var selected = row >= 0 && row < _rows.Count ? _rows[row] : null;
-        if (ReferenceEquals(selected, _told)) return;
-        _told = selected;
-        Moved?.Invoke(selected);
+        if (ReferenceEquals(Selected, _told)) return;
+        _told = Selected;
+        Moved?.Invoke(_told);
     }
 
     /// <summary>The chosen row opens after the dialog has given the focus back.</summary>

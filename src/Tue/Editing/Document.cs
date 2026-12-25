@@ -45,6 +45,8 @@ sealed class Document
         }
     }
     bool _hasLanguage;
+    /// <summary>The name of VS Code, such as "markdown". Until the language is loaded it comes from the servers that know the file.</summary>
+    public string? LanguageId => Highlighter.LanguageId ?? (Path is null ? null : ServerCatalog.LanguageOf(Path));
     public Indentation Indentation { get; set; }
     public FileStamp? Stamp { get; private set; }
     public bool IsReadOnly { get; init; }

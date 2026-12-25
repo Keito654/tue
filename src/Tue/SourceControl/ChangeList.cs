@@ -12,6 +12,8 @@ namespace Tue.SourceControl;
 
 sealed record Row(string Group, string Key, string Text, Action? Open = null)
 {
+    /// <summary>Opens a tab, for a row that has one. True moves the focus there too.</summary>
+    public Action<bool>? OpenTab { get; init; }
     public int Depth { get; init; }
     /// <summary>Whether the rows below this one are shown. Null when it never has any.</summary>
     public bool? IsUnfolded { get; init; }
@@ -29,21 +31,28 @@ sealed record Row(string Group, string Key, string Text, Action? Open = null)
     public Action? Discard { get; init; }
     public Action? OpenFile { get; init; }
     public IReadOnlyList<MenuItem> Menu { get; init; } = [];
+
+    public void Activate(bool focus)
+    {
+        if (OpenTab is not null) OpenTab(focus);
+        else Open?.Invoke();
+    }
 }
 
 sealed class ChangeList
 {
     readonly State<string> _notice = new("");
+    readonly Workbench _workbench;
     readonly Func<IEnumerable<MenuItem>> _menu;
     readonly RowList _list;
     IReadOnlyList<Row> _rows = [];
 
-    public ChangeList(Func<KeyEventArgs, bool> key, Func<IEnumerable<MenuItem>> menu)
+    public ChangeList(Workbench workbench, Func<KeyEventArgs, bool> key, Func<IEnumerable<MenuItem>> menu)
     {
-        _menu = menu;
+        (_workbench, _menu) = (workbench, menu);
         _list = new RowList
         {
-            Count = () => _rows.Count, Draw = (buffer, row, area, style) => Draw(buffer, _rows[row], area, style), Pressed = OnPressed,
+            Count = () => _rows.Count, Draw = (buffer, row, area, style) => Draw(buffer, _rows[row], area, style), Pressed = OnPressed, DoubleClicked = OnDoubleClicked,
             Key = e => key(e) || Selected is { } row && OnKey(row, e.Key),
         };
         View = new DockLayout(new Note(() => _notice.Value), _list, null);
@@ -78,7 +87,7 @@ sealed class ChangeList
     {
         switch (key)
         {
-            case TerminalKey.Enter: row.Open?.Invoke(); return true;
+            case TerminalKey.Enter: row.Activate(focus: true); return true;
             case TerminalKey.Right when row.IsUnfolded == false:
             case TerminalKey.Left when row.IsUnfolded == true: row.Fold?.Invoke(); return true;
             case TerminalKey.Right:
@@ -100,10 +109,17 @@ sealed class ChangeList
         {
             var button = e.LocalX - ButtonsStart(row, _list.RowWidth);
             if (button >= 0 && button / 2 < row.Buttons.Length) row.Buttons[button / 2].Click();
-            else if (row.Fold is { } fold && e.LocalX < row.Depth + 2) fold();
-            else row.Open?.Invoke();
+            else if (IsOnFold(row, e)) row.Fold!();
+            else row.Activate(_workbench.Settings.Editor.FocusOnOpen);
         }
     }
+
+    void OnDoubleClicked(int index, PointerEventArgs e)
+    {
+        if (_rows[index] is var row && e.LocalX < ButtonsStart(row, _list.RowWidth) && !IsOnFold(row, e)) row.OpenTab?.Invoke(true);
+    }
+
+    static bool IsOnFold(Row row, PointerEventArgs e) => row.Fold is not null && e.LocalX < row.Depth + 2;
 
     static int ButtonsStart(Row row, int width) => width - 2 * row.Buttons.Length;
 

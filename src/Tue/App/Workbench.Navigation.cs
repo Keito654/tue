@@ -69,7 +69,7 @@ sealed partial class Workbench
         var quickOpen = new QuickOpen(this);
         void App(string id, string title, string? keys, Action run) => Commands.Add(id, title, keys, Scope.App, run);
 
-        App("file.quickOpen", "ファイルを名前で開く…", "ctrl+p|ctrl+e|cmd+p", () => quickOpen.Show(""));
+        App("file.quickOpen", "ファイルを名前で開く…", "ctrl+p|pc:ctrl+e|cmd+p|mac:alt+cmd+tab|ctrl+k ctrl+p", () => quickOpen.Show(""));
         App("command.palette", "コマンドパレット", "ctrl+shift+p|f1|shift+cmd+p", () => quickOpen.Show("> "));
         App("editor.goToLine", "行へ移動…", "ctrl+g", () => quickOpen.Show(":"));
         App("editor.goToSymbol", "シンボルへ移動…", "ctrl+shift+o|shift+cmd+o|ctrl+k shift+o", () => quickOpen.Show("@"));
@@ -77,7 +77,7 @@ sealed partial class Workbench
         App("editor.navigateForward", "次の場所へ進む", "pc:alt+right|ctrl+shift+-|ctrl+k shift+-", () => Navigate(1));
 
         App("file.open", "ファイルを開く…", null, () => Prompt("ファイルを開く", "", OpenPath));
-        App("workspace.openFolder", "フォルダを開く…", "ctrl+k ctrl+o|ctrl+o|cmd+o", () => Prompt("フォルダを開く (ファイルも開けます)", Root, OpenPath));
+        App("workspace.openFolder", "フォルダを開く…", "ctrl+k ctrl+o|ctrl+o|cmd+o", () => FolderPicker.Show(this));
         App("file.saveAll", "すべて保存", "ctrl+k s|alt+cmd+s", () =>
         {
             var dirty = Documents.Where(document => document.IsDirty).ToArray();
@@ -98,7 +98,7 @@ sealed partial class Workbench
         Info($"コピーしました: {path}");
     }
 
-    void OpenPath(string path)
+    public void OpenPath(string path)
     {
         path = Path.GetFullPath(FileNames.ExpandHome(path), Root);
         if (Directory.Exists(path)) OpenFolder(path);

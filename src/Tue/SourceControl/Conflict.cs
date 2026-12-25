@@ -63,7 +63,7 @@ sealed record Conflict(GitRepository Repository, string Path, string Stages, byt
 
     void Confirm(Workbench workbench, Action then)
     {
-        if (IsFileOwn) workbench.Choose($"作業ツリーの {Name} には、どちらの版とも違う内容があります。捨てますか？", ("捨てて続ける", then));
+        if (IsFileOwn) workbench.Choose($"作業ツリーの {Name} には、どちらの版とも違う内容があります。捨てますか？", ("捨てて続ける(D)", then));
         else then();
     }
 

@@ -34,7 +34,7 @@ def check_preview_on_the_right_follows_typing(c):
     app.press("\x0b", "v")
     app.wait("a.md (プレビュー)")
     app.press("- ")
-    app.wait("◦ 本文")
+    app.wait("• 本文")
     app.type_japanese("the source")
     app.press("\x1b[17~", "\x13")
     app.wait("保存しました")

@@ -7,9 +7,11 @@ public sealed record Recent
 {
     public const int MostCommands = 10;
     public const int MostFiles = 200;
+    public const int MostFolders = 10;
 
     public string[] RecentCommands { get; init; } = [];
     public string[] RecentFiles { get; init; } = [];
+    public string[] RecentFolders { get; init; } = [];
 }
 
 public static class RecentFile
@@ -30,9 +32,9 @@ public static class RecentFile
     }
 
     /// <summary>Puts these in front of what the file has now. All tue in the windows of a terminal end with it at the same moment, so they take turns.</summary>
-    public static void Add(string path, string[] commands, string[] files)
+    public static void Add(string path, string[] commands, string[] files, string[] folders)
     {
-        if (commands.Length + files.Length == 0) return;
+        if (commands.Length + files.Length + folders.Length == 0) return;
         for (var tries = 50; tries > 0; tries--)
         {
             try
@@ -45,8 +47,9 @@ public static class RecentFile
                 {
                     RecentCommands = [.. commands.Concat(now.RecentCommands).Distinct().Take(Recent.MostCommands)],
                     RecentFiles = [.. files.Concat(now.RecentFiles).Distinct().Take(Recent.MostFiles)],
+                    RecentFolders = [.. folders.Concat(now.RecentFolders).Distinct().Take(Recent.MostFolders)],
                 };
-                if (!next.RecentCommands.SequenceEqual(now.RecentCommands) || !next.RecentFiles.SequenceEqual(now.RecentFiles))
+                if (!next.RecentCommands.SequenceEqual(now.RecentCommands) || !next.RecentFiles.SequenceEqual(now.RecentFiles) || !next.RecentFolders.SequenceEqual(now.RecentFolders))
                     SettingsFile.Replace(path, JsonSerializer.SerializeToUtf8Bytes(next, SettingsJson.Default.Recent));
                 return;
             }

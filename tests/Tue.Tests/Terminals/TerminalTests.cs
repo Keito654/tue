@@ -103,25 +103,24 @@ public class TerminalTests
         Run("echo first");
         WaitFor("first\n");
         _app.ClickOn("+  ⋮");
-        WaitFor("2: bash");
+        WaitFor("[>2]");
         Assert.DoesNotContain("echo first", Screen);
         _app.Driver.SendRaw("\e[5;3~"); // Alt+PageUp
         WaitFor("echo first");
         _app.Driver.SendRaw("\e[6;3~");
         _app.WaitFor(() => !Screen.Contains("echo first"), "the second terminal");
         Run("exit");
-        _app.WaitFor(() => !Screen.Contains("2: bash"), "the second tab to close");
+        _app.WaitFor(() => !Screen.Contains("2]"), "the second tab to close");
         WaitFor("echo first");
         Run("echo focus is here");
         WaitFor("focus is here\n");
     }
 
     [TestMethod]
-    public void Several_terminals_have_numbers_at_the_left()
+    public void Terminals_have_numbers_at_the_left()
     {
         Start("printf 'ready>'; exec cat");
-        WaitFor("ready>");
-        Assert.DoesNotContain("[>1]", Screen);
+        WaitFor("[>1]│ ready>");
         _app.Workbench.Commands["terminal.new"].Run();
         WaitFor("[ 1]│ ready>");
         Assert.Contains("[>2]", Screen);
@@ -132,7 +131,8 @@ public class TerminalTests
         var (x, y) = _app.Find("[ 2]");
         _app.Driver.Click(x, y, XenoAtom.Terminal.TerminalMouseButton.Middle);
         _app.Tick();
-        Assert.DoesNotContain("[>1]", Screen);
+        Assert.Contains("[>1]", Screen);
+        Assert.DoesNotContain("[ 2]", Screen);
         Assert.IsTrue(_app.Workbench.IsBottomPanelVisible);
     }
 
@@ -397,9 +397,9 @@ public class TerminalTests
     }
 
     [TestMethod]
-    [DataRow(0, "12 67")]
-    [DataRow(3, "12 61")]
-    [DataRow(1000, "12 3")]
+    [DataRow(0, "12 62")]
+    [DataRow(3, "12 56")]
+    [DataRow(1000, "12 2")]
     public void Blank_columns_stay_beside_the_text(int padding, string size)
     {
         Start("stty size > size.txt; exec cat", $", \"padding_x\": {padding}");
@@ -411,14 +411,14 @@ public class TerminalTests
     public void A_changed_padding_reaches_the_program_and_the_mouse()
     {
         Start("trap 'stty size' WINCH; stty size; while :; do sleep 0.05; done");
-        WaitFor("│ 12 65");
+        WaitFor("│ 12 60");
         _app.Write(".settings/settings.json", """{ "terminal": { "padding_x": 4 } }""");
         _app.Workbench.ChangeSettings();
-        WaitFor("│    12 59");
-        var (x, y) = _app.Find("12 59");
+        WaitFor("│    12 54");
+        var (x, y) = _app.Find("12 54");
         _app.Type($"\e[<0;{x + 1};{y + 1}M\e[<32;{x + 5};{y + 1}M\e[<0;{x + 5};{y + 1}m");
         _app.Press("ctrl+c");
-        Assert.AreEqual("12 59", _app.Workbench.Copied);
+        Assert.AreEqual("12 54", _app.Workbench.Copied);
     }
 
     [TestMethod]
@@ -519,10 +519,10 @@ public class TerminalTests
     public void The_program_learns_the_new_size()
     {
         Start("trap 'stty size' WINCH; stty size; while :; do sleep 0.05; done");
-        WaitFor("12 65");
+        WaitFor("12 60");
         _app.Driver.Resize(70, 24);
         _app.Tick();
-        WaitFor(" 35\n");
+        WaitFor(" 30\n");
     }
 
     [TestMethod]
@@ -567,7 +567,7 @@ public class TerminalTests
     {
         Start(@"printf '\033[2147483647t\033[2147483647I\033[2147483647*|\033[?40h\033[?3h\033[2147483647$xまだ'; printf '動く\n'; stty size; sleep 100");
         WaitFor("動く");
-        WaitFor("12 65");
+        WaitFor("12 60");
     }
 
     [TestMethod]
@@ -588,10 +588,10 @@ public class TerminalTests
         Start();
         var (x, y) = _app.Find("+  ⋮");
         _app.ClickLikeATerminal(x, y);
-        WaitFor("2: bash");
+        WaitFor("[>2]");
         _app.ClickLikeATerminal(x, y);
-        WaitFor("3: bash");
+        WaitFor("[>3]");
         _app.Tick();
-        Assert.DoesNotContain("4: bash", Screen);
+        Assert.DoesNotContain("4]", Screen);
     }
 }

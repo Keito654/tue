@@ -1,6 +1,8 @@
 using Tue.App;
 using Tue.Editing;
 using Tue.Text;
+using XenoAtom.Terminal.UI;
+using XenoAtom.Terminal.UI.Styling;
 
 namespace Tue.Tests.Markdown;
 
@@ -39,12 +41,40 @@ public class PreviewTests
         using var app = Opened("");
         app.Type("# 題");
         Preview(app, "題");
-        Assert.AreEqual("題", app.Text);
+        Assert.AreEqual("# 題", app.Text);
         app.Press("ctrl+k shift+v");
         Assert.AreEqual("# 題", app.Text);
         app.Type("名");
         Preview(app, "題名");
         CollectionAssert.AreEqual(new[] { "a.md", "a.md (プレビュー)" }, Titles(app));
+    }
+
+    [TestMethod]
+    [DataRow("cs")]
+    [DataRow("csharp")]
+    [DataRow("C#")]
+    public void Code_has_the_colors_of_its_language(string language)
+    {
+        using var app = Opened($"- a\n  ```{language}\n  int x;\n  ```\n\n```\nint y;\n```\n\n[b]");
+        Preview(app, "[b]");
+        static Color? In(Style style) => style.TryGetForeground(out var color) ? color : null;
+        Color? ColorOf(string text) => app.Find(text) is var (x, y) ? In(app.Driver.Screen[x, y].Style) : null;
+        app.WaitFor(() => ColorOf("int x") != ColorOf("int y"), "the colors");
+        Assert.AreEqual(In(Palette.Syntax("keyword")), ColorOf("int x"));
+        Assert.AreEqual(In(Palette.Syntax("code")), ColorOf("int y"));
+        // What a language gives no color looks like any code.
+        Assert.AreEqual(ColorOf("int y"), ColorOf(";"));
+        app.Workbench.ChangeSettings(("editor.syntaxHighlight", false));
+        app.Tick();
+        Assert.AreEqual(ColorOf("int y"), ColorOf("int x"));
+    }
+
+    [TestMethod]
+    public void The_text_starts_two_cells_from_the_border_as_in_ttt()
+    {
+        using var app = Opened("- a\n\n|b|c|\n|-|-|\n|d|e|");
+        Preview(app, "b │ c");
+        foreach (var row in (string[])["│  • a", "│  b │ c", "│  ──┼──", "│  d │ e"]) Assert.Contains(row, app.Screen);
     }
 
     [TestMethod]
@@ -81,7 +111,7 @@ public class PreviewTests
         using var app = Opened("本文");
         var preview = PreviewRight(app, "本文");
         app.Type("- ");
-        app.WaitFor(() => app.Screen.Contains("◦ 本文"), "the list");
+        app.WaitFor(() => app.Screen.Contains("• 本文"), "the list");
         Assert.AreEqual("- 本文", app.Text);
         app.Press("ctrl+k shift+v");
         Assert.AreEqual(preview, app.Workbench.ActiveEditor);
@@ -130,12 +160,12 @@ public class PreviewTests
     public void Wraps_again_at_another_width_and_stays_at_its_place()
     {
         var paragraphs = Enumerable.Range(1, 60).Select(i => $"第{i}段落" + string.Concat(Enumerable.Repeat("あいうえおかきくけこ", 12)));
-        using var app = Opened(string.Join("\n\n", paragraphs), 160);
+        using var app = Opened(string.Join("\n\n", paragraphs), 161);
         app.Workbench.ShowSidebar(false);
         Preview(app, "第60段落");
         Assert.AreEqual(80, app.Editor.Document.Buffer.Lines.Max(line => CellText.Width(line, 4)));
         app.Editor.ScrollTo(app.Editor.Document.Buffer.Lines.ToList().FindIndex(line => line.StartsWith("第30段落")), 0);
-        foreach (var (columns, widest) in new[] { (42, 36), (14, 8), (160, 80) })
+        foreach (var (columns, widest) in new[] { (43, 36), (15, 8), (161, 80) })
         {
             app.Resize(columns, 30);
             app.WaitFor(() => app.Editor.Document.Buffer.Lines.Max(line => CellText.Width(line, 4)) == widest, $"rows of {widest} cells");
@@ -146,7 +176,7 @@ public class PreviewTests
     [TestMethod]
     public void Rows_are_as_wide_as_set_when_there_is_room()
     {
-        using var app = Opened(string.Concat(Enumerable.Repeat("あいうえお", 40)), 162);
+        using var app = Opened(string.Concat(Enumerable.Repeat("あいうえお", 40)), 163);
         app.Workbench.ShowSidebar(false);
         Preview(app, "あ");
         foreach (var (set, widest) in new[] { (40, 40), (120, 120), (1000, 156) })
@@ -166,10 +196,12 @@ public class PreviewTests
         {
             app.Write(".settings/settings.json", $$"""{ "theme": "{{theme}}" }""");
             app.Workbench.ChangeSettings();
-            foreach (var (text, kind) in new[] { ("見出し", "heading"), ("code", "code") })
+            Assert.IsTrue(Palette.Syntax("code").TryGetForeground(out var code));
+            foreach (var (text, expected, isBold) in new[] { ("# 見出し", (Color)Palette.Text, true), ("code", code, false) })
             {
-                Assert.IsTrue(Palette.Syntax(kind).TryGetForeground(out var expected));
-                app.WaitFor(() => app.Find(text) is var (x, y) && app.Driver.Screen[x, y].Style.TryGetForeground(out var color) && color == expected, $"{text} in {theme}");
+                Style StyleOf() => app.Find(text) is var (x, y) ? app.Driver.Screen[x, y].Style : default;
+                app.WaitFor(() => StyleOf().TryGetForeground(out var color) && color == expected, $"{text} in {theme}");
+                Assert.AreEqual(isBold, StyleOf().TextStyle.HasFlag(TextStyle.Bold));
             }
         }
     }
@@ -296,9 +328,9 @@ public class PreviewTests
     {
         using var app = Opened("- 一\n  - 二\n    - 三");
         Preview(app, "三");
-        Assert.AreEqual(app.Workbench.Editors.Bounds.X + 1, app.Find("◦ 一").X);
-        Assert.DoesNotContain("⌄ ◦", app.Screen);
+        Assert.AreEqual(app.Workbench.Editors.Bounds.X + 2, app.Find("• 一").X);
+        Assert.DoesNotContain("⌄ •", app.Screen);
         app.Press("ctrl+k 0");
-        Assert.Contains("◦ 三", app.Screen);
+        Assert.Contains("• 三", app.Screen);
     }
 }

@@ -53,6 +53,8 @@ public sealed record EditorSettings
     /// <summary>Column to wrap at. 0 wraps at the edge of the pane.</summary>
     public int WordWrapColumn { get; init => field = Math.Max(value, 0); }
     public WordWrapBreak WordWrapBreak { get; init; }
+    /// <summary>By language id, such as "markdown". An entry for Markdown, even an empty one, replaces the default one.</summary>
+    public Dictionary<string, LanguageOverride> LanguageOverrides { get; init => field = value.ContainsKey(Markdown) ? value : new(value) { [Markdown] = Prose }; } = Defaults;
     public bool IndentGuides { get; init; }
     public bool HighlightFirstIndentGuide { get; init; } = true;
     /// <summary>Rows that the scroll commands move. 0 is half the height.</summary>
@@ -93,7 +95,46 @@ public sealed record EditorSettings
     public bool DiffColorGutterNumbers { get; init; }
     public bool DiffScrollbarGitMarks { get; init; }
 
+    const string Markdown = "markdown";
+    static readonly LanguageOverride Prose = new() { WordWrap = true };
+    /// <summary>One object for all, so that settings without the key are equal.</summary>
+    static readonly Dictionary<string, LanguageOverride> Defaults = new() { [Markdown] = Prose };
+
+    LanguageOverride Of(string? language) => language is null ? new() : LanguageOverrides.GetValueOrDefault(language) ?? new();
+
+    public (bool IsOn, int Column, WordWrapBreak Break) WordWrapIn(string? language)
+    {
+        var own = Of(language);
+        return (own.WordWrap ?? WordWrap, own.WordWrapColumn ?? WordWrapColumn, own.WordWrapBreak ?? WordWrapBreak);
+    }
+
+    public AutoSurroundSettings AutoSurroundIn(string? language)
+        => Of(language).AutoSurround is { } own ? new() { Enabled = own.Enabled ?? AutoSurround.Enabled, ExtraPairs = [.. AutoSurround.ExtraPairs, .. own.ExtraPairs] } : AutoSurround;
+
+    /// <summary>The language itself when it has a setting of its own, and null when the one for every file counts.</summary>
+    public string? OwnerOfWordWrap(string? language) => Of(language).WordWrap is null ? null : language;
+
+    /// <summary>Changes the setting that counts for the language, which can be the one for all.</summary>
+    public EditorSettings WithWordWrap(string? language, bool isOn)
+        => Of(language) is { WordWrap: not null } own ? this with { LanguageOverrides = new(LanguageOverrides) { [language!] = own with { WordWrap = isOn } } } : this with { WordWrap = isOn };
+
     [JsonIgnore] public Indentation Indentation => new(!InsertSpaces, Math.Clamp(TabSize, 1, 16));
+}
+
+/// <summary>The settings that files of one language have for themselves. The rest is as in every file.</summary>
+public sealed record LanguageOverride
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? WordWrap { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? WordWrapColumn { get; init => field = value is { } column ? Math.Max(column, 0) : null; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public WordWrapBreak? WordWrapBreak { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AutoSurroundOverride? AutoSurround { get; init; }
+}
+
+public sealed record AutoSurroundOverride
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? Enabled { get; init; }
+    /// <summary>They come after those for every file, so they win.</summary>
+    public string[][] ExtraPairs { get; init => field = new AutoSurroundSettings { ExtraPairs = value }.ExtraPairs; } = [];
 }
 
 public sealed record AutoClosingSettings
@@ -316,7 +357,7 @@ public static class SettingsFile
             var json = WithoutBlank(file[mark..]);
             var defaults = ToJson(new());
             var edited = json;
-            foreach (var (key, value) in changes) edited = JsonEdit.Set(edited, key.Split('.'), value, defaults.At(key));
+            foreach (var (key, value) in changes) edited = Set(edited, key.Split('.'), value, defaults);
             var written = ToJson(Read(edited).Settings);
             foreach (var (key, value) in changes)
                 if (!JsonNode.DeepEquals(written.At(key), value)) throw new JsonException($"{key} に {JsonEdit.Raw(value)} は使えません");
@@ -324,6 +365,20 @@ public static class SettingsFile
             return null;
         }
         catch (Exception e) when (IsExpected(e)) { return $"settings.json に書けません: {e.Message}"; }
+    }
+
+    static byte[] Set(byte[] json, string[] path, JsonNode? value, JsonObject defaults)
+    {
+        static JsonNode? At(JsonNode? settings, ReadOnlySpan<string> path)
+        {
+            foreach (var name in path) settings = (settings as JsonObject)?[name];
+            return settings;
+        }
+        if (path is not ["editor", "languageOverrides", _, ..]) return JsonEdit.Set(json, path, value, At(defaults, path));
+        // An entry takes the place of the whole default one, which then has to be in the file too.
+        if (At(JsonNode.Parse(json, documentOptions: new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }), path.AsSpan(..3)) is null && At(defaults, path.AsSpan(..3)) is JsonObject entry)
+            foreach (var (name, initial) in entry) json = JsonEdit.Set(json, [.. path[..3], name], initial, null);
+        return JsonEdit.Set(json, path, value, null);
     }
 
     // A crash or a full disk in the middle of writing must not cost the user the old settings.

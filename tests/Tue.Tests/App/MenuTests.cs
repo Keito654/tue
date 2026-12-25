@@ -121,8 +121,16 @@ public class MenuTests
         Assert.DoesNotContain("コマンドパレット", app.Screen);
 
         app.ClickOn("編集(E)");
+        // As in ttt, the first entry waits for Enter also when the mouse opened the menu.
+        Assert.IsTrue(IsSelected(app, "元に戻す"));
         app.ClickOn("編集(E)");
         Assert.DoesNotContain("元に戻す", app.Screen);
+        app.ClickOn("オプション(O)");
+        (x, y) = app.Find("外観");
+        app.Driver.MoveMouse(x, y);
+        app.Tick();
+        Assert.Contains("メニューバー", app.Screen);
+        app.Press("escape", "escape");
         app.ClickOn("編集(E)");
         app.ClickOn(" 行 ");
         app.ClickOn("行を並べ替え");

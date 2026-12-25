@@ -5,6 +5,7 @@ using Markdig;
 using Markdig.Extensions.EmphasisExtras;
 using Markdig.Extensions.Tables;
 using Markdig.Extensions.TaskLists;
+using Markdig.Extensions.Yaml;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 using Tue.App;
@@ -16,7 +17,12 @@ using XenoAtom.Terminal.UI.Styling;
 namespace Tue.Markdown;
 
 /// <param name="Source">The zero-based line of the Markdown text that the row comes from.</param>
-sealed record MarkdownRow(string Text, StyledSpan[] Spans, int Source, bool IsCode);
+sealed record MarkdownRow(string Text, StyledSpan[] Spans, int Source, CodeLine? Code = null);
+
+/// <summary>A line of the code blocks that name their language.</summary>
+/// <param name="Block">Counts these blocks from 0.</param>
+/// <param name="Start">Where the code starts in the row.</param>
+readonly record struct CodeLine(string Language, int Block, int Line, int Start);
 
 static class MarkdownLayout
 {
@@ -30,7 +36,7 @@ static class MarkdownLayout
         // The parser and the renderer both refuse text that is nested too deeply. Its source is still readable.
         catch (Exception e) when (e is ArgumentException or InsufficientExecutionStackException)
         {
-            return [.. TextBuffer.SplitLines(text).Select((line, at) => new MarkdownRow(line, [], at, IsCode: true))];
+            return [.. TextBuffer.SplitLines(text).Select((line, at) => new MarkdownRow(line, [], at))];
         }
     }
 }
@@ -41,7 +47,8 @@ sealed class MarkdownRenderer(int width)
 
     const int MinProseWidth = 6;
 
-    static Style Heading => Palette.Syntax("heading");
+    static Style Heading => Style.None | TextStyle.Bold;
+    static Style Line => Style.None.WithForeground(Palette.Border);
     static Style Link => Palette.Syntax("link") | TextStyle.Underline;
     static Style Code => Palette.Syntax("code");
     static readonly SearchValues<char> LineOrTab = SearchValues.Create("\n\r\t");
@@ -53,6 +60,7 @@ sealed class MarkdownRenderer(int width)
     /// <summary>What the next row starts with instead of the indent, such as the bullet of a list item.</summary>
     string? _lead;
     string? _gap;
+    int _blocks;
 
     int ProseWidth => Math.Max(width - _indent.Length, Math.Clamp(width, 1, MinProseWidth));
 
@@ -77,12 +85,12 @@ sealed class MarkdownRenderer(int width)
     {
         switch (block)
         {
-            case QuoteBlock quote: AddNested(quote, "▎ ", "▎ ", isSpaced: true); break;
+            case QuoteBlock quote: AddNested(quote, "│ ", "│ ", isSpaced: true); break;
             case ListBlock list: AddList(list); break;
             case Table table: AddTable(table); break;
-            case ThematicBreakBlock: AddRule(ProseWidth, block.Line); break;
-            case HtmlBlock html: AddLines(html, Palette.Dim, isCode: false); break;
-            case CodeBlock code: AddLines(code, Style.None, isCode: true); break;
+            case ThematicBreakBlock: AddRule(new('─', ProseWidth), block.Line); break;
+            case HtmlBlock html: AddLines(html, Palette.Dim); break;
+            case CodeBlock code: AddLines(code, Code, code switch { FencedCodeBlock { Info.Length: > 0 } fenced => fenced.Info, YamlFrontMatterBlock => "yaml", _ => null }); break;
             case HeadingBlock heading: AddHeading(heading); break;
             case LeafBlock { Inline: { } text }: AddProse(RunsOf(text, Style.None, block.Line), ProseWidth); break;
             case ContainerBlock container: AddBlocks(container, isSpaced: true); break;
@@ -94,7 +102,7 @@ sealed class MarkdownRenderer(int width)
         var runs = RunsOf(heading.Inline, Heading, heading.Line);
         // The parser counts the lines of an underlined heading from the underline.
         var late = heading.IsSetext && runs.Count > 0 ? runs[^1].Line - heading.Line + 1 : 0;
-        AddProse([.. runs.Select(run => run with { Line = run.Line - late })], ProseWidth);
+        AddProse([new($"{new string('#', heading.Level)} ", Heading, heading.Line - late), .. runs.Select(run => run with { Line = run.Line - late })], ProseWidth);
     }
 
     void AddNested(ContainerBlock container, string lead, string indent, bool isSpaced)
@@ -114,7 +122,7 @@ sealed class MarkdownRenderer(int width)
         for (var i = 0; i < list.Count; i++)
         {
             if (i > 0 && list.IsLoose) _gap = _indent;
-            var marker = list.IsOrdered ? $"{first + i}{list.OrderedDelimiter}" : "◦";
+            var marker = list.IsOrdered ? $"{first + i}{list.OrderedDelimiter}" : "•";
             AddNested((ListItemBlock)list[i], marker.PadLeft(width) + " ", new(' ', width + 1), list.IsLoose);
         }
     }
@@ -141,8 +149,6 @@ sealed class MarkdownRenderer(int width)
         foreach (var (_, cells) in rows)
             for (var c = 0; c < cells.Count; c++)
                 if (cells[c].Width > widths[c]) widths[c] = cells[c].Width;
-        var ruleWidth = 3 * (colCount - 1);
-        for (var c = 0; c < colCount; c++) ruleWidth += widths[c];
         foreach (var (row, cells) in rows)
         {
             var runs = new List<Run>(cells.Count * 3);
@@ -152,13 +158,13 @@ sealed class MarkdownRenderer(int width)
                 var free = widths[column] - cellWidth;
                 var alignment = column < table.ColumnDefinitions.Count ? table.ColumnDefinitions[column]?.Alignment : null;
                 var left = alignment switch { TableColumnAlign.Right => free, TableColumnAlign.Center => free / 2, _ => 0 };
-                if (column > 0) runs.Add(new(" │ ", Palette.Dim, row.Line));
+                if (column > 0) runs.Add(new(" │ ", Line, row.Line));
                 if (left > 0) runs.Add(new(new(' ', left), Style.None, row.Line));
                 runs.AddRange(cell);
                 if (free - left > 0) runs.Add(new(new(' ', free - left), Style.None, row.Line));
             }
             AddProse(runs, int.MaxValue);
-            if (row.IsHeader) AddRule(ruleWidth, row.Line);
+            if (row.IsHeader) AddRule(string.Join("─┼─", widths.Select(width => new string('─', width))), row.Line);
         }
 
         static List<Run> RunsOfCell(TableRow row, TableCell cell)
@@ -177,15 +183,16 @@ sealed class MarkdownRenderer(int width)
         }
     }
 
-    void AddRule(int cells, int line) => AddRow(new('─', cells), [new(0, cells, Palette.Dim)], line);
+    void AddRule(string rule, int line) => AddRow(rule, [new(0, rule.Length, Line)], line);
 
-    void AddLines(LeafBlock block, Style style, bool isCode)
+    void AddLines(LeafBlock block, Style style, string? language = null)
     {
-        foreach (var line in block.Lines.Lines.AsSpan(0, block.Lines.Count))
+        for (var i = 0; i < block.Lines.Count; i++)
         {
-            var text = line.Slice.ToString();
-            AddRow(text, style == Style.None || text.Length == 0 ? [] : [new(0, text.Length, style)], line.Line, isCode);
+            var text = block.Lines.Lines[i].Slice.ToString();
+            AddRow(text, text.Length == 0 ? [] : [new(0, text.Length, style)], block.Lines.Lines[i].Line, language is null ? null : new(language, _blocks, i, 0));
         }
+        if (language is not null) _blocks++;
     }
 
     void AddProse(List<Run> runs, int cells)
@@ -210,34 +217,20 @@ sealed class MarkdownRenderer(int width)
         }
     }
 
-    void AddRow(string text, IReadOnlyList<StyledSpan> spans, int line, bool isCode = false)
+    void AddRow(string text, IReadOnlyList<StyledSpan> spans, int line, CodeLine? code = null)
     {
-        if (_gap is { } gap) Append(gap, "", [], _rows[^1].Source, false);
-        Append(_lead ?? _indent, text, spans, line, isCode);
+        if (_gap is { } gap) Append(gap, "", [], _rows[^1].Source, null);
+        Append(_lead ?? _indent, text, spans, line, code);
         (_gap, _lead) = (null, null);
     }
 
-    void Append(string prefix, string text, IReadOnlyList<StyledSpan> spans, int line, bool isCode)
+    void Append(string prefix, string text, IReadOnlyList<StyledSpan> spans, int line, CodeLine? code)
     {
         if (text.Length == 0) prefix = prefix.TrimEnd();
-        StyledSpan[] resultSpans;
-        if (prefix.Length > 0)
-        {
-            resultSpans = new StyledSpan[spans.Count + 1];
-            resultSpans[0] = new(0, prefix.Length, Palette.Dim);
-            for (var i = 0; i < spans.Count; i++)
-            {
-                var s = spans[i];
-                resultSpans[i + 1] = new(s.Start + prefix.Length, s.End + prefix.Length, s.Style);
-            }
-        }
-        else if (spans.Count == 0) resultSpans = [];
-        else
-        {
-            resultSpans = new StyledSpan[spans.Count];
-            for (var i = 0; i < spans.Count; i++) resultSpans[i] = spans[i];
-        }
-        _rows.Add(new(prefix.Length == 0 ? text : prefix + text, resultSpans, line, isCode));
+        var result = new List<StyledSpan>(spans.Count);
+        for (var i = prefix.IndexOf('│'); i >= 0; i = prefix.IndexOf('│', i + 1)) result.Add(new(i, i + 1, Line));
+        foreach (var (start, end, style) in spans) result.Add(new(start + prefix.Length, end + prefix.Length, style));
+        _rows.Add(new(prefix + text, [.. result], line, code is { } at ? at with { Start = prefix.Length } : null));
     }
 
     /// <param name="line">Where the text starts. The parser leaves the line of some parts at 0.</param>
