@@ -130,6 +130,27 @@ public class MenuTests
     }
 
     [TestMethod]
+    [DataRow(120, 40, "分割 ", 0, "右に分割 ", true)]
+    [DataRow(100, 22, "分割 ", 0, "右に分割 ", true)]
+    [DataRow(100, 22, "移動 ", 0, "前の場所へ戻る", false)]
+    [DataRow(100, 22, "移動 ", 40, "前の場所へ戻る", false)]
+    public void A_click_that_opens_a_submenu_does_not_choose_from_it(int columns, int rows, string entry, int at, string first, bool hasRoom)
+    {
+        using var app = new TestApp(columns, rows, ("a.txt", "a"));
+        app.Open("a.txt");
+        app.Press("alt+v");
+        var (x, y) = app.Find(entry);
+        string Row() => app.Screen.Split('\n')[y];
+        var before = Row();
+        app.Driver.Click(x + at, y);
+        app.Tick();
+        Assert.Contains(first, app.Screen);
+        Assert.HasCount(1, app.Workbench.Editors.Groups);
+        // Without room at the sides it opens below or above the entry, as long as there is room for that.
+        Assert.AreEqual(hasRoom, Row() == before);
+    }
+
+    [TestMethod]
     public void A_menu_that_is_higher_than_the_window_scrolls()
     {
         using var app = new TestApp(60, 12, ("a.txt", ""));

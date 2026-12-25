@@ -41,7 +41,7 @@ class EditorDecorations
     public virtual EditorView? UndoTarget => null;
 }
 
-sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
+sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText, IHasMenu
 {
     readonly State<int> _version = new(0);
     RowMap? _rows;
@@ -82,6 +82,8 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     /// <summary>Raised when the view comes on the screen or may have another size.</summary>
     public event Action? Placed;
     public event Action<EditorView, string>? Typed;
+    /// <summary>With the screen cell to open the menu at.</summary>
+    public event Action<EditorView, int, int>? MenuWanted;
 
     public Selection Selection => _selection;
     public Position Caret => _selection.Caret;
