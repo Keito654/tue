@@ -6,16 +6,27 @@
 
 - Windows x64 (PowerShell v7 + Windows Terminal)
 - Linux x64 (WSL)
+- macOS (Appleシリコン)
 
-macOSは、配布にAppleの公証などが必要なため対応していません。ARM64のWindowsとLinuxにも対応していません。
+IntelのMacと、ARM64のWindowsとLinuxには対応していません。
+macOSで動作を確認したのはmacOS 26だけです。`cs-ttt` はmacOS 14.0以降、統合ターミナルに使う `libporta_pty.dylib` はmacOS 26.0以降を対象にビルドされています。
 
 ## インストール
 
-ビルドしたバイナリを任意のパスに配置し実行してください。
+[リリース](#リリース)から取得したバイナリか、自分でビルドしたバイナリを、任意のパスに配置し実行してください。
 統合ターミナルを使うには、OSに応じて次のファイルを同じフォルダに置いてください。
 
 - Linux: `cs-ttt` と `libporta_pty.so`
+- macOS: `cs-ttt` と `libporta_pty.dylib`
 - Windows: `cs-ttt.exe`、`conpty.dll`、`x64\OpenConsole.exe`。`conpty.dll` と `OpenConsole.exe` を同梱しない場合もWindows標準の `conhost.exe` にフォールバックしますが、同梱するとWindows Terminalと同じConPTYが使われます。
+
+macOS用のバイナリはアドホック署名だけで、公証を受けていないため、`spctl --assess` は拒否します。
+`gh release download` で取得したファイルには `com.apple.quarantine` 属性が付かないので、そのまま起動できます。
+ブラウザでダウンロードすると属性が付くので、展開したフォルダで外してください。
+
+```sh
+xattr -d com.apple.quarantine cs-ttt libporta_pty.dylib
+```
 
 ### 依存ソフト
 
@@ -24,6 +35,7 @@ macOSは、配布にAppleの公証などが必要なため対応していませ�
 - gh: GitHubのプルリクエストの確認に必要。先に `gh auth login` を実行してください。
 - gio: Linuxでファイルをゴミ箱に移すために必要。ない環境では、設定 `explorer.useTrash` を `false` にすると完全に削除できます。
 - xdg-open: Linuxでエクスプローラーの項目をファイルマネージャーで開くために必要。
+- macOS 15以降: macOSでファイルをゴミ箱に移すために必要。それより古いmacOSでも、上の設定で完全に削除できます。
 - カーネル 5.3以降: Linuxで統合ターミナルに必要。WSLではWSL 2を使ってください。
 - 言語サーバー: 補完や定義への移動などに必要。使う言語のものだけを入れてください。対応する言語と入れ方は [docs/reference.md](docs/reference.md) にあります。
 
@@ -31,33 +43,45 @@ Windowsでファイルをゴミ箱に移すのに追加ソフトは不要です�
 
 ### ビルド
 
-.NET SDK 11とC/C++のリンカが必要です。WindowsはVisual Studio Build Toolsの「C++ によるデスクトップ開発」 (MSVCリンカとWindows SDK)、Linuxはclangとzlib1g-devを用意してください。
+.NET SDK 11とC/C++のリンカが必要です。WindowsはVisual Studio Build Toolsの「C++ によるデスクトップ開発」 (MSVCリンカとWindows SDK)、macOSはXcode Command Line Tools、Linuxはclangとzlib1g-devを用意してください。
 
 ```sh
 dotnet publish src/CsTtt -c Release -o out
 ```
 
+macOSではMicrosoft公式の.NET SDKを使ってください。
+HomebrewのSDKはリンクに失敗します。ライブラリの場所を指定してリンクしても、できたバイナリはHomebrewのOpenSSL、Brotli、Zstandardを必要とし、それらがないMacでは起動しません。
+
 #### リリース
 
-PowerShell 7と `gh` (`gh auth login` 済み) を使い、`scripts/release.ps1` でテスト、ビルド、パッケージング、SHA-256チェックサムの生成、GitHub Releaseへの公開を実行できます。対象RIDは `win-x64` と `linux-x64` です。省略すると実行環境のRIDを使います。
+`v1.4.0` のようなタグをpushすると、GitHub ActionsがWindows、Linux、macOS用のアーカイブと `.sha256` ファイルを作り、GitHub Releaseの下書きに追加します。`v1.4.0-rc.1` のように `-` を含むタグはプレリリースになります。
 
 ```sh
-pwsh -File scripts/release.ps1 -Version 0.1.0 -DryRun      # 実行内容のみ確認
-pwsh -File scripts/release.ps1 -Version 0.1.0 -LocalOnly   # ローカルでアーカイブと.sha256を生成
-pwsh -File scripts/release.ps1 -Version 0.1.0              # GitHub Releaseを作成またはアセットを更新
+git tag v1.4.0 && git push origin v1.4.0
+gh release download v1.4.0   # Actionsの完了後に、下書きから取得
 ```
 
-アーカイブと `.sha256` ファイルは `artifacts/release/<タグ>/` に出力されます。既存のタグに対して再実行すると、`--clobber` でアセットを上書きアップロードします。
+下書きを取得できるのは、リポジトリに書き込めるアカウントで `gh auth login` を済ませた人だけです。
+
+手元でビルドするときは、PowerShell 7で `scripts/release.ps1` を実行します。対象RIDは `win-x64`、`linux-x64`、`osx-arm64` です。省略すると実行環境のRIDを使います。
+
+```sh
+pwsh -File scripts/release.ps1 -Version 1.4.0 -DryRun      # 実行内容のみ確認
+pwsh -File scripts/release.ps1 -Version 1.4.0 -LocalOnly   # テスト、ビルド、アーカイブと.sha256の生成
+```
+
+出力先は `artifacts/release/<タグ>/` です。`-LocalOnly` を付けないと、GitHub Releaseへのアップロードも行います。リリースがなければ公開状態で作るので、下書きにするには `-Draft` を付けてください。
 
 ### テスト
 
 ```sh
 dotnet test tests/CsTtt.Tests                     # 単体テスト (Windows)
-dotnet build tests/CsTtt.Tests && tests/unit.sh   # 単体テスト (Linux)
+dotnet build tests/CsTtt.Tests && tests/unit.sh   # 単体テスト (macOS / Linux)
 tests/e2e/linux.sh                                # Linuxでの全テスト (Dockerを使用)
 ```
 
-tttとのメモリの比較は、`tests/e2e/requirements.txt` を入れたPythonで `tests/e2e/memory.py <cs-tttのバイナリ> <tttのバイナリ>` を実行します。
+macOSのe2eテストは、`tests/e2e/requirements.txt` を入れたPythonで `tests/e2e/run.py <バイナリ>` を実行します。
+tttとのメモリの比較は、同じPythonで `tests/e2e/memory.py <cs-tttのバイナリ> <tttのバイナリ>` を実行します。
 
 ## 使い方
 
