@@ -72,7 +72,7 @@ def check_references_stay_in_the_panel_and_lead_there_and_back(t):
     app.press("\x1b[B", SHIFT_F12)
     app.wait("参照 (2 件)")
     app.press("\x1b", CTRL_T)
-    app.wait("1: ")
+    app.wait("[>1]")
     app.click("参照")
     app.wait("a.fk:1  👍 名前 = 1")
     app.click("a.fk:1")

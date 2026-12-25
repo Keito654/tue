@@ -75,7 +75,7 @@ def check_japanese_in_vi(t):
     app.press(KANA)
     assert app.wait(KANA) == app.cursor(), app.cursor()
     app.press("\x1b", ":wq\r")
-    app.wait_gone("1: ")
+    app.wait_gone("[>1]")
     assert t.read("日本語.txt") == typed + KANA + "\n", t.read("日本語.txt")
 
 

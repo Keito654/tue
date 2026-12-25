@@ -236,7 +236,7 @@ public class KeyTests
         if (OperatingSystem.IsWindows()) return;
 
         app.Press("ctrl+k t", "ctrl+t", "ctrl+k t");
-        app.WaitFor(() => app.Screen.Contains("2: "), "the second terminal");
+        app.WaitFor(() => app.Screen.Contains("[>2]"), "the second terminal");
         var second = app.Workbench.Focused;
         app.Press("ctrl+pagedown");
         Assert.IsInstanceOfType<TerminalPane>(app.Workbench.Focused);
