@@ -12,7 +12,7 @@ def start(t, script="", files=()):
     t.write("settings.json", json.dumps({"terminal": {"shell": "/bin/bash", "args": ["-c", script or prompt]}}))
     app = t.start("--config", t.path("settings.json"), *files, env=LOCALE)
     app.send(CTRL_T)
-    if not script: app.wait("│>")
+    if not script: app.wait("│ >")
     return app
 
 
@@ -43,7 +43,7 @@ def check_japanese_reaches_a_program(t):
     app.press(" " + KANA)
     assert app.wait(KANA) == app.cursor(), f"cursor {app.cursor()} is not after {KANA}"
     app.press("か\u3099👨‍👩‍👧", "\r", CTRL_D, "echo end\r")
-    app.wait("│end")
+    app.wait("│ end")
     assert t.read("out.txt") == f"{typed} {KANA}か\u3099👨‍👩‍👧\n", t.read("out.txt")
 
 
@@ -57,7 +57,7 @@ def check_keys_typed_at_once_keep_their_order(t):
 def check_japanese_at_the_zsh_prompt(t):
     if not shutil.which("zsh"): return
     app = start(t, "PS1='> ' exec zsh -f")
-    app.wait("│>")
+    app.wait("│ >")
     app.press("echo ")
     typed = app.type_japanese("zsh")
     app.press(" " + KANA)
@@ -140,7 +140,7 @@ def check_flood_keeps_the_editor_responsive(t):
         slowest = max(slowest, shown - started)
     grown = app.rss_mb() - before
     app.send("\x1b[17~" + CTRL_C + CTRL_U + "echo do''ne\r")
-    see(app, "│done")
+    see(app, "│ done")
     print(f"slowest key {slowest * 1000:.0f} ms, memory +{grown} MB")
     assert slowest < 0.25 and grown < 30, f"a key took {slowest:.3f} s, memory grew by {grown} MB"
     app.settle()
