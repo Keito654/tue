@@ -6,6 +6,7 @@ static partial class Features
 {
     public static void Register(Workbench workbench)
     {
+        HelpFeature.Register(workbench);
         Explorer.ExplorerFeature.Register(workbench);
         Search.SearchFeature.Register(workbench);
         SourceControl.SourceControlFeature.Register(workbench);

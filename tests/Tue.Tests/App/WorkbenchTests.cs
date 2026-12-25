@@ -247,6 +247,7 @@ public class WorkbenchTests
         app.Press("enter");
         Assert.AreEqual(new Tue.Text.Position(79, 1), app.Editor.Caret);
         app.Press("alt+e");
+        app.ClickOn(" 行 ");
         StringAssert.Contains(app.Screen, "行を結合");
         app.ClickOn("行を削除");
         Assert.AreEqual("81", app.Editor.Document.Buffer[79]);
