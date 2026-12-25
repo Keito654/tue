@@ -135,9 +135,11 @@ sealed class EditorGroup : Visual
         if (_content is not null) return;
         for (var y = 1; y < Bounds.Height; y++)
             for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y + y, new Rune(' '), Palette.Base);
-        string[] hints = ["Ctrl+P       コマンドパレット", "Ctrl+N       新しいファイル", "Ctrl+K E     エクスプローラー", "Ctrl+K F     複数ファイルを検索", "Ctrl+K C     Git の変更", "Ctrl+T       ターミナル"];
+        (string Id, string Title)[] commands = [("command.palette", "コマンドパレット"), ("file.new", "新しいファイル"), ("sidebar.explorer", "エクスプローラー"), ("sidebar.search", "複数ファイルを検索"), ("sidebar.changes", "Git の変更"), ("terminal.toggle", "ターミナル")];
+        var hints = commands.Select(command => (Keys: _area.ShortcutOf(command.Id), command.Title)).Where(hint => hint.Keys is not null).ToArray();
+        var width = hints.Max(hint => (int?)hint.Keys!.Length) ?? 0;
         for (var i = 0; i < hints.Length && i + 3 < Bounds.Height; i++)
-            buffer.Write(Bounds.X + 4, Bounds.Y + 3 + i, CellText.Fit(hints[i], Math.Max(0, Bounds.Width - 5)), Palette.Base.WithForeground(Palette.Muted));
+            buffer.Write(Bounds.X + 4, Bounds.Y + 3 + i, CellText.Fit($"{hints[i].Keys!.PadRight(width)}  {hints[i].Title}", Math.Max(0, Bounds.Width - 5)), Palette.Base.WithForeground(Palette.Muted));
     }
 
     protected override void OnPointerPressed(PointerEventArgs e) => _area.Active = this;
@@ -163,6 +165,7 @@ sealed class EditorArea : Visual
 
     public required Action<EditorGroup, Tab> RequestClose { get; init; }
     public required Func<EditorGroup, IEnumerable<MenuItem>> TabMenu { get; init; }
+    public required Func<string, string?> ShortcutOf { get; init; }
     public event Action? ActiveChanged;
 
     public event Action? TabChanged;

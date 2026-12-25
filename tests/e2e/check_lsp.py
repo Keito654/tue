@@ -1,7 +1,8 @@
 """Language servers, with fake_server.py in the place of a real one."""
 import json, os, sys, time
 
-F8, F12, CTRL_L, CTRL_SPACE, HOVER, SAVE, END = "\x1b[19~", "\x1b[24~", "\x0c", "\x00", ("\x0b", "i"), "\x13", "\x1b[1;5F"
+F8, F12, SHIFT_F12, CTRL_SPACE, SAVE, END = "\x1b[19~", "\x1b[24~", "\x1b[24;2~", "\x00", "\x13", "\x1b[1;5F"
+HOVER, BACK, RENAME, SHIFT_ALT_F = ("\x0b", "i"), ("\x0b", "-"), ("\x0b", "n"), "\x1bF"
 SERVER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fake_server.py")
 
 
@@ -39,19 +40,19 @@ def check_a_name_is_found_explained_and_changed_in_all_files(t):
     app.wait("「名前」の説明")
     app.press("\x1b", F12)
     app.wait("👍 名前 = 1")
-    app.press(CTRL_L, "b")
+    app.press(*BACK)
     app.wait("𠮟👍  名前")
-    app.press(CTRL_L, "r")
+    app.press(SHIFT_F12)
     app.wait("参照 (3 件)")
     app.wait("a.fk:1  👍 名前 = 1")
-    app.press("\x1b", CTRL_L, "n")
+    app.press("\x1b", *RENAME)
     app.wait("名前を変更")
     app.type_japanese("the new name", ("合計", "値"))
     app.press("\r")
     app.wait("開いていない 1 個のファイル")
     app.press("\r")
     app.wait("3 か所を変更しました")
-    app.press(CTRL_L, "e")
+    app.press(SHIFT_ALT_F)
     app.wait("整形しました")
     app.press(SAVE)
     app.wait("保存しました")

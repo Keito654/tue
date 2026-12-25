@@ -23,7 +23,7 @@ static class SourceControlFeature
         {
             if (model.Ready is { Repository: var repository }) model.Run(name, () => work(repository), () => workbench.Info(done));
         });
-        Add("sidebar.changes", "変更", "ctrl+k c", () => workbench.ShowPanel(panel));
+        Add("sidebar.changes", "変更", "ctrl+shift+g|ctrl+k c", () => workbench.ShowPanel(panel));
         Add("changes.refresh", "更新", null, model.Refresh);
         AddRemote("pull", r => r.PullAsync(), "pull しました");
         AddRemote("push", r => r.PushAsync(), "push しました");

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Tue.App;
 using Tue.Settings;
 
 namespace Tue.Tests.App;
@@ -6,16 +7,19 @@ namespace Tue.Tests.App;
 [TestClass]
 public class ReferenceTests
 {
-    static string Reference()
+    public static string Repository
     {
-        var folder = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(folder, "Tue.slnx"))) folder = Path.GetDirectoryName(folder)!;
-        return File.ReadAllText(Path.Combine(folder, "docs", "reference.md"));
+        get
+        {
+            var folder = AppContext.BaseDirectory;
+            while (!File.Exists(Path.Combine(folder, "Tue.slnx"))) folder = Path.GetDirectoryName(folder)!;
+            return folder;
+        }
     }
 
     static void AssertHas(IEnumerable<string> rows)
     {
-        var reference = Reference();
+        var reference = File.ReadAllText(Path.Combine(Repository, "docs", "reference.md"));
         var missing = rows.Where(row => !reference.Contains(row, StringComparison.OrdinalIgnoreCase)).ToArray();
         Assert.IsEmpty(missing, $"Missing in docs/reference.md:\n{string.Join('\n', missing)}");
     }
@@ -23,13 +27,24 @@ public class ReferenceTests
     [TestMethod]
     public void Lists_every_shortcut()
     {
-        using var app = new TestApp();
-        var commands = app.Workbench.Commands;
-        AssertHas(from command in commands.All
+        var (others, mac) = (CommandsOf(isMac: false), CommandsOf(isMac: true));
+        AssertHas(from command in others.All
                   where !command.Id.StartsWith("menu.")
-                  let shortcut = commands.ShortcutOf(command.Id)
-                  where shortcut is not null
-                  select $"| {shortcut} | {command.LabelMarkup!.TrimEnd('…')} |");
+                  let onMac = mac[command.Id].DefaultKeys
+                  let keys = command.DefaultKeys.Union(onMac).ToArray()
+                  where keys.Length > 0
+                  let withCtrl = from key in keys
+                                 where !key.First.Cmd
+                                 select key.Shown + (!onMac.Contains(key) ? " (macOS 以外)" : !command.DefaultKeys.Contains(key) ? " (macOS)" : "")
+                  let withCmd = from key in keys where key is { First.Cmd: true, Second: null } select key.Shown
+                  select $"| {string.Join("、", withCtrl)} | {string.Join("、", withCmd)}{(withCmd.Any() ? " " : "")}| {command.Title.TrimEnd('…')} |");
+    }
+
+    /// <summary>The commands with the default keys of macOS, or of the other systems.</summary>
+    internal static CommandTable CommandsOf(bool isMac)
+    {
+        using var app = new TestApp(KeyEncoding.Vt, isMac, 100, 30, _ => { });
+        return app.Workbench.Commands;
     }
 
     [TestMethod]

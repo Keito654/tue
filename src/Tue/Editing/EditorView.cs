@@ -41,7 +41,7 @@ class EditorDecorations
     public virtual EditorView? UndoTarget => null;
 }
 
-sealed partial class EditorView : Visual, ICursorProvider, ITakesText
+sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
 {
     readonly State<int> _version = new(0);
     RowMap? _rows;
@@ -69,6 +69,7 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
 
     public Document Document { get; }
     public TextGate Gate { get; }
+    public Scope Scope => Scope.Editor;
     public Func<EditorSettings> Settings { get; }
     public EditorDecorations Decorations { get; set; } = new();
     public FoldSet Folds { get; } = new();
