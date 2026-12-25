@@ -1,0 +1,31 @@
+using Tue.Settings;
+
+namespace Tue.Tests.App;
+
+[TestClass]
+public class RecentFileTests
+{
+    [TestMethod]
+    public void All_that_end_at_the_same_moment_are_remembered()
+    {
+        const int windows = 6;
+        for (var round = 0; round < 10; round++)
+        {
+            using var app = new TestApp((".settings/state.json", """{ "recentCommands": ["file.save"], "recentFiles": ["/old/a.txt", "/old/b.txt"] }"""));
+            var path = app.PathOf(".settings/state.json");
+            using var together = new Barrier(windows);
+
+            Task.WaitAll([.. Enumerable.Range(0, windows).Select(window => Task.Factory.StartNew(() =>
+            {
+                together.SignalAndWait();
+                RecentFile.Add(path, [$"command.{window}"], [$"/new/{window}.txt"]);
+            }, TaskCreationOptions.LongRunning))]);
+
+            var recent = RecentFile.Load(path);
+            CollectionAssert.AreEquivalent(new[] { "/old/a.txt", "/old/b.txt" }.Concat(Enumerable.Range(0, windows).Select(window => $"/new/{window}.txt")).ToArray(), recent.RecentFiles);
+            CollectionAssert.AreEquivalent(Enumerable.Range(0, windows).Select(window => $"command.{window}").Append("file.save").ToArray(), recent.RecentCommands);
+            CollectionAssert.AreEqual(new[] { "/old/a.txt", "/old/b.txt" }, recent.RecentFiles[^2..], "What is new comes first.");
+            CollectionAssert.AreEqual(new[] { "state.json" }, Directory.GetFiles(app.PathOf(".settings")).Select(Path.GetFileName).ToArray());
+        }
+    }
+}
