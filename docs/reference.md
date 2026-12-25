@@ -568,7 +568,7 @@ Ctrl+K , で設定の画面が開きます。上の見出しで分類を選び�
 | `editor.highlightFirstIndentGuide` | `true` | いちばん外側のインデントの縦線も、カーソルがあるときに目立たせる |
 | `editor.scrollLines` | `0` | コマンド「上へスクロール」(`view.scrollUp`) と「下へスクロール」(`view.scrollDown`) で動く行数。`0` は表示の高さの半分 |
 | `editor.mouseScrollLines` | `3` | ホイール1目盛りで動く行数。1 から 20 |
-| `editor.showTrailingNewline` | `true` | 末尾の改行の後ろの空行を表示する |
+| `editor.showTrailingNewline` | `true` | 末尾の改行の後ろの空行を表示する。隠しても、改行はファイルに残る |
 | `editor.cursorStyle` | `""` | カーソルの形。`"block"`、`"underline"`、`"bar"`。空なら端末の設定に従う |
 | `editor.gitGutter` | `true` | 変更した行の印を行番号の横に出す |
 | `editor.scrollbarGitMarks` | `true` | 変更した行の印をスクロールバーに出す。`editor.gitGutter` も要る |

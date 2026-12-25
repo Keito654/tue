@@ -96,10 +96,11 @@ public static class LineEdits
     }
 
     /// <summary>Moves the touched lines one line up (-1) or down (+1).</summary>
-    public static Selections Move(TextBuffer buffer, Selections selections, int direction)
+    /// <param name="lastLine">The last one that counts as a line. An empty one after it, which nobody sees, stays at the end.</param>
+    public static Selections Move(TextBuffer buffer, Selections selections, int direction, int? lastLine = null)
     {
         var blocks = Blocks(selections, joinsNeighbors: true);
-        blocks.RemoveAll(block => direction < 0 ? block.First == 0 : block.Last == buffer.LineCount - 1);
+        blocks.RemoveAll(block => direction < 0 ? block.First == 0 : block.Last >= (lastLine ?? buffer.LineCount - 1));
         return buffer.Edit(selections, () =>
         {
             foreach (var (first, last) in blocks)
@@ -171,13 +172,16 @@ public static class LineEdits
         return buffer.Edit(selections, () => buffer.EditEach(doomed, s => Selection.At(buffer.Replace(s.Span, ""))));
     }
 
-    public static Selections Join(TextBuffer buffer, Selections selections)
+    public static Selections Join(TextBuffer buffer, Selections selections) => Join(buffer, selections, buffer.LineCount - 1);
+
+    /// <param name="lastLine">The last one that counts as a line. An empty one after it, which nobody sees, is not joined.</param>
+    public static Selections Join(TextBuffer buffer, Selections selections, int lastLine)
     {
         var blocks = new List<LineBlock>();
         foreach (var (first, last) in Blocks(selections))
         {
             if (blocks.Count > 0 && first <= blocks[^1].Last) blocks[^1] = blocks[^1] with { Last = Math.Max(last, blocks[^1].Last) };
-            else if (first < last || last + 1 < buffer.LineCount) blocks.Add((first, first == last ? last + 1 : last));
+            else if (first < last || last < lastLine) blocks.Add((first, first == last ? last + 1 : last));
         }
         var places = new JoinedLine[blocks.Count][];
         return buffer.Edit(selections, () =>

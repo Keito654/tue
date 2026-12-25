@@ -119,7 +119,7 @@ sealed partial class EditorView
         Position Beside(Position p)
         {
             var cell = wanted?.TryGetValue(p, out var before) == true ? before : CellText.CellAt(Buffer[p.Line], p.Column, TabSize);
-            var row = Rows.RowOf(p) + direction;
+            var row = RowToMoveFrom(p) + direction;
             while (row >= 0 && row < Rows.Count && (Rows[row] < 0 || Rows[row] == p.Line)) row += direction;
             var to = row >= 0 && row < Rows.Count ? new(Rows[row], CellText.ColumnAt(Buffer[Rows[row]], cell, TabSize, nearest: true)) : p;
             cells[p] = cells[to] = cell;
@@ -143,7 +143,7 @@ sealed partial class EditorView
     public void ExtendBox(int rows, int cells)
     {
         var box = CurrentBox;
-        var (from, to, widest) = (Rows.RowOf(box.From), Rows.RowOf(box.To), 0);
+        var (from, to, widest) = (RowOf(box.From), RowOf(box.To), 0);
         for (var row = Math.Min(from, to); row <= Math.Max(from, to); row++)
             if (Rows[row] >= 0) widest = Math.Max(widest, CellOf(EndOfRow(row)));
         var cell = cells > 0 ? Math.Max(box.ToCell, Math.Min(box.ToCell + cells, widest)) : Math.Max(0, box.ToCell + cells);
@@ -161,12 +161,12 @@ sealed partial class EditorView
     }
 
     /// <summary>Moves the end of a block to a row. A blank row stands for the last one before it.</summary>
-    void DragBox(Box box, int row, int cell) => SelectBox(box with { To = PositionIn(row, Rows.RowOf(box.From).CompareTo(row), cell), ToCell = cell });
+    void DragBox(Box box, int row, int cell) => SelectBox(box with { To = PositionIn(row, RowOf(box.From).CompareTo(row), cell), ToCell = cell });
 
     void SelectBox(Box box)
     {
         var (inside, ends) = (new List<Selection>(), new List<Selection>());
-        var (from, to) = (Rows.RowOf(box.From), Rows.RowOf(box.To));
+        var (from, to) = (RowOf(box.From), RowOf(box.To));
         var step = to < from ? -1 : 1;
         for (var row = from; row != to + step; row += step)
         {
@@ -236,8 +236,9 @@ sealed partial class EditorView
         for (var i = _selections.IndexFrom(new(line, first)); i < _selections.Count && _selections[i] is var selection && selection.Span.Start <= new Position(line, last); i++)
         {
             if (i != _selections.MainIndex) RenderSelection(buffer, y, row, selection.Span, metrics);
-            if (terminalCaret is null || selection.Caret == terminalCaret || selection.Caret.Line != line) continue;
-            var column = selection.Caret.Column;
+            var caret = Visible(selection.Caret);
+            if (terminalCaret is null || selection.Caret == terminalCaret || caret.Line != line) continue;
+            var column = caret.Column;
             var isInverted = metrics.Settings.SelectionStyle == SelectionStyle.Invert && selection.Caret < selection.Anchor;
             Paint(buffer, y, row, column, CellText.Snap(text, column + 1, forward: true), isInverted ? Style.None : Style.None | TextStyle.Invert, metrics, replaces: isInverted);
         }
