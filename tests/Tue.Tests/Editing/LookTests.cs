@@ -42,12 +42,12 @@ public class LookTests
     {
         using var app = Opened($"\"gutterStyle\": \"{style}\"", "one\n  two\nthree");
         Assert.AreEqual(idle, app.Rows()[0]);
-        app.PointAt(0, 5);
+        app.Point(0, 5);
         Assert.AreEqual(pointed, app.Rows()[0], "Open folds show while the pointer is over the gutter.");
-        app.PointAt(20, 5);
+        app.Point(20, 5);
         Assert.AreEqual(idle, app.Rows()[0]);
         app.Driver.Click(pointed.IndexOf('⌄'), 2);
-        app.PointAt(20, 5);
+        app.Point(20, 5);
         Assert.StartsWith(folded, app.Rows()[0]);
         Assert.Contains("three", app.Rows()[1]);
     }
@@ -257,11 +257,11 @@ public class LookTests
     public void The_terminal_gets_the_shape_of_the_cursor_only_when_one_is_set()
     {
         using var app = Opened("", "text");
-        Assert.DoesNotContain(" q", app.Sent);
+        Assert.DoesNotContain(" q", app.Output);
         foreach (var (style, sent) in new[] { ("block", "\e[1 q"), ("underline", "\e[3 q"), ("bar", "\e[5 q"), ("", "\e[0 q") })
         {
             Change(app, $"\"cursorStyle\": \"{style}\"");
-            Assert.EndsWith(sent, app.Sent[..(app.Sent.LastIndexOf(" q") + 2)]);
+            Assert.EndsWith(sent, app.Output[..(app.Output.LastIndexOf(" q") + 2)]);
         }
     }
 

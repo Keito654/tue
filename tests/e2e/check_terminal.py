@@ -135,7 +135,7 @@ def check_flood_keeps_the_editor_responsive(t):
         app.pump(0.1)
         started = time.perf_counter()
         app.send(typed[-1])
-        shown = app.pump(3, until=lambda a: a.find("1   " + typed))
+        shown = app.pump(3, until=lambda a: a.find("1  " + typed))
         assert shown, "typing did not show"
         slowest = max(slowest, shown - started)
     grown = app.rss_mb() - before
@@ -151,10 +151,10 @@ def check_flood_keeps_the_editor_responsive(t):
 
 def check_program_follows_the_window_size(t):
     app = start(t, "trap 'stty size' WINCH; stty size; while :; do sleep 0.05; done")
-    app.wait("11 87")
+    app.wait("11 85")
     app.press("\x1bt")
-    app.wait("37 87")
+    app.wait("37 85")
     app.press("\x02")
-    app.wait("37 120")
+    app.wait("37 118")
     app.resize(24, 80)
-    app.wait("21 80")
+    app.wait("21 78")

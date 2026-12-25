@@ -84,10 +84,10 @@ public class DiffLookTests
         Assert.AreEqual((Color?)Palette.Muted, Foreground(app, x, y));
         Assert.AreEqual((Color?)Palette.Background, Background(app, x, y));
 
-        app.PointAt(right + 10, y);
+        app.Point(right + 10, y);
         Assert.IsTrue(Palette.CollapsedRowHover.TryGetBackground(out var hovered));
         Assert.AreEqual((hovered, hovered), (Background(app, x, y), Background(app, right, y)), "Both sides belong together.");
-        app.PointAt(right + 10, y + 1);
+        app.Point(right + 10, y + 1);
         Assert.AreEqual((Color?)Palette.Background, Background(app, x, y));
 
         Change(app, "\"diffEmphasizeCollapsedRows\": true");

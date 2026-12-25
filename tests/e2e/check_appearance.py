@@ -36,3 +36,13 @@ def check_a_theme_saved_in_the_settings_shows_at_once(c):
     app.settle()
     assert background(app, "ファイル(F)") == "2e3440"
     assert background(app, "a.txt") == "2e3440"
+
+
+def check_the_cursor_gets_its_own_shape_back_at_the_end(c):
+    for style, shape, left in [("", None, None), ("underline", 3, 0)]:
+        c.write("settings.json", json.dumps({"editor": {"cursorStyle": style}}))
+        app = c.start("--config", c.path("settings.json"))
+        assert app.shape == shape, f"{style!r}: {app.shape}"
+        app.send("\x11")
+        app.pump(10)
+        assert not app.alive and app.shape == left, f"after {style!r}: {app.shape}"

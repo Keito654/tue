@@ -118,7 +118,7 @@ public class WordWrapTests
         using var app = Opened("def quick_brown_fox(jumps, over):\n    a\n    b\nend", "a.py");
         string[] open = ["  1  def", "     quick_brown_fox(jump", "     s, over):", "  2      a", "  3      b", "  4  end"];
         AssertRows(app, open);
-        app.PointAt(3, 3);
+        app.Point(3, 3);
         AssertRows(app, ["  1⌄ def", .. open[1..]]);
         app.Driver.Click(3, 3);
         app.Tick();

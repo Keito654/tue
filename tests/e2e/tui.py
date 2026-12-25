@@ -36,7 +36,7 @@ class Tui:
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLS, 0, 0))
         self.t0 = time.perf_counter() + 0.05
         self.screen = pyte.Screen(COLS, ROWS); self.stream = pyte.ByteStream(self.screen)
-        self.tail = b""; self.frames = []; self.visible = True; self.bytes = 0; self.alive = True; self.reports_keys = False; self.carry = b""
+        self.tail = b""; self.frames = []; self.visible = True; self.bytes = 0; self.alive = True; self.shape = None; self.reports_keys = False; self.carry = b""
     def _feed(self, data):
         arrived = time.perf_counter()  # before the slow Python screen model runs
         self.bytes += len(data); self.tail += data
@@ -60,6 +60,7 @@ class Tui:
             # A sequence can arrive split between two reads.
             both = self.carry + d
             asked = {m.group() for m in ASKED.finditer(both) if m.end() > len(self.carry)}
+            for m in re.finditer(rb"\x1b\[(\d) q", both): self.shape = int(m.group(1))
             self.carry = both[-4:]
             if b"\x1b[6n" in asked: os.write(self.fd, b"\x1b[%d;%dR" % (self.screen.cursor.y + 1, self.screen.cursor.x + 1))
             # The answer about keys has to come before the one about the kind of terminal, which every terminal gives.
