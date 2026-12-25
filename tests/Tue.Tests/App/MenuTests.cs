@@ -177,7 +177,7 @@ public class MenuTests
             "settings.open", "view.keybindings", "sidebar.explorer", "explorer.revealActiveFile", "sidebar.search", "sidebar.searchReplace", "sidebar.changes",
             "terminal.toggle", "terminal.fullscreen", "terminal.new", "terminal.newInEditor", "terminal.splitInEditor", "markdown.preview", "markdown.previewRight",
             "editor.autocomplete", "editor.hover", "editor.goToDefinition", "editor.goToImplementation", "editor.goToTypeDefinition", "editor.findReferences", "editor.navigateBack", "editor.rename", "editor.formatDocument",
-            "problems.show", "problems.next", "problems.prev", "lsp.restart",
+            "panel.problems", "problems.next", "problems.prev", "lsp.restart",
             "diff.open", "diff.nextHunk", "diff.prevHunk", "diff.toggleUnified", "diff.toggleContext", "merge.incoming", "merge.current", "merge.swap", "merge.neither", "merge.manual", "merge.reset", "merge.complete", "pr.openDiff",
         ];
         using var app = new TestApp();
