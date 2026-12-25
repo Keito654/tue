@@ -2,6 +2,7 @@ using System.Text;
 using Tue.App;
 using Tue.Editing;
 using Tue.Git;
+using Tue.Settings;
 using Tue.Text;
 using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Controls;
@@ -151,8 +152,8 @@ sealed class DiffTab : Tab, IHasChanges
         RaiseChanged();
     }
 
-    bool IsUnified => _unified ?? _workbench.Settings.Editor.DiffMode == "unified";
-    bool IsFull => _full ?? _workbench.Settings.Editor.DiffContext == "full";
+    bool IsUnified => _unified ?? _workbench.Settings.Editor.DiffMode == DiffMode.Unified;
+    bool IsFull => _full ?? _workbench.Settings.Editor.DiffContext == DiffContext.Full;
 
     public void ToggleUnified() { _unified = !IsUnified; Arrange(); }
     public void ToggleContext() { _full = !IsFull; Arrange(); }

@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Tue.Editing;
 using Tue.Files;
 using Tue.Settings;
@@ -194,6 +195,14 @@ sealed partial class Workbench
             try { document.Reload(Settings.Editor, encoding); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error($"{document.Title} は {TextFormat.NameOf(encoding)} として読めません"); }
         }
+    }
+
+    /// <summary>Saves settings such as ("editor.wordWrap", true) and applies them at once. On failure it shows why and changes nothing.</summary>
+    public bool ChangeSettings(params ReadOnlySpan<(string Key, JsonNode? Value)> changes)
+    {
+        if (SettingsFile.Write(SettingsPath, changes) is { } error) { Error(error); return false; }
+        ReloadSettings();
+        return true;
     }
 
     void ReloadSettings()

@@ -1,4 +1,6 @@
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Tue.Text;
 
@@ -7,12 +9,35 @@ namespace Tue.Settings;
 /// <summary>Contents of settings.json. Every key is optional and names follow ttt where both have the feature.</summary>
 public sealed record AppSettings
 {
+    /// <summary>File name without .json, in the "themes" folder next to settings.json or among the built-in themes.</summary>
+    public string Theme { get; init; } = "default-dark";
+    public AppearanceSettings Appearance { get; init; } = new();
     public EditorSettings Editor { get; init; } = new();
     public ExplorerSettings Explorer { get; init; } = new();
+    public SidebarSettings Sidebar { get; init; } = new();
+    public PanelSettings Panel { get; init; } = new();
+    public QuickOpenSettings QuickOpen { get; init; } = new();
     public SearchSettings Search { get; init; } = new();
     public GitSettings Git { get; init; } = new();
     public TerminalSettings Terminal { get; init; } = new();
+    public MarkdownSettings Markdown { get; init; } = new();
     public LspSettings Lsp { get; init; } = new();
+}
+
+public sealed record AppearanceSettings
+{
+    public IconSet Icons { get; init; }
+    /// <summary>Glyphs by icon name. They win over both icon sets.</summary>
+    public Dictionary<string, string> Overrides { get; init; } = [];
+    public ScrollbarGlyphs ScrollbarGlyphs { get; init; }
+    /// <summary>Takes effect at the next start, because the terminal is opened with it.</summary>
+    public ColorDepth ColorDepth { get; init; }
+    public bool PointerShapes { get; init; } = true;
+    public bool HighlightActiveGroupBorder { get; init; } = true;
+    public bool HighlightDividers { get; init; } = true;
+    public bool Animations { get; init; }
+    /// <summary>Milliseconds.</summary>
+    public int AnimationDuration { get; init => field = Math.Clamp(value, 1, 2000); } = 150;
 }
 
 public sealed record EditorSettings
@@ -23,19 +48,69 @@ public sealed record EditorSettings
     public bool AutoDedent { get; init; } = true;
     public bool LineNumbers { get; init; } = true;
     public bool WordWrap { get; init; }
+    /// <summary>Column to wrap at. 0 wraps at the edge of the pane.</summary>
+    public int WordWrapColumn { get; init => field = Math.Max(value, 0); }
+    public WordWrapBreak WordWrapBreak { get; init; }
+    public bool IndentGuides { get; init; }
+    public bool HighlightFirstIndentGuide { get; init; } = true;
+    /// <summary>Rows that the scroll commands move. 0 is half the height.</summary>
+    public int ScrollLines { get; init => field = Math.Max(value, 0); }
+    public int MouseScrollLines { get; init => field = Math.Clamp(value, 1, 20); } = 3;
+    public bool ShowTrailingNewline { get; init; } = true;
+    public CursorStyle CursorStyle { get; init; }
+    public bool GitGutter { get; init; } = true;
+    public bool ScrollbarGitMarks { get; init; } = true;
+    public bool InlineBlame { get; init; }
+    public bool MenuBar { get; init; } = true;
+    public bool TransparentBackground { get; init; }
+    public TabBarStyle TabBarStyle { get; init; }
+    public GutterStyle GutterStyle { get; init; } = GutterStyle.Compact;
+    public BorderLines BorderStyle { get; init; } = BorderLines.Rounded;
+    public SelectionStyle SelectionStyle { get; init; }
+    public bool FullLineSelection { get; init; }
+    public bool BracketPairColorization { get; init; }
+    public bool PreviewTabs { get; init; } = true;
+    public bool FocusOnOpen { get; init; }
+    public AutoClosingSettings AutoClosing { get; init; } = new();
+    public AutoSurroundSettings AutoSurround { get; init; } = new();
     /// <summary>Takes over what other programs write to an open file, unless it has unsaved changes.</summary>
     public bool AutoReload { get; init; } = true;
-    public bool SyntaxHighlighting { get; init; } = true;
+    public bool SyntaxHighlight { get; init; } = true;
     /// <summary>Encoding of new files, and of files with only ASCII, where it cannot be detected: "utf-8", "utf-8-bom" or "shift_jis".</summary>
     public TextEncoding Encoding { get; init; } = TextEncoding.Utf8;
     public bool InsertFinalNewline { get; init; } = true;
     public bool TrimTrailingWhitespace { get; init; }
-    /// <summary>"split" or "unified".</summary>
-    public string DiffMode { get; init; } = "split";
-    /// <summary>"changes" hides unchanged regions, "full" shows the whole file.</summary>
-    public string DiffContext { get; init; } = "changes";
+    public DiffMode DiffMode { get; init; }
+    public DiffContext DiffContext { get; init; }
+    public bool DiffWordWrap { get; init; }
+    public bool DiffHighContrast { get; init; }
+    public bool DiffEmphasizeCollapsedRows { get; init; }
+    public bool DiffSigns { get; init; }
+    public bool DiffSignsColor { get; init; } = true;
+    public bool DiffGutterHighlight { get; init; } = true;
+    public bool DiffColorGutterNumbers { get; init; }
+    public bool DiffScrollbarGitMarks { get; init; }
 
     [JsonIgnore] public Indentation Indentation => new(!InsertSpaces, Math.Clamp(TabSize, 1, 16));
+}
+
+public sealed record AutoClosingSettings
+{
+    public bool Brackets { get; init; }
+    public bool Quotes { get; init; }
+    /// <summary>Typing a closer that was inserted automatically moves past it.</summary>
+    public bool SkipClosing { get; init; } = true;
+    /// <summary>Backspace between an empty pair that was inserted automatically deletes both.</summary>
+    public bool DeletePairs { get; init; } = true;
+    public bool InStrings { get; init; }
+    public bool PlainText { get; init; }
+}
+
+public sealed record AutoSurroundSettings
+{
+    public bool Enabled { get; init; } = true;
+    /// <summary>Pairs of an opening and a closing character, besides the usual brackets and quotes.</summary>
+    public string[][] ExtraPairs { get; init; } = [];
 }
 
 public sealed record ExplorerSettings
@@ -43,7 +118,30 @@ public sealed record ExplorerSettings
     public bool ShowHidden { get; init; } = true;
     public bool ShowGitIgnored { get; init; } = true;
     public bool GitStatusColors { get; init; } = true;
+    public bool DimStagedGitColors { get; init; }
+    public bool AutoReveal { get; init; }
+    public bool CompactFolders { get; init; } = true;
+    public bool FolderIcons { get; init; }
     public bool UseTrash { get; init; } = true;
+}
+
+public sealed record SidebarSettings
+{
+    public int Width { get; init => field = Math.Max(value, 1); } = 30;
+    public SidebarTabStyle TabStyle { get; init; }
+    /// <summary>Panel ids from the left. Panels that it does not name follow in the built-in order.</summary>
+    public string[] PanelOrder { get; init; } = [];
+}
+
+public sealed record PanelSettings
+{
+    public PanelPosition Position { get; init; }
+}
+
+public sealed record QuickOpenSettings
+{
+    public bool ShowHidden { get; init; }
+    public bool ShowGitIgnored { get; init; }
 }
 
 public sealed record SearchSettings
@@ -54,6 +152,7 @@ public sealed record SearchSettings
 
 public sealed record GitSettings
 {
+    public GitFileView FileView { get; init; }
     /// <summary>Seconds between status checks while the Changes panel is visible. 0 turns polling off.</summary>
     public int PollInterval { get; init; } = 5;
 }
@@ -66,6 +165,14 @@ public sealed record TerminalSettings
     public int Scrollback { get; init; } = 1000;
     /// <summary>False sends Ctrl+V to the program instead of pasting.</summary>
     public bool CtrlVPastes { get; init; } = true;
+    /// <summary>Blank columns on each side of the text.</summary>
+    [JsonPropertyName("padding_x")] public int PaddingX { get; init => field = Math.Max(value, 0); } = 1;
+    public SelectionStyle SelectionStyle { get; init; }
+}
+
+public sealed record MarkdownSettings
+{
+    public int WrapWidth { get; init => field = Math.Max(value, 1); } = 80;
 }
 
 public sealed record LspSettings
@@ -84,6 +191,26 @@ public sealed record ServerSettings
     /// <summary>What the server gets when it asks for its configuration.</summary>
     public JsonElement? Settings { get; init; }
 }
+
+/// <summary>Reads and writes a choice by its name in ttt, and refuses anything else, also numbers.</summary>
+sealed class Choice<T>() : JsonStringEnumConverter<T>(JsonNamingPolicy.KebabCaseLower, allowIntegerValues: false) where T : struct, Enum;
+
+[JsonConverter(typeof(Choice<IconSet>))] public enum IconSet { None, NerdFont }
+[JsonConverter(typeof(Choice<ScrollbarGlyphs>))] public enum ScrollbarGlyphs { Blocks, Legacy }
+[JsonConverter(typeof(Choice<ColorDepth>))] public enum ColorDepth { Auto, Truecolor, [JsonStringEnumMemberName("256")] Palette }
+[JsonConverter(typeof(Choice<WordWrapBreak>))] public enum WordWrapBreak { Word, Character }
+/// <summary>The default leaves the shape to the terminal.</summary>
+[JsonConverter(typeof(Choice<CursorStyle>))] public enum CursorStyle { [JsonStringEnumMemberName("")] Default, Block, Underline, Bar }
+[JsonConverter(typeof(Choice<TabBarStyle>))] public enum TabBarStyle { Extended, Hidden, AutoHide }
+[JsonConverter(typeof(Choice<GutterStyle>))] public enum GutterStyle { Minimal, Compact, Extended }
+[JsonConverter(typeof(Choice<BorderLines>))] public enum BorderLines { Default, Theme, Rounded, Sharp, Double, Bold, Ascii, None }
+[JsonConverter(typeof(Choice<SelectionStyle>))] public enum SelectionStyle { Background, Invert }
+[JsonConverter(typeof(Choice<DiffMode>))] public enum DiffMode { Split, Unified }
+/// <summary>Whether unchanged regions are hidden.</summary>
+[JsonConverter(typeof(Choice<DiffContext>))] public enum DiffContext { Changes, Full }
+[JsonConverter(typeof(Choice<SidebarTabStyle>))] public enum SidebarTabStyle { Label, LabelIcon, Icon }
+[JsonConverter(typeof(Choice<PanelPosition>))] public enum PanelPosition { Bottom, Right }
+[JsonConverter(typeof(Choice<GitFileView>))] public enum GitFileView { List, Tree }
 
 [JsonSerializable(typeof(AppSettings))]
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, UseStringEnumConverter = true, RespectNullableAnnotations = true)]
@@ -115,6 +242,54 @@ public static class SettingsFile
         {
             return (new(), $"settings.json を読めません: {e.Message}");
         }
+    }
+
+    /// <summary>Writes these values and keeps the rest of the file as it is, also its comments. When it cannot, the file stays unchanged and the result is an error to show.</summary>
+    /// <param name="changes">Keys name the section too, such as "editor.wordWrap".</param>
+    public static string? Write(string path, params ReadOnlySpan<(string Key, JsonNode? Value)> changes)
+    {
+        try
+        {
+            var file = File.Exists(path) ? File.ReadAllBytes(path) : [.. "{}"u8, .. Encoding.UTF8.GetBytes(Environment.NewLine)];
+            var mark = file.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? Encoding.UTF8.Preamble.Length : 0;
+            var json = file[mark..];
+            JsonSerializer.Deserialize(json, SettingsJson.Default.AppSettings);
+            var defaults = JsonSerializer.SerializeToNode(new AppSettings(), SettingsJson.Default.AppSettings);
+            var edited = json;
+            foreach (var (key, value) in changes)
+            {
+                var names = key.Split('.');
+                edited = JsonEdit.Set(edited, names, value, names.Aggregate(defaults, (node, name) => (node as JsonObject)?[name]));
+            }
+            if (edited == json) return null;
+            JsonSerializer.Deserialize(edited, SettingsJson.Default.AppSettings);
+            Replace(path, [.. file[..mark], .. edited]);
+            return null;
+        }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return $"settings.json に書けません: {e.Message}";
+        }
+    }
+
+    // A crash or a full disk in the middle of writing must not cost the user the old settings.
+    static void Replace(string path, byte[] content)
+    {
+        if (File.Exists(path)) path = File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName ?? path;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var next = path + ".new";
+        try
+        {
+            if (File.Exists(path))
+            {
+                using (File.OpenWrite(path)) { }
+                // The copy brings the permissions along.
+                File.Copy(path, next, overwrite: true);
+            }
+            File.WriteAllBytes(next, content);
+            File.Move(next, path, overwrite: true);
+        }
+        finally { File.Delete(next); }
     }
 
     public static void EnsureExists(string path)
