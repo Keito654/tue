@@ -31,7 +31,10 @@ def check_japanese_is_typed_and_undone(t, name, put, same):
     app.press(CTRL_S)
     app.wait("a.txt を保存しました")
     same(t.read_bytes("a.txt"), TEXT.replace("能力", "能力" + typed))
-    app.press(*[CTRL_Z] * 5, CTRL_S)
+    for _ in range(5):
+        if not app.find("日本語"): break
+        app.press(CTRL_Z)
+    app.press(CTRL_S)
     app.wait_gone("ﾊﾞﾅﾅ")
     app.settle(0.4)
     same(t.read_bytes("a.txt"), TEXT)

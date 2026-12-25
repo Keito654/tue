@@ -1,6 +1,6 @@
 """Runs every check_*.py against a built binary, each check in its own process, folder and pseudo-terminal.
 
-    [KEYS=kitty] python run.py <path to tue> [name filter]
+    [KEYS=xterm,kitty] python run.py <path to tue> [name filter]
 """
 import concurrent.futures, glob, importlib, os, shutil, subprocess, sys, tempfile, time, traceback
 
@@ -53,36 +53,59 @@ class Context:
         shutil.rmtree(self.base, ignore_errors=True)
 
 
-def run_one(binary, module, name):
+SLOW = (
+    "check_idle_editor_uses_almost_no_cpu",
+    "check_changes_outside_show_up_and_idling_is_free",
+    "check_an_idle_panel_costs_almost_nothing",
+    "check_marks_blame_and_changes_from_outside",
+    "check_a_full_disk_keeps_the_old_file",
+    "check_a_shortcut_waits_for_its_second_key",
+    "check_discard_and_new_branch",
+    "check_letters_and_keys_typed_at_once_keep_their_order",
+    "check_cursor_stays_at_the_input_of_a_repainting_program",
+    "check_flood_keeps_the_editor_responsive",
+)
+
+
+def run_one(binary, mode, module, name):
     context, started = Context(binary), time.time()
     tui = importlib.import_module("tui")
+    tui.IS_KITTY = mode == "kitty"
     tui.COLS, tui.ROWS = 120, 40
     try:
         getattr(importlib.import_module(module), name)(context)
-        return module, name, None, time.time() - started
+        return mode, module, name, None, time.time() - started
     except BaseException:
         screens = "\n".join(f"--- screen ---\n{app.text()}" for app in context.apps)
-        return module, name, f"{traceback.format_exc()}\n{screens}", time.time() - started
+        return mode, module, name, f"{traceback.format_exc()}\n{screens}", time.time() - started
     finally:
         context.close()
 
 
 def main():
     binary, wanted = os.path.abspath(sys.argv[1]), sys.argv[2] if len(sys.argv) > 2 else ""
+    modes = [m.strip() for m in os.environ.get("KEYS", "xterm").split(",") if m.strip()] or ["xterm"]
     checks = []
     for file in sorted(glob.glob(HERE + "/check_*.py")):
         module = os.path.basename(file)[:-3]
         found = vars(importlib.import_module(module))
         names = [n for n in found if n.startswith("check_") and found[n]]
         checks += [(module, n) for n in names if wanted in f"{module}.{n}"]
+    slow_rank = {name: i for i, name in enumerate(SLOW)}
+    mode_rank = {mode: i for i, mode in enumerate(modes)}
+    jobs = [(mode, module, name) for mode in modes for module, name in checks]
+    jobs.sort(key=lambda job: (0 if job[2] in slow_rank else 1, mode_rank[job[0]], slow_rank.get(job[2], 0)))
+    cpus = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 4)
+    workers = min(10, max(4, cpus + 2))
     failed = 0
-    with concurrent.futures.ProcessPoolExecutor(max_workers=max(2, (os.cpu_count() or 4) // 2)) as pool:
-        for done in concurrent.futures.as_completed([pool.submit(run_one, binary, *c) for c in checks]):
-            module, name, error, seconds = done.result()
+    with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as pool:
+        for done in concurrent.futures.as_completed([pool.submit(run_one, binary, *j) for j in jobs]):
+            mode, module, name, error, seconds = done.result()
             failed += error is not None
-            print(f"{'FAIL' if error else 'ok  '} {module}.{name} ({seconds:.1f}s)" + (f"\n{error}" if error else ""), flush=True)
-    print(f"{len(checks) - failed} passed, {failed} failed")
-    return 1 if failed or not checks else 0
+            label = f"{module}.{name}" + (f" [{mode}]" if len(modes) > 1 else "")
+            print(f"{'FAIL' if error else 'ok  '} {label} ({seconds:.1f}s)" + (f"\n{error}" if error else ""), flush=True)
+    print(f"{len(jobs) - failed} passed, {failed} failed")
+    return 1 if failed or not jobs else 0
 
 
 if __name__ == "__main__": sys.exit(main())

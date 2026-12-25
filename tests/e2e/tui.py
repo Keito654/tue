@@ -3,7 +3,7 @@ import fcntl, os, pty, re, select, signal, struct, subprocess, termios, time
 import pyte
 COLS, ROWS = 120, 40
 STRIP = re.compile(rb"\x1b\[[<>=?][0-9;]*[umpqn]|\x1bP.*?\x1b\\|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;]* q|\x1b\[\?[0-9;]*\$p|\x1b_.*?\x1b\\", re.S)
-SYNC_END = b"\x1b[?2026l"
+SYNC_START, SYNC_END = b"\x1b[?2026h", b"\x1b[?2026l"
 ASKED = re.compile(rb"\x1b\[(?:6n|\?u|0?c|>1u)")
 
 # Terminals such as kitty and Ghostty report keys in another form to programs that ask for it. KEYS=kitty runs the checks as if in one of them.
@@ -29,12 +29,14 @@ class Tui:
         for k, d in dict(XDG_CONFIG_HOME="c", XDG_DATA_HOME="d", XDG_STATE_HOME="s", XDG_CACHE_HOME="k").items(): env[k] = f"{home}/{d}"
         env.update(extra)
         os.makedirs(home, exist_ok=True)
+        size = struct.pack("HHHH", ROWS, COLS, 0, 0)
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
+            fcntl.ioctl(0, termios.TIOCSWINSZ, size)
             if cwd: os.chdir(cwd)
-            time.sleep(0.05); os.execvpe(cmd[0], cmd, env)
-        fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLS, 0, 0))
-        self.t0 = time.perf_counter() + 0.05
+            os.execvpe(cmd[0], cmd, env)
+        fcntl.ioctl(self.fd, termios.TIOCSWINSZ, size)
+        self.t0 = time.perf_counter()
         self.screen = pyte.Screen(COLS, ROWS); self.stream = pyte.ByteStream(self.screen)
         self.tail = b""; self.frames = []; self.visible = True; self.bytes = 0; self.alive = True; self.reports_keys = False; self.carry = b""
     def _feed(self, data):
@@ -46,27 +48,34 @@ class Tui:
             part, self.tail = self.tail[:i + len(SYNC_END)], self.tail[i + len(SYNC_END):]
             self._apply(part); self.frames.append((arrived, self.screen.cursor.x, self.screen.cursor.y, self.visible))
         cut = self.tail.rfind(b"\x1b")
-        if b"\x1b[?2026h" not in self.tail and (cut < 0 or len(self.tail) - cut > 64): self._apply(self.tail); self.tail = b""
+        if SYNC_START not in self.tail and (cut < 0 or len(self.tail) - cut > 64): self._apply(self.tail); self.tail = b""
     def _apply(self, d):
         for m in re.finditer(rb"\x1b\[\?25([hl])", d): self.visible = m.group(1) == b"h"
         self.stream.feed(STRIP.sub(b"", d))
+    def _read_once(self):
+        try: d = os.read(self.fd, 1 << 16)
+        except OSError: self.alive = False; return False
+        if not d: self.alive = False; return False
+        # A sequence can arrive split between two reads.
+        both = self.carry + d
+        asked = {m.group() for m in ASKED.finditer(both) if m.end() > len(self.carry)}
+        self.carry = both[-4:]
+        if b"\x1b[6n" in asked: os.write(self.fd, b"\x1b[%d;%dR" % (self.screen.cursor.y + 1, self.screen.cursor.x + 1))
+        # The answer about keys has to come before the one about the kind of terminal, which every terminal gives.
+        if IS_KITTY and b"\x1b[?u" in asked: os.write(self.fd, b"\x1b[?0u")
+        if asked & {b"\x1b[c", b"\x1b[0c"}: os.write(self.fd, b"\x1b[?62;22c")
+        if b"\x1b[>1u" in asked: self.reports_keys = True
+        self._feed(d)
+        return True
     def pump(self, seconds, until=None):
         end = time.perf_counter() + seconds
-        while time.perf_counter() < end:
-            if not select.select([self.fd], [], [], 0.002)[0]: continue
-            try: d = os.read(self.fd, 1 << 16)
-            except OSError: self.alive = False; return None
-            if not d: self.alive = False; return None
-            # A sequence can arrive split between two reads.
-            both = self.carry + d
-            asked = {m.group() for m in ASKED.finditer(both) if m.end() > len(self.carry)}
-            self.carry = both[-4:]
-            if b"\x1b[6n" in asked: os.write(self.fd, b"\x1b[%d;%dR" % (self.screen.cursor.y + 1, self.screen.cursor.x + 1))
-            # The answer about keys has to come before the one about the kind of terminal, which every terminal gives.
-            if IS_KITTY and b"\x1b[?u" in asked: os.write(self.fd, b"\x1b[?0u")
-            if asked & {b"\x1b[c", b"\x1b[0c"}: os.write(self.fd, b"\x1b[?62;22c")
-            if b"\x1b[>1u" in asked: self.reports_keys = True
-            self._feed(d)
+        while self.alive:
+            left = end - time.perf_counter()
+            if left <= 0: break
+            if not select.select([self.fd], [], [], min(0.005 if until else 0.02, left))[0]:
+                if until and until(self): return self.frames[-1][0] if self.frames else time.perf_counter()
+                continue
+            if not self._read_once(): return None
             if until and until(self): return self.frames[-1][0] if self.frames else time.perf_counter()
         return None
     def send(self, s): os.write(self.fd, (as_kitty_reports(s) if self.reports_keys else s).encode() if isinstance(s, str) else s)
@@ -85,15 +94,22 @@ class Tui:
     def cursor(self): return self.frames[-1][1:3]
     def settle(self, quiet=0.25, limit=5):
         """Reads until the app has been silent for a moment."""
-        end = time.perf_counter() + limit
-        while time.perf_counter() < end:
-            seen = self.bytes
-            self.pump(quiet)
-            if self.bytes == seen: return
+        now = time.perf_counter()
+        last, end = now, now + limit
+        while self.alive and now < end:
+            wait = min(last + quiet, end) - now
+            timeout = max(0.0, wait if wait > 0 else (end - now if SYNC_START in self.tail else 0.0))
+            if select.select([self.fd], [], [], timeout)[0]:
+                if not self._read_once(): return
+                now = time.perf_counter()
+                last = now
+            else:
+                now = time.perf_counter()
+                if now >= last + quiet and SYNC_START not in self.tail: return
     def wait(self, text, seconds=10):
         """Waits until text is on the screen and returns the cell just after it."""
         if not self.find(text): self.pump(seconds, until=lambda t: t.find(text))
-        self.settle(0.05)
+        self.settle(0.01)
         at = self.find(text)
         assert at, f"{text!r} did not appear"
         return at
@@ -106,7 +122,9 @@ class Tui:
     def act(self, keys):
         """Sends raw key bytes and waits for the app's reaction. Some keys have none."""
         seen = self.bytes
-        self.send(keys); self.pump(0.5, until=lambda t: t.bytes > seen); self.settle(0.06)
+        self.send(keys)
+        self.pump(0.5, until=lambda t: t.bytes > seen and SYNC_START not in t.tail)
+        self.settle(0.015)
     def press(self, *keys):
         """Sends raw key bytes one by one, letting the app react to each."""
         for key in keys: self.act(key)
@@ -119,10 +137,14 @@ class Tui:
         for part in parts:
             self.send(part)
             self.pump(10, until=lambda t: t.cursor() == t.find(part))
-            end = self.wait(part)
-            assert self.cursor() == end, f"{field}: cursor {self.cursor()} is not after {part!r} at {end}"
+            end = self.find(part)
+            assert end and self.cursor() == end, f"{field}: cursor {self.cursor()} is not after {part!r} at {end}"
         return "".join(parts)
     def cpu_seconds(self):
+        stat = f"/proc/{self.pid}/stat"
+        if os.path.exists(stat):
+            with open(stat) as f: fields = f.read().rsplit(")", 1)[1].split()
+            return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
         t = subprocess.run(["ps", "-o", "time=", "-p", str(self.pid)], capture_output=True, text=True).stdout.strip()
         p = [float(x) for x in t.replace("-", ":").split(":")]; return sum(v * 60 ** i for i, v in enumerate(reversed(p)))
     def rss_mb(self): return int(subprocess.run(["ps", "-o", "rss=", "-p", str(self.pid)], capture_output=True, text=True).stdout or 0) // 1024

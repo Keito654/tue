@@ -1,4 +1,4 @@
-import contextlib, errno, json, os, random, subprocess, sys
+import contextlib, errno, fcntl, json, os, random, shutil, subprocess, sys
 
 CTRL_S, CTRL_W, CTRL_Q, CTRL_Z, END = "\x13", "\x17", "\x11", "\x1a", "\x1b[F"
 
@@ -49,7 +49,7 @@ def check_replace_and_open_folder_accept_japanese(t):
     app.press("\r", "\x1b", CTRL_S)
     app.wait("a.txt を保存しました")
     assert t.read("a.txt") == text + "\n", t.read("a.txt")
-    app.press(CTRL_W, "\x0f", "\x01", t.path("sub") + "/")
+    app.press(CTRL_W, "\x0f", t.path("sub") + "/")
     assert app.type_japanese("open folder") == name
     app.press("\r")
     app.wait("中のファイル.txt")
@@ -181,7 +181,14 @@ def check_a_full_disk_keeps_the_old_file(t):
 @contextlib.contextmanager
 def small_disk(t):
     if sys.platform != "darwin":
-        yield "/small"  # linux.sh provides it.
+        with open("/tmp/tue-small.lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            try: yield "/small"  # linux.sh provides it.
+            finally:
+                for name in os.listdir("/small"):
+                    path = os.path.join("/small", name)
+                    if os.path.isdir(path): shutil.rmtree(path, ignore_errors=True)
+                    else: os.unlink(path)
         return
     image, disk = t.base + "/small.dmg", t.base + "/small"
     subprocess.run(["hdiutil", "create", "-quiet", "-size", "1m", "-fs", "HFS+", image], check=True)

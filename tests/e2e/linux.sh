@@ -8,10 +8,8 @@ docker run --rm --init --tmpfs /small:size=64k -v "$root":/src:ro -v "$root/arti
   mkdir /w && cd /src && tar cf - --exclude=bin --exclude=obj --exclude=artifacts --exclude=.git --exclude=spikes . | tar xf - -C /w && cd /w
   dotnet build tests/Tue.Tests -v q --nologo 2>&1 | grep -E "error|warn" | sort -u || true
   dotnet publish src/Tue -c Release -o /out -v q --nologo 2>&1 | grep -E "error|warn" | sort -u || true
-  tests/unit.sh > /tmp/unit 2>&1 & unit=$!
   status=0
-  for keys in xterm kitty; do echo "== keys as in $keys"; KEYS=$keys /venv/bin/python tests/e2e/run.py /out/tue "$0" || status=1; done
-  wait $unit || status=1
-  tail -n 60 /tmp/unit
+  tests/unit.sh || status=1
+  KEYS=xterm,kitty /venv/bin/python tests/e2e/run.py /out/tue "$0" || status=1
   exit $status' "${1:-}"
 docker run --rm -v "$root/artifacts/linux":/out:ro debian:12-slim /out/tue --version
