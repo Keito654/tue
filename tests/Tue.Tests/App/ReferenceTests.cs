@@ -53,8 +53,11 @@ public class ReferenceTests
         using var app = new TestApp();
         app.Workbench.OpenSettings();
         using var defaults = JsonDocument.Parse(app.Text);
-        AssertHas(from section in defaults.RootElement.EnumerateObject()
-                  from setting in section.Value.EnumerateObject()
-                  select $"| `{section.Name}.{setting.Name}` | `{setting.Value.GetRawText()}` |");
+        AssertHas(RowsOf(defaults.RootElement, ""));
     }
+
+    static IEnumerable<string> RowsOf(JsonElement section, string prefix)
+        => section.EnumerateObject().SelectMany(setting => setting.Value is { ValueKind: JsonValueKind.Object } inner && inner.EnumerateObject().Any()
+            ? RowsOf(inner, $"{prefix}{setting.Name}.")
+            : [$"| `{prefix}{setting.Name}` | `{setting.Value.GetRawText()}` |"]);
 }

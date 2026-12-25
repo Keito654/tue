@@ -101,9 +101,9 @@ sealed class SplitPane : Visual
         _isRedrawing = false;
         if (!HasBoth) return;
         var at = FirstLength(Length);
-        var style = Palette.Base.WithForeground(IsHovered || _dragging ? Palette.Accent : Palette.Border);
-        if (_sideBySide) for (var y = 0; y < Bounds.Height; y++) buffer.SetCell(Bounds.X + at, Bounds.Y + y, new Rune('│'), style);
-        else for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y + at, new Rune('─'), style);
+        var style = Palette.Base.WithForeground(IsHovered || _dragging ? Palette.BorderHover : Palette.Border);
+        if (_sideBySide) for (var y = 0; y < Bounds.Height; y++) buffer.SetCell(Bounds.X + at, Bounds.Y + y, Palette.Lines.Vertical, style);
+        else for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y + at, Palette.Lines.Horizontal, style);
     }
 
     protected override void OnPointerPressed(PointerEventArgs e)

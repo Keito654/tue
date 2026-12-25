@@ -14,7 +14,7 @@ sealed record Row(string Group, string Key, string Text, Action? Open = null)
 {
     public int Indent { get; init; }
     public string Badge { get; init; } = "";
-    public Color Color { get; init; } = Palette.Muted;
+    public Tone Color { get; init; } = Palette.Muted;
     public bool IsHeader { get; init; }
     public string Detail { get; init; } = "";
     public (string Glyph, Action Click)[] Buttons { get; init; } = [];

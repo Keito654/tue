@@ -1,5 +1,6 @@
 using Tue.App;
 using Tue.Editing;
+using Tue.Settings;
 using Tue.Text;
 using XenoAtom.Terminal.UI;
 
@@ -14,7 +15,7 @@ sealed class PreviewTab : Tab
     readonly EditorView _view;
     readonly Debounce _pause;
     IReadOnlyList<MarkdownRow> _rows = [];
-    (int Version, int Width) _asked;
+    (int Version, int Width, ThemeFile? Theme) _asked;
     int _width;
     int _requests;
     int? _goTo;
@@ -29,6 +30,7 @@ sealed class PreviewTab : Tab
         };
         _view.Placed += Refresh;
         source.Changed += OnSourceChanged;
+        workbench.ThemeChanged += Refresh;
     }
 
     public override string Title => $"{Document.Title} (プレビュー)";
@@ -50,6 +52,7 @@ sealed class PreviewTab : Tab
     public override void OnClosed()
     {
         Document.Changed -= OnSourceChanged;
+        _workbench.ThemeChanged -= Refresh;
         _view.Detach();
         _pause.Cancel();
         _requests++;
@@ -72,7 +75,7 @@ sealed class PreviewTab : Tab
     {
         if (_view.App is null || _view.TextWidth <= 0) return;
         // Two cells stay free, so the caret at the end of a full row does not scroll the view.
-        var now = (Document.Buffer.Version, Math.Clamp(_view.TextWidth - 2, 1, MaxWidth));
+        var now = (Document.Buffer.Version, Math.Clamp(_view.TextWidth - 2, 1, MaxWidth), Palette.Source);
         if (now == _asked) return;
         var isFirst = _asked == default;
         _asked = now;
@@ -115,6 +118,6 @@ sealed class PreviewTab : Tab
     sealed class Look(PreviewTab tab) : EditorDecorations
     {
         public override ReadOnlySpan<StyledSpan> Styles(Document document, int line) => line < tab._rows.Count ? tab._rows[line].Spans : [];
-        public override Color? LineBackground(int line) => line < tab._rows.Count && tab._rows[line].IsCode ? Palette.Panel : null;
+        public override Color? LineBackground(int line) => line < tab._rows.Count && tab._rows[line].IsCode ? Palette.CurrentLine : null;
     }
 }

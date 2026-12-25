@@ -152,9 +152,9 @@ sealed class InputBox : Visual, ICursorProvider, IHasScope, ITakesText
     {
         _ = _version.Value;
         Reveal();
-        var style = Palette.Base.WithBackground(Palette.Border);
+        var style = Palette.Input;
         for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y, new Rune(' '), style);
-        if (Value.Length == 0) { buffer.Write(Bounds.X + 1, Bounds.Y, CellText.Fit(Placeholder, Math.Max(1, Bounds.Width - 2)), style.WithForeground(Palette.Muted)); return; }
+        if (Value.Length == 0) { buffer.Write(Bounds.X + 1, Bounds.Y, CellText.Fit(Placeholder, Math.Max(1, Bounds.Width - 2)), Palette.InputPlaceholder); return; }
         var selected = _selection.Span;
         var walker = new CellText.Walker(Value, 4);
         while (walker.MoveNext())
@@ -162,7 +162,7 @@ sealed class InputBox : Visual, ICursorProvider, IHasScope, ITakesText
             var x = Bounds.X + 1 + walker.Cell - _leftCell;
             if (x <= Bounds.X || x + walker.Width > Bounds.Right) continue;
             var inside = HasFocus && walker.Column >= selected.Start.Column && walker.Column < selected.End.Column;
-            buffer.WriteText(x, Bounds.Y, CellText.Visible(walker.Element), inside ? style.WithBackground(Palette.Selection) : style);
+            buffer.WriteText(x, Bounds.Y, CellText.Visible(walker.Element), inside ? Palette.Select(style) : style);
         }
     }
 }

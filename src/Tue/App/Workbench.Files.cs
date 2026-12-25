@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Tue.Editing;
 using Tue.Files;
 using Tue.Settings;
@@ -197,11 +198,20 @@ sealed partial class Workbench
         }
     }
 
+    /// <summary>Saves settings such as ("editor.wordWrap", true) and applies them at once. On failure it shows why and changes nothing.</summary>
+    public bool ChangeSettings(params ReadOnlySpan<(string Key, JsonNode? Value)> changes)
+    {
+        if (SettingsFile.Write(SettingsPath, changes) is { } error) { Error(error); return false; }
+        ReloadSettings();
+        return true;
+    }
+
     void ReloadSettings()
     {
         var (settings, error) = SettingsFile.Load(SettingsPath);
         if (error is not null) { Error(error); return; }
         Settings = settings;
+        PreviewTheme(null);
         SettingsChanged?.Invoke();
         foreach (var tab in Editors.Tabs) tab.Editor?.RefreshRows();
     }

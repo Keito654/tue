@@ -41,9 +41,9 @@ sealed class MarkdownRenderer(int width)
 
     const int MinProseWidth = 6;
 
-    static readonly Style Heading = Style.None.WithForeground(Palette.Accent) | TextStyle.Bold;
-    static readonly Style Link = Style.None.WithForeground(Palette.Accent) | TextStyle.Underline;
-    static readonly Style Code = Style.None.WithForeground(Palette.Warning);
+    static Style Heading => Palette.Syntax("heading");
+    static Style Link => Palette.Syntax("link") | TextStyle.Underline;
+    static Style Code => Palette.Syntax("code");
     static readonly SearchValues<char> LineOrTab = SearchValues.Create("\n\r\t");
 
     readonly List<MarkdownRow> _rows = [];

@@ -115,7 +115,7 @@ sealed partial class PullRequestPanel : IPanel
     List<ListRow> Build(int width)
     {
         var rows = new List<ListRow>();
-        void Text(string text, Color color) => rows.AddRange(TextWrap.Lines(text, width).Select(line => new ListRow((line, color))));
+        void Text(string text, Tone color) => rows.AddRange(TextWrap.Lines(text, width).Select(line => new ListRow((line, color))));
 
         if (_message.Length > 0) Text(_message, _failed ? Palette.Danger : Palette.Muted);
         if (_failed) rows.Add(new(("再試行", Palette.Accent)) { Open = () => Load(_address) });
@@ -168,9 +168,9 @@ sealed partial class PullRequestPanel : IPanel
         }
     }
 
-    static (string, Color)[] Counts(int additions, int deletions) => [($"+{additions}", Palette.Success), ($" -{deletions}", Palette.Danger)];
+    static (string, Tone)[] Counts(int additions, int deletions) => [($"+{additions}", Palette.Success), ($" -{deletions}", Palette.Danger)];
 
-    static (string, Color) MarkOf(ChangedFile file) => file.Status switch
+    static (string, Tone) MarkOf(ChangedFile file) => file.Status switch
     {
         "added" or "copied" => ("A ", Palette.Success),
         "removed" => ("D ", Palette.Danger),

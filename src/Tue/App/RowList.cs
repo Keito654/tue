@@ -138,7 +138,7 @@ sealed class RowList : Visual, IHasScope, ITakesText
         for (var y = 0; y < height; y++)
         {
             var row = _top + y;
-            var style = row == Selected && row < count ? plain.WithBackground(HasFocus || IsPopup ? Palette.Selection : Palette.Border) : plain;
+            var style = row == Selected && row < count ? IsPopup ? Palette.PopupSelectedRow : HasFocus ? Palette.SelectedRow : Palette.IdleRow : plain;
             for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y + y, new Rune(' '), x < width ? style : plain);
             if (row < count) Draw(buffer, row, new Rectangle(Bounds.X, Bounds.Y + y, width, 1), style);
         }
@@ -146,7 +146,7 @@ sealed class RowList : Visual, IHasScope, ITakesText
         if (!HasScrollBar) return;
         var size = Math.Max(1, height * height / count);
         var top = (int)((long)_top * (height - size) / (count - height));
-        for (var i = top; i < top + size; i++) buffer.SetCell(Bounds.Right - 1, Bounds.Y + i, new Rune(' '), Palette.PanelBase.WithBackground(Palette.Muted));
+        for (var i = top; i < top + size; i++) buffer.SetCell(Bounds.Right - 1, Bounds.Y + i, new Rune(' '), plain.WithBackground(Palette.ScrollThumb));
     }
 }
 
@@ -178,9 +178,9 @@ sealed class Note(Func<string> text) : Visual
     }
 }
 
-sealed record ListRow(params (string Text, Color Color)[] Left)
+sealed record ListRow(params (string Text, Tone Color)[] Left)
 {
-    public (string Text, Color Color)[] Right { get; init; } = [];
+    public (string Text, Tone Color)[] Right { get; init; } = [];
     public Action? Open { get; init; }
 
     public int Width => Left.Concat(Right).Sum(part => CellText.Width(part.Text, 4));
@@ -197,12 +197,13 @@ sealed record ListRow(params (string Text, Color Color)[] Left)
         Draw(Left, area.X + 1, Right.Length > 0 ? right - 1 : right);
         Draw(Right, Math.Max(right, area.X + 1), area.Right);
 
-        void Draw((string Text, Color Color)[] parts, int x, int limit)
+        void Draw((string Text, Tone Color)[] parts, int x, int limit)
         {
             foreach (var (text, color) in parts)
             {
                 var shown = CellText.Fit(text, limit - x);
-                buffer.Write(x, area.Y, shown, style.WithForeground(color));
+                // The selected row may have its own color for plain text.
+                buffer.Write(x, area.Y, shown, color == Palette.Text ? style : style.WithForeground(color));
                 x += CellText.Width(shown, 4);
             }
         }

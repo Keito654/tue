@@ -18,8 +18,6 @@ namespace Tue.Terminals;
 
 sealed class TerminalPane : Visual, ICursorProvider, IHasScope, ITakesText
 {
-    static readonly Color[] Ansi = [.. ((uint[])[0x000000, 0xCD3131, 0x0DBC79, 0xE5E510, 0x2472C8, 0xBC3FBC, 0x11A8CD, 0xE5E5E5, 0x666666, 0xF14C4C, 0x23D18B, 0xF5F543, 0x3B8EEA, 0xD670D6, 0x29B8DB, 0xFFFFFF]).Select(Rgb)];
-
     readonly Workbench _workbench;
     readonly TerminalSession _session;
     readonly State<int> _version = new(0);
@@ -278,10 +276,10 @@ sealed class TerminalPane : Visual, ICursorProvider, IHasScope, ITakesText
 
     static Style StyleOf(in AttributeData a, bool reversed, bool selected)
     {
-        var text = ColorOf(a.GetFgColorKind(), a.GetFgColor(), Palette.Text);
-        var background = ColorOf(a.GetBgColorKind(), a.GetBgColor(), Palette.Background);
-        if (a.IsInverse() != reversed) (text, background) = (background, text);
-        var style = Style.None.WithForeground(text).WithBackground(selected ? Palette.Selection : background);
+        var text = ColorOf(a.GetFgColorKind(), a.GetFgColor(), Palette.TerminalText);
+        var background = ColorOf(a.GetBgColorKind(), a.GetBgColor(), Palette.TerminalBackground);
+        if (a.IsInverse() != reversed) (text, background) = (background == Color.Default ? Palette.Popup : background, text);
+        var style = Style.None.WithForeground(text).WithBackground(selected ? Palette.TerminalSelection : background);
         if (a.IsBold()) style |= TextStyle.Bold;
         if (a.IsDim()) style |= TextStyle.Dim;
         if (a.IsItalic()) style |= TextStyle.Italic;
@@ -294,7 +292,7 @@ sealed class TerminalPane : Visual, ICursorProvider, IHasScope, ITakesText
 
     static Color ColorOf(ColorMode kind, int value, Color standard) => kind switch
     {
-        ColorMode.Palette16 or ColorMode.Palette256 => value < Ansi.Length ? Ansi[value] : Color.Indexed256(value),
+        ColorMode.Palette16 or ColorMode.Palette256 => value < Palette.Ansi.Length ? Palette.Ansi[value] : Color.Indexed256(value),
         ColorMode.RGB => Rgb((uint)value),
         _ => standard,
     };
@@ -307,6 +305,6 @@ sealed class TerminalPane : Visual, ICursorProvider, IHasScope, ITakesText
         var size = Math.Max(1, height * height / total);
         var top = Screen.Buffer.YDisp * (height - size) / Math.Max(1, Screen.Buffer.YBase);
         for (var i = 0; i < height; i++)
-            buffer.SetCell(Bounds.Right - 1, Bounds.Y + i, new Rune(' '), Palette.Base.WithBackground(i >= top && i < top + size ? Palette.Muted : Palette.Border));
+            buffer.SetCell(Bounds.Right - 1, Bounds.Y + i, new Rune(' '), Palette.Base.WithBackground(i >= top && i < top + size ? Palette.ScrollThumb : Palette.ScrollTrack));
     }
 }

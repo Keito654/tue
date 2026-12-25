@@ -446,7 +446,7 @@ public class TerminalTests
             var style = _app.Driver.Screen[x + i, y].Style;
             return (style.TryGetForeground(out var text) ? text : null, style.TryGetBackground(out var background) ? background : null, style.TextStyle);
         }
-        Assert.AreEqual((Color.Rgb(0xCD, 0x31, 0x31), Palette.Background, TextStyle.Bold | TextStyle.Italic | TextStyle.Underline), StyleAt(0));
+        Assert.AreEqual((Palette.Ansi[1], Palette.Background, TextStyle.Bold | TextStyle.Italic | TextStyle.Underline), StyleAt(0));
         Assert.AreEqual((Palette.Background, Palette.Text, TextStyle.None), StyleAt(1));
         Assert.AreEqual((Color.Indexed256(208), Palette.Background, TextStyle.None), StyleAt(2));
         Assert.AreEqual((Color.Indexed256(208), Color.Rgb(1, 2, 3), TextStyle.None), StyleAt(3));

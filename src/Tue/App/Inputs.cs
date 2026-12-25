@@ -72,8 +72,7 @@ sealed class Chip : Visual
     protected override void RenderOverride(CellBuffer buffer)
     {
         var on = _isOn?.Invoke() == true;
-        var style = Palette.PanelBase.WithForeground(on || IsHovered ? Palette.Accent : Palette.Muted);
-        if (on || IsHovered) style = style.WithBackground(Palette.Border);
+        var style = on || IsHovered ? Palette.ButtonFocused : Palette.PanelBase.WithForeground(Palette.Muted);
         buffer.Write(Bounds.X, Bounds.Y, $" {_text()} ", style);
     }
 

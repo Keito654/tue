@@ -3,4 +3,7 @@
     <RootNamespace>Tue</RootNamespace>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Settings/Themes/*.json" LogicalName="themes/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

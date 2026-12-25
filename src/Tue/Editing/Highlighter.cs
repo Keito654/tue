@@ -5,6 +5,8 @@ using TextMateSharp.Internal.Grammars.Reader;
 using TextMateSharp.Internal.Types;
 using TextMateSharp.Registry;
 using TextMateSharp.Themes;
+using Tue.App;
+using Tue.Settings;
 using Tue.Text;
 using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Styling;
@@ -13,6 +15,102 @@ using Theme = TextMateSharp.Themes.Theme;
 namespace Tue.Editing;
 
 readonly record struct StyledSpan(int Start, int End, Style Style);
+
+/// <summary>Rules for the colors of tokens. The colors of "tokenColors" stand in the background too, which shows nowhere, and the names of ttt's "syntax" colors only in the foreground. So a token without a background has the "syntax" color that its foreground names.</summary>
+sealed class TokenRules(IEnumerable<TokenRules.Rule> rules, string? include) : IRawTheme
+{
+    public sealed record Rule(string? Scope, string? Foreground, string? Background = null, string? FontStyle = null) : IRawThemeSetting, IThemeSetting
+    {
+        string? IRawThemeSetting.GetName() => null;
+        object? IRawThemeSetting.GetScope() => Scope;
+        IThemeSetting IRawThemeSetting.GetSetting() => this;
+        object? IThemeSetting.GetFontStyle() => FontStyle;
+        string? IThemeSetting.GetBackground() => Background;
+        string? IThemeSetting.GetForeground() => Foreground;
+    }
+
+    /// <summary>This and the names of "syntax" colors are longer than a color of a theme, so they cannot be mistaken for one.</summary>
+    public const string NoColor = "#00000000";
+    const string Included = "syntax";
+
+    static readonly (string Slot, string[] Scopes)[] Slots =
+    [
+        ("comment", ["comment", "punctuation.definition.comment"]),
+        ("string", ["string", "punctuation.definition.string"]),
+        ("regexp", ["string.regexp"]),
+        ("number", ["constant.numeric"]),
+        ("constant", ["constant.language"]),
+        ("escape", ["constant.character.escape"]),
+        ("keyword", ["keyword"]),
+        ("control", ["keyword.control"]),
+        ("operator", ["keyword.operator"]),
+        ("storage", ["storage"]),
+        ("function", ["entity.name.function", "support.function"]),
+        ("decorator", ["storage.type.annotation", "entity.name.function.decorator", "punctuation.decorator"]),
+        ("type", ["entity.name.type", "entity.name.class", "entity.other.inherited-class", "support.type", "support.class"]),
+        ("namespace", ["entity.name.namespace", "entity.name.module"]),
+        ("builtin", ["support"]),
+        ("variable", ["variable"]),
+        ("parameter", ["variable.parameter"]),
+        ("property", ["variable.other.property", "variable.other.object.property"]),
+        ("readonlyVariable", ["variable.other.constant", "variable.other.enummember"]),
+        ("self", ["variable.language"]),
+        ("punctuation", ["punctuation"]),
+        ("interpolation", ["punctuation.definition.template-expression"]),
+        ("tag", ["entity.name.tag"]),
+        ("attribute", ["entity.other.attribute-name"]),
+        ("selector",
+        [
+            "entity.name.tag.css", "entity.name.tag.less", "source.css punctuation.definition.entity",
+            "source.css entity.other.attribute-name.class", "source.css entity.other.attribute-name.id", "source.css entity.other.attribute-name.scss",
+            "source.css entity.other.attribute-name.pseudo-class", "source.css entity.other.attribute-name.pseudo-element",
+            "source.css entity.other.attribute-name.parent-selector", "source.css entity.other.attribute-name.parent",
+        ]),
+        ("heading", ["markup.heading", "entity.name.section"]),
+        ("bold", ["markup.bold"]),
+        ("italic", ["markup.italic"]),
+        ("quote", ["markup.quote"]),
+        ("link", ["markup.underline.link", "string.other.link"]),
+        ("code", ["markup.inline.raw"]),
+        ("inserted", ["markup.inserted", "punctuation.definition.inserted"]),
+        ("deleted", ["markup.deleted", "punctuation.definition.deleted"]),
+        ("invalid", ["invalid"]),
+    ];
+
+    readonly Rule[] _rules = [.. rules];
+
+    public static TokenRules Syntax { get; } = new(from slot in Slots.Index() from scope in slot.Item.Scopes select new Rule(scope, $"#{slot.Index + 1:x6}00"), null);
+
+    // A rule without a foreground would not count for longer scopes than its own.
+    public static TokenRules Of(ThemeFile theme)
+        => new([new(null, NoColor, NoColor), .. theme.TokenColors.Select(rule => new Rule(rule.Scope, rule.Foreground ?? NameFor(rule.Scope), rule.Foreground, rule.FontStyle))], Included);
+
+    static string? NameFor(string selector)
+    {
+        var scope = selector[(selector.LastIndexOf(' ') + 1)..] + ".";
+        return Syntax._rules.Where(rule => scope.StartsWith(rule.Scope + ".", StringComparison.Ordinal)).MaxBy(rule => rule.Scope!.Length)?.Foreground;
+    }
+
+    public static string SlotOf(string name) => Slots[Convert.ToInt32(name[1..7], 16) - 1].Slot;
+
+    /// <summary>TextMateSharp wants the scope of a selector with parents to stand among its parents as well, and so such a selector never matches.</summary>
+    public void Repair(Theme theme)
+    {
+        foreach (var rule in _rules)
+        {
+            if (rule.Scope?.LastIndexOf(' ') is not (>= 0 and var at)) continue;
+            var scope = rule.Scope[(at + 1)..];
+            foreach (var match in theme.Match([scope]))
+                if (match.parentScopes is [var first, _, ..] && first == scope) match.parentScopes.RemoveAt(0);
+        }
+    }
+
+    public string? GetInclude() => include;
+    public string? GetName() => null;
+    public ICollection<IRawThemeSetting> GetSettings() => [];
+    public ICollection<IRawThemeSetting> GetTokenColors() => _rules;
+    public ICollection<KeyValuePair<string, object>> GetGuiColors() => [];
+}
 
 sealed class LanguageOptions() : RegistryOptions(ThemeName.DarkPlus), IRegistryOptions
 {
@@ -36,6 +134,9 @@ sealed class LanguageOptions() : RegistryOptions(ThemeName.DarkPlus), IRegistryO
 
     IRawGrammar IRegistryOptions.GetGrammar(string scopeName)
         => scopeName == "source.sln" ? GrammarReader.ReadGrammarSync(new StreamReader(new MemoryStream(SolutionGrammar.ToArray()))) : GetGrammar(scopeName);
+
+    IRawTheme IRegistryOptions.GetDefaultTheme() => TokenRules.Of(Palette.Source);
+    IRawTheme IRegistryOptions.GetTheme(string name) => TokenRules.Syntax;
 }
 
 sealed class Languages
@@ -51,13 +152,30 @@ sealed class Languages
     static readonly Lazy<Languages> Shared = new(() => new Languages());
     readonly LanguageOptions _options = new();
     readonly Registry _registry;
-    readonly Theme _theme;
     readonly Dictionary<int, Style> _styles = [];
+    Theme _theme = null!;
+    ThemeFile? _source;
 
     Languages()
     {
         _registry = new Registry(_options);
-        _theme = _registry.GetTheme();
+        Follow(Palette.Source);
+    }
+
+    /// <summary>Takes over a changed theme. What was tokenized before has numbers of the old one.</summary>
+    public void Follow(ThemeFile source)
+    {
+        if (_source == source) return;
+        // Grammars load in the background and are kept in the same registry.
+        lock (_registry)
+        {
+            var rules = TokenRules.Of(source);
+            _registry.SetTheme(rules);
+            (_source, _theme) = (source, _registry.GetTheme());
+            rules.Repair(_theme);
+            TokenRules.Syntax.Repair(_theme);
+        }
+        _styles.Clear();
     }
 
     public static Task<(IGrammar Grammar, string Name, Languages Languages)?> LoadAsync(string path) => Task.Run(() => Shared.Value.Load(path));
@@ -83,13 +201,13 @@ sealed class Languages
     {
         if (_styles.TryGetValue(metadata, out var style)) return style;
         style = Style.None;
-        // TextMate's default foreground is black, which stands for "no color of its own".
-        if (EncodedTokenAttributes.GetForeground(metadata) is var id and not 0 && _theme.GetColor(id) is ['#', .. var hex] and not "#000000" && uint.TryParse(hex.AsSpan(0, 6), System.Globalization.NumberStyles.HexNumber, null, out var rgb))
-            style = style.WithForeground(Color.Rgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
+        if (_theme.GetColor(EncodedTokenAttributes.GetBackground(metadata)) is var color and not TokenRules.NoColor) style = style.WithForeground(Palette.Parse(color));
+        else if (_theme.GetColor(EncodedTokenAttributes.GetForeground(metadata)) is var name and not TokenRules.NoColor) style = Palette.Syntax(TokenRules.SlotOf(name));
         var font = EncodedTokenAttributes.GetFontStyle(metadata);
         if (font > 0 && font.HasFlag(FontStyle.Bold)) style |= TextStyle.Bold;
         if (font > 0 && font.HasFlag(FontStyle.Italic)) style |= TextStyle.Italic;
         if (font > 0 && font.HasFlag(FontStyle.Underline)) style |= TextStyle.Underline;
+        if (font > 0 && font.HasFlag(FontStyle.Strikethrough)) style |= TextStyle.Strikethrough;
         return _styles[metadata] = style;
     }
 }
@@ -107,6 +225,7 @@ sealed class Highlighter
     Dictionary<int, StyledSpan[]>? _prevSpans;
     IGrammar? _grammar;
     Languages? _languages;
+    ThemeFile? _theme;
     int _valid;
     int _tokenizedSinceCollect;
 
@@ -121,6 +240,8 @@ sealed class Highlighter
     }
 
     public string LanguageName { get; private set; } = "Plain Text";
+    /// <summary>The theme has changed, so the text has to be read again from the start with <see cref="Advance"/>.</summary>
+    public event Action? Restarted;
     public bool IsComplete => _grammar is null || _valid >= _buffer.LineCount;
 
     public async Task LoadAsync(string? path, Action<Action> post, Action loaded)
@@ -129,17 +250,22 @@ sealed class Highlighter
         post(() =>
         {
             (_grammar, LanguageName, _languages) = found;
-            Reset();
+            _theme = null;
+            FollowTheme();
             loaded();
         });
     }
 
-    void Reset()
+    bool FollowTheme()
     {
+        if (_theme == Palette.Source) return false;
+        _theme = Palette.Source;
+        _languages!.Follow(_theme);
         _states.Clear();
         _spans.Clear();
         _prevSpans = null;
         (_valid, _oldValid, _reusableFrom) = (0, 0, int.MaxValue);
+        return true;
     }
 
     void OnChanged(TextChange change)
@@ -161,6 +287,7 @@ sealed class Highlighter
 
     public bool Advance(TimeSpan budget)
     {
+        if (_grammar is not null) FollowTheme();
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
         while (!IsComplete)
         {
@@ -188,6 +315,7 @@ sealed class Highlighter
     public ReadOnlySpan<StyledSpan> SpansOf(int line)
     {
         if (_grammar is null || line >= _buffer.LineCount) return [];
+        if (FollowTheme()) Restarted?.Invoke();
         if (_valid < line && line - _valid <= GuessLines) while (_valid < line) Step(_valid);
         if (TryGetSpans(line, out var spans)) return spans;
 

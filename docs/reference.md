@@ -368,31 +368,114 @@ Ctrl+K , で settings.json が開きます。保存するとすぐに反映さ�
 
 | 項目 | 既定値 | 内容 |
 |---|---|---|
+| `theme` | `"default-dark"` | 色のテーマの名前。組み込みのテーマか、[自分で足したテーマ](#テーマ) |
+| `appearance.icons` | `"none"` | `"nerd-font"` は Nerd Font のアイコンを使う |
+| `appearance.overrides` | `{}` | アイコンの名前と、代わりに出す文字の組 |
+| `appearance.scrollbarGlyphs` | `"blocks"` | スクロールバーの Git の印に使う文字。`"legacy"` は対応するフォントで位置がより細かくなる |
+| `appearance.colorDepth` | `"auto"` | 端末に送る色の数。`"truecolor"` は約1677万色、`"256"` は256色。次に起動したときから変わる |
+| `appearance.pointerShapes` | `true` | マウスポインターの形を場所に合わせて変える |
+| `appearance.highlightActiveGroupBorder` | `true` | 作業中の分割の枠を目立たせる |
+| `appearance.highlightDividers` | `true` | 幅を変えられる境目を、ポインターが載ったときに目立たせる |
+| `appearance.animations` | `false` | 画面の動きを付ける |
+| `appearance.animationDuration` | `150` | 動きにかけるミリ秒。1 から 2000 |
 | `editor.tabSize` | `4` | インデントの幅。既存のファイルでは中身から判断する |
 | `editor.insertSpaces` | `true` | タブの代わりに空白を入れる |
 | `editor.autoIndent` | `true` | 改行したときにインデントを引き継ぐ |
 | `editor.autoDedent` | `true` | 閉じ括弧を打ったときにインデントを戻す |
 | `editor.lineNumbers` | `true` | 行番号を表示する |
 | `editor.wordWrap` | `false` | 長い行を右端で折り返して表示する。ファイルの内容は変わらない。コミットの内容の表示も折り返す。差分、競合の解決画面、Markdown プレビューには影響しない |
+| `editor.wordWrapColumn` | `0` | 折り返す桁。`0` は表示の右端 |
+| `editor.wordWrapBreak` | `"word"` | `"word"` は単語の切れ目で、`"character"` は文字単位で折り返す |
+| `editor.indentGuides` | `false` | インデントの縦線を引く |
+| `editor.highlightFirstIndentGuide` | `true` | いちばん外側のインデントの縦線も、カーソルがあるときに目立たせる |
+| `editor.scrollLines` | `0` | 上下にスクロールするコマンドで動く行数。`0` は表示の高さの半分 |
+| `editor.mouseScrollLines` | `3` | ホイール1目盛りで動く行数。1 から 20 |
+| `editor.showTrailingNewline` | `true` | 末尾の改行の後ろの空行を表示する |
+| `editor.cursorStyle` | `""` | カーソルの形。`"block"`、`"underline"`、`"bar"`。空なら端末の設定に従う |
+| `editor.gitGutter` | `true` | 変更した行の印を行番号の横に出す |
+| `editor.scrollbarGitMarks` | `true` | 変更した行の印をスクロールバーに出す。`editor.gitGutter` も要る |
+| `editor.inlineBlame` | `false` | カーソルのある行の右に、最後に変えた人と時期を出す |
+| `editor.menuBar` | `true` | メニューバーを表示する |
+| `editor.transparentBackground` | `false` | 背景を塗らず、端末の背景を見せる |
+| `editor.tabBarStyle` | `"extended"` | タブの並び。`"extended"` は3行、`"hidden"` は区切りの1行だけ、`"auto-hide"` はポインターを載せたときだけ出す |
+| `editor.gutterStyle` | `"compact"` | 行番号の左右の余白。`"minimal"`、`"compact"`、`"extended"` の順に広い |
+| `editor.borderStyle` | `"rounded"` | 枠の線。`"theme"` と `"default"` はテーマの線、ほかに `"sharp"`、`"double"`、`"bold"`、`"ascii"`、`"none"` |
+| `editor.selectionStyle` | `"background"` | 選択範囲の見せ方。`"invert"` は文字と背景の色を入れ替える |
+| `editor.fullLineSelection` | `false` | 改行を含む選択を、行の右端まで塗る |
+| `editor.bracketPairColorization` | `false` | 括弧の色を深さで変える |
+| `editor.previewTabs` | `true` | 1回のクリックで開いたファイルを、次に開くファイルと入れ替わるタブに出す |
+| `editor.focusOnOpen` | `false` | 1回のクリックでファイルを開いたときにエディタへ移る |
+| `editor.autoClosing.brackets` | `false` | 開き括弧を打ったときに閉じ括弧も入れる |
+| `editor.autoClosing.quotes` | `false` | 引用符を打ったときに閉じる引用符も入れる |
+| `editor.autoClosing.skipClosing` | `true` | 自動で入った閉じ括弧と同じ文字を打つと、その後ろへ進む |
+| `editor.autoClosing.deletePairs` | `true` | 自動で入った空の組の中で Backspace を押すと、両方消す |
+| `editor.autoClosing.inStrings` | `false` | 文字列の中でも自動で閉じる |
+| `editor.autoClosing.plainText` | `false` | 言語が分からないファイルでも自動で閉じる |
+| `editor.autoSurround.enabled` | `true` | 選択して括弧か引用符を打つと、選択範囲を囲む |
+| `editor.autoSurround.extraPairs` | `[]` | 囲むのに使う文字の組を足す。`[["«", "»"]]` のように開きと閉じを1文字ずつ書く |
 | `editor.autoReload` | `true` | 開いているファイルをほかのプログラムが変更したら、自動で読み込み直す。保存していない変更があるファイルは読み込み直さない |
-| `editor.syntaxHighlighting` | `true` | シンタックスハイライトを使う |
+| `editor.syntaxHighlight` | `true` | シンタックスハイライトを使う |
 | `editor.encoding` | `"utf-8"` | 新しいファイルの文字コード。`"utf-8"`、`"utf-8-bom"`、`"shift_jis"` |
 | `editor.insertFinalNewline` | `true` | 保存するときに末尾へ改行を付ける |
 | `editor.trimTrailingWhitespace` | `false` | 保存するときに行末の空白を消す |
 | `editor.diffMode` | `"split"` | 差分の並べ方。`"split"` は左右、`"unified"` は上下 |
 | `editor.diffContext` | `"changes"` | `"changes"` は変更の周辺だけ、`"full"` はファイル全体を表示する |
+| `editor.diffWordWrap` | `false` | 差分の長い行を折り返す |
+| `editor.diffHighContrast` | `false` | 差分の行の文字にも赤と緑を使う |
+| `editor.diffEmphasizeCollapsedRows` | `false` | 差分で隠した行の見出しを目立たせる |
+| `editor.diffSigns` | `false` | 差分の行に `+` と `-` を出す |
+| `editor.diffSignsColor` | `true` | `+` と `-` に色を付ける |
+| `editor.diffGutterHighlight` | `true` | 差分の色を行番号の背景にも付ける |
+| `editor.diffColorGutterNumbers` | `false` | 変更した行の行番号に色を付ける |
+| `editor.diffScrollbarGitMarks` | `false` | 差分の変更箇所をスクロールバーに出す |
 | `explorer.showHidden` | `true` | `.` で始まるファイルを表示する |
 | `explorer.showGitIgnored` | `true` | Git が無視するファイルを表示する |
 | `explorer.gitStatusColors` | `true` | Git の状態で色を変える |
+| `explorer.dimStagedGitColors` | `false` | ステージ済みのファイルの色を薄くする |
+| `explorer.autoReveal` | `false` | 開いているファイルをエクスプローラーでも選ぶ |
+| `explorer.compactFolders` | `true` | フォルダが1つだけ入ったフォルダを1行にまとめる |
+| `explorer.folderIcons` | `false` | フォルダにもアイコンを出す。`appearance.icons` が `"nerd-font"` のときだけ効く |
 | `explorer.useTrash` | `true` | 削除したファイルをゴミ箱に移す。`false` は完全に削除する |
+| `sidebar.width` | `30` | サイドバーの幅 |
+| `sidebar.tabStyle` | `"label"` | サイドバーの見出し。`"label"` は名前、`"label-icon"` は名前とアイコン、`"icon"` はアイコン |
+| `sidebar.panelOrder` | `[]` | サイドバーの見出しを並べる順。書かなかった見出しは後ろに続く |
+| `panel.position` | `"bottom"` | ターミナルと問題のパネルの場所。`"right"` は右 |
+| `quickOpen.showHidden` | `false` | ファイル名の検索に `.` で始まるファイルを含める |
+| `quickOpen.showGitIgnored` | `false` | ファイル名の検索に Git が無視するファイルを含める |
 | `search.debounce` | `350` | 入力してから検索を始めるまでのミリ秒 |
+| `git.fileView` | `"list"` | 変更したファイルの並べ方。`"tree"` はフォルダごとの木 |
 | `git.pollInterval` | `5` | 「変更」パネルを更新する間隔の秒数。`0` は自動で更新しない |
 | `terminal.shell` | `""` | 使うシェル。空なら OS の既定 |
 | `terminal.args` | `[]` | シェルに渡す引数 |
 | `terminal.scrollback` | `1000` | 残しておく過去の出力の行数 |
 | `terminal.ctrlVPastes` | `true` | Ctrl+V で貼り付ける。`false` はプログラムへ送る |
+| `terminal.padding_x` | `1` | ターミナルの左右の余白の桁数 |
+| `terminal.selectionStyle` | `"background"` | ターミナルの選択範囲の見せ方。`"invert"` は文字と背景の色を入れ替える |
+| `markdown.wrapWidth` | `80` | Markdown プレビューの行の最大の幅 |
 | `lsp.enabled` | `true` | 言語サーバーを使う |
 | `lsp.servers` | `{}` | 言語サーバーの追加と変更 |
+
+### テーマ
+
+組み込みのテーマは [ttt](https://github.com/eugenioenko/ttt) のものです。`theme` には次の名前を書きます。
+
+`aurora`、`bubblegum`、`default-dark`、`default-light`、`dracula`、`high-contrast-dark`、`high-contrast-light`、`hotline`、`monokai`、`neon-dark`、`nord`、`one-dark`、`patagonia`、`rainy-day`、`rainy-day-dark`、`solarized-dark`、`solarized-light`、`turbo-vision`、`ukiyo-e`、`vermeer`、`virtru-dark`、`vscode-dark-plus`、`zenith`
+
+自分のテーマは、`settings.json` と同じフォルダの `themes/<名前>.json` に置きます。組み込みのテーマと同じ名前にすると、自分のテーマが使われます。
+形式は [ttt のテーマ](https://tttedit.dev/guides/themes/)と同じで、書かなかった色はほかの色から決まります。
+
+```jsonc
+{
+  "default": { "fg": "#d8dee9", "bg": "#2e3440" },
+  "editor": { "selection": { "bg": "#434c5e" }, "bracketColors": ["yellow", "magenta", "#88c0d0"] },
+  // コードの色。"bold" と "italic" も書ける
+  "syntax": { "comment": { "fg": "#616e88", "italic": true } },
+  // VS Code のテーマの tokenColors もそのまま書ける。当てはまる規則があれば "syntax" より優先する
+  "tokenColors": [{ "scope": "keyword.control", "settings": { "foreground": "#81a1c1" } }]
+}
+```
+
+設定やテーマの名前を変えると、開いている画面の色もすぐに変わります。テーマのファイルを書き直したときは、`settings.json` を保存し直すと読み直します。
 
 ### 言語サーバーの設定
 

@@ -212,9 +212,9 @@ if ($cliArgs.Count -gt 0 -and $cliArgs[0] -eq 'publish') {
 
     $exeName = if ($rid -like 'win-*') { 'tue.exe' } else { 'tue' }
     $runtimeFiles = switch ($rid) {
-        'win-x64'   { @('conpty.dll', 'x64/OpenConsole.exe') }
-        'linux-x64' { @('libporta_pty.so') }
-        'osx-arm64' { @('libporta_pty.dylib') }
+        'win-x64'   { @('conpty.dll', 'x64/OpenConsole.exe', 'ttt-LICENSE.txt') }
+        'linux-x64' { @('libporta_pty.so', 'ttt-LICENSE.txt') }
+        'osx-arm64' { @('libporta_pty.dylib', 'ttt-LICENSE.txt') }
         default     { throw "Fake dotnet: unknown RID $rid" }
     }
 
@@ -520,7 +520,7 @@ try {
             $zip.Dispose()
         }
 
-        $expectedEntries = @('conpty.dll', 'tue.exe', 'x64/OpenConsole.exe')
+        $expectedEntries = @('conpty.dll', 'ttt-LICENSE.txt', 'tue.exe', 'x64/OpenConsole.exe')
         Assert-Equal ($expectedEntries -join ',') ($entries -join ',') 'Zip entries must match manifest exactly'
 
         $actualHash = (Get-FileHash -LiteralPath $artifact.ArchivePath -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -549,7 +549,7 @@ try {
 
             Assert-True (Test-Path -LiteralPath $artifact.ArchivePath) 'tar.gz archive must exist'
             $tarEntries = @(& tar -tzf $artifact.ArchivePath | ForEach-Object { $_.Trim() -replace '^\./', '' } | Sort-Object)
-            Assert-Equal "$($ptyLibraries[$rid]),tue" ($tarEntries -join ',') 'tar.gz entries must match manifest exactly'
+            Assert-Equal "$($ptyLibraries[$rid]),ttt-LICENSE.txt,tue" ($tarEntries -join ',') 'tar.gz entries must match manifest exactly'
 
             $actualHash = (Get-FileHash -LiteralPath $artifact.ArchivePath -Algorithm SHA256).Hash.ToLowerInvariant()
             Assert-Equal "$actualHash  tue-0.1.0-$rid.tar.gz`n" ([System.IO.File]::ReadAllText($artifact.ChecksumPath)) 'tar.gz checksum'
