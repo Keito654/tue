@@ -28,6 +28,7 @@ sealed class SymbolSearch
         {
             Nothing = answer.Problem;
             _find = Picker.Among([.. answer.Symbols.Select(symbol => RowOf(editor, symbol))], start: "@");
+            if (picker.Query is not ['@', ..]) return;
             if (_query != "@") { picker.Refresh(0); return; }
             _isOpening = true;
             picker.Refresh(Math.Max(0, answer.Symbols.ToList().FindLastIndex(symbol => symbol.Span.Start <= editor.Caret)));

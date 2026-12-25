@@ -68,7 +68,15 @@ sealed class Picker(Workbench workbench, Func<string, IReadOnlyList<ListRow>> fi
 
     ListRow? Selected => _list.Selected >= 0 && _list.Selected < _rows.Count ? _rows[_list.Selected] : null;
 
-    public void Refresh() => Refresh(Math.Max(0, _list.Selected));
+    /// <summary>For an answer that came later. A row that the user has moved to stays the selected one, wherever it is now.</summary>
+    public void Refresh()
+    {
+        var chosen = _list.Selected > 0 ? Selected : null;
+        Refresh(Math.Max(0, _list.Selected));
+        // Two rows can say the same, such as two methods of one name.
+        if (chosen is null || Selected is { } now && now.SaysTheSameAs(chosen)) return;
+        if (_rows.ToList().FindIndex(chosen.SaysTheSameAs) is >= 0 and var at) _list.Select(at);
+    }
 
     public void Close()
     {
@@ -77,6 +85,7 @@ sealed class Picker(Workbench workbench, Func<string, IReadOnlyList<ListRow>> fi
     }
 
     public Rectangle Bounds => _dialog!.Bounds;
+    public string Query => _input.Value;
 
     public void Step(int step)
     {
@@ -87,6 +96,8 @@ sealed class Picker(Workbench workbench, Func<string, IReadOnlyList<ListRow>> fi
 
     public void Refresh(int selected)
     {
+        // An answer can come after the list was closed. Another row would move the text through Moved.
+        if (_closed.IsCancellationRequested) return;
         _rows = find(_input.Value);
         var cells = _dialog!.Width!.Value - 4;
         _dialog.Height = 2 + (Title is null ? 2 : 5) + (_rows.Count > 0 ? Math.Min(_rows.Count, MostRows) : Note.HeightOf(Nothing(), cells)) + (Footer() is { Length: > 0 } footer ? Note.HeightOf(footer, cells) : 0);

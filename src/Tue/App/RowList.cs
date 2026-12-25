@@ -205,11 +205,11 @@ sealed record ListRow(params (string Text, Tone Color)[] Left)
 
     public int Width => Left.Concat(Right).Sum(part => CellText.Width(part.Text, 4));
 
-    public bool Contains(string[] words)
-    {
-        var text = string.Concat(Left.Concat(Right).Select(part => part.Text)) + Detail;
-        return words.All(word => text.Contains(word, StringComparison.OrdinalIgnoreCase));
-    }
+    string Text => string.Concat(Left.Concat(Right).Select(part => part.Text)) + Detail;
+
+    public bool Contains(string[] words) => Text is var text && words.All(word => text.Contains(word, StringComparison.OrdinalIgnoreCase));
+
+    public bool SaysTheSameAs(ListRow other) => Text == other.Text;
 
     /// <summary>0 when a part on the left side is the text, 1 when one starts with it, and 2 for all others.</summary>
     public int RankOf(string text) => Left.Min(part => !part.Text.AsSpan().Trim().StartsWith(text, StringComparison.OrdinalIgnoreCase) ? 2 : part.Text.AsSpan().Trim().Length > text.Length ? 1 : 0);
