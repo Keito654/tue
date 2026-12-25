@@ -201,7 +201,7 @@ public class MenuTests
         app.ClickOn("オプション(O)");
         app.ClickOn("外観");
         Assert.DoesNotContain("二重線", app.Screen);
-        app.ClickOn("枠の線");
+        app.ClickOn("枠線の種類");
         Assert.Contains("✓ 角丸", app.Screen);
         app.ClickOn("二重線");
         Assert.Contains("\"borderStyle\": \"double\"", app.Read(".settings/settings.json"));
