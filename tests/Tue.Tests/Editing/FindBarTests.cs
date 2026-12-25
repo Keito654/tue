@@ -26,13 +26,13 @@ public class FindBarTests
         CollectionAssert.AreEqual(new[]
         {
             "  1  main main     ╭──────────────────────────────────────╮",
-            "  2  main          │ › main              Aa .*  1/4 ▲ ▼ ✕ │",
+            "  2  main          │ › main           Aa ab .*  1/4 ▲ ▼ ✕ │",
             "  3  main          ╰──────────────────────────────────────╯",
         }, app.Rows()[..3]);
         app.Press("enter");
         Assert.Contains("2/4 ▲ ▼ ✕", app.Screen);
         app.Type("x");
-        Assert.Contains("Aa .*  0/0 ✕", app.Screen);
+        Assert.Contains("Aa ab .*  0/0 ✕", app.Screen);
         app.Press("backspace");
         app.ClickOn("▲");
         Assert.Contains("1/4", app.Screen);
@@ -59,7 +59,7 @@ public class FindBarTests
         CollectionAssert.AreEqual(new[]
         {
             "╭──────────────────────────────────────╮",
-            "│ ⌄ one               Aa .*  1/3 ▲ ▼ ✕ │",
+            "│ ⌄ one            Aa ab .*  1/3 ▲ ▼ ✕ │",
             "│   置換               ⟳ 置換 ⟳ すべて │",
             "╰──────────────────────────────────────╯",
         }, app.Rows()[..4].Select(row => row[row.IndexOfAny(['╭', '│', '╰'])..]).ToArray());
@@ -74,6 +74,26 @@ public class FindBarTests
         app.Type("x");
         Assert.Contains("› onex", app.Screen);
         Assert.AreEqual("二 二\n二", app.Text);
+    }
+
+    [TestMethod]
+    public void Whole_words_are_found_and_replaced()
+    {
+        using var app = Opened("cat concat cat_1\nCat 猫cat");
+        app.Press("ctrl+f");
+        app.Type("cat");
+        Assert.Contains("1/5", app.Screen);
+        app.Press("alt+w");
+        Assert.Contains("1/2", app.Screen);
+        app.ClickOn("Aa");
+        Assert.Contains("1/1", app.Screen);
+        app.ClickOn("ab");
+        Assert.Contains("1/4", app.Screen);
+        app.Press("alt+c", "alt+w");
+        app.ClickOn("› cat");
+        app.Type("dog");
+        app.ClickOn("⟳ すべて");
+        Assert.AreEqual("dog concat cat_1\ndog 猫cat", app.Text);
     }
 
     [TestMethod]
@@ -123,7 +143,7 @@ public class FindBarTests
     }
 
     [TestMethod]
-    [DataRow(30, "│ › main   Aa .*  1/4 ▲ ▼ ✕ │")]
+    [DataRow(33, "│ › main   Aa ab .*  1/4 ▲ ▼ ✕ │")]
     [DataRow(22, "│ › ain   1/4 ▲ ▼ ✕ │")]
     [DataRow(18, "│ › ain   ▲ ▼ ✕ │")]
     [DataRow(13, "│ › in   ✕ │")]

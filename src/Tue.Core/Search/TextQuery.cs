@@ -1,12 +1,27 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Tue.Text;
 
 namespace Tue.Search;
 
-public sealed partial record TextQuery(string Pattern, bool MatchCase = false, bool IsRegex = false)
+public sealed partial record TextQuery(string Pattern, bool MatchCase = false, bool IsRegex = false, bool IsWholeWord = false)
 {
+    /// <summary>What "\w" means to ripgrep.</summary>
+    internal static bool IsOfWord(Rune rune) => Rune.IsLetterOrDigit(rune) || Rune.GetUnicodeCategory(rune) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark or UnicodeCategory.LetterNumber or UnicodeCategory.ConnectorPunctuation;
+
+    /// <summary>The options and the pattern for ripgrep.</summary>
+    internal string[] ForRipgrep()
+    {
+        if (IsRegex) return [.. IsWholeWord ? ["--word-regexp"] : Array.Empty<string>(), "--regexp", Pattern];
+        if (!IsWholeWord) return ["--fixed-strings", "--regexp", Pattern];
+        // Its own option would not find "foo(" in "foo(a)", because the letter goes on behind the match.
+        Rune.DecodeFromUtf16(Pattern, out var first, out _);
+        Rune.DecodeLastFromUtf16(Pattern, out var last, out _);
+        return ["--regexp", $"{(IsOfWord(first) ? @"\b" : "")}{Special().Replace(Pattern, @"\$0")}{(IsOfWord(last) ? @"\b" : "")}"];
+    }
+
     /// <summary>The query for text in an encoding. Shift_JIS has one code for 〜 and ～, so in such a file either finds the other.</summary>
     public TextQuery For(TextEncoding encoding) => encoding == TextEncoding.ShiftJis ? this with { Pattern = ShiftJis.AsStored(Pattern) } : this;
 
@@ -33,6 +48,10 @@ public sealed partial record TextQuery(string Pattern, bool MatchCase = false, b
         return regex.GetGroupNumbers().Contains(number) ? number : null;
     }
 
+    // Regex.Escape also escapes spaces, which older versions of ripgrep refuse.
+    [GeneratedRegex(@"[\\.+*?()|\[\]{}^$]")]
+    private static partial Regex Special();
+
     [GeneratedRegex(@"\$(\$|(?<group>\d+)|\{(?<group>\w+)\}|)")]
     private static partial Regex Dollar();
 }
@@ -51,6 +70,7 @@ public sealed partial class TextMatcher
 
     readonly TextEncoding _encoding;
     readonly bool _isRegex;
+    readonly bool _isWholeWord;
     readonly string _pattern;
     readonly StringComparison _comparison;
     readonly int[] _inPattern;
@@ -60,12 +80,12 @@ public sealed partial class TextMatcher
     internal TextMatcher(TextQuery query, TextEncoding encoding)
     {
         _encoding = encoding;
-        _isRegex = query.IsRegex;
+        (_isRegex, _isWholeWord) = (query.IsRegex, query.IsWholeWord);
         _pattern = query.Pattern;
         _comparison = query.MatchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
         _inPattern = _isRegex ? [.. query.Pattern.EnumerateRunes().Where(r => !r.IsBmp).Select(r => r.Value).Distinct().Order()] : [];
         if (_inPattern.Length > MaxOwnStandIns) throw new ArgumentException("The pattern is too long.");
-        _regex = _isRegex ? new Regex(OneUnitEach(query.Pattern), RegexOptions.CultureInvariant | (query.MatchCase ? 0 : RegexOptions.IgnoreCase), LongestSearch) : null;
+        _regex = _isRegex ? new Regex(_isWholeWord ? $@"(?<!\w)(?:{OneUnitEach(query.Pattern)})(?!\w)" : OneUnitEach(query.Pattern), RegexOptions.CultureInvariant | (query.MatchCase ? 0 : RegexOptions.IgnoreCase), LongestSearch) : null;
     }
 
     string Searched(string line) => OneUnitEach(_encoding == TextEncoding.ShiftJis ? ShiftJis.AsStored(line) : line);
@@ -83,6 +103,17 @@ public sealed partial class TextMatcher
         var shared = StandIns / (_inPattern.Length + 1) - 1;
         var at = Array.BinarySearch(_inPattern, character);
         return (char)(0xD800 + (at >= 0 ? at * (shared + 1) + shared : ~at * (shared + 1) + character % shared));
+    }
+
+    /// <summary>As in VS Code, a match is not a whole word when a word goes on across one of its ends. An end that is a symbol is fine.</summary>
+    bool Fits(ReadOnlySpan<char> line, int start, int end) => !_isWholeWord || !GoesOn(line, start) && !GoesOn(line, end);
+
+    static bool GoesOn(ReadOnlySpan<char> line, int at)
+    {
+        if (at == 0 || at == line.Length) return false;
+        Rune.DecodeLastFromUtf16(line[..at], out var before, out _);
+        Rune.DecodeFromUtf16(line[at..], out var after, out _);
+        return TextQuery.IsOfWord(before) && TextQuery.IsOfWord(after);
     }
 
     /// <summary>Where an index into the searched text lies in the original, in which each stand-in takes two units.</summary>
@@ -114,6 +145,7 @@ public sealed partial class TextMatcher
                     if (offset < 0) break;
                     var start = at + offset;
                     var end = start + pattern.Length;
+                    if (!Fits(span, start, end)) { at = start + 1; continue; }
                     found.Add(new(new(i, start), new(i, end)));
                     at = end;
                 }
@@ -132,7 +164,8 @@ public sealed partial class TextMatcher
                 {
                     if (match.Length == 0) continue;
                     var (start, end) = (match.Index, match.Index + match.Length);
-                    found.Add(new(new(i, isSame ? start : ColumnOf(searched, start)), new(i, isSame ? end : ColumnOf(searched, end))));
+                    if (!isSame) (start, end) = (ColumnOf(searched, start), ColumnOf(searched, end));
+                    if (Fits(lines[i], start, end)) found.Add(new(new(i, start), new(i, end)));
                 }
             }
             return found;
@@ -154,6 +187,7 @@ public sealed partial class TextMatcher
                 if (offset < 0) yield break;
                 var start = at + offset;
                 var end = start + _pattern.Length;
+                if (!Fits(searchedLine, start, end)) { at = start + 1; continue; }
                 yield return (start, end, template);
                 at = end;
             }
@@ -161,7 +195,7 @@ public sealed partial class TextMatcher
         }
         var searched = Searched(line);
         var isSame = ReferenceEquals(searched, line);
-        foreach (var match in _regex!.Matches(searched).Where(m => m.Length > 0))
+        foreach (var match in _regex!.Matches(searched).Where(m => m.Length > 0 && Fits(line, Column(m.Index), Column(m.Index + m.Length))))
             yield return (Column(match.Index), Column(match.Index + match.Length), GroupReference().Replace(template, m => Expand(match, m.Value)));
 
         int Column(int index) => isSame ? index : ColumnOf(searched, index);
@@ -184,7 +218,7 @@ public sealed partial class TextMatcher
     {
         var (count, changed, started) = (0, new List<(int Line, string Text)>(), Stopwatch.GetTimestamp());
         StringBuilder? text = null;
-        if (!_isRegex)
+        if (!_isRegex && !_isWholeWord)
         {
             var pattern = _pattern.AsSpan();
             var comparison = _comparison;

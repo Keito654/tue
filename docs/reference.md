@@ -286,6 +286,7 @@ Shift と Alt を押しながらドラッグするか、中ボタンでドラッ
 |---|---|---|
 | Enter、Shift+Enter | | 次、前へ移動。置換欄の Enter は1件を置換する |
 | Alt+C | Alt+Cmd+C | 大文字と小文字を区別する |
+| Alt+W | Alt+Cmd+W | 単語単位で検索する |
 | Alt+R | Alt+Cmd+R | 正規表現を使う |
 | Ctrl+Shift+1 | Shift+Cmd+1 | 1件を置換 |
 | Ctrl+Alt+Enter、Alt+A | Cmd+Enter、Alt+Cmd+Enter | すべて置換 |
@@ -418,6 +419,7 @@ HTML、CSS、JSON のサーバーは、問題の表示と整形などに使え�
 | キー | Cmd を使うキー | 操作 |
 |---|---|---|
 | Alt+C | Alt+Cmd+C | 大文字と小文字を区別する |
+| Alt+W | Alt+Cmd+W | 単語単位で検索する |
 | Alt+R | Alt+Cmd+R | 正規表現を使う |
 | Ctrl+Shift+J | Shift+Cmd+J | 検索するファイルの条件 |
 | Ctrl+Alt+Enter、Alt+A | Alt+Cmd+Enter | すべて置換 |
@@ -427,6 +429,8 @@ HTML、CSS、JSON のサーバーは、問題の表示と整形などに使え�
 | Tab | | 次の欄へ移動 |
 
 F4 と Shift+F4 は、エディタにいるときも使えます。
+
+「単語単位で検索する」では、`cat` を探しても `concat` や `cat_1` には一致しません。日本語の文は、空白や句読点までを1つの単語と数えます。
 
 検索するファイルの条件は、欄の下の線の右端にある `‹` でも開けます。「含めるファイル」と「除外するファイル」には `*.cs, src/**` のように、コンマで区切って書きます。
 欄を閉じても条件は残り、`‹` に色が付きます。

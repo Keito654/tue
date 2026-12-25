@@ -1,7 +1,7 @@
 import os
 
 SEARCH, REPLACE = ("\x0b", "f"), ("\x0b", "r")
-DOWN, TAB, ALT_R, ALT_A = "\x1b[B", "\t", "\x1br", "\x1ba"
+DOWN, TAB, ALT_R, ALT_A, ALT_W = "\x1b[B", "\t", "\x1br", "\x1ba", "\x1bw"
 
 
 def check_japanese_is_searched_and_replaced(t):
@@ -22,6 +22,22 @@ def check_japanese_is_searched_and_replaced(t):
     app.press(ALT_A, "\r")
     app.wait("1 件を置換しました")
     assert t.read("dir/資料.txt") == f"一行目\r\n前 {text} 後\r\n", t.read("dir/資料.txt")
+
+
+def check_whole_words_are_searched_in_files_and_in_the_text(t):
+    t.write("a.txt", "猫 cat concat\ncat_1 (cat)\n")
+    app = t.start(".")
+    app.press(*SEARCH, "cat")
+    app.wait("4 件 / 1 ファイル")
+    app.press(ALT_W)
+    app.wait("2 件 / 1 ファイル")
+    app.press(DOWN, "\r")
+    app.wait("a.txt ✕")
+    app.press("\x06")
+    app.wait("Aa ab .*")
+    app.wait("1/4")
+    app.press(ALT_W)
+    app.wait("1/2")
 
 
 def check_the_included_files_are_named_in_japanese(t):
