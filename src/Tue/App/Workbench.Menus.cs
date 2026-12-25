@@ -21,7 +21,7 @@ sealed partial class Workbench
             "file.new", "-",
             "file.save", "file.saveAs", "file.saveAll", "file.encoding", "-",
             "file.open", "workspace.openFolder", "-",
-            "diff.open", "pr.openDiff", "-",
+            "diff.compareWithSaved", "diff.open", "pr.openDiff", "-",
             "tab.close", "tab.reopenClosed", "-",
             "editor.quit",
         ]),
