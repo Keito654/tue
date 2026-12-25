@@ -112,6 +112,7 @@ sealed partial class Workbench
 
     public void Quit()
     {
+        if (_stopped) return;
         var dirty = Documents.Where(d => d.IsDirty).ToArray();
         if (dirty.Length == 0) { Stop(); return; }
         Choose($"保存していないファイルがあります: {string.Join(", ", dirty.Select(d => d.Title))}",
@@ -127,6 +128,13 @@ sealed partial class Workbench
 
     void Stop()
     {
+        if (_stopped) return;
+        _stopped = true;
+        if (Interlocked.Exchange(ref _tickStop, null) is { } tickStop)
+        {
+            tickStop.Cancel();
+            tickStop.Dispose();
+        }
         foreach (var tab in Editors.Tabs.ToArray()) tab.OnClosed();
         Closing?.Invoke();
         _app?.Stop();

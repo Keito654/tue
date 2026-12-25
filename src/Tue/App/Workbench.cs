@@ -14,15 +14,15 @@ interface ITakesRawKeys;
 
 sealed partial class Workbench
 {
-    static readonly TimeSpan TickInterval = TimeSpan.FromSeconds(2);
-
     readonly SplitPane _body;
     readonly SplitPane _main;
     readonly StatusBar _status = new();
     readonly MenuBar _menuBar = new();
     readonly List<(string Title, string Mnemonic, List<string?> Ids)> _menus = [];
     readonly List<Action> _beforeAttach = [];
+    CancellationTokenSource? _tickStop;
     TerminalApp? _app;
+    volatile bool _stopped;
 
     public Workbench(string root, string settingsPath)
     {
@@ -50,6 +50,7 @@ sealed partial class Workbench
     public string SettingsPath { get; }
 
     public string Root { get; private set; }
+    internal TimeSpan TickInterval { get; init; } = TimeSpan.FromSeconds(2);
 
     // On Unix the title goes into an escape sequence as it is, and a folder name may hold control characters.
     string Title => "tue:" + string.Concat((Path.GetFileName(Root) is { Length: > 0 } name ? name : Root).Select(c => char.IsControl(c) ? '\uFFFD' : c));
@@ -103,13 +104,22 @@ sealed partial class Workbench
             foreach (var action in _beforeAttach) app.Post(action);
             _beforeAttach.Clear();
         }
-        _ = TickForever();
+        if (!_stopped)
+        {
+            _tickStop = new();
+            _ = TickForever(_tickStop.Token);
+        }
     }
 
-    async Task TickForever()
+    async Task TickForever(CancellationToken token)
     {
         using var timer = new PeriodicTimer(TickInterval);
-        while (await timer.WaitForNextTickAsync().ConfigureAwait(false)) Deliver(() => { ReloadChangedFiles(byOthers: true); Tick?.Invoke(); });
+        try
+        {
+            while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false))
+                Deliver(() => { if (!_stopped) { ReloadChangedFiles(byOthers: true); Tick?.Invoke(); } });
+        }
+        catch (OperationCanceledException) { }
     }
 
     public void Post(Action action)

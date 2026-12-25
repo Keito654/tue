@@ -413,6 +413,7 @@ public class TerminalTests
     public void New_output_does_not_move_the_older_lines_being_read()
     {
         Start("seq 1 200; while [ ! -e go ]; do sleep 0.05; done; seq 201 210; touch done; sleep 100", ", \"scrollback\": 50");
+        _app.Workbench.ShowSidebar(false);
         WaitFor("200\n");
         var (x, y) = _app.Find("200");
         _app.Driver.Wheel(x, y, 1);

@@ -179,7 +179,7 @@ public class MergeTabTests
         app.ClickOn("完了");
         app.WaitFor(() => app.Screen.Contains("ほかで変わりました"), "the warning");
         Assert.AreEqual(Current, app.Read("a.txt"));
-        while (app.Workbench.ActiveTab!.IsDirty) app.Press("ctrl+z");
+        while (app.Workbench.ActiveTab is { IsDirty: true }) app.Press("ctrl+z");
         app.Workbench.NotifyFilesChanged();
         app.WaitFor(() => app.Workbench.ActiveTab is null, "the tab to close");
     }

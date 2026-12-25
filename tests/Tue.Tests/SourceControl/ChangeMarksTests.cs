@@ -69,6 +69,7 @@ public class ChangeMarksTests
         app.Press("up");
         app.WaitForText("山田 太郎, たった今, 最初");
         app.Press("down", "ctrl+s");
+        app.Workbench.Info("");
         app.Git("commit", "--all", "--message=二つ目");
         app.Workbench.NotifyFilesChanged();
         app.WaitForText("山田 太郎, たった今, 二つ目");
