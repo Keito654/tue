@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Tue.Git;
+using Tue.Text;
 
 namespace Tue.Files;
 
@@ -47,15 +48,28 @@ public static class FileOperations
     {
         CheckThere(path);
         if (IsRealFolder(path) && FileNames.IsSameOrUnder(FileNames.Real(folder), FileNames.Real(path))) throw new IOException($"{Path.GetFileName(path)} を自分の中にコピーすることはできません");
-        var target = Path.Combine(folder, Path.GetFileName(path));
-        if (Exists(target)) target = FreeCopyName(target, IsRealFolder(path));
-        try { Copy(path, target); }
-        catch when (Exists(target))
+        var made = new List<string>();
+        while (true)
         {
-            try { Delete(target); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-            throw;
+            var target = Path.Combine(folder, Path.GetFileName(path));
+            if (Exists(target)) target = FreeCopyName(target, IsRealFolder(path));
+            try
+            {
+                Copy(path, target, made);
+                return target;
+            }
+            catch when (made.Count == 0 && Exists(target)) { /* Another copy or program was faster to take the name. */ }
+            catch
+            {
+                foreach (var ours in Enumerable.Reverse(made))
+                {
+                    // Another program can have put something into a new folder, so only an empty one goes.
+                    try { if (IsRealFolder(ours)) Directory.Delete(ours); else Delete(ours); }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                }
+                throw;
+            }
         }
-        return target;
     }
 
     static string FreeCopyName(string path, bool isFolder)
@@ -67,19 +81,49 @@ public static class FileOperations
             if (Path.Combine(folder, $"{stem} copy{(i == 1 ? "" : $" {i}")}{extension}") is var target && !Exists(target)) return target;
     }
 
-    static void Copy(string from, string to)
+    /// <param name="made">Gets everything that is there because of this copy. Every step fails when the name is taken.</param>
+    static void Copy(string from, string to, List<string> made)
     {
-        if (new DirectoryInfo(from) is { Exists: true, LinkTarget: { } dirLink }) Directory.CreateSymbolicLink(to, dirLink);
-        else if (new FileInfo(from).LinkTarget is { } fileLink) File.CreateSymbolicLink(to, fileLink);
+        if (new DirectoryInfo(from) is { Exists: true, LinkTarget: { } dirLink }) made.Add(Directory.CreateSymbolicLink(to, dirLink).FullName);
+        else if (new FileInfo(from).LinkTarget is { } fileLink) made.Add(File.CreateSymbolicLink(to, fileLink).FullName);
         else if (Directory.Exists(from))
         {
             var entriesBeforeCopy = Directory.GetFileSystemEntries(from);
-            Directory.CreateDirectory(to);
-            foreach (var entry in entriesBeforeCopy) Copy(entry, Path.Combine(to, Path.GetFileName(entry)));
+            MakeFolder(to);
+            made.Add(to);
+            foreach (var entry in entriesBeforeCopy) Copy(entry, Path.Combine(to, Path.GetFileName(entry)), made);
             if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(to, File.GetUnixFileMode(from));
         }
-        else File.Copy(from, to);
+        else
+        {
+            TextFile.CreatePrivate(to).Dispose();
+            made.Add(to);
+            // File.Copy cannot write into the new file. On macOS it deletes the old one first, and then the name is free for a moment.
+            var next = HiddenNameBeside(to);
+            made.Add(next);
+            File.Copy(from, next);
+            File.Move(next, to, overwrite: true);
+        }
     }
+
+    static string HiddenNameBeside(string path) => Path.Combine(Path.GetDirectoryName(path)!, $".{Path.GetRandomFileName()}");
+
+    /// <summary>Creates a folder and fails when the name is taken, which <see cref="Directory.CreateDirectory(string)"/> does not.</summary>
+    static void MakeFolder(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            var next = HiddenNameBeside(path);
+            Directory.CreateDirectory(next);
+            try { Directory.Move(next, path); }
+            catch { Directory.Delete(next); throw; }
+        }
+        // On Unix moving a folder replaces an empty one.
+        else if (mkdir(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute) != 0) throw new IOException($"{Path.GetFileName(path)} を作成できません: {Marshal.GetLastPInvokeErrorMessage()}");
+    }
+
+    [DllImport("libc", SetLastError = true)]
+    static extern int mkdir([MarshalAs(UnmanagedType.LPUTF8Str)] string path, UnixFileMode mode);
 
     public static void Delete(string path)
     {
