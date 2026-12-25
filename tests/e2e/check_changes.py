@@ -44,7 +44,8 @@ def check_discard_and_new_branch(t):
     app = t.start(env=ENV)
     app.press(*CHANGES)
     app.click("議事録 ぎ.txt")
-    app.press(*CHANGES, "d")
+    app.wait("(差分)")
+    app.press("d")  # A click leaves the focus in the list.
     app.wait("元に戻せません")
     app.press(ENTER)  # The question starts on "キャンセル".
     app.wait_gone("元に戻せません")
