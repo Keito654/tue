@@ -78,11 +78,11 @@ sealed class RowList : Visual, IHasScope, ITakesText, IHasMenu
     void OnKey(KeyEventArgs e)
     {
         e.Handled = true;
-        var isAtTop = e.Key == TerminalKey.Up && Selected <= 0;
-        if (!isAtTop && Move(e.Key)) return;
+        var isAtEnd = e.Key == TerminalKey.Up && Selected <= 0 || e.Key == TerminalKey.Down && Selected == Count() - 1;
+        if (!isAtEnd && Move(e.Key)) return;
         if (e.Key == TerminalKey.Home) Select(0);
         else if (e.Key == TerminalKey.End) Select(Count() - 1);
-        else e.Handled = Key?.Invoke(e) == true || isAtTop;
+        else e.Handled = Key?.Invoke(e) == true || isAtEnd;
     }
 
     protected override void OnTextInput(TextInputEventArgs e) => Gate.OnText(e);

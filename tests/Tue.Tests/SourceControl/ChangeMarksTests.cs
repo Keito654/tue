@@ -33,10 +33,10 @@ public class ChangeMarksTests
         app.Open("new.txt");
         app.Type("x");
         app.Press("ctrl+s");
-        app.OpenChanges("変更 1");
+        app.OpenChanges("変更 (1)");
         Assert.AreEqual("", Marks(app));
         app.Press("a");
-        app.WaitForText("ステージ済み 1");
+        app.WaitForText("ステージ済み (1)");
         app.Press("f6");
         app.Type("y");
         WaitForMarks(app, "~.");

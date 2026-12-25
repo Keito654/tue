@@ -29,6 +29,7 @@ sealed partial class PullRequestPanel : IPanel
     {
         (_workbench, _address) = (workbench, address);
         _list = new App.RowList { Count = () => Rows.Count, Draw = (buffer, row, area, style) => Rows[row].Draw(buffer, area, style), Pressed = (row, e) => { if (e.Button == TerminalMouseButton.Left) Open(row); }, Key = OnKey };
+        workbench.SettingsChanged += Refresh;
     }
 
     public string Title => "PR";
@@ -55,6 +56,7 @@ sealed partial class PullRequestPanel : IPanel
     void Close()
     {
         _loads++;
+        _workbench.SettingsChanged -= Refresh;
         var hadFocus = _list.HasFocus;
         _workbench.Sidebar.Remove(this);
         if (hadFocus) _workbench.Editors.FocusActive();
@@ -153,7 +155,7 @@ sealed partial class PullRequestPanel : IPanel
         {
             var slash = file.Path.LastIndexOf('/');
             var (name, folder) = slash < 0 ? (file.Path, "") : (file.Path[(slash + 1)..], file.Path[..slash]);
-            return new ListRow(MarkOf(file), (name, Palette.Text), (folder.Length > 0 ? $" {folder}" : "", Palette.Muted))
+            return new ListRow(MarkOf(file), Icons.OfFile(name) is { } icon ? ($"{icon.Glyph} ", icon.Color) : ("", Palette.Text), (name, Palette.Text), (folder.Length > 0 ? $" {folder}" : "", Palette.Muted))
             {
                 Right = Counts(file.Additions, file.Deletions),
                 Open = () => Compare(request, file),
@@ -174,7 +176,7 @@ sealed partial class PullRequestPanel : IPanel
     {
         "added" or "copied" => ("A ", Palette.Success),
         "removed" => ("D ", Palette.Danger),
-        "renamed" => ("R ", Palette.Accent),
+        "renamed" => ("R ", Palette.Success),
         _ => ("M ", Palette.Warning),
     };
 

@@ -9,14 +9,14 @@ def check_japanese_is_searched_and_replaced(t):
     app = t.start(".")
     app.press(*SEARCH)
     text = app.type_japanese("search")
-    app.wait("1 個のファイルに 1 件")
+    app.wait("1 件 / 1 ファイル")
     app.press(DOWN, "\r")
     app.wait("Ln 2")
     app.press("猫", "\x13")
     app.wait("保存しました")
     assert t.read("dir/資料.txt") == "一行目\r\n前 猫 後\r\n", t.read("dir/資料.txt")
     app.press(*REPLACE, "猫")
-    app.wait("1 個のファイルに 1 件")
+    app.wait("1 件 / 1 ファイル")
     app.press(TAB)
     app.type_japanese("replace")
     app.press(ALT_A, "\r")
@@ -25,20 +25,22 @@ def check_japanese_is_searched_and_replaced(t):
 
 
 def check_the_included_files_are_named_in_japanese(t):
-    filter_files(t, "include", [TAB], "日本語𠮟る👍ﾊﾞﾅﾅが.txt")
+    filter_files(t, "include", [], "日本語𠮟る👍ﾊﾞﾅﾅが.txt")
 
 
 def check_the_excluded_files_are_named_in_japanese(t):
-    filter_files(t, "exclude", [TAB, TAB], "other.txt")
+    filter_files(t, "exclude", [TAB], "other.txt")
 
 
 def filter_files(t, field, keys, expected):
     for name in ["日本語𠮟る👍ﾊﾞﾅﾅが.txt", "other.txt"]: t.write(name, "foo\n")
     app = t.start(".")
-    app.press(*SEARCH, *keys)
+    app.press(*SEARCH)
+    app.click("─ ‹")
+    app.press(*keys)
     app.type_japanese(field)
     app.press("*", *SEARCH, "foo")
-    app.wait("1 個のファイルに 1 件")
+    app.wait("1 件 / 1 ファイル")
     app.wait(f"⌄ {expected}")
 
 
@@ -57,6 +59,6 @@ def check_minified_files_stay_fast(t):
     app = t.start(".")
     app.press(*SEARCH, "a")
     app.press("\x7f", "needle")
-    app.wait("2 個のファイルに 2 件", seconds=4)
+    app.wait("2 件 / 2 ファイル", seconds=4)
     app.wait("猫")
     assert app.rss_mb() < 250, f"{app.rss_mb()} MB"

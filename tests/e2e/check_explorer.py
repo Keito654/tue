@@ -95,7 +95,7 @@ def check_changes_outside_show_up_and_idling_is_free(t):
     t.write("a.txt", "")
     t.git("init", "-q")
     app = t.start(".")
-    app.press(*EXPLORER, DOWN, "\x1b[C", "\x1b[F", "\x1b[5~")
+    app.press(*EXPLORER, DOWN, DOWN, "\x1b[C", "\x1b[F", "\x1b[5~")  # The first one is ".git".
     app.wait("2980.txt")
     t.write("many/2981 新規.txt", "")
     app.wait("2981 新規.txt", seconds=5)
