@@ -18,9 +18,9 @@ public class SymbolTests
 
     static readonly string Text = string.Join('\n', Enumerable.Range(0, 100).Select(i => i switch { 0 => "class Shop", 3 => "func main", 60 => "  𠮟 買う", 90 => "func sell", _ => $"line {i}" }));
 
-    static LspApp Start(string? answers = null, string capabilities = LspApp.AllFeatures)
+    static LspApp Start(string? answers = null, params (string Path, string Text)[] others)
     {
-        var lsp = new LspApp(answers ?? Nested, capabilities, files: ("a.fk", Text));
+        var lsp = new LspApp(answers ?? Nested, files: [("a.fk", Text), .. others]);
         lsp.Open("a.fk");
         return lsp;
     }
@@ -78,6 +78,62 @@ public class SymbolTests
         lsp.App.Type("a.fk");
         Assert.AreEqual(0, lsp.App.Editor.TopRow);
         Assert.IsEmpty(lsp.App.Editor.Matches);
+    }
+
+    static LspApp StartSlow()
+    {
+        var lsp = Start(Nested.Replace("\"textDocument/documentSymbol\": [", "\"textDocument/documentSymbol\": { \"#wait\": \"go\", \"then\": [") + "}", others: [("foo1.txt", "1"), ("foo2.txt", "2"), ("foo3.txt", "3")]);
+        lsp.App.Press("ctrl+end");
+        return lsp;
+    }
+
+    static void Answer(LspApp lsp)
+    {
+        lsp.App.Write(".server/go", "");
+        lsp.Idle();
+    }
+
+    [TestMethod]
+    public void An_answer_after_the_list_was_closed_changes_nothing()
+    {
+        using var lsp = StartSlow();
+        lsp.App.Press("ctrl+k shift+o");
+        lsp.App.Type("main");
+        lsp.App.Press("escape");
+        var before = lsp.App.Screen;
+        Answer(lsp);
+        Assert.AreEqual(before, lsp.App.Screen);
+        Assert.IsEmpty(lsp.App.Editor.Matches);
+    }
+
+    [TestMethod]
+    [DataRow("@")]
+    [DataRow("@main")]
+    public void An_answer_that_comes_while_files_are_listed_does_not_move_the_selection(string first)
+    {
+        using var lsp = StartSlow();
+        lsp.App.Press("ctrl+p");
+        lsp.App.Type(first);
+        lsp.App.Press("ctrl+a");
+        lsp.App.Type("foo");
+        WaitFor(lsp, "foo3.txt");
+        lsp.App.Press("down");
+        Answer(lsp);
+        lsp.App.Press("enter");
+        lsp.App.Tick();
+        Assert.AreEqual("foo2.txt", lsp.App.Workbench.ActiveTab!.Title);
+    }
+
+    [TestMethod]
+    public void An_answer_that_comes_while_files_are_listed_is_there_for_the_next_question()
+    {
+        using var lsp = StartSlow();
+        lsp.App.Press("ctrl+p");
+        lsp.App.Type("@");
+        lsp.App.Press("backspace");
+        Answer(lsp);
+        lsp.App.Type("@");
+        Assert.Contains("■ main", lsp.App.Screen);
     }
 
     [TestMethod]
