@@ -357,7 +357,6 @@ sealed class MenuSheet : Visual, IModalVisual
         var frame = new LineJoints();
         frame.AddBox(box);
         foreach (var (x, y, glyph) in frame.In(Palette.Lines)) buffer.SetCell(x, y, glyph, line);
-        var (hasChecks, hasSubmenus) = (HasChecks(level.Items), level.Items.Any(item => item.Items.Count > 0));
         for (var i = 0; i < box.Height - 2; i++)
         {
             var (item, y) = (level.Items[level.Top + i], box.Y + 1 + i);
@@ -365,7 +364,7 @@ sealed class MenuSheet : Visual, IModalVisual
             var style = isSelected ? Palette.PopupSelectedRow : item.IsEnabled ? plain : Palette.PopupDim;
             for (var x = box.X + 1; x < box.Right - 1; x++) buffer.SetCell(x, y, item.IsSeparator ? Palette.Lines.Horizontal : new Rune(' '), item.IsSeparator ? line : style);
             if (item.IsSeparator) continue;
-            var (start, end) = (box.X + (hasChecks ? 3 : 2), box.Right - 2 - (hasSubmenus ? 2 : 0));
+            var (start, end) = (box.X + (item.Icon is null ? 2 : 3), box.Right - (item.Items.Count > 0 ? 4 : 2));
             buffer.Write(box.X + 1, y, Checks.TextOf(item.Icon), style);
             if (Checks.TextOf(item.Shortcut) is { Length: > 0 } keys)
             {
