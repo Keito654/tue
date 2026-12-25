@@ -160,5 +160,16 @@ static class CellText
         return text[..ColumnAt(text, cells - 1, 4)] + "…";
     }
 
+    /// <summary>Like <see cref="Fit"/>, but it is the start that goes.</summary>
+    public static string FitEnd(string text, int cells)
+    {
+        if (cells <= 0) return "";
+        var excess = Width(text, 4) - cells;
+        if (excess <= 0) return text;
+        var cut = ColumnAt(text, excess + 1, 4);
+        while (Width(text.AsSpan(cut), 4) >= cells) cut = Next(text, cut);
+        return "…" + text[cut..];
+    }
+
     public static bool HasWideRune(string text) => text.EnumerateRunes().Any(r => TerminalTextUtility.GetRuneWidth(r, TerminalWideRuneResolvers.Default) > 1);
 }

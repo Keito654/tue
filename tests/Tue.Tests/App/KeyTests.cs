@@ -103,7 +103,7 @@ public class KeyTests
         app.Press("ctrl+shift+f");
         Assert.IsInstanceOfType<SearchPanel>(app.Workbench.Sidebar.Current);
         app.Press("ctrl+shift+p");
-        Assert.Contains("コマンドパレット", app.Screen);
+        Assert.Contains("│ > ", app.Screen);
     }
 
     [TestMethod]
@@ -173,7 +173,7 @@ public class KeyTests
         Assert.Contains("twotwo", app.Screen);
         Assert.AreEqual("one\ntwo", app.Text);
         app.Press("escape", "shift+cmd+p");
-        Assert.Contains("コマンドパレット", app.Screen);
+        Assert.Contains("│ > ", app.Screen);
     }
 
     [TestMethod]

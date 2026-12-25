@@ -34,6 +34,11 @@ sealed class InputBox : Visual, ICursorProvider, IHasScope, ITakesText
     public string Placeholder { get; }
     public string Value => _buffer[0];
 
+    /// <summary>Whether the field starts with "❯", as fields in panels and dialogs do.</summary>
+    public bool HasPrompt { get; init; }
+    /// <summary>Buttons at the end of the field.</summary>
+    public FieldAction[] Actions { get; init; } = [];
+
     public Func<KeyEventArgs, bool>? Intercept { get; set; }
     public event Action? Edited;
 
@@ -111,12 +116,29 @@ sealed class InputBox : Visual, ICursorProvider, IHasScope, ITakesText
         }
     }
 
-    Position At(int localX) => new(0, CellText.ColumnAt(Value, Math.Max(0, localX - 1 + _leftCell), 4, nearest: true));
+    Position At(int localX) => new(0, CellText.ColumnAt(Value, Math.Max(0, localX - Start + _leftCell), 4, nearest: true));
+
+    int Start => HasPrompt ? 3 : 1;
+    /// <summary>The cells for text, with one after it for the cursor.</summary>
+    int Room => Math.Max(1, Bounds.Width - Start - 1 - (Actions.Length == 0 ? 0 : ActionCells.Sum(action => action.Width + 1)));
+    IEnumerable<(FieldAction Action, int Width)> ActionCells => Actions.Select(action => (action, CellText.Width(action.Text(), 4)));
+
+    FieldAction? ActionAt(int localX)
+    {
+        var x = Bounds.Width - 1;
+        foreach (var (action, width) in ActionCells.Reverse())
+        {
+            if (localX < x && localX >= x - width) return action;
+            x -= width + 1;
+        }
+        return null;
+    }
 
     protected override void OnPointerPressed(PointerEventArgs e)
     {
         if (e.Button != TerminalMouseButton.Left) return;
         e.Handled = true;
+        if (ActionAt(e.LocalX) is { } action) { if (!e.IsSecondReport()) action.Click(); return; }
         if (e.IsSecondReport() && Words.Around(Value, At(e.LocalX).Column) is var (start, end)) Select(new(new(0, start), new(0, end)));
         else { _dragging = true; Select(Selection.At(At(e.LocalX))); }
     }
@@ -136,7 +158,7 @@ sealed class InputBox : Visual, ICursorProvider, IHasScope, ITakesText
     /// <summary>Scrolls to the caret. The framework asks for the cursor before it draws, so both need this.</summary>
     void Reveal()
     {
-        var room = Math.Max(1, Bounds.Width - 2);
+        var room = Room;
         _leftCell = Math.Clamp(_leftCell, Math.Max(0, CaretCell - room + 1), Math.Max(0, CaretCell - Math.Min(4, room / 2)));
         if (CellText.Width(Value, 4) < room) _leftCell = 0;
     }
@@ -144,7 +166,7 @@ sealed class InputBox : Visual, ICursorProvider, IHasScope, ITakesText
     public bool TryGetCursorCell(out int x, out int y)
     {
         Reveal();
-        (x, y) = (Bounds.X + 1 + CaretCell - _leftCell, Bounds.Y);
+        (x, y) = (Bounds.X + Start + CaretCell - _leftCell, Bounds.Y);
         return HasFocus && x >= Bounds.X && x < Bounds.Right;
     }
 
@@ -154,15 +176,28 @@ sealed class InputBox : Visual, ICursorProvider, IHasScope, ITakesText
         Reveal();
         var style = Palette.Input;
         for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y, new Rune(' '), style);
-        if (Value.Length == 0) { buffer.Write(Bounds.X + 1, Bounds.Y, CellText.Fit(Placeholder, Math.Max(1, Bounds.Width - 2)), Palette.InputPlaceholder); return; }
+        if (HasPrompt) buffer.Write(Bounds.X + 1, Bounds.Y, "❯", style.WithForeground(HasFocus ? Palette.BorderActive : Palette.Border));
+        var end = Bounds.Right - 1;
+        foreach (var (action, width) in ActionCells.Reverse())
+        {
+            end -= width;
+            if (end > Bounds.X + Start) buffer.Write(end, Bounds.Y, action.Text(), action.IsOn?.Invoke() == true ? style : Palette.InputAction);
+            end--;
+        }
+        var start = Bounds.X + Start;
+        var room = Room;
+        if (Value.Length == 0) { buffer.Write(start, Bounds.Y, CellText.Fit(Placeholder, room), Palette.InputPlaceholder); return; }
         var selected = _selection.Span;
         var walker = new CellText.Walker(Value, 4);
         while (walker.MoveNext())
         {
-            var x = Bounds.X + 1 + walker.Cell - _leftCell;
-            if (x <= Bounds.X || x + walker.Width > Bounds.Right) continue;
+            var x = start + walker.Cell - _leftCell;
+            if (x < start || x + walker.Width > start + room) continue;
             var inside = HasFocus && walker.Column >= selected.Start.Column && walker.Column < selected.End.Column;
             buffer.WriteText(x, Bounds.Y, CellText.Visible(walker.Element), inside ? Palette.Select(style) : style);
         }
     }
 }
+
+/// <summary>A button in a field. One that is on has the color of the text.</summary>
+sealed record FieldAction(Func<string> Text, Action Click, Func<bool>? IsOn = null);
