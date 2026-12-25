@@ -41,6 +41,12 @@ jobs:
           if [[ $TAG == *-* ]]; then
             options+=(--prerelease)
           fi
+          # GitHub looks for the previous release among published ones only, so drafts would list every change since the first.
+          tags=$(gh api --paginate "repos/$GH_REPO/git/matching-refs/tags/v" --jq '.[].ref | ltrimstr("refs/tags/") | select(contains("-") | not)')
+          previous=$(printf '%s\n' "$tags" "$TAG" | sort -Vu | grep -xFB1 -- "$TAG" | head -n 1)
+          if [ "$previous" != "$TAG" ]; then
+            options+=(--notes-start-tag "$previous")
+          fi
           gh release create "$TAG" "${options[@]}"
         env:
           GH_TOKEN: ${{ github.token }}
