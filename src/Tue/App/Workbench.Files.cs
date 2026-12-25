@@ -21,11 +21,14 @@ sealed partial class Workbench
         return FindDocument(path) ?? Followed(Document.Open(path, Settings, Post));
     }
 
-    public EditorView? OpenFile(string path, Position? at = null, Position? selectTo = null, bool preview = false, bool focus = true)
+    /// <param name="aside">Opens it in the group to the right, which is made when there is none.</param>
+    public EditorView? OpenFile(string path, Position? at = null, Position? selectTo = null, bool preview = false, bool focus = true, bool aside = false)
     {
         try
         {
             var document = GetDocument(path);
+            // Only now, because a file that cannot be opened would leave an empty group behind.
+            if (aside && !TurnToSide()) return null;
             var tab = Editors.Active.Tabs.FirstOrDefault(t => t.Key == FileTab.KeyOf(document.Path!)) ?? new FileTab(document, () => Settings.Editor) { IsPreview = preview };
             if (!preview || !Settings.Editor.PreviewTabs) tab.IsPreview = false;
             OpenTab(tab, focus);

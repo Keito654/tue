@@ -33,8 +33,7 @@ sealed partial class Workbench
     public void JumpTo(string path, Position at, bool aside = false)
     {
         Visit();
-        if (aside && !TurnToSide()) return;
-        if (OpenFile(path, at, preview: true) is not null) Visit(isJump: true);
+        if (OpenFile(path, at, preview: true, aside: aside) is not null) Visit(isJump: true);
     }
 
     public void JumpTo(EditorView editor, Position at)

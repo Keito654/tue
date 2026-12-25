@@ -98,7 +98,7 @@ sealed partial class Workbench
         return groups.ElementAtOrDefault(groups.ToList().IndexOf(Editors.Active) + step);
     }
 
-    public bool TurnToSide()
+    bool TurnToSide()
     {
         var group = Editors.Neighbor(1, 0);
         if (group is not null) Editors.Active = group;
