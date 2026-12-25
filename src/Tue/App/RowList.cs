@@ -159,10 +159,7 @@ sealed class RowList : Visual, IHasScope, ITakesText, IHasMenu
             if (row < count) Draw(buffer, row, new Rectangle(Bounds.X, Bounds.Y + y, width, 1), style);
         }
         if (count == 0) Note.Draw(buffer, Bounds, Placeholder());
-        if (!HasScrollBar) return;
-        var size = Math.Max(1, height * height / count);
-        var top = (int)((long)_top * (height - size) / (count - height));
-        for (var i = 0; i < height; i++) buffer.SetCell(Bounds.Right - 1, Bounds.Y + i, new Rune(' '), plain.WithBackground(i >= top && i < top + size ? Palette.ScrollThumb : Palette.ScrollTrack));
+        if (HasScrollBar) new ScrollBar(height, count, _top, []).Draw(buffer, Bounds.Right - 1, Bounds.Y, default);
     }
 }
 

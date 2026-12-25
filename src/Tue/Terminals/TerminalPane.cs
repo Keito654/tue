@@ -284,7 +284,7 @@ sealed class TerminalPane : Visual, ICursorProvider, IHasScope, ITakesText
                 }
             }
         }
-        if (!termBuffer.IsAtBottom) DrawScrollBar(buffer);
+        if (!termBuffer.IsAtBottom) new Editing.ScrollBar(Bounds.Height, termBuffer.Lines.Length, termBuffer.YDisp, []).Draw(buffer, Bounds.Right - 1, Bounds.Y, default);
     }
 
     static Style StyleOf(in AttributeData a, bool reversed, bool selected)
@@ -311,13 +311,4 @@ sealed class TerminalPane : Visual, ICursorProvider, IHasScope, ITakesText
     };
 
     static Color Rgb(uint rgb) => Color.Rgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
-
-    void DrawScrollBar(CellBuffer buffer)
-    {
-        var (height, total) = (Bounds.Height, Screen.Buffer.Lines.Length);
-        var size = Math.Max(1, height * height / total);
-        var top = Screen.Buffer.YDisp * (height - size) / Math.Max(1, Screen.Buffer.YBase);
-        for (var i = 0; i < height; i++)
-            buffer.SetCell(Bounds.Right - 1, Bounds.Y + i, new Rune(' '), Palette.Base.WithBackground(i >= top && i < top + size ? Palette.ScrollThumb : Palette.ScrollTrack));
-    }
 }

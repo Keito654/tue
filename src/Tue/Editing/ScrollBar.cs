@@ -10,7 +10,7 @@ namespace Tue.Editing;
 /// <summary>Rows to mark in the scroll bar. The highest rank shows where several fall on one place.</summary>
 readonly record struct ScrollMark(int Row, int Count, Color Color, int Rank);
 
-/// <summary>The scroll bar of an editor. Marks are an eighth of a cell high, as in ttt.</summary>
+/// <summary>The scroll bar of an editor, a list or a terminal. Marks are an eighth of a cell high, as in ttt.</summary>
 readonly ref struct ScrollBar(int height, int total, int topRow, ReadOnlySpan<ScrollMark> marks)
 {
     const int Slots = 8;

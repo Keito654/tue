@@ -293,12 +293,8 @@ sealed class SettingsView : Visual, IHasScope
             }
             else if (_lines[i].Item is { } item) Draw(buffer, item, y, ControlAt(i));
         }
-        if (_lines.Count > area.Height && area.Height > 0)
-        {
-            var size = Math.Max(1, area.Height * area.Height / _lines.Count);
-            var top = _top * (area.Height - size) / (_lines.Count - area.Height);
-            for (var i = 0; i < area.Height; i++) buffer.SetCell(Bounds.Right - 1, area.Y + i, new Rune(' '), plain.WithBackground(i >= top && i < top + size ? Palette.ScrollThumb : Palette.ScrollTrack));
-        }
+        var scrollBar = new Editing.ScrollBar(area.Height, _lines.Count, _top, []);
+        if (scrollBar.IsNeeded) scrollBar.Draw(buffer, Bounds.Right - 1, area.Y, default);
 
         Rule(Bounds.X, Bounds.Bottom - 2);
         var buttons = Buttons.ToArray();
