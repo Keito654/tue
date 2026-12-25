@@ -185,5 +185,5 @@ public sealed class JsonRpc(Stream input, Stream output)
     }
 
     /// <summary>What reading a <see cref="JsonElement"/> throws when it is not as expected.</summary>
-    static bool IsMalformed(Exception e) => e is InvalidOperationException or KeyNotFoundException or FormatException or JsonException or ArgumentException;
+    static bool IsMalformed(Exception e) => e is InvalidOperationException or KeyNotFoundException or IndexOutOfRangeException or FormatException or JsonException or ArgumentException;
 }

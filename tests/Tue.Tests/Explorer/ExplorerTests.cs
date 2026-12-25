@@ -222,6 +222,66 @@ public class ExplorerTests
     }
 
     [TestMethod]
+    public void Pasting_twice_at_once_makes_two_copies()
+    {
+        using var app = Start([("a.txt", "a"), ("to/x.txt", "")]);
+        app.Press("end", "ctrl+c", "up");
+        app.Type("\x16\x16");
+        app.WaitFor(() => Shows(app, "a.txt") && Shows(app, "a copy.txt") && app.Screen.Contains("を作成しました"), "both copies");
+        Assert.AreEqual("aa", app.Read("to/a.txt") + app.Read("to/a copy.txt"));
+    }
+
+    [TestMethod]
+    public void Copies_made_at_the_same_time_never_share_a_name()
+    {
+        using var app = new TestApp([("a.txt", "a"), ("empty/.keep", ""), ("src/deep/x.txt", "x"), ("to/x.txt", "")]);
+        File.Delete(app.PathOf("empty/.keep"));
+        foreach (var (name, content) in ((string, string)[])[("a.txt", "a"), ("empty", ""), ("src", "x")])
+        {
+            var copies = new string[40];
+            Parallel.For(0, copies.Length, new() { MaxDegreeOfParallelism = 8 }, i => copies[i] = FileOperations.CopyInto(app.PathOf(name), app.PathOf("to")));
+            Assert.HasCount(copies.Length, copies.Distinct().ToArray(), name);
+            foreach (var copy in copies) Assert.AreEqual(content, string.Concat((Directory.Exists(copy) ? Directory.GetFiles(copy, "*", SearchOption.AllDirectories) : [copy]).Select(File.ReadAllText)));
+        }
+        Assert.HasCount(1 + 3 * 40, Directory.GetFileSystemEntries(app.PathOf("to")), "Nothing else is left there.");
+    }
+
+    [TestMethod]
+    public void A_copy_leaves_a_file_alone_that_another_program_makes_at_the_same_time()
+    {
+        using var app = new TestApp([("a.txt", "a"), ("to/x.txt", "")]);
+        for (var i = 0; i < 200; i++)
+        {
+            var folder = Directory.CreateDirectory(app.PathOf($"to/{i}")).FullName;
+            var theirs = Path.Combine(folder, "a.txt");
+            using var start = new Barrier(2);
+            var other = Task.Run(() =>
+            {
+                start.SignalAndWait();
+                try { using var file = new StreamWriter(new FileStream(theirs, FileMode.CreateNew)); file.Write("theirs"); return true; }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+            });
+            start.SignalAndWait();
+            var copy = FileOperations.CopyInto(app.PathOf("a.txt"), folder);
+            Assert.AreEqual(other.Result ? ("theirs", "a copy.txt") : ("a", "a.txt"), (File.ReadAllText(theirs), Path.GetFileName(copy)));
+            Assert.AreEqual("a", File.ReadAllText(copy));
+        }
+    }
+
+    [TestMethod]
+    public void A_copy_that_fails_takes_back_only_what_it_made()
+    {
+        using var app = new TestApp([("to/x.txt", ""), .. Enumerable.Range(0, 1000).Select(i => ($"big/{i}.txt", "a"))]);
+        var last = Directory.GetFileSystemEntries(app.PathOf("big"))[^1];
+        var copying = Task.Factory.StartNew(() => FileOperations.CopyInto(app.PathOf("big"), app.PathOf("to")), TaskCreationOptions.LongRunning);
+        Assert.IsTrue(SpinWait.SpinUntil(() => Directory.Exists(app.PathOf("to/big")), TimeSpan.FromSeconds(15)));
+        app.Write("to/big/theirs.txt", "theirs");
+        File.Delete(last);
+        Assert.ThrowsExactly<FileNotFoundException>(() => copying.GetAwaiter().GetResult());
+        CollectionAssert.AreEqual(new[] { "theirs.txt" }, Directory.GetFileSystemEntries(app.PathOf("to/big")).Select(Path.GetFileName).ToArray());
+    }
+
+    [TestMethod]
     public void A_copied_folder_goes_next_to_itself_or_elsewhere_but_not_into_itself()
     {
         using var app = Start([.. Files, ("資料/x.txt", "")]);
@@ -582,6 +642,20 @@ public class ExplorerTests
         Assert.HasCount(2, app.Workbench.Editors.Groups);
         Assert.AreEqual("class 猫;", app.Text);
         Assert.HasCount(2, app.Workbench.Editors.Active.Tabs);
+    }
+
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    public void A_file_that_cannot_be_opened_on_the_right_leaves_the_panes_alone(int panes)
+    {
+        using var app = new TestApp(KeyEncoding.Kitty, ("a.txt", "a"), ("b.bin", "\0"));
+        app.Open("a.txt");
+        if (panes == 2) app.Press("ctrl+\\", "ctrl+k left");
+        app.Press("ctrl+k e", "end", "ctrl+enter");
+        Assert.Contains("b.bin", app.Screen.TrimEnd().Split('\n')[^1]);
+        Assert.HasCount(panes, app.Workbench.Editors.Groups);
+        Assert.AreEqual(app.Workbench.Editors.Groups[0], app.Workbench.Editors.Active);
     }
 
     [TestMethod]

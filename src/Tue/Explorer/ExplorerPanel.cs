@@ -347,7 +347,7 @@ sealed class ExplorerPanel : IPanel
 
     public void OpenToSide(FileNode node)
     {
-        if (!node.IsFolder && _workbench.TurnToSide()) _workbench.OpenFile(node.Path);
+        if (!node.IsFolder) _workbench.OpenFile(node.Path, aside: true);
     }
 
     public void NewFile(FileNode node) => Ask($"{FolderOf(node).Label} に新しいファイルを作成", "", name =>

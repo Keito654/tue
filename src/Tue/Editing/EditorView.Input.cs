@@ -56,7 +56,7 @@ sealed partial class EditorView
             case TerminalKey.Tab when shift: Edit((buffer, s) => LineEdits.Outdent(buffer, s, Document.Indentation)); break;
             case TerminalKey.Tab when _selections.Any(s => s.Span.Start.Line != s.Span.End.Line): Edit((buffer, s) => LineEdits.Indent(buffer, s, Document.Indentation)); break;
             case TerminalKey.Tab: Edit((buffer, selections) => buffer.EditEach(selections, s => Selection.At(buffer.Replace(s.Span, TabText(s.Span.Start))), typing: true)); break;
-            case TerminalKey.Escape when CallHint is not null: CallHint = null; break;
+            case TerminalKey.Escape when CallHint is not null: CallHint = null; CallHintClosed?.Invoke(); break;
             case TerminalKey.Escape when _mark is not null: _mark = null; break;
             case TerminalKey.Escape when _selections.Count > 1: Select(Selection, onGap: true); break;
             case TerminalKey.Escape when !Selection.IsEmpty: Move(s => s.Caret, false); break;
@@ -92,6 +92,8 @@ sealed partial class EditorView
     {
         // The editor sees what is meant for its popup before the popup does.
         if (e.OriginalSource != this) return;
+        // The UI library sends everything here until the left button is released, and a terminal can lose that report.
+        if (!Bounds.Contains(e.UiX, e.UiY)) { (e.Handled, _drag) = (true, Drag.None); return; }
         if (Popup is not null && _popupBox.Contains(e.UiX, e.UiY)) { e.Handled = true; return; }
         if (e.Button == TerminalMouseButton.Right)
         {

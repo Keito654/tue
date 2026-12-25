@@ -121,7 +121,7 @@ sealed partial class QuickOpen
         return new(icon is { } i ? (i.Glyph + " ", i.Color) : ("", Palette.Text), (shown[(folder + 1)..], Palette.Text))
         {
             Detail = folder < 0 ? "" : shown[..Math.Max(folder, 1)],
-            Open = () => Go(_workbench.OpenFile(path)), OpenAside = () => { if (_workbench.TurnToSide()) Go(_workbench.OpenFile(path)); },
+            Open = () => Go(_workbench.OpenFile(path)), OpenAside = () => Go(_workbench.OpenFile(path, aside: true)),
         };
 
         void Go(EditorView? opened)

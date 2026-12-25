@@ -322,8 +322,14 @@ public sealed partial class LanguageServer
     public async Task<(IReadOnlyList<FileEdit> Edits, ServerCommand? Command)> OpenAsync(CodeAction action)
     {
         var (edits, command) = Protocol.ReadAction(action.Raw);
-        if (edits.Count > 0 || command is not null || !Capabilities.ResolvesActions) return (edits, command);
-        return await AskAsync("codeAction/resolve", JsonObject.Create(action.Raw)!, Protocol.ReadAction).ConfigureAwait(false);
+        if (edits.Count > 0 || Protocol.IsCommand(action.Raw) || !Capabilities.ResolvesActions) return (edits, command);
+        try
+        {
+            var full = await AskAsync("codeAction/resolve", JsonObject.Create(action.Raw)!, Protocol.ReadAction).ConfigureAwait(false);
+            return (full.Edits, command ?? full.Command);
+        }
+        // VS Code too runs the command when the server cannot tell the edit.
+        catch (RpcException) when (command is not null) { return (edits, command); }
     }
 
     /// <summary>Runs a command that the user chose. Only until it ends can the server edit files.</summary>

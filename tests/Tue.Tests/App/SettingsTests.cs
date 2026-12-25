@@ -67,6 +67,13 @@ public class SettingsTests
         => AssertBecomes("{ \"editor\": { \"tabSize\": 2 } }", "{ \"editor\": { \"tabSize\": 2, \"autoClosing\": { \"quotes\": true } } }", ("editor.autoClosing.quotes", true));
 
     [TestMethod]
+    [DataRow("""{ "theme": "nord", "theme": "", "editor": { "languageOverrides": { "markdown": { "wordWrap": true } } } }""", """{ "theme": "nord", "theme": "", "editor": { "languageOverrides": { "markdown": { "wordWrap": false } } } }""")]
+    [DataRow("""{ "editor": { }, "editor": { "languageOverrides": { "markdown": { }, "markdown": { "wordWrap": true } } } }""", """{ "editor": { }, "editor": { "languageOverrides": { "markdown": { }, "markdown": { "wordWrap": false } } } }""")]
+    [DataRow("""{ "editor": { "tabSize": 2, "tabSize": 4 } }""", """{ "editor": { "tabSize": 2, "tabSize": 4, "languageOverrides": { "markdown": { "wordWrap": false } } } }""")]
+    public void The_settings_of_a_language_change_also_when_a_name_is_there_twice(string before, string after)
+        => AssertBecomes(before, after, ("editor.languageOverrides.markdown.wordWrap", false));
+
+    [TestMethod]
     public void The_first_change_creates_the_file_with_nothing_but_that_change()
     {
         using var app = new TestApp();

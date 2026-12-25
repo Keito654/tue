@@ -21,6 +21,28 @@ public class CursorTests
     }
 
     [TestMethod]
+    [DataRow(0, DisplayName = "left")]
+    [DataRow(1, DisplayName = "middle")]
+    [DataRow(2, DisplayName = "right")]
+    public void A_press_on_the_tabs_does_nothing_to_the_text_when_the_last_release_got_lost(int button)
+    {
+        using var app = new TestApp(("a.md", "one two\nthree"), ("b.md", "x"));
+        app.Open("b.md");
+        app.Open("a.md");
+        var (x, y) = app.Find("two");
+        app.Type($"\e[<0;{x + 1};{y + 1}M");
+        var before = app.Editor.Selections;
+        (x, y) = app.Find("b.md");
+        app.Type($"\e[<{button};{x + 1};{y + 1}M");
+        Assert.AreEqual(before, app.Editor.Selections);
+        app.Type($"\e[<32;{x + 1};{y + 4}M");
+        Assert.AreEqual(before, app.Editor.Selections);
+        app.Type($"\e[<0;{x + 1};{y + 1}m");
+        app.ClickLikeATerminal(x, y);
+        Assert.AreEqual("x", app.Text);
+    }
+
+    [TestMethod]
     public void Ctrl_D_at_a_caret_takes_the_word_and_then_only_the_same_word()
     {
         using var app = Opened(Words);

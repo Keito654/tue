@@ -70,6 +70,7 @@ static class Protocol
         => element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined) ? value : null;
 
     static string? Text(this JsonElement element, string name) => element.Get(name)?.GetString();
+    static string Needed(this JsonElement element, string name) => element.Text(name) ?? throw new JsonException($"言語サーバーの答えに {name} がありません");
     static bool IsOn(this JsonElement element, string name) => element.Get(name) is { ValueKind: JsonValueKind.True or JsonValueKind.Object };
     static bool IsNothing(this JsonElement element) => element.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null;
     static IEnumerable<JsonElement> Items(this JsonElement? array) => array is { ValueKind: JsonValueKind.Array } items ? items.EnumerateArray() : [];
@@ -79,7 +80,7 @@ static class Protocol
 
     static Position ReadPosition(JsonElement position) => new(position.Number("line"), position.Number("character"));
     static TextSpan ReadSpan(JsonElement range) => TextSpan.Between(ReadPosition(range.GetProperty("start")), ReadPosition(range.GetProperty("end")));
-    static TextEdit ReadEdit(JsonElement edit) => new(ReadSpan(edit.GetProperty("range")), edit.GetProperty("newText").GetString()!);
+    static TextEdit ReadEdit(JsonElement edit) => new(ReadSpan(edit.GetProperty("range")), edit.Needed("newText"));
 
     public static IReadOnlyList<TextEdit> ReadEdits(JsonElement edits) => [.. ((JsonElement?)edits).Items().Select(ReadEdit)];
 
@@ -118,7 +119,7 @@ static class Protocol
     ];
 
     public static (string? Path, int? Version, IReadOnlyList<Diagnostic> Diagnostics) ReadPublished(JsonElement parameters)
-        => (DocumentUri.ToPath(parameters.GetProperty("uri").GetString()!), parameters.Get("version")?.GetInt32(), ReadDiagnostics(parameters.Get("diagnostics"), isPulled: false));
+        => (DocumentUri.ToPath(parameters.Needed("uri")), parameters.Get("version")?.GetInt32(), ReadDiagnostics(parameters.Get("diagnostics"), isPulled: false));
 
     public static (string? Id, IReadOnlyList<Diagnostic>? Diagnostics) ReadReport(JsonElement report)
         => (report.Text("resultId"), report.Text("kind") == "unchanged" ? null : ReadDiagnostics(report.Get("items"), isPulled: true));
@@ -127,7 +128,7 @@ static class Protocol
     public static IReadOnlyList<Location> ReadLocations(JsonElement result) =>
     [
         .. from location in result.ValueKind == JsonValueKind.Array ? result.EnumerateArray() : result.IsNothing() ? [] : (IEnumerable<JsonElement>)[result]
-           let path = DocumentUri.ToPath((location.Text("targetUri") ?? location.Text("uri"))!)
+           let path = DocumentUri.ToPath(location.Text("targetUri") ?? location.Needed("uri"))
            where path is not null
            select new Location(path, ReadSpan((location.Get("targetSelectionRange") ?? location.Get("range"))!.Value)),
     ];
@@ -155,7 +156,7 @@ static class Protocol
 
     public static CompletionItem ReadCompletion(JsonElement item)
     {
-        var label = item.GetProperty("label").GetString()!;
+        var label = item.Needed("label");
         var edit = item.Get("textEdit");
         var kind = (CompletionKind)(item.Get("kind")?.GetInt32() ?? 0);
         return new(label, kind is > CompletionKind.None and <= CompletionKind.TypeParameter ? kind : CompletionKind.None, string.Join(' ', new[] { item.Text("detail"), item.Get("labelDetails")?.Text("description") }.Where(text => text?.Length > 0).Distinct()),
@@ -220,10 +221,12 @@ static class Protocol
            select new CodeAction(action.GetProperty("title").GetString()!) { Raw = action },
     ];
 
+    /// <summary>A list of actions can hold commands too. Such a command alone has its name where an action has a command inside.</summary>
+    public static bool IsCommand(JsonElement action) => action.Get("command") is { ValueKind: JsonValueKind.String };
+
     public static (IReadOnlyList<FileEdit> Edits, ServerCommand? Command) ReadAction(JsonElement action)
     {
-        // A command alone has its name where an action has a command inside.
-        var command = action.Get("command") is { ValueKind: JsonValueKind.String } ? action : action.Get("command");
+        var command = IsCommand(action) ? action : action.Get("command");
         return (action.Get("edit") is { } edit ? ReadWorkspaceEdit(edit) : [], command is { } given ? new(given.GetProperty("command").GetString()!, given.Get("arguments") ?? default) : null);
     }
 
@@ -231,7 +234,7 @@ static class Protocol
     {
         var files = result.Get("documentChanges") is { } changes
             ? from change in ((JsonElement?)changes).Items()
-              select change.Get("kind") is null ? (Uri: change.GetProperty("textDocument").GetProperty("uri").GetString()!, Edits: change.GetProperty("edits")) : throw new IOException("ファイルの作成、移動、削除をともなう変更には対応していません")
+              select change.Get("kind") is null ? (Uri: change.GetProperty("textDocument").Needed("uri"), Edits: change.GetProperty("edits")) : throw new IOException("ファイルの作成、移動、削除をともなう変更には対応していません")
             : from change in result.Get("changes") is { } byFile ? byFile.EnumerateObject() : (IEnumerable<JsonProperty>)[] select (Uri: change.Name, Edits: change.Value);
         return
         [
