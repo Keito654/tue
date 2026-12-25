@@ -167,7 +167,10 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     Position PositionIn(int row, int direction, int cell, bool nearest = false)
     {
         row = Math.Clamp(row, 0, Rows.Count - 1);
-        var (line, start, end) = (Rows.NearestLine(row, direction), Rows.StartOf(row), Rows.EndOf(row));
+        var line = Rows.NearestLine(row, direction);
+        // A blank row stands for the closest row of that line.
+        if (Rows[row] != line) row = Rows.RowOf(line) is var first && first < row ? Rows.LastRowOf(first) : first;
+        var (start, end) = (Rows.StartOf(row), Rows.EndOf(row));
         var column = start + CellText.ColumnAt(Buffer[line].AsSpan(start..(end ?? Buffer[line].Length)), cell, TabSize, nearest);
         return new(line, column == end ? CellText.Previous(Buffer[line], column) : column);
     }

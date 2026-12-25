@@ -420,7 +420,7 @@ Ctrl+K , で settings.json が開きます。保存するとすぐに反映さ�
 | `editor.trimTrailingWhitespace` | `false` | 保存するときに行末の空白を消す |
 | `editor.diffMode` | `"split"` | 差分の並べ方。`"split"` は左右、`"unified"` は上下 |
 | `editor.diffContext` | `"changes"` | `"changes"` は変更の周辺だけ、`"full"` はファイル全体を表示する |
-| `editor.diffWordWrap` | `false` | 差分の長い行を折り返す |
+| `editor.diffWordWrap` | `false` | 差分の長い行を折り返す。折り返す桁と切れ目は `editor.wordWrapColumn` と `editor.wordWrapBreak` に従う |
 | `editor.diffHighContrast` | `false` | 差分の行の文字にも赤と緑を使う |
 | `editor.diffEmphasizeCollapsedRows` | `false` | 差分で隠した行の見出しを目立たせる |
 | `editor.diffSigns` | `false` | 差分の行に `+` と `-` を出す |

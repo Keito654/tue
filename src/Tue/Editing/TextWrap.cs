@@ -1,7 +1,8 @@
 namespace Tue.Editing;
 
 /// <summary>How lines continue on more rows. The default keeps them on one.</summary>
-readonly record struct Wrap(int Cells, int TabSize, bool InsideWords);
+/// <param name="Beside">The cells of another view that has to stay level with this one.</param>
+readonly record struct Wrap(int Cells, int TabSize, bool InsideWords, int Beside = 0);
 
 static class TextWrap
 {
@@ -29,8 +30,8 @@ static class TextWrap
 
     public static int[] Breaks(string line, Wrap wrap)
     {
-        var (cells, tabSize, inside) = wrap;
-        if (line.Length <= cells && !line.AsSpan().ContainsAnyExceptInRange(' ', '~')) return [];
+        var (cells, tabSize, inside, _) = wrap;
+        if (cells <= 0 || line.Length <= cells && !line.AsSpan().ContainsAnyExceptInRange(' ', '~')) return [];
         if (CellText.Width(line, tabSize) <= cells) return [];
         var end = RowEnd(line, 0, cells, tabSize, inside);
         if (end >= line.Length) return [];
@@ -43,7 +44,7 @@ static class TextWrap
 
     public static void AppendBreaks(string line, Wrap wrap, int lineIndex, List<int> rows, List<int> starts)
     {
-        var (cells, tabSize, inside) = wrap;
+        var (cells, tabSize, inside, _) = wrap;
         rows.Add(lineIndex);
         starts.Add(0);
         if (line.Length <= cells && !line.AsSpan().ContainsAnyExceptInRange(' ', '~')) return;

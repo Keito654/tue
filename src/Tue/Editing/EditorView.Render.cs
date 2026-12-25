@@ -30,7 +30,7 @@ sealed partial class EditorView
             var row = _topRow + y;
             int? value = row < rows.Count ? rows[row] : null;
             if (value >= 0) RenderLine(buffer, rows, Bounds.Y + y, row, focused, bracket, ref firstMatch, metrics);
-            else if (value is { } v && RowMap.RemovedLine(v) is { } removed && Decorations.Removed is var (document, look)) RenderRemoved(buffer, Bounds.Y + y, document, look, removed, metrics);
+            else if (value is { } v && RowMap.RemovedLine(v) is { } removed && Decorations.Removed is var (document, look)) RenderRemoved(buffer, Bounds.Y + y, document, look, removed, rows.StartOf(row), rows.EndOf(row), metrics);
             else RenderSpacer(buffer, Bounds.Y + y, value, focused && row == rows.RowOf(Caret.Line), metrics);
         }
         _scrollMarks.Clear();
@@ -52,20 +52,21 @@ sealed partial class EditorView
         Fill(buffer, Bounds.X, y, Bounds.Width - 1, style);
         if (gap is null) return;
         if (metrics.Gutter.Sign >= 0) buffer.SetCell(Bounds.X + metrics.Gutter.Sign, y, new Rune(Decorations.GapSign), style);
-        buffer.Write(Bounds.X + metrics.Gutter.Width, y, CellText.Fit(Decorations.GapText(gap.Value), metrics.TextWidth), style);
+        var x = Math.Max(metrics.Gutter.Width, metrics.Gutter.Sign + 2);
+        buffer.Write(Bounds.X + x, y, CellText.Fit(Decorations.GapText(gap.Value), metrics.TextWidth + metrics.Gutter.Width - x), style);
     }
 
-    void RenderRemoved(CellBuffer buffer, int y, Document document, EditorDecorations look, int line, in RenderMetrics metrics)
+    void RenderRemoved(CellBuffer buffer, int y, Document document, EditorDecorations look, int line, int rowStart, int? rowEnd, in RenderMetrics metrics)
     {
         var plain = Style.None.WithForeground(Palette.Text).WithBackground(look.LineBackground(line) ?? Palette.Background);
-        RenderGutter(buffer, y, document, look, line, continues: false, plain, metrics);
+        RenderGutter(buffer, y, document, look, line, continues: rowStart > 0, plain, metrics);
         var (x0, text, emphasis) = (Bounds.X + metrics.Gutter.Width, document.Buffer[line], look.Emphasis(line));
         var spans = look.Styles(document, line);
         Fill(buffer, x0, y, metrics.TextWidth, plain);
-        var walker = new CellText.Walker(text, metrics.TabSize);
+        var walker = new CellText.Walker(text.AsSpan(rowStart..(rowEnd ?? text.Length)), metrics.TabSize);
         while (walker.MoveNext())
         {
-            var column = walker.Column;
+            var column = rowStart + walker.Column;
             var style = plain;
             foreach (var span in spans) if (span.Start <= column && column < span.End) style = plain | span.Style;
             foreach (var (start, end, color) in emphasis) if (column >= start && column < end) style = style.WithBackground(color);
