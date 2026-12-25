@@ -309,6 +309,23 @@ public class CursorTests
     }
 
     [TestMethod]
+    [DataRow(10_000, false)]
+    [DataRow(10_001, true)]
+    public void Matches_that_are_left_out_are_not_kept_secret(int matches, bool isTold)
+    {
+        const string message = "先頭の 10,000 件だけを選びました。すべて変えるには置換 (Ctrl+R) を使ってください";
+        using var app = Opened(string.Concat(Enumerable.Repeat("foo\n", matches)));
+        app.Press("ctrl+k a");
+        Assert.HasCount(10_000, app.Editor.Selections);
+        Assert.AreEqual(isTold, app.Screen.Contains(message));
+        app.Press("escape", "ctrl+f");
+        app.Workbench.Info("");
+        app.Press("ctrl+k a");
+        Assert.HasCount(10_000, app.Editor.Selections);
+        Assert.AreEqual(isTold, app.Screen.Contains(message), "From the box to search in.");
+    }
+
+    [TestMethod]
     public void The_terminal_shows_the_main_caret_or_one_that_can_be_seen()
     {
         using var app = Opened(string.Join('\n', Enumerable.Range(0, 100).Select(i => $"行{i}")));

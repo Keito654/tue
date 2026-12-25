@@ -10,7 +10,7 @@ namespace Tue.Editing;
 /// <summary>Ways to get several carets, and to copy and paste with them. They follow VS Code.</summary>
 sealed partial class EditorView
 {
-    const int MostCarets = 10_000;
+    public const int MostCarets = 10_000;
     const int MostSteps = 50;
 
     /// <summary>The run of <see cref="SelectNext"/>.</summary>
@@ -79,21 +79,21 @@ sealed partial class EditorView
     }
 
     /// <summary>Selects every place that has the text of the selection, or the word at the caret.</summary>
-    public void SelectAll(bool matchCase)
-    {
-        if (RepeatOf(matchCase) is not { } repeat) return;
-        SelectAll(repeat.Search.All(Buffer), repeat);
-    }
+    /// <returns>False when there are more than <see cref="MostCarets"/>. Then only the first ones are selected.</returns>
+    public bool SelectAll(bool matchCase) => RepeatOf(matchCase) is not { } repeat || SelectAll(repeat.Search.All(Buffer), repeat);
 
-    public void SelectMatches() => SelectAll(Matches, null);
+    /// <inheritdoc cref="SelectAll(bool)" path="/returns"/>
+    public bool SelectMatches() => SelectAll(Matches, null);
 
-    void SelectAll(IEnumerable<TextSpan> places, object? run)
+    bool SelectAll(IEnumerable<TextSpan> places, object? run)
     {
-        Selection[] all = [.. places.Take(MostCarets).Select(Selected)];
-        if (all.Length == 0) return;
+        Selection[] found = [.. places.Take(MostCarets + 1).Select(Selected)];
+        if (found.Length == 0) return true;
+        var all = found.Length > MostCarets ? found[..MostCarets] : found;
         var here = Selection.Span;
         Select(Selections.Of(all, Math.Max(0, Array.FindIndex(all, s => s.Span.End >= here.Start && s.Span.Start <= here.End))), reveal: false, run: run);
         ShowCaretLines();
+        return all == found;
     }
 
     static Selection Selected(TextSpan span) => new(span.Start, span.End);
