@@ -130,7 +130,7 @@ public class KeybindingsTests
             """;
         var app = With(before);
         Assert.IsTrue(app.Workbench.SetKeys("tab.close", [Shortcut.Parse("Ctrl+K q"), Shortcut.Parse("alt+shift+x")]));
-        Assert.AreEqual(before.Replace("""["alt+7"]""", """["ctrl+k q", "shift+alt+x"]"""), app.Read(Keys));
+        Assert.AreEqual(before.Replace("""["alt+7"]""", """["ctrl+k q","shift+alt+x"]"""), app.Read(Keys));
         app.Press("alt+8");
         Assert.IsNotNull(app.Workbench.ActiveTab);
         app.Press("ctrl+k", "q");
@@ -156,7 +156,7 @@ public class KeybindingsTests
         var app = With("{ \"file.new\": ");
         Assert.IsFalse(app.Workbench.SetKeys("file.new", [Shortcut.Parse("alt+9")]));
         app.Tick();
-        Assert.Contains("変更できません", app.Screen);
+        Assert.Contains("keybindings.json に書けません", app.Screen);
         Assert.AreEqual("{ \"file.new\": ", app.Read(Keys));
     }
 
@@ -174,7 +174,7 @@ public class KeybindingsTests
         {
             File.WriteAllText(path, json);
             var before = KeybindingsFile.Load(path).Keys;
-            KeybindingsFile.Set(path, command, null);
+            Assert.IsNull(KeybindingsFile.Write(path, command, null));
             var (after, error) = KeybindingsFile.Load(path);
             Assert.IsNull(error);
             before.Remove(command);
@@ -190,7 +190,7 @@ public class KeybindingsTests
         var app = With("""[{ "key": "alt+8", "command": "file.new" }, { "key": "alt+7", "command": "file.new" }]""");
         app.Workbench.SetKeys("file.save", [Shortcut.Parse("alt+\\")]);
         using var written = JsonDocument.Parse(app.Read(Keys));
-        Assert.AreEqual("""["alt+8", "alt+7"]""", written.RootElement.GetProperty("file.new").GetRawText());
+        Assert.AreEqual("""["alt+8","alt+7"]""", written.RootElement.GetProperty("file.new").GetRawText());
         Assert.AreEqual("alt+\\", written.RootElement.GetProperty("file.save").GetString());
     }
 

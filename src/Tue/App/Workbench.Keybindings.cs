@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Tue.Settings;
 
 namespace Tue.App;
@@ -28,9 +27,7 @@ sealed partial class Workbench
     public bool SetKeys(string id, IReadOnlyList<Shortcut>? keys)
     {
         if (keys is not null && keys.SequenceEqual(Commands[id].DefaultKeys)) keys = null;
-        try { KeybindingsFile.Set(KeybindingsPath, id, keys?.Select(key => key.ToString()).ToArray()); }
-        catch (JsonException e) { Error($"keybindings.json を読めないため、変更できません: {e.Message}"); return false; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error(e.Message); return false; }
+        if (KeybindingsFile.Write(KeybindingsPath, id, keys?.Select(key => key.ToString()).ToArray()) is { } error) { Error(error); return false; }
         ReloadKeybindings();
         ReloadChangedFiles(byOthers: false);
         return true;
