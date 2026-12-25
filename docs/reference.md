@@ -7,6 +7,7 @@
 
 `Ctrl+K E` は、Ctrl+K を押して離してから E を押す操作です。
 Ctrl+K を押すと、画面の下に「次のキーを待っています」と出ます。待つ時間に制限はありません。Esc で取り消せます。
+割り当てのないキーを続けて押したときは、何もせずにそのことを知らせます。日本語入力で確定した文字と貼り付けは、本文に入ります。
 Ctrl+K で始まるキーは、Ctrl の代わりに Cmd でも押せます。
 
 メニューは Alt+E のように、Alt と表示されている文字のキーで開きます。F10 でメニューバーに移り、矢印キーか文字のキーで選ぶこともできます。
@@ -42,6 +43,23 @@ Ctrl+/ はキー入力が文字を送る環境や ConPTY で動きます。Windo
 | macOS の Ghostty | Cmd と A、C、D、E、F、G、J、K、N、Q、T、V、W、Z、数字、Enter、`,`、`[`、`]` の組み合わせ。Shift+Cmd と F、G、J、P、V、Z、`[`、`]` の組み合わせ |
 
 Cmd を使うキーは、kitty keyboard protocol に対応する端末が自分で使わずに渡したときだけ動きます。端末が使うキーでは Ctrl を使ってください。
+macOS の VS Code では、Ctrl+B や Ctrl+N のような Ctrl+文字でカーソルを動かします。tue では macOS でも、これらを Windows 版と同じ操作に使います。次の Ctrl+E と Ctrl+U だけは macOS に合わせました。
+
+Ghostty は既定で、Cmd と矢印などの組み合わせを Ctrl+文字と同じ符号で送ります。
+
+| 押すキー | 届くキー | tue での働き |
+|---|---|---|
+| Cmd+Right | Ctrl+E | 行末へ移動 |
+| Cmd+Backspace | Ctrl+U | 行頭まで削除 |
+| Cmd+Left | Ctrl+A | **すべて選択** |
+
+Cmd+Left を押したあとに文字を打つと、ファイル全体が置き換わります (Ctrl+Z で戻せます)。行頭へ移動するキーにするには、Ghostty の設定ファイルに次の行を足してください。
+
+```
+keybind = cmd+left=text:\x1b[H
+```
+
+この行は Home と同じ符号を送るので、シェルでも行頭へ移動します。
 Mac で Alt を使うキーには、Option を Alt として送るように端末を設定します。
 
 ### キーの変更
@@ -84,7 +102,7 @@ Ctrl+K Ctrl+S で、すべてのコマンドとキーの一覧が開きます。
 
 | キー | Cmd を使うキー | 操作 |
 |---|---|---|
-| Ctrl+P、Ctrl+E | Cmd+P | ファイルを名前で開く |
+| Ctrl+P、Ctrl+E (macOS 以外)、Ctrl+K Ctrl+P | Cmd+P、Alt+Cmd+Tab | ファイルを名前で開く |
 | Ctrl+Shift+P、F1 | Shift+Cmd+P | コマンドパレット |
 | Ctrl+N | Cmd+N | 新しいファイル |
 | Ctrl+K Ctrl+O、Ctrl+O | Cmd+O | フォルダを開く |
@@ -131,8 +149,8 @@ Ctrl+O の欄には、フォルダのほかにファイルのパスも書けま�
 | Ctrl+K W | | グループのタブをすべて閉じる |
 | Ctrl+K Ctrl+W、Ctrl+K Ctrl+Shift+W | | すべてのタブを閉じる |
 | Ctrl+K Enter | | タブを固定 |
-| Ctrl+PageDown、Alt+. | Shift+Cmd+] | 次のタブ |
-| Ctrl+PageUp、Alt+, | Shift+Cmd+[ | 前のタブ |
+| Ctrl+PageDown、Alt+.、Ctrl+K Ctrl+PageDown | Shift+Cmd+] | 次のタブ |
+| Ctrl+PageUp、Alt+,、Ctrl+K Ctrl+PageUp | Shift+Cmd+[ | 前のタブ |
 | Ctrl+Tab、Ctrl+K L | | 前に使ったタブへ移動 |
 | Ctrl+Shift+Tab、Ctrl+K Shift+L | | いちばん前に使ったタブへ移動 |
 | Alt+1、Ctrl+1 (macOS) | | 1 番目のタブへ移動 |
@@ -199,6 +217,8 @@ Ctrl+Tab は押すとすぐ前のタブへ移り、続けて押すとさらに�
 | Ctrl+] | Cmd+] | 行の字下げを増やす |
 | Ctrl+[ | Cmd+[ | 行の字下げを減らす |
 | Ctrl+K Ctrl+X | | 行末の空白を削除 |
+| Ctrl+E (macOS) | | 行末へ移動 |
+| Ctrl+U (macOS) | Cmd+Backspace | 行頭まで削除 |
 | Alt+Delete | | 単語の終わりまで削除 |
 | Alt+Backspace | | 単語の始まりまで削除 |
 | Ctrl+Shift+K、Ctrl+K K | Shift+Cmd+K | 行を削除 |
@@ -251,7 +271,7 @@ CSS、HTML、XML、Markdown のように行コメントがない種類のファ�
 | Ctrl+Alt+Up、Ctrl+Shift+Up | | カーソルを上に追加 |
 | Ctrl+Alt+Down、Ctrl+Shift+Down | | カーソルを下に追加 |
 | Shift+Alt+I | | 選択した行の終わりにカーソルを追加 |
-| Ctrl+U | Cmd+U | カーソルの操作を元に戻す |
+| Ctrl+U (macOS 以外)、Ctrl+K Shift+U | Cmd+U | カーソルの操作を元に戻す |
 | Esc | | カーソルを1つに戻す |
 | Ctrl+Shift+Alt+Up | | 矩形選択を上へ広げる |
 | Ctrl+Shift+Alt+Down | | 矩形選択を下へ広げる |
@@ -395,7 +415,7 @@ HTML、CSS、JSON のサーバーは、問題の表示と整形などに使え�
 | Enter、Space | | ファイルを開く、フォルダを開閉する |
 | Ctrl+Enter | | 横に開く |
 | Left、Right | | フォルダを閉じる、開く |
-| F2 | | 名前の変更 |
+| F2、Ctrl+K N | | 名前の変更 |
 | Delete | Cmd+Backspace | 削除 |
 | Shift+Alt+C、Ctrl+Alt+C (macOS 以外)、Ctrl+K Ctrl+Alt+C | Alt+Cmd+C | パスをコピー |
 | Ctrl+K Ctrl+Shift+C、Ctrl+Shift+Alt+C (macOS 以外)、Ctrl+K Ctrl+Shift+Alt+C | Shift+Alt+Cmd+C | 相対パスをコピー |

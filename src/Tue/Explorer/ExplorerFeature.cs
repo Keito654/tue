@@ -13,7 +13,7 @@ static class ExplorerFeature
         Add("openToSide", "横に開く", "ctrl+enter", panel.OpenToSide);
         Add("newFile", "新しいファイル…", null, panel.NewFile);
         Add("newFolder", "新しいフォルダ…", null, panel.NewFolder);
-        Add("rename", "名前の変更…", "f2", panel.Rename);
+        Add("rename", "名前の変更…", "f2|ctrl+k n", panel.Rename);
         Add("duplicate", "複製", null, panel.Duplicate);
         Add("delete", "削除…", "delete|mac:cmd+backspace", panel.Delete);
         Add("reveal", "ファイルマネージャーで開く", "shift+alt+r|pc:ctrl+alt+r|mac:alt+cmd+r", panel.ShowInFileManager);

@@ -60,7 +60,7 @@ sealed partial class Workbench
         var quickOpen = new QuickOpen(this);
         void App(string id, string title, string? keys, Action run) => Commands.Add(id, title, keys, Scope.App, run);
 
-        App("file.quickOpen", "ファイルを名前で開く…", "ctrl+p|ctrl+e|cmd+p", () => quickOpen.Show(""));
+        App("file.quickOpen", "ファイルを名前で開く…", "ctrl+p|pc:ctrl+e|cmd+p|mac:alt+cmd+tab|ctrl+k ctrl+p", () => quickOpen.Show(""));
         App("command.palette", "コマンドパレット", "ctrl+shift+p|f1|shift+cmd+p", () => quickOpen.Show("> "));
         App("editor.goToLine", "行へ移動…", "ctrl+g", () => quickOpen.Show(":"));
         App("editor.navigateBack", "前の場所へ戻る", "pc:alt+left|ctrl+alt+-|mac:ctrl+-|ctrl+k -", () => Navigate(-1));

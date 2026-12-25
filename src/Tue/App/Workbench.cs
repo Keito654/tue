@@ -40,6 +40,7 @@ sealed partial class Workbench
         _body = new SplitPane(sideBySide: true, SplitPane.Sizing.First, Settings.Sidebar.Width) { IsFramed = true, First = Sidebar, Second = _main };
         _frame = new Frame(_body) { Look = () => Settings.Appearance };
         _frame.Used += Commands.EndShortcut;
+        Commands.Missed += keys => Info($"{keys.Shown} は割り当てられていません");
         _status.Hint = () => Commands.IsShortcutOpen ? "次のキーを待っています (Esc で取り消し)" : "";
         View = new CommandRoot(Commands, _pointer = new PointerShapes(new DockLayout(_menuBar, _frame, _status), () => Settings.Appearance.PointerShapes));
         var (badTheme, badIcons) = (UseTheme(Settings.Theme), Icons.Use(Settings.Appearance));

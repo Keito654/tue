@@ -161,6 +161,46 @@ public class KeyTests
     }
 
     [TestMethod]
+    [DataRow("z", "Ctrl+K Z")]
+    [DataRow("delete", "Ctrl+K Delete")]
+    [DataRow("ctrl+/", "Ctrl+K Ctrl+/")]
+    [DataRow("ctrl+r", "Ctrl+K Ctrl+R")]
+    [DataRow("alt+z", "Ctrl+K Alt+Z")]
+    public void A_second_key_without_a_command_does_nothing(string key, string shown)
+    {
+        using var app = new TestApp(("a.cs", "one"));
+        app.Open("a.cs");
+        app.Press("ctrl+k", key);
+        Assert.Contains($"{shown} は割り当てられていません", app.Screen);
+        Assert.DoesNotContain("置換", app.Screen);
+        Assert.AreEqual("one", app.Text);
+        app.Press("z", "ctrl+/");
+        Assert.AreEqual("// zone", app.Text);
+        app.Press("ctrl+f", "ctrl+k", "z", "x");
+        Assert.Contains("0/0", app.Screen);
+        app.Press("ctrl+a", "ctrl+c");
+        Assert.AreEqual("x", app.Workbench.Copied);
+    }
+
+    [TestMethod]
+    [DataRow("日本", "日本")]
+    [DataRow("日", "日")]
+    [DataRow("zebra", "zebra", DisplayName = "letters that come together from an input method")]
+    [DataRow("zebra\r", "zebra\n")]
+    [DataRow("\e[200~e\e[201~", "e", DisplayName = "a paste")]
+    public void Text_does_not_count_as_the_second_key(string typed, string expected)
+    {
+        using var app = new TestApp(("a.txt", ""));
+        app.Open("a.txt");
+        app.Press("ctrl+k");
+        app.Type(typed);
+        Assert.AreEqual(expected, app.Text);
+        Assert.DoesNotContain("次のキーを待っています", app.Screen);
+        app.Press("f");
+        Assert.AreEqual(expected + "f", app.Text);
+    }
+
+    [TestMethod]
     public void Command_works_like_Ctrl_in_shortcuts_and_fields()
     {
         using var app = new TestApp(KeyEncoding.Kitty, ("a.cs", "one\ntwo"));
@@ -290,6 +330,48 @@ public class KeyTests
         Assert.AreEqual(!isMac, app.Screen.Contains(NothingToGoBackTo));
         app.Press(back);
         Assert.Contains(NothingToGoBackTo, app.Screen);
+    }
+
+    /// <summary>Ghostty sends these bytes for Command with Right and for Command with Backspace.</summary>
+    [TestMethod]
+    public void Ctrl_E_and_Ctrl_U_edit_the_line_on_macOS()
+    {
+        using var app = new TestApp(KeyEncoding.Vt, isMac: true, 100, 30, _ => { }, ("a.txt", "one two\nthree"));
+        app.Open("a.txt");
+        app.Type("\x05");
+        app.Type("!");
+        Assert.AreEqual("one two!\nthree", app.Text);
+        app.Press("left");
+        app.Type("\x15");
+        Assert.AreEqual("!\nthree", app.Text);
+        app.Press("down", "home");
+        app.Type("\x15");
+        Assert.AreEqual("!three", app.Text);
+        app.Press("ctrl+z");
+        Assert.AreEqual("!\nthree", app.Text);
+        app.Press("ctrl+z", "ctrl+f");
+        app.Type("one two");
+        app.Press("home");
+        app.Type("\x05");
+        app.Type("!");
+        app.Press("left");
+        app.Type("\x15");
+        app.Press("ctrl+a", "ctrl+c");
+        Assert.AreEqual("!", app.Workbench.Copied);
+        Assert.AreEqual("one two!\nthree", app.Text);
+    }
+
+    [TestMethod]
+    [DataRow(true, "ctrl+k shift+u")]
+    [DataRow(false, "ctrl+k shift+u")]
+    [DataRow(false, "ctrl+u")]
+    public void The_last_move_of_the_caret_can_be_undone_from_every_terminal(bool isMac, string key)
+    {
+        using var app = new TestApp(KeyEncoding.Vt, isMac, 100, 30, _ => { }, ("a.txt", "one two"));
+        app.Open("a.txt");
+        app.Press("end", key);
+        Assert.AreEqual(0, app.Editor.Caret.Column);
+        Assert.AreEqual("one two", app.Text);
     }
 
     [TestMethod]

@@ -17,7 +17,7 @@ sealed partial class Workbench
         Editor("multicursor.selectAll", "一致をすべて選択", "ctrl+shift+l|ctrl+f2|shift+cmd+l|ctrl+k a", e => e.SelectAll(MatchesCase()));
         Editor("multicursor.addCursorAbove", "カーソルを上に追加", "ctrl+alt+up|ctrl+shift+up", e => e.AddCarets(-1));
         Editor("multicursor.addCursorBelow", "カーソルを下に追加", "ctrl+alt+down|ctrl+shift+down", e => e.AddCarets(1));
-        Editor("multicursor.undoCursor", "カーソルの操作を元に戻す", "ctrl+u|cmd+u", e => e.UndoSelection());
+        Editor("multicursor.undoCursor", "カーソルの操作を元に戻す", "pc:ctrl+u|cmd+u|ctrl+k shift+u", e => e.UndoSelection());
         Editor("editor.splitSelectionToLines", "選択した行の終わりにカーソルを追加", "shift+alt+i", e => e.SplitSelections());
         foreach (var (name, title, rows, cells) in ((string, string, int, int)[])[("Up", "上", -1, 0), ("Down", "下", 1, 0), ("Left", "左", 0, -1), ("Right", "右", 0, 1)])
             Editor($"editor.columnSelect{name}", $"矩形選択を{title}へ広げる", $"ctrl+shift+alt+{name.ToLowerInvariant()}", e => e.ExtendBox(rows, cells));
@@ -33,6 +33,9 @@ sealed partial class Workbench
         Lines("editor.outdentLines", "行の字下げを減らす", "ctrl+[|cmd+[", (b, s, e) => LineEdits.Outdent(b, s, e.Document.Indentation));
         Lines("editor.trimTrailingWhitespace", "行末の空白を削除", "ctrl+k ctrl+x", (b, s, _) => LineEdits.TrimTrailingWhitespace(b, s));
 
+        // Ghostty also sends these two for Command with Right and with Backspace.
+        Editor("editor.goToLineEnd", "行末へ移動", "mac:ctrl+e", e => e.GoToLineEnd());
+        Editor("editor.deleteToLineStart", "行頭まで削除", "mac:ctrl+u|cmd+backspace", e => e.DeleteToLineStart());
         Editor("editor.expandSelection", "選択範囲を広げる", "pc:shift+alt+right|mac:ctrl+shift+right", e => e.Expand(1));
         Editor("editor.shrinkSelection", "選択範囲を狭める", "pc:shift+alt+left|mac:ctrl+shift+left", e => e.Expand(-1));
         Editor("editor.setSelectionAnchor", "選択の起点を設定", "ctrl+k ctrl+b", e => { e.SetMark(); Info("選択の起点を設定しました"); });

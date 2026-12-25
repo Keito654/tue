@@ -374,6 +374,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
 
     void DeleteTo(Func<Position, Position> target) => Edit((buffer, s) => LineEdits.Delete(buffer, s, target));
 
+    public void DeleteToLineStart() => Edit((buffer, s) => LineEdits.DeleteToLineStart(buffer, s));
     public void DeleteWordLeft() => DeleteTo(p => p.Column > 0 ? WordLeft(p) : PreviousInText(p));
     public void DeleteWordRight() => DeleteTo(p => p.Column < Buffer[p.Line].Length ? WordRight(p) : NextInText(p));
     public void Undo()
@@ -458,6 +459,9 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
             return to;
         }
     }
+
+    public void GoToLineEnd() => Move(s => LineEnd(s.Caret), extend: false);
+    Position LineEnd(Position p) => p with { Column = Buffer[p.Line].Length };
 
     Position LineStart(Position p)
     {
