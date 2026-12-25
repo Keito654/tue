@@ -13,7 +13,7 @@ static class Picker
         var input = new InputBox(placeholder);
         var list = new RowList
         {
-            Count = () => rows.Count, Draw = (buffer, row, area, style) => rows[row].Draw(buffer, area, style),
+            IsPopup = true, Count = () => rows.Count, Draw = (buffer, row, area, style) => rows[row].Draw(buffer, area, style),
             Pressed = (row, e) => { if (e.Button == TerminalMouseButton.Left) Open(row); },
             Placeholder = () => "見つかりませんでした", MinWidth = Math.Clamp(screen.Width - 4, 0, 72), MinHeight = Math.Clamp(screen.Height - 4, 0, 14),
         };

@@ -56,24 +56,31 @@ public sealed class ThemeFile
     public IReadOnlyList<string> BracketColors { get; }
     public IReadOnlyList<TokenColor> TokenColors { get; } = [];
 
-    public static ThemeFile Default { get; } = Load("", "default-dark").Theme!;
+    const string DefaultName = "default-dark";
+    public static ThemeFile Default { get; } = Parse(BuiltIn(DefaultName)!);
 
     /// <param name="folder">Holds the themes of the user. They win over built-in ones with the same name.</param>
     public static (ThemeFile? Theme, string? Error) Load(string folder, string name)
     {
         try
         {
-            using var file = Path.GetFileName(name) == name && Path.Combine(folder, name + ".json") is var path && File.Exists(path)
-                ? File.OpenRead(path)
-                : typeof(ThemeFile).Assembly.GetManifestResourceStream($"{Resources}{name}.json");
-            if (file is null) return (null, $"テーマ「{name}」がありません");
-            using var json = JsonDocument.Parse(file, Reading);
-            return (new ThemeFile(json.RootElement), null);
+            var path = Path.Combine(folder, name + ".json");
+            if (Path.GetFileName(name) == name && File.Exists(path)) return (Parse(File.OpenRead(path)), null);
+            if (name == DefaultName) return (Default, null);
+            return BuiltIn(name) is { } file ? (Parse(file), null) : (null, $"テーマ「{name}」がありません");
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             return (null, $"テーマ「{name}」を読めません: {e.Message}");
         }
+    }
+
+    static Stream? BuiltIn(string name) => typeof(ThemeFile).Assembly.GetManifestResourceStream($"{Resources}{name}.json");
+
+    static ThemeFile Parse(Stream file)
+    {
+        using (file)
+        using (var json = JsonDocument.Parse(file, Reading)) return new ThemeFile(json.RootElement);
     }
 
     public static IReadOnlyList<string> Names(string folder)

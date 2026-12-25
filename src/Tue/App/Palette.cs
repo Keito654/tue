@@ -151,7 +151,7 @@ static class Palette
         {
             Foreground = Text, Background = Background, Surface = Panel, SurfaceAlt = Panel, PopupSurface = Popup,
             ControlFill = BackgroundOf(ButtonFilled), InputFill = BackgroundOf(Input), InputFillFocused = BackgroundOf(Input),
-            Border = Border, FocusBorder = BorderActive, Accent = Accent, Primary = Accent, Selection = Selection,
+            Border = Border, FocusBorder = Border, Accent = Accent, Primary = Accent, Selection = Selection,
             Success = Success, Warning = Warning, Error = Danger, Muted = Muted, Disabled = Muted, Lines = Lines,
         };
     }
@@ -160,6 +160,7 @@ static class Palette
     public static void Dress(Visual root)
     {
         root.Style(Theme);
+        root.Style(DialogStyle.Default with { LabelBackgroundStyle = PopupBase | TextStyle.Bold });
         root.Style(MenuBarStyle.Default with { BarStyle = MenuItem, ItemStyle = MenuItem, ItemHoverStyle = MenuActive, ItemOpenStyle = MenuActive, ItemSelectedStyle = MenuActive });
         root.Style(MenuListStyle.Default with { ItemStyle = PopupBase, SelectedStyle = PopupSelectedRow, HoveredStyle = PopupSelectedRow, DisabledStyle = PopupDim, SeparatorStyle = PopupBase.WithForeground(Border) });
         root.Style(ButtonStyle.Default with { Normal = ButtonFilled, Hovered = ButtonFocused, Pressed = ButtonFocused, Focused = ButtonFocused });

@@ -21,9 +21,10 @@ public class ThemeTests
             .Select((text, y) => $"{text}|{string.Join(' ', Enumerable.Range(0, screen.Width).Select(x => screen[x, y].Style))}"));
     }
 
-    static (Color? Text, Color? Background) ColorsOf(TestApp app, string text)
+    static (Color? Text, Color? Background) ColorsOf(TestApp app, string text) => app.Find(text) is var (x, y) ? ColorsOf(app, x, y) : default;
+
+    static (Color? Text, Color? Background) ColorsOf(TestApp app, int x, int y)
     {
-        var (x, y) = app.Find(text);
         var style = app.Driver.Screen[x, y].Style;
         return (style.TryGetForeground(out var color) ? color : null, style.TryGetBackground(out var background) ? background : null);
     }
@@ -210,6 +211,19 @@ public class ThemeTests
         app.Workbench.ChangeSettings(("editor.transparentBackground", false));
         app.Press("escape");
         Assert.AreEqual(Hex("#1f1f1f"), ColorsOf(app, "二行目").Background);
+    }
+
+    [TestMethod]
+    public void The_match_that_find_is_on_has_its_own_colors_also_while_it_is_selected()
+    {
+        using var app = new TestApp((Settings, """{ "theme": "default-light" }"""), ("a.txt", "文字\nこの文字\n"));
+        app.Open("a.txt");
+        app.Workbench.Commands["search.find"].Execute(app.Workbench.View);
+        app.Type("文字");
+        app.WaitFor(() => app.Screen.Contains("1/2"), "the matches");
+        var (x, y) = app.Find("この文字");
+        Assert.AreEqual((Hex("#ffffff"), Hex("#ff9500")), ColorsOf(app, x, y - 1));
+        Assert.AreEqual((Hex("#333333"), Hex("#ffdd00")), ColorsOf(app, x + 4, y));
     }
 
     [TestMethod]

@@ -121,10 +121,12 @@ sealed partial class EditorView
                 foreach (var (start, end, _, color) in problems) if (rowStart + walker.EndColumn > start && column < end) style = style.WithForeground(color) | TextStyle.Underline;
                 foreach (var (start, end, color) in emphasis) if (column >= start && column < end) style = style.WithBackground(color);
                 while (nextMatch < Matches.Count && Matches[nextMatch].Start.Line == line && Matches[nextMatch].End.Column <= column) nextMatch++;
-                if (nextMatch < Matches.Count && Range(Matches[nextMatch], line, text.Length) is var (from, to) && column >= from && column < to)
-                    style |= nextMatch == ActiveMatch ? Palette.ActiveMatchText : Palette.MatchText;
+                var isMatch = nextMatch < Matches.Count && Range(Matches[nextMatch], line, text.Length) is var (from, to) && column >= from && column < to;
+                if (isMatch) style |= Palette.MatchText;
                 if (bracket is var (here, other) && (here == new Position(line, column) || other == new Position(line, column))) style = style.WithBackground(Palette.Bracket);
                 if (selected is var (first, last) && column >= first && column < last) style = Palette.Select(style);
+                // It is selected as well, and its text would not stand out from the color of a selection in every theme.
+                if (isMatch && nextMatch == ActiveMatch) style |= Palette.ActiveMatchText;
                 if (!DrawElement(buffer, x0, y, metrics.TextWidth, walker, style)) { reachedEnd = false; break; }
             }
         }
