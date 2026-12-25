@@ -645,6 +645,20 @@ public class ExplorerTests
     }
 
     [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    public void A_file_that_cannot_be_opened_on_the_right_leaves_the_panes_alone(int panes)
+    {
+        using var app = new TestApp(KeyEncoding.Kitty, ("a.txt", "a"), ("b.bin", "\0"));
+        app.Open("a.txt");
+        if (panes == 2) app.Press("ctrl+\\", "ctrl+k left");
+        app.Press("ctrl+k e", "end", "ctrl+enter");
+        Assert.Contains("b.bin", app.Screen.TrimEnd().Split('\n')[^1]);
+        Assert.HasCount(panes, app.Workbench.Editors.Groups);
+        Assert.AreEqual(app.Workbench.Editors.Groups[0], app.Workbench.Editors.Active);
+    }
+
+    [TestMethod]
     public void Another_folder_replaces_the_tree()
     {
         using var app = Start(Files);

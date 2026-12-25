@@ -44,6 +44,16 @@ public class CaretCommandTests
     }
 
     [TestMethod]
+    public void A_definition_that_cannot_be_opened_makes_no_pane()
+    {
+        using var lsp = new LspApp($"\"textDocument/definition\": {Place("$root/b.bin", 1, 2, 5)}", files: [("a.fk", "foo here"), ("b.bin", "\0")]);
+        lsp.Open("a.fk");
+        lsp.App.Press("ctrl+k f12");
+        lsp.App.WaitFor(() => lsp.App.Screen.Contains("b.bin"), "the error");
+        Assert.HasCount(1, lsp.App.Workbench.Editors.Groups);
+    }
+
+    [TestMethod]
     public void The_way_back_leads_to_the_text_and_not_to_the_number_of_its_line()
     {
         using var lsp = new LspApp($"\"textDocument/definition\": {Place("$uri", 0, 0, 3)}", files: ("a.fk", "def\n\nuse"));
