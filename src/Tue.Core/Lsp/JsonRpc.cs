@@ -32,6 +32,9 @@ public sealed class JsonRpc(Stream input, Stream output)
     public required Func<string, JsonElement, Task<JsonNode?>> OnRequest { get; init; }
     public required Action<string, JsonElement> OnNotification { get; init; }
 
+    /// <summary>Is true before the first request fails because of the end, while the task of <see cref="RunAsync"/> may complete after that.</summary>
+    public bool HasEnded => _end is not null;
+
     /// <summary>Reads and writes until the connection ends, and returns the reason.</summary>
     public async Task<IOException> RunAsync()
     {
