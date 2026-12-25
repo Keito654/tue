@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/Tue.Core/Tue.Core.csproj" />
+  <Project Path="src/Tue/Tue.csproj" />
+  <Project Path="tests/Tue.Tests/Tue.Tests.csproj" />
+  <Project Path="tests/FakeGh/FakeGh.csproj" />
+</Solution>

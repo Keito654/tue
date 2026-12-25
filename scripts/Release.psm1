@@ -6,19 +6,19 @@ $TargetSpecs = [ordered]@{
     'win-x64' = [pscustomobject]@{
         Rid           = 'win-x64'
         ArchiveFormat = 'zip'
-        Executable    = 'cs-ttt.exe'
+        Executable    = 'tue.exe'
         RuntimeFiles  = [string[]]@('conpty.dll', 'x64/OpenConsole.exe')
     }
     'linux-x64' = [pscustomobject]@{
         Rid           = 'linux-x64'
         ArchiveFormat = 'tar.gz'
-        Executable    = 'cs-ttt'
+        Executable    = 'tue'
         RuntimeFiles  = [string[]]@('libporta_pty.so')
     }
     'osx-arm64' = [pscustomobject]@{
         Rid           = 'osx-arm64'
         ArchiveFormat = 'tar.gz'
-        Executable    = 'cs-ttt'
+        Executable    = 'tue'
         RuntimeFiles  = [string[]]@('libporta_pty.dylib')
     }
 }
@@ -125,7 +125,7 @@ function Resolve-ReleaseSpec {
     $isPrerelease = [bool]($Prerelease.IsPresent -or $Matches.ContainsKey('pre'))
 
     $resolvedTag = if ([string]::IsNullOrWhiteSpace($Tag)) { "v$normalizedVersion" } else { $Tag.Trim() }
-    $resolvedTitle = if ([string]::IsNullOrWhiteSpace($Title)) { "cs-ttt $resolvedTag" } else { $Title.Trim() }
+    $resolvedTitle = if ([string]::IsNullOrWhiteSpace($Title)) { "tue $resolvedTag" } else { $Title.Trim() }
 
     $resolvedRids = [System.Collections.Generic.List[string]]::new()
     if ($null -eq $Rid -or $Rid.Count -eq 0) {
@@ -214,7 +214,7 @@ function Assert-ExecutableVersion {
         throw "Staged executable '$ExecutablePath --version' failed with exit code ${exitCode}: $stderr"
     }
 
-    $expected = "cs-ttt $ExpectedAssemblyVersion"
+    $expected = "tue $ExpectedAssemblyVersion"
     $actual = $stdout.Trim()
     if ($actual -cne $expected) {
         throw "Version check failed for '$ExecutablePath': expected '$expected', got '$actual'."
@@ -250,7 +250,7 @@ function New-ReleasePackage {
     }
     New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
 
-    $archiveName = "cs-ttt-$Version-$canonicalRid.$($target.ArchiveFormat)"
+    $archiveName = "tue-$Version-$canonicalRid.$($target.ArchiveFormat)"
     $archivePath = Join-Path $OutputDir $archiveName
     $tmpArchivePath = "$archivePath.tmp"
     $checksumPath = "$archivePath.sha256"
@@ -358,7 +358,7 @@ function Invoke-UnitTests {
         [Parameter(Mandatory)][pscustomobject]$Spec
     )
 
-    $testProject = Join-Path $Spec.RepoRoot 'tests/CsTtt.Tests'
+    $testProject = Join-Path $Spec.RepoRoot 'tests/Tue.Tests'
     if ($IsWindows) {
         Invoke-CheckedCommand -Command 'dotnet' -Arguments @('test', $testProject)
     } else {
@@ -380,7 +380,7 @@ function Invoke-DotnetPublish {
     }
     New-Item -ItemType Directory -Path $publishDir -Force | Out-Null
 
-    $projectDir = Join-Path $Spec.RepoRoot 'src/CsTtt'
+    $projectDir = Join-Path $Spec.RepoRoot 'src/Tue'
     Invoke-CheckedCommand -Command 'dotnet' -Arguments @(
         'publish', $projectDir,
         '-c', 'Release',
@@ -474,14 +474,14 @@ function Write-DryRunPlan {
     Write-Host "  OutputDir:    $($Spec.OutputDir)"
     Write-Host "  RIDs:         $($Spec.Rids -join ', ')"
     if (-not $Spec.SkipTests) {
-        $testCmd = if ($IsWindows) { 'dotnet test tests/CsTtt.Tests' } else { 'dotnet build tests/CsTtt.Tests && sh tests/unit.sh' }
+        $testCmd = if ($IsWindows) { 'dotnet test tests/Tue.Tests' } else { 'dotnet build tests/Tue.Tests && sh tests/unit.sh' }
         Write-Host "  Tests:        $testCmd"
     } else {
         Write-Host "  Tests:        skipped (-SkipTests)"
     }
     foreach ($rid in $Spec.Rids) {
         $target = $TargetSpecs[$rid]
-        $archiveName = "cs-ttt-$($Spec.Version)-$rid.$($target.ArchiveFormat)"
+        $archiveName = "tue-$($Spec.Version)-$rid.$($target.ArchiveFormat)"
         Write-Host "  Package $rid -> $archiveName + $archiveName.sha256"
     }
     $repoDisplay = if ($Spec.Repo) { " (--repo $($Spec.Repo))" } else { '' }
