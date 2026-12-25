@@ -1,21 +1,11 @@
 using Tue.Editing;
+using Tue.Settings;
 using Tue.Text;
 
 namespace Tue.App;
 
 sealed partial class Workbench
 {
-    public void AddMenu(string title, string mnemonic, params string?[] ids)
-    {
-        var menu = _menus.Find(m => m.Title == title);
-        if (menu.Ids is null) _menus.Add(menu = (title, mnemonic, []));
-        else menu.Ids.Add(null);
-        menu.Ids.AddRange(ids);
-        if (menu.Ids.Count > ids.Length) return;
-        var index = _menus.Count - 1;
-        Commands.Add($"menu.{mnemonic}", title, $"alt+{mnemonic}", Scope.App, () => _menuBar.OpenMenu(index));
-    }
-
     void RegisterCommands()
     {
         void App(string id, string title, string? keys, Action run) => Commands.Add(id, title, keys, Scope.App, run);
@@ -24,11 +14,9 @@ sealed partial class Workbench
         void InEditor(string id, string title, string? keys, Action<EditorView> run) => Commands.Add(id, title, keys, Scope.App, () => { if (ActiveEditor is { } editor) run(editor); });
 
         App("file.new", "新しいファイル", "ctrl+n|cmd+n", () => OpenTab(new FileTab(Followed(Document.Untitled(Settings, Post)), () => Settings.Editor)));
-        App("file.save", "保存", "ctrl+s|cmd+s", () => { if (ActiveTab?.Document is { } document) Save(document); });
+        App("file.save", "保存", "ctrl+s|cmd+s", () => { if (ActiveTab?.Document is { } document) Save(document); else (ActiveTab as SettingsTab)?.Apply(); });
         App("file.saveAs", "名前を付けて保存…", "ctrl+shift+s|shift+cmd+s|ctrl+k shift+s", () => { if (ActiveTab?.Document is { IsReadOnly: false } document) SaveAs(document); });
         App("file.encoding", "文字コード…", null, ChangeEncoding);
-        App("settings.open", "設定", "ctrl+,|cmd+,|ctrl+k ,", OpenSettings);
-        App("view.keybindings", "キーの設定", "ctrl+k ctrl+s|ctrl+k y", OpenKeybindings);
         Global("editor.quit", "終了", "ctrl+q|cmd+q", Quit);
         RegisterNavigation();
 
@@ -90,11 +78,7 @@ sealed partial class Workbench
                 Editors.FocusActive();
             });
 
-        AddMenu("ファイル(F)", "f", "file.new", "workspace.openFolder", null, "file.save", "file.saveAs", "file.encoding", null, "tab.close", "editor.quit");
-        AddMenu("編集(E)", "e", "editor.undo", "editor.redo", null, "editor.cut", "editor.copy", "editor.paste", null, "search.find", "search.replace", "editor.goToLine", null, "editor.toggleComment", "editor.toggleBlockComment", "editor.moveLineUp", "editor.moveLineDown", "editor.deleteLine", "editor.insertLineBelow", "editor.joinLines", "editor.sortLinesAsc");
-        AddMenu("選択(S)", "s", "editor.selectAll", "editor.goToMatchingBracket");
-        AddMenu("表示(V)", "v", "command.palette", null, "sidebar.toggle", "tab.splitRight", "tab.splitDown", "focus.nextGroup", null, "fold.toggle", "fold.collapseAll", "fold.expandAll", "options.toggleWordWrap");
-        AddMenu("オプション(O)", "o", "settings.open", "view.keybindings");
+        RegisterMenus();
 
         AddStatus(new(() => ActiveEditor is { } e ? DescribeLanguage(e.Document) : "", () => LanguageClicked?.Invoke()), left: false);
         AddStatus(new(() => ActiveEditor?.Document.Format is { } f ? f.NewLineName : ""), left: false);

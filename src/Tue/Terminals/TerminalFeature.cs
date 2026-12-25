@@ -38,7 +38,6 @@ static class TerminalFeature
             workbench.CloseNow(tab);
             ShowInPanel(tab.Pane);
         });
-        workbench.AddMenu("表示(V)", "v", "terminal.toggle", "terminal.fullscreen", "terminal.new", "terminal.newInEditor", "terminal.splitInEditor");
 
         void InTerminal(string id, string title, string keys, Action<TerminalPane> run) => workbench.Commands.Add(id, title, keys, Scope.Terminal, () => { if (workbench.Focused is TerminalPane pane) run(pane); });
 

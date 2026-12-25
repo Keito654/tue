@@ -6,7 +6,7 @@ namespace Tue.App;
 
 sealed partial class EditorGroup
 {
-    public void OpenMenu() => ContextMenu.Show(this, _area.TabMenu(this, null), Bounds.Right - 2, Bounds.Y);
+    public void OpenMenu() => ContextMenu.Show(this, _area.TabMenu(this, null), Bounds.Right - 2, Bounds.Y + 1);
 
     public void Move(int from, int to)
     {

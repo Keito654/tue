@@ -18,7 +18,6 @@ sealed partial class Workbench
     readonly SplitPane _main;
     readonly StatusBar _status = new();
     readonly MenuBar _menuBar = new();
-    readonly List<(string Title, string Mnemonic, List<string?> Ids)> _menus = [];
     readonly List<Action> _beforeAttach = [];
     TerminalApp? _app;
 
@@ -84,7 +83,6 @@ sealed partial class Workbench
     {
         app.RemoveGlobalCommand(TerminalApp.DefaultQuitCommandId);
         ReloadKeybindings();
-        foreach (var (title, _, ids) in _menus) _menuBar.Items.Add(Commands.Menu(title, [.. ids]));
         Action keepWide = KeepWideCharactersWhole;
         BindingManager.Current.ValueChanged += binding =>
         {
@@ -183,13 +181,6 @@ sealed partial class Workbench
             if (visual == _body) _lastFocus = Focused;
         }
         if (Focused != _lastFocus) Commands.EndShortcut();
-        // A click on the menu bar gives it the focus, also after the menu closed. Typing must go on where the user was.
-        if (Focused == _menuBar) Post(() =>
-        {
-            if (Focused != _menuBar) return;
-            if (_lastFocus is { App: not null } last) Focus(last);
-            else Editors.FocusActive();
-        });
         _status.Redraw();
     }
 

@@ -26,7 +26,6 @@ static class MarkdownFeature
             workbench.Editors.Active = group;
             workbench.Editors.FocusActive();
         });
-        workbench.AddMenu("表示(V)", "v", "markdown.preview", "markdown.previewRight");
 
         Tab Open(Tab tab)
         {

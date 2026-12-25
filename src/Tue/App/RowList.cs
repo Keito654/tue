@@ -104,7 +104,7 @@ sealed class RowList : Visual, IHasScope, ITakesText, IHasMenu
     /// <summary>Does what a right click on the selected row does.</summary>
     public void OpenMenu()
     {
-        var (x, y) = (Bounds.X + 4, Bounds.Y + Math.Max(0, Selected - _top));
+        var (x, y) = (Bounds.X + 4, Bounds.Y + Math.Max(0, Selected - _top) + 1);
         Pressed?.Invoke(Selected, new() { RawEvent = new() { X = x, Y = y, Kind = TerminalMouseKind.Down, Button = TerminalMouseButton.Right }, UiX = x, UiY = y });
     }
 

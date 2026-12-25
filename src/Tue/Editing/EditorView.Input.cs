@@ -131,7 +131,7 @@ sealed partial class EditorView
 
     public void OpenMenu()
     {
-        if (TryGetCursorCell(out var x, out var y)) MenuWanted?.Invoke(this, x, y); else MenuWanted?.Invoke(this, Bounds.X + GutterWidth, Bounds.Y);
+        if (TryGetCursorCell(out var x, out var y)) MenuWanted?.Invoke(this, x, y + 1); else MenuWanted?.Invoke(this, Bounds.X + GutterWidth, Bounds.Y);
     }
 
     void StartDrag(Drag kind, TextSpan origin)

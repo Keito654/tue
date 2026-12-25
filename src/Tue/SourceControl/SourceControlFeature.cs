@@ -36,8 +36,6 @@ static class SourceControlFeature
         });
         Add("changes.nextHunk", "次の変更へ移動", "alt+f5", () => marks.Step(1));
         Add("changes.prevHunk", "前の変更へ移動", "shift+alt+f5", () => marks.Step(-1));
-        workbench.AddMenu("選択(S)", "s", "changes.nextHunk", "changes.prevHunk");
-        workbench.AddMenu("表示(V)", "v", "sidebar.changes");
     }
 
     static string DescribeBranch(RepositoryStatus status)
