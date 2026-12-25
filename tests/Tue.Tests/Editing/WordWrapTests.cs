@@ -295,7 +295,7 @@ public class WordWrapTests
     public void Code_in_the_Markdown_preview_still_scrolls_sideways()
     {
         using var app = Opened($"```\n{Fox}\n```\n", "a.md");
-        app.Press("ctrl+k v");
+        app.Press("ctrl+k shift+v");
         app.WaitFor(() => app.Screen.Contains("The quick") && !app.Screen.Contains("```"), "the preview");
         Assert.DoesNotContain("jumps", app.Screen);
         app.Press("end");

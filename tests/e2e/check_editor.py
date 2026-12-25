@@ -30,7 +30,7 @@ def check_text_fields_accept_japanese(t):
     app = t.start("a.txt", wait_for="本文")
     app.press("\x06")
     app.type_japanese("find bar")
-    app.press("\x1b", "\x0b", "s")
+    app.press("\x1b", "\x0b", "S")
     app.wait("名前を付けて保存")
     app.press("\x7f" * 5)
     name = app.type_japanese("save as")

@@ -11,11 +11,13 @@ static class TerminalFeature
         void App(string id, string title, string? keys, Action run) => workbench.Commands.Add(id, title, keys, Scope.App, run);
         void Global(string id, string title, string keys, Action run) => workbench.Commands.Add(id, title, keys, Scope.Global, run);
 
-        Global("terminal.toggle", "ターミナルの切り替え", "ctrl+t", () => workbench.ShowBottomPanel(!workbench.IsBottomPanelVisible));
+        Global("terminal.toggle", "ターミナルの切り替え", "ctrl+`|ctrl+t", () => workbench.ShowBottomPanel(!workbench.IsBottomPanelVisible));
         Global("terminal.fullscreen", "ターミナルの最大化", "alt+t", workbench.MaximizeBottomPanel);
-        Global("terminal.next", "次のターミナル", "alt+pagedown", () => { if (workbench.IsBottomPanelVisible) panel.Step(1); });
-        Global("terminal.prev", "前のターミナル", "alt+pageup", () => { if (workbench.IsBottomPanelVisible) panel.Step(-1); });
-        App("terminal.new", "新しいターミナル", "ctrl+k t", () => ShowInPanel(new TerminalPane(workbench)));
+        InTerminal("terminal.next", "次のターミナル", "ctrl+pagedown|shift+cmd+]|alt+pagedown", _ => Step(1));
+        InTerminal("terminal.prev", "前のターミナル", "ctrl+pageup|shift+cmd+[|alt+pageup", _ => Step(-1));
+        InTerminal("terminal.copy", "選択した範囲をコピー", "ctrl+shift+c|cmd+c", pane => pane.CopySelection());
+        InTerminal("terminal.paste", "貼り付け", "ctrl+shift+v|cmd+v", pane => pane.Paste());
+        App("terminal.new", "新しいターミナル", "ctrl+shift+`|ctrl+k t", () => ShowInPanel(new TerminalPane(workbench)));
         App("terminal.close", "ターミナルを閉じる", null, () => { if (panel.Current is { } pane) panel.Close(pane); });
         App("terminal.newInEditor", "ターミナルをタブで開く", null, () => ShowInEditor(new TerminalPane(workbench)));
         App("terminal.splitInEditor", "ターミナルを右に分割して開く", null, () =>
@@ -37,6 +39,14 @@ static class TerminalFeature
             ShowInPanel(tab.Pane);
         });
         workbench.AddMenu("表示(V)", "v", "terminal.toggle", "terminal.fullscreen", "terminal.new", "terminal.newInEditor", "terminal.splitInEditor");
+
+        void InTerminal(string id, string title, string keys, Action<TerminalPane> run) => workbench.Commands.Add(id, title, keys, Scope.Terminal, () => { if (workbench.Focused is TerminalPane pane) run(pane); });
+
+        // In a tab, the neighbors of a terminal are the other tabs.
+        void Step(int step)
+        {
+            if (panel.HasFocusWithin) panel.Step(step); else workbench.StepTab(step);
+        }
 
         void ShowInPanel(TerminalPane pane)
         {

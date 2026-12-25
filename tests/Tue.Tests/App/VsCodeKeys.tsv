@@ -1,0 +1,663 @@
+# VS Code 1.151.0 の既定のキー。列は、キー、OS (w: Windows、l: Linux、m: macOS)、コマンド。
+# ノートブックやデバッグのように tue にない画面でだけ使うコマンドは省いた。
+alt+-	wlm	decreaseSearchEditorContextLines
+alt+0	wl	workbench.action.lastEditorInGroup
+alt+1	wl	workbench.action.openEditorAtIndex1
+alt+2	wl	workbench.action.openEditorAtIndex2
+alt+3	wl	workbench.action.openEditorAtIndex3
+alt+4	wl	workbench.action.openEditorAtIndex4
+alt+5	wl	workbench.action.openEditorAtIndex5
+alt+6	wl	workbench.action.openEditorAtIndex6
+alt+7	wl	workbench.action.openEditorAtIndex7
+alt+8	wl	workbench.action.openEditorAtIndex8
+alt+9	wl	workbench.action.openEditorAtIndex9
+alt+=	wlm	increaseSearchEditorContextLines
+alt+backspace	m	deleteWordLeft workbench.action.terminal.sendSequence
+alt+backspace	w	workbench.action.collapseVisibleComments
+alt+c	wl	toggleFindCaseSensitive toggleSearchCaseSensitive toggleSearchEditorCaseSensitive workbench.action.terminal.toggleFindCaseSensitive
+alt+cmd+.	m	editor.action.autoFix
+alt+cmd+0	m	workbench.action.toggleEditorGroupLayout
+alt+cmd+[	m	editor.fold
+alt+cmd+]	m	editor.unfold
+alt+cmd+b	m	workbench.action.toggleAuxiliaryBar
+alt+cmd+backspace	m	deleteFile editor.action.removeBrackets
+alt+cmd+c	m	copyFilePath search.action.copyPath toggleFindCaseSensitive toggleSearchCaseSensitive toggleSearchEditorCaseSensitive workbench.action.terminal.toggleFindCaseSensitive
+alt+cmd+down	m	editor.action.insertCursorBelow quickInput.nextSeparator workbench.action.terminal.focusNextPane
+alt+cmd+enter	m	editor.action.replaceAll quickInput.accept search.action.replaceAll
+alt+cmd+escape	m	quickInput.hide
+alt+cmd+f	m	editor.action.startFindReplaceAction list.find list.find.replInputFocus
+alt+cmd+l	m	toggleFindInSelection toggleSearchEditorContextLines
+alt+cmd+left	m	workbench.action.previousEditor workbench.action.terminal.focusPreviousPane
+alt+cmd+o	m	editor.action.toggleOvertypeInsertMode workbench.action.remote.showMenu
+alt+cmd+p	m	togglePreserveCase toggleSearchPreserveCase
+alt+cmd+pagedown	m	quickInput.pageNext workbench.action.terminal.scrollDown
+alt+cmd+pageup	m	quickInput.pagePrevious workbench.action.terminal.scrollUp
+alt+cmd+r	m	revealFileInOS toggleFindRegex toggleSearchEditorRegex toggleSearchRegex workbench.action.terminal.toggleFindRegex
+alt+cmd+right	m	quickInput.acceptInBackground workbench.action.nextEditor workbench.action.terminal.focusNextPane
+alt+cmd+s	m	saveAll
+alt+cmd+t	m	workbench.action.closeOtherEditors
+alt+cmd+tab	m	workbench.action.showAllEditors
+alt+cmd+up	m	editor.action.insertCursorAbove quickInput.previousSeparator workbench.action.terminal.focusPreviousPane
+alt+cmd+w	m	toggleFindWholeWord toggleSearchEditorWholeWord toggleSearchWholeWord workbench.action.terminal.toggleFindWholeWord
+alt+delete	m	deleteWordRight workbench.action.terminal.sendSequence
+alt+down	wl	quickInput.nextSeparatorWithQuickAccessFallback workbench.action.terminal.focusNextPane
+alt+down	wlm	editor.action.moveLinesDownAction editor.action.pageDownHover list.focusAnyDown scm.forceViewNextCommit showNextParameterHint workbench.action.navigateModalEditorNext workbench.action.terminal.sendSequence
+alt+end	wlm	list.focusAnyLast
+alt+enter	wl	search.action.openInEditor
+alt+enter	wlm	editor.action.selectAllMatches quickInput.accept
+alt+escape	m	editor.action.triggerSuggest
+alt+escape	wlm	quickInput.hide
+alt+f10	wlm	editor.action.nextCommentedRangeAction
+alt+f12	wm	editor.action.peekDefinition
+alt+f3	wlm	editor.action.dirtydiff.next
+alt+f4	wl	workbench.action.closeWindow
+alt+f5	wlm	workbench.action.compareEditor.nextChange workbench.action.editor.nextChange
+alt+f8	wlm	editor.action.marker.next
+alt+f9	wlm	editor.action.nextCommentThreadAction
+alt+home	wlm	list.focusAnyFirst
+alt+l	wl	toggleFindInSelection toggleSearchEditorContextLines
+alt+left	m	cursorWordLeft
+alt+left	w	workbench.action.navigateBack workbench.action.quickInputBack
+alt+left	wl	workbench.action.terminal.focusPreviousPane
+alt+left	wlm	workbench.action.terminal.sendSequence
+alt+p	wl	togglePreserveCase toggleSearchPreserveCase
+alt+pagedown	wl	scrollPageDown
+alt+pagedown	wlm	quickInput.pageNext
+alt+pageup	wl	scrollPageUp
+alt+pageup	wlm	quickInput.pagePrevious
+alt+r	wl	toggleFindRegex toggleSearchEditorRegex toggleSearchRegex workbench.action.terminal.toggleFindRegex
+alt+right	m	cursorWordEndRight
+alt+right	w	workbench.action.navigateForward
+alt+right	wl	workbench.action.terminal.focusNextPane
+alt+right	wlm	quickInput.acceptInBackground workbench.action.terminal.sendSequence
+alt+space	wlm	workbench.action.terminal.sendSequence
+alt+up	wl	quickInput.previousSeparatorWithQuickAccessFallback workbench.action.terminal.focusPreviousPane
+alt+up	wlm	editor.action.moveLinesUpAction editor.action.pageUpHover list.focusAnyUp scm.forceViewPreviousCommit showPrevParameterHint workbench.action.navigateModalEditorPrevious workbench.action.terminal.sendSequence
+alt+w	wl	toggleFindWholeWord toggleSearchEditorWholeWord toggleSearchWholeWord workbench.action.terminal.toggleFindWholeWord
+alt+z	wlm	editor.action.toggleWordWrap workbench.action.terminal.sizeToContentWidth
+backspace	wlm	deleteLeft
+cmd+,	m	workbench.action.openSettings
+cmd+-	m	workbench.action.zoomOut
+cmd+.	m	acceptSelectedCodeAction editor.action.quickFix editor.changeDropType editor.changePasteType problems.action.showQuickFixes workbench.action.terminal.showQuickFixes
+cmd+/	m	editor.action.commentLine terminalSuggestToggleExplainMode toggleExplainMode
+cmd+0	m	workbench.action.focusSideBar
+cmd+1	m	workbench.action.focusFirstEditorGroup
+cmd+2	m	workbench.action.focusSecondEditorGroup
+cmd+3	m	workbench.action.focusThirdEditorGroup
+cmd+4	m	workbench.action.focusFourthEditorGroup
+cmd+5	m	workbench.action.focusFifthEditorGroup
+cmd+6	m	workbench.action.focusSixthEditorGroup
+cmd+7	m	workbench.action.focusSeventhEditorGroup
+cmd+8	m	workbench.action.focusEighthEditorGroup
+cmd+9	m	workbench.action.lastEditorInGroup
+cmd+=	m	workbench.action.zoomIn
+cmd+[	m	editor.action.outdentLines
+cmd+\	m	workbench.action.splitEditor workbench.action.terminal.split workbench.action.terminal.splitActiveTab
+cmd+]	m	editor.action.indentLines
+cmd+a	m	editor.action.selectAll list.selectAll workbench.action.terminal.selectAll
+cmd+b	m	workbench.action.toggleSidebarVisibility
+cmd+backspace	m	deleteAllLeft deleteFile moveFileToTrash notification.clear remote.tunnel.closeInline search.action.remove workbench.action.terminal.killActiveTab workbench.action.terminal.sendSequence
+cmd+c	m	editor.action.clipboardCopyAction execCopy filesExplorer.copy problems.action.copy remote.tunnel.copyAddressInline search.action.copyMatch suggestWidgetCopy workbench.action.terminal.copySelection
+cmd+d	m	editor.action.addSelectionToNextFindMatch
+cmd+delete	m	deleteAllRight
+cmd+down	m	commentsFocusViewFromFilter cursorBottom editor.action.goToBottomHover explorer.openAndPassFocus list.scrollDown list.select list.stickyScrollselect problems.action.focusProblemsFromFilter problems.action.open quickInput.nextSeparatorWithQuickAccessFallback revealReference search.action.openResult search.focus.nextInputBox selectNextCodeAction selectNextSuggestion workbench.action.terminal.focus workbench.action.terminal.scrollToNextCommand
+cmd+e	m	actions.findWithSelection
+cmd+end	m	workbench.action.terminal.scrollToBottom
+cmd+enter	m	acceptRenameInputWithPreview editor.action.insertLineAfter editor.action.replaceAll editor.action.submitComment previewSelectedCodeAction quickInput.accept scm.acceptInput search.action.openInEditor
+cmd+escape	m	quickInput.hide workbench.action.collapseVisibleComments
+cmd+f	m	actions.find commentsFocusFilter editor.action.webvieweditor.showFind problems.action.focusFilter workbench.action.terminal.focusFind
+cmd+f12	m	editor.action.goToImplementation editor.action.revealDefinition
+cmd+f2	m	editor.action.changeAll
+cmd+f3	m	editor.action.nextSelectionMatchFindAction
+cmd+g	m	editor.action.nextMatchFindAction workbench.action.terminal.findNext workbench.action.terminal.goToRecentDirectory
+cmd+home	m	workbench.action.terminal.scrollToTop
+cmd+i	m	editor.action.triggerSuggest focusSuggestion search.action.searchWithAI toggleSuggestionDetails workbench.action.terminal.suggestToggleDetails
+cmd+j	m	workbench.action.togglePanel
+cmd+k	m	workbench.action.terminal.clear
+cmd+k =	m	workbench.action.evenEditorWidths
+cmd+k alt+cmd+c	m	copyFilePath workbench.action.addComment
+cmd+k alt+cmd+left	m	workbench.action.previousEditorInGroup
+cmd+k alt+cmd+right	m	workbench.action.nextEditorInGroup
+cmd+k alt+cmd+s	m	git.stageSelectedRanges
+cmd+k c	m	workbench.files.action.compareWithClipboard
+cmd+k cmd+,	m	editor.createFoldingRangeFromSelection
+cmd+k cmd+-	m	editor.foldAllExcept
+cmd+k cmd+.	m	editor.removeManualFoldingRanges
+cmd+k cmd+/	m	editor.foldAllBlockComments
+cmd+k cmd+0	m	editor.foldAll
+cmd+k cmd+1	m	editor.foldLevel1
+cmd+k cmd+2	m	editor.foldLevel2
+cmd+k cmd+3	m	editor.foldLevel3
+cmd+k cmd+4	m	editor.foldLevel4
+cmd+k cmd+5	m	editor.foldLevel5
+cmd+k cmd+6	m	editor.foldLevel6
+cmd+k cmd+7	m	editor.foldLevel7
+cmd+k cmd+8	m	editor.foldAllMarkerRegions
+cmd+k cmd+9	m	editor.unfoldAllMarkerRegions
+cmd+k cmd+=	m	editor.unfoldAllExcept
+cmd+k cmd+[	m	editor.foldRecursively
+cmd+k cmd+\	m	workbench.action.splitEditorDown workbench.action.splitEditorLeft workbench.action.splitEditorOrthogonal workbench.action.splitEditorRight workbench.action.splitEditorUp
+cmd+k cmd+]	m	editor.unfoldRecursively
+cmd+k cmd+b	m	editor.action.setSelectionAnchor
+cmd+k cmd+c	m	editor.action.addCommentLine
+cmd+k cmd+d	m	editor.action.moveSelectionToNextFindMatch
+cmd+k cmd+down	m	workbench.action.focusBelowGroup
+cmd+k cmd+f	m	editor.action.formatSelection
+cmd+k cmd+f12	m	editor.action.revealDefinitionAside
+cmd+k cmd+i	m	editor.action.showHover list.showHover workbench.action.showHover workbench.action.terminal.focusHover
+cmd+k cmd+j	m	editor.unfoldAll
+cmd+k cmd+k	m	editor.action.defineKeybinding editor.action.selectFromAnchorToCursor
+cmd+k cmd+l	m	editor.toggleFold
+cmd+k cmd+left	m	workbench.action.focusLeftGroup
+cmd+k cmd+m	m	workbench.action.toggleMaximizeEditorGroup
+cmd+k cmd+n	m	git.unstageSelectedRanges
+cmd+k cmd+q	m	workbench.action.navigateToLastEditLocation
+cmd+k cmd+r	m	git.revertSelectedRanges workbench.action.keybindingsReference
+cmd+k cmd+right	m	workbench.action.focusRightGroup
+cmd+k cmd+s	m	workbench.action.openGlobalKeybindings
+cmd+k cmd+t	m	workbench.action.selectTheme
+cmd+k cmd+u	m	editor.action.removeCommentLine
+cmd+k cmd+up	m	workbench.action.focusAboveGroup
+cmd+k cmd+w	m	workbench.action.closeAllEditors
+cmd+k cmd+x	m	editor.action.trimTrailingWhitespace
+cmd+k d	m	workbench.files.action.compareWithSaved
+cmd+k down	m	views.moveViewDown workbench.action.moveActiveEditorGroupDown
+cmd+k e	m	workbench.files.action.focusOpenEditorsView
+cmd+k enter	m	workbench.action.keepEditor
+cmd+k f	m	workbench.action.closeFolder
+cmd+k f12	m	editor.action.revealDefinitionAside
+cmd+k f2	m	togglePeekWidgetFocus toggleQuickDiffWidgetFocus
+cmd+k left	m	views.moveViewLeft workbench.action.moveActiveEditorGroupLeft
+cmd+k m	m	workbench.action.editor.changeLanguageMode
+cmd+k o	m	workbench.action.copyEditorToNewWindow
+cmd+k p	m	workbench.action.files.copyPathOfActiveFile
+cmd+k r	m	workbench.action.files.revealActiveFileInWindows
+cmd+k right	m	views.moveViewRight workbench.action.moveActiveEditorGroupRight
+cmd+k s	m	workbench.action.files.saveWithoutFormatting
+cmd+k shift+alt+cmd+c	m	copyRelativeFilePath
+cmd+k shift+cmd+\	m	workbench.action.joinEditorInGroup workbench.action.splitEditorInGroup
+cmd+k shift+cmd+l	m	editor.toggleFoldRecursively
+cmd+k shift+cmd+left	m	workbench.action.moveEditorLeftInGroup
+cmd+k shift+cmd+n	m	notifications.showList
+cmd+k shift+cmd+right	m	workbench.action.moveEditorRightInGroup
+cmd+k shift+cmd+w	m	workbench.action.closeAllGroups
+cmd+k shift+enter	m	workbench.action.pinEditor workbench.action.unpinEditor
+cmd+k shift+o	m	workbench.action.compareEditor.openSide
+cmd+k u	m	workbench.action.closeUnmodifiedEditors
+cmd+k up	m	views.moveViewUp workbench.action.moveActiveEditorGroupUp
+cmd+k v	m	markdown.showPreviewToSide
+cmd+k w	m	workbench.action.closeEditorsInGroup
+cmd+k z	m	workbench.action.toggleZenMode
+cmd+l	m	expandLineSelection
+cmd+left	m	cursorHome list.collapseAll workbench.action.terminal.sendSequence
+cmd+n	m	workbench.action.files.newUntitledFile
+cmd+o	m	workbench.action.files.openFileFolder workbench.action.files.openFolderViaWorkspace workbench.action.files.openLocalFileFolder
+cmd+p	m	workbench.action.quickOpen workbench.action.quickOpenNavigateNextInFilePicker
+cmd+pagedown	m	quickInput.pageNext scrollPageDown selectNextPageSuggestion
+cmd+pageup	m	quickInput.pagePrevious scrollPageUp selectPrevPageSuggestion
+cmd+q	m	workbench.action.quit
+cmd+r	m	workbench.action.terminal.runRecentCommand
+cmd+right	m	cursorEnd quickInput.acceptInBackground workbench.action.terminal.sendSequence
+cmd+s	m	workbench.action.files.save
+cmd+t	m	workbench.action.showAllSymbols
+cmd+u	m	cursorUndo
+cmd+up	m	cursorTop editor.action.goToTopHover list.collapse list.scrollUp list.stickyScroll.collapse quickInput.previousSeparatorWithQuickAccessFallback search.action.focusSearchFromResults search.focus.previousInputBox selectPrevCodeAction selectPrevSuggestion workbench.action.terminal.scrollToPreviousCommand
+cmd+v	m	editor.action.clipboardPasteAction execPaste filesExplorer.paste workbench.action.terminal.paste
+cmd+w	m	workbench.action.closeActiveEditor workbench.action.closeGroup workbench.action.closeWindow workbench.action.restoreAuxiliaryBar workbench.action.terminal.killEditor
+cmd+x	m	editor.action.clipboardCutAction execCut filesExplorer.cut
+cmd+z	m	undo
+ctrl+,	wl	workbench.action.openSettings
+ctrl+-	m	workbench.action.navigateBack workbench.action.quickInputBack
+ctrl+-	wl	workbench.action.zoomOut
+ctrl+.	wl	acceptSelectedCodeAction editor.action.quickFix editor.changeDropType editor.changePasteType problems.action.showQuickFixes workbench.action.terminal.showQuickFixes
+ctrl+/	wl	editor.action.commentLine terminalSuggestToggleExplainMode toggleExplainMode
+ctrl+0	m	workbench.action.lastEditorInGroup
+ctrl+0	wl	workbench.action.focusSideBar
+ctrl+1	m	workbench.action.openEditorAtIndex1
+ctrl+1	wl	workbench.action.focusFirstEditorGroup
+ctrl+2	m	workbench.action.openEditorAtIndex2
+ctrl+2	wl	workbench.action.focusSecondEditorGroup
+ctrl+3	m	workbench.action.openEditorAtIndex3
+ctrl+3	wl	workbench.action.focusThirdEditorGroup
+ctrl+4	m	workbench.action.openEditorAtIndex4
+ctrl+4	wl	workbench.action.focusFourthEditorGroup
+ctrl+5	m	workbench.action.openEditorAtIndex5
+ctrl+5	wl	workbench.action.focusFifthEditorGroup
+ctrl+6	m	workbench.action.openEditorAtIndex6
+ctrl+6	wl	workbench.action.focusSixthEditorGroup
+ctrl+7	m	workbench.action.openEditorAtIndex7
+ctrl+7	wl	workbench.action.focusSeventhEditorGroup
+ctrl+8	m	workbench.action.openEditorAtIndex8
+ctrl+8	wl	workbench.action.focusEighthEditorGroup
+ctrl+9	m	workbench.action.openEditorAtIndex9
+ctrl+9	wl	workbench.action.lastEditorInGroup
+ctrl+=	wl	workbench.action.zoomIn
+ctrl+[	wl	editor.action.outdentLines
+ctrl+\	wl	workbench.action.splitEditor
+ctrl+]	wl	editor.action.indentLines
+ctrl+`	wlm	workbench.action.terminal.toggleTerminal
+ctrl+a	m	cursorLineStart
+ctrl+a	wl	editor.action.selectAll list.selectAll
+ctrl+alt+-	l	workbench.action.navigateBack workbench.action.quickInputBack
+ctrl+alt+b	wl	workbench.action.toggleAuxiliaryBar
+ctrl+alt+backspace	m	deleteWordPartLeft
+ctrl+alt+backspace	wl	editor.action.removeBrackets
+ctrl+alt+c	l	copyFilePath search.action.copyPath
+ctrl+alt+cmd+down	m	quickInput.nextSeparator
+ctrl+alt+cmd+end	m	quickInput.last
+ctrl+alt+cmd+enter	m	quickInput.accept
+ctrl+alt+cmd+escape	m	quickInput.hide
+ctrl+alt+cmd+home	m	quickInput.first
+ctrl+alt+cmd+pagedown	m	quickInput.pageNext
+ctrl+alt+cmd+pageup	m	quickInput.pagePrevious
+ctrl+alt+cmd+right	m	quickInput.acceptInBackground
+ctrl+alt+cmd+up	m	quickInput.previousSeparator
+ctrl+alt+delete	m	deleteWordPartRight
+ctrl+alt+down	w	editor.action.insertCursorBelow
+ctrl+alt+down	wl	quickInput.nextSeparator
+ctrl+alt+end	wlm	quickInput.last
+ctrl+alt+enter	wl	editor.action.replaceAll search.action.replaceAll
+ctrl+alt+enter	wlm	quickInput.accept
+ctrl+alt+escape	wlm	quickInput.hide
+ctrl+alt+f	wl	list.find list.find.replInputFocus
+ctrl+alt+g	wlm	workbench.action.terminal.sendSequence
+ctrl+alt+home	wlm	quickInput.first
+ctrl+alt+left	m	cursorWordPartLeft
+ctrl+alt+left	wl	workbench.action.moveEditorToPreviousGroup
+ctrl+alt+n	m	list.focusAnyDown
+ctrl+alt+o	wl	workbench.action.remote.showMenu
+ctrl+alt+p	m	list.focusAnyUp
+ctrl+alt+pagedown	w	workbench.action.terminal.scrollDown
+ctrl+alt+pagedown	wlm	quickInput.pageNext
+ctrl+alt+pageup	w	workbench.action.terminal.scrollUp
+ctrl+alt+pageup	wlm	quickInput.pagePrevious
+ctrl+alt+r	l	revealFileInOS
+ctrl+alt+r	wlm	workbench.action.terminal.runRecentCommand workbench.action.terminal.sendSequence
+ctrl+alt+right	m	cursorWordPartRight
+ctrl+alt+right	wl	workbench.action.moveEditorToNextGroup
+ctrl+alt+right	wlm	quickInput.acceptInBackground
+ctrl+alt+space	wlm	toggleSuggestionFocus workbench.action.terminal.suggestToggleDetailsFocus
+ctrl+alt+up	w	editor.action.insertCursorAbove
+ctrl+alt+up	wl	quickInput.previousSeparator
+ctrl+b	m	cursorLeft
+ctrl+b	wl	workbench.action.toggleSidebarVisibility
+ctrl+backspace	m	deleteLeft
+ctrl+backspace	wl	deleteWordLeft workbench.action.terminal.sendSequence
+ctrl+c	w	workbench.action.terminal.copyAndClearSelection
+ctrl+c	wl	editor.action.clipboardCopyAction filesExplorer.copy problems.action.copy remote.tunnel.copyAddressInline search.action.copyMatch suggestWidgetCopy
+ctrl+cmd+1	m	workbench.action.moveEditorToFirstGroup
+ctrl+cmd+9	m	workbench.action.moveEditorToLastGroup
+ctrl+cmd+down	m	quickInput.nextSeparator workbench.action.terminal.resizePaneDown
+ctrl+cmd+end	m	quickInput.last
+ctrl+cmd+enter	m	quickInput.accept
+ctrl+cmd+escape	m	quickInput.hide
+ctrl+cmd+f	m	workbench.action.toggleFullScreen
+ctrl+cmd+home	m	quickInput.first
+ctrl+cmd+left	m	workbench.action.moveEditorToPreviousGroup workbench.action.terminal.resizePaneLeft
+ctrl+cmd+pagedown	m	quickInput.pageNext
+ctrl+cmd+pageup	m	quickInput.pagePrevious
+ctrl+cmd+right	m	quickInput.acceptInBackground workbench.action.moveEditorToNextGroup workbench.action.terminal.resizePaneRight
+ctrl+cmd+up	m	quickInput.previousSeparator workbench.action.terminal.resizePaneUp
+ctrl+d	m	deleteRight
+ctrl+d	wl	editor.action.addSelectionToNextFindMatch
+ctrl+delete	m	deleteRight
+ctrl+delete	wl	deleteWordRight workbench.action.terminal.sendSequence
+ctrl+down	wl	commentsFocusViewFromFilter editor.action.goToBottomHover list.scrollDown problems.action.focusProblemsFromFilter scrollLineDown search.focus.nextInputBox selectNextCodeAction selectNextSuggestion workbench.action.terminal.focus workbench.action.terminal.scrollToNextCommand
+ctrl+down	wlm	quickInput.next
+ctrl+e	m	cursorLineEnd
+ctrl+e	wl	workbench.action.quickOpen workbench.action.quickOpenNavigateNextInFilePicker
+ctrl+end	w	workbench.action.terminal.scrollToBottom
+ctrl+end	wl	cursorBottom
+ctrl+end	wlm	quickInput.last
+ctrl+enter	wl	acceptRenameInputWithPreview editor.action.insertLineAfter editor.action.submitComment previewSelectedCodeAction scm.acceptInput
+ctrl+enter	wlm	explorer.openToSide openReferenceToSide problems.action.openToSide quickInput.accept search.action.openResultToSide
+ctrl+escape	l	workbench.action.collapseVisibleComments
+ctrl+escape	wlm	quickInput.hide
+ctrl+f	m	cursorRight
+ctrl+f	wl	actions.find commentsFocusFilter editor.action.webvieweditor.showFind problems.action.focusFilter workbench.action.terminal.focusFind
+ctrl+f12	wl	editor.action.goToImplementation editor.action.revealDefinition
+ctrl+f2	wl	editor.action.changeAll
+ctrl+f3	wl	editor.action.nextSelectionMatchFindAction
+ctrl+f4	w	workbench.action.closeActiveEditor workbench.action.closeGroup workbench.action.restoreAuxiliaryBar workbench.action.terminal.killEditor
+ctrl+g	wl	workbench.action.terminal.goToRecentDirectory
+ctrl+g	wlm	workbench.action.gotoLine
+ctrl+h	m	deleteLeft
+ctrl+h	wl	editor.action.startFindReplaceAction
+ctrl+home	w	workbench.action.terminal.scrollToTop
+ctrl+home	wl	cursorTop
+ctrl+home	wlm	quickInput.first
+ctrl+i	wl	editor.action.triggerSuggest focusSuggestion search.action.searchWithAI toggleSuggestionDetails workbench.action.terminal.suggestToggleDetails
+ctrl+insert	w	editor.action.clipboardCopyAction suggestWidgetCopy
+ctrl+j	m	editor.action.joinLines
+ctrl+j	wl	workbench.action.togglePanel
+ctrl+k	m	deleteAllRight
+ctrl+k =	wl	workbench.action.evenEditorWidths
+ctrl+k c	wl	workbench.files.action.compareWithClipboard
+ctrl+k ctrl+,	wl	editor.createFoldingRangeFromSelection
+ctrl+k ctrl+-	wl	editor.foldAllExcept
+ctrl+k ctrl+.	wl	editor.removeManualFoldingRanges
+ctrl+k ctrl+/	wl	editor.foldAllBlockComments
+ctrl+k ctrl+0	wl	editor.foldAll
+ctrl+k ctrl+1	wl	editor.foldLevel1
+ctrl+k ctrl+2	wl	editor.foldLevel2
+ctrl+k ctrl+3	wl	editor.foldLevel3
+ctrl+k ctrl+4	wl	editor.foldLevel4
+ctrl+k ctrl+5	wl	editor.foldLevel5
+ctrl+k ctrl+6	wl	editor.foldLevel6
+ctrl+k ctrl+7	wl	editor.foldLevel7
+ctrl+k ctrl+8	wl	editor.foldAllMarkerRegions
+ctrl+k ctrl+9	wl	editor.unfoldAllMarkerRegions
+ctrl+k ctrl+=	wl	editor.unfoldAllExcept
+ctrl+k ctrl+[	wl	editor.foldRecursively
+ctrl+k ctrl+\	wl	workbench.action.splitEditorDown workbench.action.splitEditorLeft workbench.action.splitEditorOrthogonal workbench.action.splitEditorRight workbench.action.splitEditorUp
+ctrl+k ctrl+]	wl	editor.unfoldRecursively
+ctrl+k ctrl+alt+c	l	copyFilePath
+ctrl+k ctrl+alt+c	wl	workbench.action.addComment
+ctrl+k ctrl+alt+s	wl	git.stageSelectedRanges
+ctrl+k ctrl+b	wl	editor.action.setSelectionAnchor
+ctrl+k ctrl+c	wl	editor.action.addCommentLine
+ctrl+k ctrl+d	wl	editor.action.moveSelectionToNextFindMatch
+ctrl+k ctrl+down	wl	workbench.action.focusBelowGroup
+ctrl+k ctrl+f	wl	editor.action.formatSelection
+ctrl+k ctrl+f12	wl	editor.action.revealDefinitionAside
+ctrl+k ctrl+h	l	workbench.action.output.toggleOutput
+ctrl+k ctrl+i	wl	editor.action.showHover list.showHover workbench.action.showHover workbench.action.terminal.focusHover
+ctrl+k ctrl+j	wl	editor.unfoldAll
+ctrl+k ctrl+k	wl	editor.action.defineKeybinding editor.action.selectFromAnchorToCursor
+ctrl+k ctrl+l	wl	editor.toggleFold
+ctrl+k ctrl+left	wl	workbench.action.focusLeftGroup
+ctrl+k ctrl+m	wl	workbench.action.toggleMaximizeEditorGroup
+ctrl+k ctrl+n	wl	git.unstageSelectedRanges
+ctrl+k ctrl+o	wl	workbench.action.files.openFolder workbench.action.files.openLocalFolder
+ctrl+k ctrl+p	wl	workbench.action.showAllEditors
+ctrl+k ctrl+pagedown	wl	workbench.action.nextEditorInGroup
+ctrl+k ctrl+pageup	wl	workbench.action.previousEditorInGroup
+ctrl+k ctrl+q	wl	workbench.action.navigateToLastEditLocation
+ctrl+k ctrl+r	wl	git.revertSelectedRanges workbench.action.keybindingsReference
+ctrl+k ctrl+right	wl	workbench.action.focusRightGroup
+ctrl+k ctrl+s	wl	workbench.action.openGlobalKeybindings
+ctrl+k ctrl+shift+\	wl	workbench.action.joinEditorInGroup workbench.action.splitEditorInGroup
+ctrl+k ctrl+shift+alt+c	l	copyRelativeFilePath
+ctrl+k ctrl+shift+c	w	copyRelativeFilePath
+ctrl+k ctrl+shift+l	wl	editor.toggleFoldRecursively
+ctrl+k ctrl+shift+n	wl	notifications.showList
+ctrl+k ctrl+shift+s	w	workbench.action.files.saveWithoutFormatting
+ctrl+k ctrl+shift+w	wl	workbench.action.closeAllGroups
+ctrl+k ctrl+t	wl	workbench.action.selectTheme
+ctrl+k ctrl+u	wl	editor.action.removeCommentLine
+ctrl+k ctrl+up	wl	workbench.action.focusAboveGroup
+ctrl+k ctrl+w	wl	workbench.action.closeAllEditors
+ctrl+k ctrl+x	wl	editor.action.trimTrailingWhitespace
+ctrl+k d	wl	workbench.files.action.compareWithSaved
+ctrl+k down	wl	views.moveViewDown workbench.action.moveActiveEditorGroupDown
+ctrl+k e	wl	workbench.files.action.focusOpenEditorsView
+ctrl+k enter	wl	workbench.action.keepEditor
+ctrl+k f	wl	workbench.action.closeFolder
+ctrl+k f12	wl	editor.action.revealDefinitionAside
+ctrl+k f2	wl	togglePeekWidgetFocus toggleQuickDiffWidgetFocus
+ctrl+k left	wl	views.moveViewLeft workbench.action.moveActiveEditorGroupLeft
+ctrl+k m	wl	workbench.action.editor.changeLanguageMode
+ctrl+k o	wl	workbench.action.copyEditorToNewWindow
+ctrl+k p	wl	workbench.action.files.copyPathOfActiveFile
+ctrl+k r	wl	workbench.action.files.revealActiveFileInWindows
+ctrl+k right	wl	views.moveViewRight workbench.action.moveActiveEditorGroupRight
+ctrl+k s	l	workbench.action.files.saveWithoutFormatting
+ctrl+k s	w	saveAll
+ctrl+k shift+enter	wl	workbench.action.pinEditor workbench.action.unpinEditor
+ctrl+k shift+o	wl	workbench.action.compareEditor.openSide
+ctrl+k u	wl	workbench.action.closeUnmodifiedEditors
+ctrl+k up	wl	views.moveViewUp workbench.action.moveActiveEditorGroupUp
+ctrl+k v	wl	markdown.showPreviewToSide
+ctrl+k w	wl	workbench.action.closeEditorsInGroup
+ctrl+k z	wl	workbench.action.toggleZenMode
+ctrl+l	wl	expandLineSelection
+ctrl+left	wl	cursorWordLeft list.collapseAll
+ctrl+m	wl	editor.action.toggleTabFocusMode
+ctrl+n	m	cursorDown list.focusDown selectNextCodeAction selectNextSuggestion showNextParameterHint workbench.action.quickOpenSelectNext
+ctrl+n	wl	workbench.action.files.newUntitledFile
+ctrl+o	m	lineBreakInsert
+ctrl+o	wl	workbench.action.files.openFile workbench.action.files.openFileFolder workbench.action.files.openFolderViaWorkspace workbench.action.files.openLocalFile
+ctrl+p	m	cursorUp list.focusUp selectPrevCodeAction selectPrevSuggestion showPrevParameterHint workbench.action.quickOpenSelectPrevious
+ctrl+p	wl	workbench.action.quickOpen workbench.action.quickOpenNavigateNextInFilePicker
+ctrl+pagedown	m	scrollLineDown
+ctrl+pagedown	wl	selectNextPageSuggestion workbench.action.nextEditor workbench.action.terminal.focusNext
+ctrl+pagedown	wlm	quickInput.pageNext
+ctrl+pageup	m	scrollLineUp
+ctrl+pageup	wl	selectPrevPageSuggestion workbench.action.previousEditor workbench.action.terminal.focusPrevious
+ctrl+pageup	wlm	quickInput.pagePrevious
+ctrl+q	l	workbench.action.quit
+ctrl+q	wm	workbench.action.quickOpenNavigateNextInViewPicker workbench.action.quickOpenView
+ctrl+r	wl	workbench.action.terminal.runRecentCommand
+ctrl+r	wlm	workbench.action.openRecent workbench.action.quickOpenNavigateNextInRecentFilesPicker
+ctrl+right	wl	cursorWordEndRight
+ctrl+right	wlm	quickInput.acceptInBackground
+ctrl+s	wl	workbench.action.files.save
+ctrl+shift+,	wl	editor.action.inPlaceReplace.up
+ctrl+shift+-	lm	workbench.action.navigateForward
+ctrl+shift+-	w	workbench.action.zoomOut
+ctrl+shift+.	wl	editor.action.inPlaceReplace.down
+ctrl+shift+1	wl	editor.action.replaceOne search.action.replace search.action.replaceAllInFile search.action.replaceAllInFolder
+ctrl+shift+2	wlm	workbench.action.terminal.sendSequence
+ctrl+shift+5	wlm	workbench.action.terminal.split workbench.action.terminal.splitActiveTab
+ctrl+shift+6	wlm	workbench.action.terminal.sendSequence
+ctrl+shift+=	wl	workbench.action.zoomIn
+ctrl+shift+[	wl	editor.fold
+ctrl+shift+\	wl	editor.action.jumpToBracket workbench.action.terminal.focusTabs
+ctrl+shift+]	wl	editor.unfold
+ctrl+shift+`	wlm	workbench.action.terminal.new
+ctrl+shift+a	l	editor.action.blockComment
+ctrl+shift+a	m	cursorLineStartSelect
+ctrl+shift+a	wl	notification.acceptPrimaryAction
+ctrl+shift+alt+`	wlm	workbench.action.terminal.newInNewWindow
+ctrl+shift+alt+c	l	copyRelativeFilePath
+ctrl+shift+alt+down	l	editor.action.copyLinesDownAction
+ctrl+shift+alt+down	w	cursorColumnSelectDown
+ctrl+shift+alt+enter	wlm	quickInput.accept
+ctrl+shift+alt+g	wl	editor.action.announceCursorPosition
+ctrl+shift+alt+left	m	cursorWordPartLeftSelect
+ctrl+shift+alt+left	w	cursorColumnSelectLeft
+ctrl+shift+alt+pagedown	w	cursorColumnSelectPageDown
+ctrl+shift+alt+pageup	w	cursorColumnSelectPageUp
+ctrl+shift+alt+right	m	cursorWordPartRightSelect
+ctrl+shift+alt+right	w	cursorColumnSelectRight
+ctrl+shift+alt+up	l	editor.action.copyLinesUpAction
+ctrl+shift+alt+up	w	cursorColumnSelectUp
+ctrl+shift+b	wl	workbench.action.tasks.build
+ctrl+shift+backspace	wl	search.searchEditor.action.deleteFileResults
+ctrl+shift+c	wl	workbench.action.terminal.copySelection workbench.action.terminal.openNativeConsole
+ctrl+shift+cmd+left	m	editor.action.smartSelect.shrink
+ctrl+shift+cmd+right	m	editor.action.smartSelect.expand
+ctrl+shift+down	l	editor.action.insertCursorBelow workbench.action.terminal.scrollDown
+ctrl+shift+down	w	cursorDownSelect
+ctrl+shift+down	wl	workbench.action.terminal.selectToNextCommand
+ctrl+shift+e	m	cursorLineEndSelect
+ctrl+shift+e	wl	workbench.action.quickOpenNavigatePreviousInFilePicker workbench.view.explorer
+ctrl+shift+end	wl	cursorBottomSelect
+ctrl+shift+enter	wl	editor.action.insertLineBefore list.toggleSelection search.action.replaceAllInFile search.action.replaceAllInFolder
+ctrl+shift+enter	wlm	quickInput.accept
+ctrl+shift+f	wl	workbench.action.findInFiles workbench.action.terminal.searchWorkspace workbench.view.search
+ctrl+shift+f10	l	editor.action.peekDefinition
+ctrl+shift+f12	wl	editor.action.peekImplementation
+ctrl+shift+f2	wl	editor.action.linkedEditing
+ctrl+shift+f3	wl	editor.action.previousSelectionMatchFindAction
+ctrl+shift+g	wl	workbench.action.terminal.openDetectedLink
+ctrl+shift+g	wlm	workbench.view.scm
+ctrl+shift+h	wl	workbench.action.replaceInFiles
+ctrl+shift+home	wl	cursorTopSelect
+ctrl+shift+i	l	editor.action.formatDocument editor.action.formatDocument.none
+ctrl+shift+j	wl	workbench.action.search.toggleQueryDetails
+ctrl+shift+k	wl	editor.action.deleteLines
+ctrl+shift+l	wl	addCursorsAtSearchResults editor.action.selectHighlights selectAllSearchEditorMatches
+ctrl+shift+left	l	workbench.action.terminal.resizePaneLeft
+ctrl+shift+left	m	editor.action.smartSelect.shrink
+ctrl+shift+left	wl	cursorWordLeftSelect
+ctrl+shift+m	m	editor.action.toggleTabFocusMode
+ctrl+shift+m	wl	workbench.actions.view.problems
+ctrl+shift+n	wl	workbench.action.newWindow
+ctrl+shift+o	wl	workbench.action.gotoSymbol workbench.action.terminal.openDetectedLink
+ctrl+shift+p	wl	workbench.action.quickOpenNavigatePreviousInFilePicker workbench.action.showCommands
+ctrl+shift+pagedown	wl	workbench.action.moveEditorRightInGroup
+ctrl+shift+pageup	wl	workbench.action.moveEditorLeftInGroup
+ctrl+shift+q	wm	workbench.action.quickOpenNavigatePreviousInViewPicker
+ctrl+shift+r	wl	rerunSearchEditorSearch
+ctrl+shift+r	wlm	editor.action.refactor workbench.action.quickOpenNavigatePreviousInRecentFilesPicker workbench.action.tasks.rerunForActiveTerminal
+ctrl+shift+right	l	workbench.action.terminal.resizePaneRight
+ctrl+shift+right	m	editor.action.smartSelect.expand
+ctrl+shift+right	wl	cursorWordEndRightSelect
+ctrl+shift+s	wl	workbench.action.files.saveAs workbench.action.files.saveLocalFile
+ctrl+shift+space	wl	editor.action.triggerParameterHints
+ctrl+shift+t	wl	workbench.action.reopenClosedEditor
+ctrl+shift+tab	wlm	workbench.action.quickOpenLeastRecentlyUsedEditorInGroup workbench.action.quickOpenNavigatePreviousInEditorPicker
+ctrl+shift+u	w	workbench.action.output.toggleOutput
+ctrl+shift+up	l	editor.action.insertCursorAbove workbench.action.terminal.scrollUp
+ctrl+shift+up	w	cursorUpSelect
+ctrl+shift+up	wl	workbench.action.terminal.selectToPreviousCommand
+ctrl+shift+v	wl	editor.action.pasteAsText markdown.togglePreview workbench.action.terminal.paste
+ctrl+shift+w	wl	workbench.action.closeWindow
+ctrl+shift+z	wl	redo
+ctrl+space	wlm	editor.action.triggerSuggest focusSuggestion quickInput.toggleHover toggleSuggestionDetails workbench.action.terminal.sendSequence workbench.action.terminal.suggestToggleDetails workbench.action.terminal.triggerSuggest
+ctrl+t	m	editor.action.transposeLetters
+ctrl+t	wl	workbench.action.showAllSymbols
+ctrl+tab	wlm	workbench.action.quickOpenNavigateNextInEditorPicker workbench.action.quickOpenPreviousRecentlyUsedEditorInGroup
+ctrl+u	wl	cursorUndo
+ctrl+up	wl	editor.action.goToTopHover list.scrollUp scrollLineUp search.action.focusSearchFromResults search.focus.previousInputBox selectPrevCodeAction selectPrevSuggestion workbench.action.terminal.scrollToPreviousCommand
+ctrl+up	wlm	quickInput.previous
+ctrl+v	w	workbench.action.terminal.paste workbench.action.terminal.pastePwsh
+ctrl+v	wl	editor.action.clipboardPasteAction filesExplorer.paste
+ctrl+w	m	workbench.action.switchWindow
+ctrl+w	wl	workbench.action.closeActiveEditor workbench.action.closeGroup workbench.action.restoreAuxiliaryBar workbench.action.terminal.killEditor
+ctrl+x	wl	editor.action.clipboardCutAction filesExplorer.cut
+ctrl+y	wl	redo
+ctrl+z	wl	undo
+delete	wl	deleteFile notification.clear search.action.remove
+delete	wlm	deleteRight moveFileToTrash remote.tunnel.closeInline workbench.action.terminal.killActiveTab
+down	wlm	cursorDown editor.action.scrollDownHover editor.action.selectNextStickyScrollLine focusNextRenameSuggestion list.focusDown notifications.focusNextToast quickInput.next scm.viewNextCommit selectNextCodeAction selectNextSuggestion showNextParameterHint workbench.action.terminal.selectNextSuggestion workbench.banner.focusNextAction workbench.statusBar.focusNext
+end	wlm	cursorEnd editor.action.goToBottomHover lastCompressedFolder list.focusLast notifications.focusLastToast workbench.statusBar.focusLast
+enter	m	remote.tunnel.label renameFile workbench.action.terminal.renameActiveTab
+enter	wl	explorer.openAndPassFocus
+enter	wlm	acceptRenameInput acceptSelectedCodeAction acceptSelectedSuggestion breakpointWidget.action.acceptInput editor.action.goToFocusedStickyScrollLine editor.action.insertColorWithStandaloneColorPicker editor.action.nextMatchFindAction editor.action.replaceOne editor.action.webvieweditor.findNext list.select list.stickyScrollselect notification.toggle problems.action.open quickInput.accept revealReference search.action.openResult workbench.action.terminal.acceptSelectedSuggestion workbench.action.terminal.acceptSelectedSuggestionEnter workbench.action.terminal.findPrevious
+escape	wlm	 cancelLinkedEditingInput cancelRenameInput cancelSelection clearFilterCodeActionWidget closeBreakpointWidget closeFindWidget closeMarkersNavigation closeParameterHints closeQuickDiff closeReferenceSearch closeReplaceInFilesWidget commentsClearFilterText diffEditor.exitCompareMove editor.action.cancelSelectionAnchor editor.action.hideColorPicker editor.action.hideEmptyEditorHint editor.action.selectEditor editor.action.webvieweditor.hideFind editor.cancelOperation editor.closeCallHierarchy editor.closeTestPeek editor.closeTypeHierarchy editor.gotoNextSymbolFromResult.cancel editor.hideDropWidget editor.hidePasteWidget filesExplorer.cancelCut hideCodeActionWidget hideSuggestWidget imageCarousel.cancelMarkUp inlayHints.stopReadingLineWithHint leaveEditorMessage leaveSnippet list.clear list.closeFind modelRouterForm.keepChanges notifications.hideList notifications.hideToasts problems.action.clearFilterText quickInput.hide removeSecondaryCursors scm.clearInput scm.clearValidation search.action.cancel search.action.focusQueryEditorWidget sessions.workspaceEditor.hideColors workbench.action.closeModalEditor workbench.action.closeQuickOpen workbench.action.hideComment workbench.action.terminal.clearSelection workbench.action.terminal.hideFind workbench.action.terminal.hideSuggestWidget workbench.banner.focusBanner workbench.statusBar.clearFocus
+escape escape	wlm	workbench.action.exitZenMode
+f1	wlm	workbench.action.showCommands
+f11	wl	workbench.action.toggleFullScreen
+f12	wlm	editor.action.revealDefinition editor.gotoNextSymbolFromResult goToNextReference
+f2	wl	remote.tunnel.label renameFile workbench.action.terminal.renameActiveTab
+f2	wlm	editor.action.rename
+f3	wlm	editor.action.nextMatchFindAction list.find list.find.replInputFocus workbench.action.terminal.findNext
+f4	wlm	goToNextReference references-view.next search.action.focusNextSearchResult
+f6	wlm	workbench.action.focusNextPart
+f7	wlm	editor.action.wordHighlight.next
+f8	wlm	editor.action.marker.nextInFiles
+home	wlm	cursorHome editor.action.goToTopHover firstCompressedFolder list.focusFirst notifications.focusFirstToast workbench.statusBar.focusFirst
+insert	wl	editor.action.toggleOvertypeInsertMode
+left	wlm	collapseSectionCodeAction cursorLeft editor.action.scrollLeftHover list.collapse list.stickyScroll.collapse notification.collapse previousCompressedFolder workbench.banner.focusPreviousAction workbench.statusBar.focusPrevious
+pagedown	m	workbench.action.terminal.scrollDownPage
+pagedown	wlm	cursorPageDown editor.action.pageDownHover list.focusPageDown notifications.focusLastToast quickInput.pageNext selectNextPageSuggestion workbench.action.terminal.selectNextPageSuggestion
+pageup	m	workbench.action.terminal.scrollUpPage
+pageup	wlm	cursorPageUp editor.action.pageUpHover list.focusPageUp notifications.focusFirstToast quickInput.pagePrevious selectPrevPageSuggestion workbench.action.terminal.selectPrevPageSuggestion
+right	wlm	cursorRight editor.action.scrollRightHover expandSectionCodeAction list.expand nextCompressedFolder notification.expand quickInput.acceptInBackground workbench.banner.focusNextAction workbench.statusBar.focusNext
+shift+alt+.	wl	editor.action.autoFix
+shift+alt+0	wl	workbench.action.toggleEditorGroupLayout
+shift+alt+1	wl	workbench.action.moveEditorToFirstGroup
+shift+alt+9	wl	workbench.action.moveEditorToLastGroup
+shift+alt+a	wm	editor.action.blockComment
+shift+alt+c	w	copyFilePath search.action.copyPath
+shift+alt+cmd+c	m	copyRelativeFilePath
+shift+alt+cmd+down	m	cursorColumnSelectDown
+shift+alt+cmd+g	m	editor.action.announceCursorPosition
+shift+alt+cmd+left	m	cursorColumnSelectLeft
+shift+alt+cmd+pagedown	m	cursorColumnSelectPageDown
+shift+alt+cmd+pageup	m	cursorColumnSelectPageUp
+shift+alt+cmd+right	m	cursorColumnSelectRight
+shift+alt+cmd+up	m	cursorColumnSelectUp
+shift+alt+d	wlm	editor.detectLanguage
+shift+alt+down	l	editor.action.insertCursorBelow
+shift+alt+down	wm	editor.action.copyLinesDownAction
+shift+alt+enter	wlm	quickInput.accept
+shift+alt+f	wlm	filesExplorer.findInFolder search.action.restrictSearchToFolder
+shift+alt+f	wm	editor.action.formatDocument editor.action.formatDocument.none
+shift+alt+f10	wlm	editor.action.previousCommentedRangeAction
+shift+alt+f12	wlm	references-view.findReferences
+shift+alt+f3	wlm	editor.action.dirtydiff.previous
+shift+alt+f5	wlm	workbench.action.compareEditor.previousChange workbench.action.editor.previousChange
+shift+alt+f8	wlm	editor.action.marker.prev
+shift+alt+f9	wlm	editor.action.previousCommentThreadAction
+shift+alt+h	wlm	editor.showCallHierarchy editor.showIncomingCalls editor.showOutgoingCalls editor.showSubtypes editor.showSupertypes references-view.showCallHierarchy
+shift+alt+i	wlm	editor.action.insertCursorAtEndOfEachLineSelected
+shift+alt+left	m	cursorWordLeftSelect
+shift+alt+left	wl	editor.action.smartSelect.shrink
+shift+alt+o	wlm	editor.action.organizeImports
+shift+alt+r	w	revealFileInOS
+shift+alt+right	m	cursorWordEndRightSelect
+shift+alt+right	wl	editor.action.smartSelect.expand
+shift+alt+up	l	editor.action.insertCursorAbove
+shift+alt+up	wm	editor.action.copyLinesUpAction
+shift+backspace	wlm	deleteLeft
+shift+cmd+,	m	editor.action.inPlaceReplace.up
+shift+cmd+-	m	workbench.action.zoomOut
+shift+cmd+.	m	editor.action.inPlaceReplace.down
+shift+cmd+1	m	editor.action.replaceOne search.action.replace search.action.replaceAllInFile search.action.replaceAllInFolder
+shift+cmd+=	m	workbench.action.zoomIn
+shift+cmd+[	m	workbench.action.previousEditor workbench.action.terminal.focusPrevious
+shift+cmd+\	m	editor.action.jumpToBracket workbench.action.terminal.focusTabs
+shift+cmd+]	m	workbench.action.nextEditor workbench.action.terminal.focusNext
+shift+cmd+a	m	notification.acceptPrimaryAction
+shift+cmd+b	m	workbench.action.tasks.build
+shift+cmd+backspace	m	search.searchEditor.action.deleteFileResults
+shift+cmd+c	m	workbench.action.terminal.openNativeConsole
+shift+cmd+down	m	cursorBottomSelect workbench.action.terminal.selectToNextCommand
+shift+cmd+e	m	workbench.view.explorer
+shift+cmd+enter	m	editor.action.insertLineBefore list.toggleSelection search.action.replaceAllInFile search.action.replaceAllInFolder
+shift+cmd+f	m	workbench.action.findInFiles workbench.action.terminal.searchWorkspace workbench.view.search
+shift+cmd+f12	m	editor.action.peekImplementation
+shift+cmd+f2	m	editor.action.linkedEditing
+shift+cmd+f3	m	editor.action.previousSelectionMatchFindAction
+shift+cmd+g	m	editor.action.previousMatchFindAction workbench.action.terminal.findPrevious workbench.action.terminal.openDetectedLink
+shift+cmd+h	m	workbench.action.replaceInFiles
+shift+cmd+j	m	workbench.action.search.toggleQueryDetails
+shift+cmd+k	m	editor.action.deleteLines
+shift+cmd+l	m	addCursorsAtSearchResults editor.action.selectHighlights selectAllSearchEditorMatches
+shift+cmd+left	m	cursorHomeSelect workbench.action.terminal.sendSequence
+shift+cmd+m	m	workbench.actions.view.problems
+shift+cmd+n	m	workbench.action.newWindow
+shift+cmd+o	m	workbench.action.gotoSymbol workbench.action.terminal.openDetectedLink
+shift+cmd+p	m	workbench.action.quickOpenNavigatePreviousInFilePicker workbench.action.showCommands
+shift+cmd+r	m	rerunSearchEditorSearch
+shift+cmd+right	m	cursorEndSelect workbench.action.terminal.sendSequence
+shift+cmd+s	m	workbench.action.files.saveAs workbench.action.files.saveLocalFile
+shift+cmd+space	m	editor.action.triggerParameterHints
+shift+cmd+t	m	workbench.action.reopenClosedEditor
+shift+cmd+u	m	workbench.action.output.toggleOutput
+shift+cmd+up	m	cursorTopSelect list.collapseAll workbench.action.terminal.selectToPreviousCommand
+shift+cmd+v	m	editor.action.pasteAsText markdown.togglePreview
+shift+cmd+w	m	workbench.action.closeWindow
+shift+cmd+z	m	redo
+shift+delete	w	editor.action.clipboardCutAction
+shift+delete	wl	deleteFile
+shift+down	wlm	cursorColumnSelectDown cursorDownSelect list.expandSelectionDown
+shift+end	l	workbench.action.terminal.scrollToBottom
+shift+end	wlm	cursorEndSelect
+shift+enter	wlm	acceptAlternativeSelectedSuggestion editor.action.previousMatchFindAction editor.action.webvieweditor.findPrevious editor.refocusCallHierarchy editor.refocusTypeHierarchy quickInput.accept workbench.action.terminal.findNext workbench.action.terminal.sendSequence
+shift+escape	wlm	cancelLinkedEditingInput cancelRenameInput cancelSelection closeBreakpointWidget closeFindWidget closeMarkersNavigation closeParameterHints closeQuickDiff closeReferenceSearch hideCodeActionWidget hideSuggestWidget leaveSnippet removeSecondaryCursors workbench.action.closeQuickOpen workbench.action.hideComment workbench.action.terminal.hideFind
+shift+f10	wlm	editor.action.showContextMenu
+shift+f12	wlm	editor.action.goToReferences goToPreviousReference
+shift+f3	wlm	editor.action.previousMatchFindAction workbench.action.terminal.findPrevious
+shift+f4	wlm	goToPreviousReference references-view.prev search.action.focusPreviousSearchResult
+shift+f6	wlm	workbench.action.focusPreviousPart
+shift+f7	wlm	editor.action.wordHighlight.prev
+shift+f8	wlm	editor.action.marker.prevInFiles
+shift+home	l	workbench.action.terminal.scrollToTop
+shift+home	wlm	cursorHomeSelect
+shift+insert	l	workbench.action.terminal.pasteSelection
+shift+insert	wl	editor.action.clipboardPasteAction
+shift+left	wlm	cursorColumnSelectLeft cursorLeftSelect
+shift+pagedown	wl	workbench.action.terminal.scrollDownPage
+shift+pagedown	wlm	cursorColumnSelectPageDown cursorPageDownSelect
+shift+pageup	wl	workbench.action.terminal.scrollUpPage
+shift+pageup	wlm	cursorColumnSelectPageUp cursorPageUpSelect
+shift+right	wlm	cursorColumnSelectRight cursorRightSelect
+shift+tab	wlm	acceptAlternativeSelectedSuggestion insertPrevSuggestion jumpToPrevSnippetPlaceholder outdent
+shift+up	wlm	cursorColumnSelectUp cursorUpSelect list.expandSelectionUp
+space	wlm	filesExplorer.openFilePreserveFocus list.stickyScrolltoggleExpand list.toggleExpand notification.toggle quickInput.toggleCheckbox toggleSectionCodeAction
+tab	wlm	acceptSelectedSuggestion editor.emmet.action.expandAbbreviation insertBestCompletion insertNextSuggestion insertSnippet jumpToNextSnippetPlaceholder tab workbench.action.terminal.acceptSelectedSuggestion
+up	wlm	cursorUp editor.action.scrollUpHover editor.action.selectPreviousStickyScrollLine focusPreviousRenameSuggestion list.focusUp notifications.focusPreviousToast quickInput.previous scm.viewPreviousCommit selectPrevCodeAction selectPrevSuggestion showPrevParameterHint workbench.action.terminal.hideSuggestWidgetAndNavigateHistory workbench.action.terminal.selectPrevSuggestion workbench.banner.focusPreviousAction workbench.statusBar.focusPrevious

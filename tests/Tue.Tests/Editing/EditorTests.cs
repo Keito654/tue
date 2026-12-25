@@ -286,7 +286,7 @@ public class EditorTests
         app.Open("a.txt");
         app.Press("ctrl+t");
         app.WaitForText("1: sh");
-        app.Workbench.Commands["terminal.fullscreen"].Execute(app.Workbench.View);
+        app.Workbench.Commands["terminal.fullscreen"].Run();
         app.Tick();
         Assert.IsFalse(app.Screen.Contains("code"));
         app.Workbench.Editors.FocusActive();
@@ -358,11 +358,11 @@ public class EditorTests
         using var app = new TestApp(("a.cs", "int x;\n"));
         app.Open("a.cs");
         app.Type("// ");
-        app.Press("ctrl+k ctrl+s");
-        Assert.AreEqual("// int x;\n", app.Read("a.cs"));
+        app.Press("ctrl+k ctrl+z");
+        Assert.AreEqual("int x;\n", app.Text);
         app.Press("ctrl+c");
-        Assert.AreEqual("// int x;\n", app.Workbench.Copied);
-        Assert.AreEqual("// int x;\n", app.Text);
+        Assert.AreEqual("int x;\n", app.Workbench.Copied);
+        Assert.AreEqual("int x;\n", app.Text);
     }
 
     [TestMethod]

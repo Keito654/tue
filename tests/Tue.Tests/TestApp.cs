@@ -13,23 +13,37 @@ namespace Tue.Tests;
 sealed class TestApp : IDisposable
 {
     readonly TerminalInstance _terminal;
+    readonly KeyEncoding _keys;
 
     public TestApp(params (string Path, string Text)[] files) : this(100, 30, _ => { }, files) { }
     public TestApp(int columns, int rows, params (string Path, string Text)[] files) : this(columns, rows, _ => { }, files) { }
+    public TestApp(int columns, int rows, Action<string> prepare, params (string Path, string Text)[] files) : this(KeyEncoding.Vt, false, columns, rows, prepare, files) { }
 
-    public TestApp(int columns, int rows, Action<string> prepare, params (string Path, string Text)[] files)
+    /// <summary>An app in a terminal that sends keys in a certain way. The other constructors take a traditional terminal, and the keys of Windows and Linux on every system.</summary>
+    public TestApp(KeyEncoding keys, params (string Path, string Text)[] files) : this(keys, false, 100, 30, _ => { }, files) { }
+
+    public TestApp(KeyEncoding keys, bool isMac, int columns, int rows, Action<string> prepare, params (string Path, string Text)[] files)
     {
+        _keys = keys;
         Root = Directory.CreateTempSubdirectory("tue-").FullName;
         // macOS reports the temporary folder through a link. Git and the file system then disagree about paths.
         Root = new DirectoryInfo(Root).ResolveLinkTarget(true)?.FullName ?? (Root.StartsWith("/var/") ? "/private" + Root : Root);
         foreach (var (path, text) in files) Write(path, text);
         prepare(Root);
-        Workbench = new Workbench(Root, PathOf(".settings/settings.json"));
+        Workbench = new Workbench(Root, PathOf(".settings/settings.json"), isMac);
         Features.Register(Workbench);
         _terminal = new TerminalInstance(new InMemoryTerminalBackend(new TerminalSize(columns, rows)));
         Driver = new TerminalAppDriver(new TerminalApp(Workbench.View, _terminal, Workbench.Options));
         Workbench.Attach(Driver.App);
         Driver.Start();
+        // The backend for tests has no way to choose this. The one for Unix also learns it only after the start.
+        typeof(TerminalCapabilities).GetProperty(nameof(TerminalCapabilities.ExtendedKeyProtocol))!.SetValue(_terminal.Capabilities, keys switch
+        {
+            KeyEncoding.Kitty => TerminalExtendedKeyProtocol.KittyKeyboard,
+            KeyEncoding.Windows => TerminalExtendedKeyProtocol.WindowsConsole,
+            _ => TerminalExtendedKeyProtocol.None,
+        });
+        Workbench.Commands.Refresh();
         Tick();
     }
 
@@ -86,36 +100,14 @@ sealed class TestApp : IDisposable
         Tick();
     }
 
+    /// <summary>Presses keys as this terminal sends them: "ctrl+k ctrl+c", "f12".</summary>
     public void Press(params string[] keys)
     {
         foreach (var stroke in keys.SelectMany(k => k.Split(' ')))
         {
-            Driver.SendRaw(Vt(stroke));
+            Driver.SendRaw(KeyBytes.Of(stroke, _keys));
             Tick();
         }
-    }
-
-    static string Vt(string stroke)
-    {
-        var parts = stroke.Split('+');
-        var (shift, alt, ctrl) = (parts.Contains("shift"), parts.Contains("alt"), parts.Contains("ctrl"));
-        var modifier = 1 + (shift ? 1 : 0) + (alt ? 2 : 0) + (ctrl ? 4 : 0);
-        string Csi(string number, char final) => modifier == 1 ? (final == '~' ? $"\e[{number}~" : $"\e[{final}") : $"\e[{(number == "" ? "1" : number)};{modifier}{final}";
-        return parts[^1] switch
-        {
-            "up" => Csi("", 'A'), "down" => Csi("", 'B'), "right" => Csi("", 'C'), "left" => Csi("", 'D'),
-            "home" => Csi("", 'H'), "end" => Csi("", 'F'),
-            "delete" => Csi("3", '~'), "pageup" => Csi("5", '~'), "pagedown" => Csi("6", '~'),
-            "f2" => "\eOQ", "f3" => modifier == 1 ? "\eOR" : Csi("", 'R'), "f6" => Csi("17", '~'), "f7" => Csi("18", '~'), "f8" => Csi("19", '~'), "f12" => Csi("24", '~'),
-            "enter" => modifier == 1 ? "\r" : $"\e[27;{modifier};13~",
-            "escape" => "\e", "backspace" => alt ? "\e\x7f" : "\x7f",
-            "tab" => shift ? "\e[Z" : "\t",
-            "space" => ctrl ? "\0" : " ",
-            "/" when ctrl => "\x1f",
-            [var c] when ctrl => ((char)(char.ToUpperInvariant(c) - '@')).ToString(),
-            [var c] => alt ? $"\e{(shift ? char.ToUpperInvariant(c) : c)}" : c.ToString(),
-            _ => throw new ArgumentException($"Unknown key: {stroke}"),
-        };
     }
 
     public (int X, int Y)? Cursor => Workbench.Focused is ICursorProvider provider && provider.TryGetCursorCell(out var x, out var y) ? (x, y) : null;

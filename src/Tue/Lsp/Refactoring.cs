@@ -19,8 +19,8 @@ sealed class Refactoring
     {
         (_workbench, _servers) = (workbench, servers);
         // The UI library does not know the F2 of the kitty keyboard protocol.
-        workbench.Commands.Add("editor.rename", "名前を変更…", "f2|ctrl+l n", Scope.Editor, () => Rename(workbench.ActiveEditor!));
-        workbench.Commands.Add("editor.formatDocument", "ドキュメントの整形", "ctrl+l e", Scope.Editor, () => Format(workbench.ActiveEditor!));
+        workbench.Commands.Add("editor.rename", "名前を変更…", "f2|ctrl+k n", Scope.Editor, () => Rename(workbench.ActiveEditor!));
+        workbench.Commands.Add("editor.formatDocument", "ドキュメントの整形", "shift+alt+f|ctrl+shift+i", Scope.Editor, () => Format(workbench.ActiveEditor!));
     }
 
     void Rename(EditorView editor)

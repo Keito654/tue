@@ -68,3 +68,11 @@ ts	phase	decision	why	evidence	result
 2026-12-25T17:14:16Z	scope	画面の言語は日本語のままにし、並び、形、色、操作だけを ttt に合わせる	依頼は見た目と挙動。既存の画面と文書はすべて日本語	README.md、src/Tue の UI 文言	メニュー名は ファイル(F) などのまま
 2026-12-25T17:14:16Z	input	キーは VS Code (Windows の既定) を第一にし、ttt の2打鍵は届かない端末のための代わりとして残す	ttt と VS Code でキーがぶつかる (Ctrl+P、Ctrl+L、Ctrl+U など)。依頼は VS Code と極力同じ	VS Code 1.151.0 の既定キー一覧との突き合わせ	Ctrl+Shift 系は kitty 方式か Windows でしか届かないため、画面には今の端末で届くキーを出す
 2026-12-25T17:14:16Z	verify	変更前の基準を取った	後で失敗が新しいものかを見分けるため	4ba0e24、tests/unit.sh、tests/e2e/run.py	macOS で単体825件、e2e 86件が成功
+2026-12-25T17:55:58Z	design	画面の色と枠の文字はすべて ttt と同じ形式のテーマから決める。ttt の組み込みテーマ 23 個を同梱する	テーマの設定を取り入れるには直書きの色をなくす必要がある。形式が同じなら利用者のテーマもそのまま使える	ttt の internal/config/theme.go、themes/*.json (MIT)	ライセンス文を各 OS のアーカイブに ttt-LICENSE.txt として入れる。起動時間は同じ、メモリは 35.1 MB から 36.2 MB
+2026-12-25T17:55:58Z	correction	tokenColors に一致しないトークンは syntax の色でなく標準の文字色にする	最初の指示は、一致しないトークンに syntax の色を使うとしていた。ttt も VS Code も tokenColors があるテーマでは使わない	ttt の internal/highlight/highlighter.go の styleFor。theme.go のコメントは逆のことを書いているが、動きは styleFor のとおり	look 担当が直す
+2026-12-25T17:55:58Z	design	settings.json には変えた項目だけを、コメントと並びを残して書く	ttt と同じ。設定画面やメニューから変えても、手で書いた設定ファイルが壊れない	ttt の internal/config/settings.go	editor.syntaxHighlighting は ttt と同じ editor.syntaxHighlight に改名。古い名前は無視される
+2026-12-25T18:05:14Z	design	打鍵の名前付けと振り分けを、フレームワークの Command から自前の表へ移す	フレームワークは英字の大文字小文字を区別せず、Shift+Alt+F (ESC F) が Alt+F のメニューを開く。2打鍵の1打目も、マウスの移動、大きさの変更、1.5秒で忘れる	XenoAtom.Terminal.UI 3.13.0 の KeyGesture.Matches、src/Tue/App/Stroke.cs	1つのコマンドに複数のキー、OS ごとのキー、場所ごとに違う意味を書ける
+2026-12-25T18:05:14Z	input	VS Code の既定キーの一覧をテストに置き、違うキーは理由付きの一覧にあるものだけにする	「極力同じ」を後から確かめられるようにするため	tests/Tue.Tests/App/VsCodeKeyTests.cs、VsCodeKeys.tsv	違いが増えても、理由が要らなくなっても、テストが落ちる
+2026-12-25T18:05:14Z	input	Ctrl は macOS でも Windows と同じ意味にし、⌘ のキーは端末が渡すときだけ効かせる	多くの端末は ⌘ を自分で使い、中のプログラムへ渡さない	Ghostty の既定のキー割り当て	VS Code の macOS 版にある Ctrl+文字の移動 (Emacs 風) は入れない
+2026-12-25T18:05:14Z	input	macOS では ESC b と ESC f を Option+Left と Option+Right と読む	Ghostty などがこの符号を送る。以前は Option+Right で「ファイル」メニューが開いた	ghostty +list-keybinds --default	引き換えに macOS では Alt+F で「ファイル」メニューが開かない。F10 で開けるようにする
+2026-12-25T18:05:14Z	input	ターミナルの中でも Ctrl+J と Ctrl+PageUp/PageDown はエディタが取る	VS Code と同じ	VS Code の terminal.integrated.commandsToSkipShell の既定	Ctrl+J を改行に使うプログラムのために、keybindings.json での外し方を文書に書いた
