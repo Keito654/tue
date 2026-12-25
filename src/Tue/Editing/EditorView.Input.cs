@@ -41,8 +41,6 @@ sealed partial class EditorView
         {
             case TerminalKey.Left: Move(s => word ? WordLeft(s.Caret) : shift || s.IsEmpty ? PreviousOnScreen(s.Caret) : s.Span.Start, shift); break;
             case TerminalKey.Right: Move(s => word ? WordRight(s.Caret) : shift || s.IsEmpty ? NextOnScreen(s.Caret) : s.Span.End, shift); break;
-            case TerminalKey.Up when word: ScrollTo(_topRow - 1, _leftCell); break;
-            case TerminalKey.Down when word: ScrollTo(_topRow + 1, _leftCell); break;
             case TerminalKey.Up: MoveByRows(-1, shift); break;
             case TerminalKey.Down: MoveByRows(1, shift); break;
             case TerminalKey.PageUp: Page(-1, shift); break;
@@ -60,6 +58,7 @@ sealed partial class EditorView
             case TerminalKey.Tab when shift: Edit((buffer, s) => LineEdits.Outdent(buffer, s, Document.Indentation)); break;
             case TerminalKey.Tab when _selections.Any(s => s.Span.Start.Line != s.Span.End.Line): Edit((buffer, s) => LineEdits.Indent(buffer, s, Document.Indentation)); break;
             case TerminalKey.Tab: Edit((buffer, selections) => buffer.EditEach(selections, s => Selection.At(buffer.Replace(s.Span, TabText(s.Span.Start))), typing: true)); break;
+            case TerminalKey.Escape when _mark is not null: _mark = null; break;
             case TerminalKey.Escape when _selections.Count > 1: Select(Selection, onGap: true); break;
             case TerminalKey.Escape when !Selection.IsEmpty: Move(s => s.Caret, false); break;
             default: e.Handled = false; break;

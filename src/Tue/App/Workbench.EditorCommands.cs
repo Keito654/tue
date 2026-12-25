@@ -32,5 +32,38 @@ sealed partial class Workbench
         Lines("editor.indentLines", "行の字下げを増やす", "ctrl+]|cmd+]", (b, s, e) => LineEdits.Indent(b, s, e.Document.Indentation));
         Lines("editor.outdentLines", "行の字下げを減らす", "ctrl+[|cmd+[", (b, s, e) => LineEdits.Outdent(b, s, e.Document.Indentation));
         Lines("editor.trimTrailingWhitespace", "行末の空白を削除", "ctrl+k ctrl+x", (b, s, _) => LineEdits.TrimTrailingWhitespace(b, s));
+
+        Editor("editor.expandSelection", "選択範囲を広げる", "pc:shift+alt+right|mac:ctrl+shift+right", e => e.Expand(1));
+        Editor("editor.shrinkSelection", "選択範囲を狭める", "pc:shift+alt+left|mac:ctrl+shift+left", e => e.Expand(-1));
+        Editor("editor.setSelectionAnchor", "選択の起点を設定", "ctrl+k ctrl+b", e => { e.SetMark(); Info("選択の起点を設定しました"); });
+        Editor("editor.selectToAnchor", "起点からカーソルまで選択", "ctrl+k ctrl+k", e => { if (!e.SelectFromMark()) Info("選択の起点がありません"); });
+        Editor("view.scrollLineUp", "カーソルを動かさずに1行上へスクロール", "ctrl+up", e => e.ScrollRows(-1));
+        Editor("view.scrollLineDown", "カーソルを動かさずに1行下へスクロール", "ctrl+down", e => e.ScrollRows(1));
+        Editor("view.scrollPageUp", "カーソルを動かさずに1画面上へスクロール", "alt+pageup", e => e.ScrollPages(-1));
+        Editor("view.scrollPageDown", "カーソルを動かさずに1画面下へスクロール", "alt+pagedown", e => e.ScrollPages(1));
+        Editor("search.findNextSelection", "選択した語で次を検索", "ctrl+f3|cmd+f3|ctrl+k ctrl+g", _ => Editors.Active.Find.StepToSelected(1));
+        Editor("search.findPrevSelection", "選択した語で前を検索", "ctrl+shift+f3|shift+cmd+f3|ctrl+k ctrl+shift+g", _ => Editors.Active.Find.StepToSelected(-1));
+        Commands.Add("editor.goToLastEdit", "最後に編集した場所へ移動", "ctrl+k ctrl+q", Scope.App, GoToLastEdit);
+    }
+
+    /// <summary>The path, or the title of a file without one, and where the caret was after the edit.</summary>
+    (string File, Position At)? _lastEdit;
+
+    static string NameOf(Document document) => document.Path ?? document.Title;
+
+    void GoToLastEdit()
+    {
+        if (_lastEdit is not var (file, at)) { Info("まだ編集していません"); return; }
+        bool Shows(Tab? tab) => tab?.Editor?.Document is { IsReadOnly: false } document && NameOf(document) == file;
+        if (Shows(ActiveTab)) { }
+        else if (Editors.Groups.FirstOrDefault(group => group.Tabs.Any(Shows)) is { } group)
+        {
+            Editors.Active = group;
+            OpenTab(group.Tabs.First(Shows));
+        }
+        else if (!File.Exists(file)) { Info("最後に編集したファイルは閉じられています"); return; }
+        else if (OpenFile(file) is null) return;
+        ActiveEditor!.GoTo(at);
+        Editors.FocusActive();
     }
 }

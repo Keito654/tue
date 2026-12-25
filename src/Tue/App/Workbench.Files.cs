@@ -61,6 +61,7 @@ sealed partial class Workbench
     public void Watch(EditorView editor)
     {
         editor.Typed += (typed, text) => Typed?.Invoke(typed, text);
+        editor.Edited += edited => _lastEdit = (NameOf(edited.Document), edited.Caret);
         editor.Moved += moved =>
         {
             if (moved != ActiveEditor) return;

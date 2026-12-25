@@ -85,6 +85,13 @@ sealed class FindBar
         Go(editor, next >= 0 ? next : direction > 0 ? 0 : editor.Matches.Count - 1);
     }
 
+    /// <summary>Goes to another place with the selected text, or with the word at the caret.</summary>
+    public void StepToSelected(int direction)
+    {
+        if (_editor()?.TextToFind is { } text) _find.SetText(_isRegex ? Regex.Escape(text) : text);
+        Step(direction);
+    }
+
     /// <summary>Selects every match and goes to the editor, to edit all of them.</summary>
     public void SelectAll()
     {

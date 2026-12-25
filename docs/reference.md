@@ -113,16 +113,27 @@ Ctrl+K Ctrl+S で keybindings.json が開きます。settings.json と同じフ�
 | Ctrl+K J | | 行を結合 |
 | Ctrl+K O | | 行を並べ替え |
 | Ctrl+G | | 行へ移動 |
+| Shift+Alt+Right (macOS 以外)、Ctrl+Shift+Right (macOS) | | 選択範囲を広げる |
+| Shift+Alt+Left (macOS 以外)、Ctrl+Shift+Left (macOS) | | 選択範囲を狭める |
+| Ctrl+K Ctrl+B | | 選択の起点を設定 |
+| Ctrl+K Ctrl+K | | 起点からカーソルまで選択 |
 | Ctrl+Shift+\、Ctrl+K M | Shift+Cmd+\ | 対応する括弧へ移動 |
+| Ctrl+K Ctrl+Q | | 最後に編集した場所へ移動 |
+| Ctrl+Up | | カーソルを動かさずに1行上へスクロール |
+| Ctrl+Down | | カーソルを動かさずに1行下へスクロール |
+| Alt+PageUp | | カーソルを動かさずに1画面上へスクロール |
+| Alt+PageDown | | カーソルを動かさずに1画面下へスクロール |
 | Ctrl+K Ctrl+L、Ctrl+K [ | | 折りたたみの切り替え |
 | Ctrl+K Ctrl+0、Ctrl+K 0 | | すべて折りたたむ |
 | Ctrl+K Ctrl+J、Ctrl+K 9 | | すべて展開 |
 | Alt+Z | | 右端での折り返しの切り替え |
 
 選択範囲がないときの切り取りとコピーは、行全体が対象です。
+選択範囲は、カーソルのある単語、括弧の中、括弧を含む範囲、行、全体の順に広がります。狭めると、広げる前に順に戻ります。
+選択の起点は Esc で取り消せます。
 右端での折り返しは、Alt+Z か「表示」メニューで、開いているすべてのファイルについて一時的に切り替えられます。settings.json は書き換えません。次に起動したときか settings.json を保存したときに、`editor.wordWrap` の値に戻ります。
 Alt を押しながらホイールを回すと、横にスクロールします。Shift でも同じですが、Windows Terminal や VS Code のターミナルのように、Shift を押している間のホイールをアプリに渡さない端末では動きません。
-Alt+Backspace (Mac では Option+Delete) は、macOS・Linux では kitty keyboard protocol 対応端末で動き、Windows でもそのまま動きます。単語削除には Ctrl+Backspace も使えます。ほかの端末では Alt+Shift+Left や Ctrl+Shift+Left で単語を選択してから削除します。
+Alt+Backspace (Mac では Option+Delete) は、macOS・Linux では kitty keyboard protocol 対応端末で動き、Windows でもそのまま動きます。単語削除には Ctrl+Backspace も使えます。ほかの端末では Ctrl+Shift+Left (macOS では Shift+Alt+Left) で単語を選択してから削除します。
 CSS、HTML、XML、Markdown のように行コメントがない種類のファイルでは、行コメントの各キーは、対象の行全体を1つのブロックコメントで囲みます。
 
 ### 複数のカーソル
@@ -161,6 +172,8 @@ Shift と Alt を押しながらドラッグするか、中ボタンでドラッ
 | Ctrl+H、Ctrl+R | Alt+Cmd+F | 置換 |
 | F3、Ctrl+K G | Cmd+G | 次を検索 |
 | Shift+F3、Ctrl+K Shift+G | Shift+Cmd+G | 前を検索 |
+| Ctrl+F3、Ctrl+K Ctrl+G | Cmd+F3 | 選択した語で次を検索 |
+| Ctrl+Shift+F3、Ctrl+K Ctrl+Shift+G | Shift+Cmd+F3 | 選択した語で前を検索 |
 
 検索欄と置換欄にいるときは、次のキーも使えます。
 

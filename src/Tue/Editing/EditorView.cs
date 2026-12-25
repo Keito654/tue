@@ -82,6 +82,8 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     /// <summary>Raised when the view comes on the screen or may have another size.</summary>
     public event Action? Placed;
     public event Action<EditorView, string>? Typed;
+    /// <summary>Raised after an edit that was made in this view.</summary>
+    public event Action<EditorView>? Edited;
 
     public Selections Selections => _selections;
     /// <summary>The main selection, for work that is done at one place only.</summary>
@@ -307,6 +309,8 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         if (!_editing) _selections = _selections.Map(s => Whole(s.After(change)));
         Matches = [];
         _before.Clear();
+        _run = null;
+        _mark = _mark is { } mark ? change.Map(mark) : null;
         _popupAt = change.Map(_popupAt);
     }
 
@@ -320,8 +324,10 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     void Change(Func<Selections?> change)
     {
         _editing = true;
+        var version = Buffer.Version;
         try { if (change() is { } selections) Select(selections); }
         finally { _editing = false; }
+        if (Buffer.Version != version) Edited?.Invoke(this);
     }
 
     public void Insert(string text) => Edit((buffer, s) => LineEdits.Type(buffer, s, text, Document.Indentation, Settings().AutoDedent));
