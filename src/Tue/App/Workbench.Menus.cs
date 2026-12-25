@@ -55,7 +55,7 @@ sealed partial class Workbench
                 "problems.next", "problems.prev", "-",
                 "changes.nextHunk", "changes.prevHunk", "-",
                 "explorer.revealActiveFile"),
-            new("分割", "tab.splitRight", "tab.splitDown", "-", "focus.nextGroup", "focus.prevGroup"),
+            new("分割", "tab.splitRight", "tab.splitDown", "editor.closeSplit", "-", "editor.equalizeGroups", "editor.maximizeGroup", "-", "focus.nextGroup", "focus.prevGroup"),
             new("折りたたみ", "fold.toggle", "-", "fold.collapseAll", "fold.expandAll"),
             new("差分", "diff.nextHunk", "diff.prevHunk", "-", "diff.toggleUnified", "diff.toggleContext"),
             new("Markdown", "markdown.preview", "markdown.previewRight"),

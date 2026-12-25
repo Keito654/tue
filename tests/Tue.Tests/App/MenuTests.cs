@@ -239,4 +239,19 @@ public class MenuTests
         Assert.Contains($"バージョン {HelpFeature.Version}", app.Screen);
         Assert.Contains("従来の端末", app.Screen);
     }
+
+    [TestMethod]
+    public void A_hidden_menu_bar_shows_while_a_menu_is_open()
+    {
+        using var app = new TestApp(("a.txt", "text"));
+        app.Workbench.MenuBar.MaxHeight = 0;
+        app.Tick();
+        Assert.DoesNotContain("ファイル(F)", app.Screen);
+        app.Press("f10");
+        Assert.AreEqual((2, 0), app.Find("ファイル(F)"));
+        app.Press("down");
+        Assert.AreEqual(1, app.Find("╭──").Y);
+        app.Press("escape", "escape");
+        Assert.DoesNotContain("ファイル(F)", app.Screen);
+    }
 }
