@@ -257,10 +257,10 @@ public class ChangesPanelTests
     public void Push_publishes_the_branch_and_pull_brings_back_what_others_pushed()
     {
         using var app = TestGit.AppWithCommit(("a.txt", "1\n"));
+        app.WaitForText("main");
         var (remote, other) = (app.PathOf(".git/遠い.git"), app.PathOf(".git/other"));
         app.Git("init", "--bare", "--initial-branch=main", remote);
         app.Git("remote", "add", "origin", remote);
-        app.WaitForText("main");
         void Run(string id, string done)
         {
             app.Workbench.Commands[id].Execute(app.Workbench.View);
@@ -290,10 +290,10 @@ public class ChangesPanelTests
     public void A_rejected_push_tells_why()
     {
         using var app = TestGit.AppWithCommit(("a.txt", "1\n"));
-        app.Git("remote", "add", "origin", app.PathOf("無い場所"));
         app.WaitForText("main");
+        app.Git("remote", "add", "origin", app.PathOf("無い場所"));
         app.Workbench.Commands["git.push"].Execute(app.Workbench.View);
-        app.WaitForText("push");
+        app.WaitForText("pushに失敗しました");
         StringAssert.Contains(app.Screen, "無い場所");
     }
 

@@ -9,24 +9,34 @@ if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
     exit 1
 }
 
+$heavyPattern = 'AppWithCommit|Repo\.|LspApp|new TestApp|Git\('
+function Get-GroupWeight([System.IO.FileInfo[]]$Files) {
+    $lines = 0
+    $heavy = 0
+    foreach ($file in $Files) {
+        $content = [System.IO.File]::ReadAllLines($file.FullName)
+        $lines += $content.Length
+        foreach ($line in $content) {
+            if ($line -cmatch $heavyPattern) { $heavy++ }
+        }
+    }
+    return $heavy * 200 + $lines
+}
+
 $groups = @(foreach ($folder in Get-ChildItem -LiteralPath $testsDir -Directory) {
     $files = @(Get-ChildItem -LiteralPath $folder.FullName -File -Filter '*Tests.cs')
     if ($files.Count -eq 0) { continue }
-    if ($files.Count -ge 8) {
+    if ($files.Count -ge 7) {
         foreach ($file in $files) {
             [pscustomobject]@{
-                Name  = "$($folder.Name).$($file.BaseName)"
-                Lines = [System.IO.File]::ReadAllLines($file.FullName).Length
+                Name   = "$($folder.Name).$($file.BaseName)"
+                Weight = Get-GroupWeight @($file)
             }
         }
     } else {
-        $lines = 0
-        foreach ($file in $files) {
-            $lines += [System.IO.File]::ReadAllLines($file.FullName).Length
-        }
         [pscustomobject]@{
-            Name  = $folder.Name
-            Lines = $lines
+            Name   = $folder.Name
+            Weight = Get-GroupWeight $files
         }
     }
 })
@@ -36,7 +46,7 @@ if ($groups.Count -eq 0) {
     exit 1
 }
 
-$ordered = $groups | Sort-Object @{ Expression = 'Lines'; Descending = $true }, @{ Expression = 'Name'; Descending = $false }
+$ordered = $groups | Sort-Object @{ Expression = 'Weight'; Descending = $true }, @{ Expression = 'Name'; Descending = $false }
 
 $results = $ordered | ForEach-Object -ThrottleLimit ([Environment]::ProcessorCount) -Parallel {
     $ErrorActionPreference = 'Continue'
@@ -55,7 +65,8 @@ $status = 0
 foreach ($result in $results | Sort-Object Name) {
     if ($result.ExitCode -eq 0) {
         $succeeded = ($result.Lines | Where-Object { $_ -like '*succeeded:*' }) -join "`n"
-        Write-Output "ok   $($result.Name):$succeeded"
+        $duration = ($result.Lines | Where-Object { $_ -like '*duration:*' }) -join "`n"
+        Write-Output "ok   $($result.Name):$succeeded$duration"
     } else {
         $status = 1
         Write-Output "FAIL $($result.Name)"
