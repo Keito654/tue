@@ -381,7 +381,9 @@ sealed class Highlighter
     ITokenizeLineResult2 Tokenize(string text, IStateStack? state)
     {
         _tokenizedSinceCollect++;
-        return _grammar!.TokenizeLine2(text.Length > MaxLineLength ? text[..MaxLineLength] : text, state, TimeSpan.FromMilliseconds(200));
+        // Without a time limit. The first lines of a language wait for its regular expressions to compile, and on a busy
+        // machine a limit stops in the middle of such a line. All lines below then start in the wrong state.
+        return _grammar!.TokenizeLine2(text.Length > MaxLineLength ? text[..MaxLineLength] : text, state, TimeSpan.MaxValue);
     }
 
     StyledSpan[] ToSpans(ITokenizeLineResult2 result, int length)

@@ -24,6 +24,7 @@ sealed partial class PullRequestPanel : IPanel
     bool _failed;
     bool _expanded;
     int _loads;
+    int _choices;
 
     PullRequestPanel(Workbench workbench, PullRequestAddress address)
     {
@@ -80,7 +81,10 @@ sealed partial class PullRequestPanel : IPanel
             var isFirst = _request is null;
             (_request, _message, _failed) = (result.Request ?? _request, result.Error, result.Request is null);
             Refresh();
-            if (isFirst) _list.Select(Rows.Count - (_request?.Files.Count ?? 1));
+            if (!isFirst) return;
+            var row = Rows.Count - (_request?.Files.Count ?? 1);
+            _choices++;
+            _list.Select(row);
         });
     }
 
@@ -92,7 +96,9 @@ sealed partial class PullRequestPanel : IPanel
             if (_rows is not null && width == _width) return _rows;
             var before = _rows?.Count;
             (_width, _rows) = (width, Build(width));
-            if (_rows.Count - before is { } added and not 0) _workbench.Post(() => _list.Select(_list.Selected + added));
+            var choices = _choices;
+            // This runs while the list is drawn, so the selection follows a moment later. By then a new request may have chosen its own row.
+            if (_rows.Count - before is { } added and not 0) _workbench.Post(() => { if (choices == _choices) _list.Select(_list.Selected + added); });
             return _rows;
         }
     }

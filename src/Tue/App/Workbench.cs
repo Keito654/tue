@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Tue.Editing;
 using Tue.Files;
 using Tue.Settings;
@@ -78,6 +79,9 @@ sealed partial class Workbench
     {
         using var session = Terminal.Open(options: TerminalOptions(Settings.Appearance.ColorDepth));
         using var title = session.Instance.UseTitle(Title);
+        // The first one comes when the window of the terminal is closed. Many people end tue that way.
+        using var hangup = PosixSignalRegistration.Create(PosixSignal.SIGHUP, _ => Killed?.Invoke());
+        using var termination = PosixSignalRegistration.Create(PosixSignal.SIGTERM, _ => Killed?.Invoke());
         // No update callback: passing one keeps the loop waking on a timer even when nothing happens.
         Attach(new TerminalApp(View, session.Instance, Options));
         try { _app!.Run(); }
