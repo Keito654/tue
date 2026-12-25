@@ -38,8 +38,8 @@ sealed partial class Workbench
         _body.Used += Commands.EndShortcut;
         _status.Hint = () => Commands.IsShortcutOpen ? "次のキーを待っています (Esc で取り消し)" : "";
         View = new CommandRoot(Commands, new DockLayout(_menuBar, _body, _status));
-        error ??= UseTheme(Settings.Theme);
-        if (error is not null) _status.Show(error, true, Post);
+        var (badTheme, badIcons) = (UseTheme(Settings.Theme), Icons.Use(Settings.Appearance));
+        if ((error ?? badTheme ?? badIcons) is { } problem) _status.Show(problem, true, Post);
         RegisterCommands();
     }
 

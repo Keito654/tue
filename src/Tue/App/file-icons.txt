@@ -1,0 +1,345 @@
+# Icons by the name of a file, by its ending and by the name of a folder: the code point in a Nerd Font, a color and the names.
+# From nvim-web-devicons, Copyright (c) 2023 nvim-tree, MIT License, in the selection of ttt 2. See Tue.Core/Settings/Themes/LICENSE.
+[names]
+e639 yellow .babelrc
+e615 green .bash_profile .bashrc .zprofile .zshenv .zshrc
+e823 blue .clang-format .clang-tidy .clangd
+f04c6 green .codespellrc
+e715 green .condarc
+f0868 blue .dockerignore compose.yaml compose.yml containerfile docker-compose.yaml docker-compose.yml dockerfile
+e615 default .ds_store .pylintrc config
+e652 red .editorconfig
+f462 yellow .env
+e655 blue .eslintignore .eslintrc eslint.config.cjs eslint.config.js eslint.config.mjs eslint.config.ts
+e702 red .git-blame-ignore-revs .gitattributes .gitignore .gitmodules commit_editmsg
+e615 red .gitconfig
+f296 red .gitlab-ci.yml
+f362 default .gtkrc-2.0 gtkrc
+e62b green .gvimrc .vimrc _gvimrc _vimrc
+f0ad default .justfile justfile
+e615 blue .luacheckrc .luaurc directory.build.props directory.build.targets directory.packages.props
+f02a2 red .mailmap
+e838 magenta .nanorc
+e71e red .npmignore .npmrc package-lock.json package.json
+f1106 green .nuxtrc nuxt.config.cjs nuxt.config.js nuxt.config.mjs nuxt.config.ts
+e718 green .nvmrc
+e865 yellow .pnpmfile.cjs pnpm-lock.yaml pnpm-workspace.yaml
+f06e2 yellow .pre-commit-config.yaml
+e6b4 blue .prettierignore .prettierrc .prettierrc.cjs .prettierrc.js .prettierrc.json .prettierrc.json5 .prettierrc.mjs .prettierrc.toml .prettierrc.yaml .prettierrc.yml prettier.config.cjs prettier.config.js prettier.config.mjs prettier.config.ts
+e70c magenta .settings.json
+f08c7 cyan .srcinfo
+f369 red .xauthority .xinitrc .xresources .xsession xorg.conf xsettingsd.conf
+edca magenta authors authors.txt
+f00a8 blue bitbucket-pipelines.yml
+e791 red brewfile gemfile rakefile
+f355 default bspwmrc sxhkdrc
+e63a green build workspace
+e660 cyan build.gradle gradle-wrapper.properties gradle.properties gradlew settings.gradle
+e6a9 yellow build.zig.zon
+e76f yellow bun.lock bun.lockb
+f373 blue cantorrc kalgebrarc kdeglobals
+f04d9 blue checkhealth
+e794 blue cmakelists.txt
+f4ae magenta code_of_conduct code_of_conduct.md
+f0718 cyan commitlint.config.js commitlint.config.ts
+e60a yellow copying copying.lesser license license.md unlicense
+e67a yellow dune
+e772 yellow ext_typoscript_setup.txt
+e623 yellow favicon.ico
+f34c default fp-info-cache fp-lib-table sym-lib-table
+f336 red freecad.conf
+e779 default gnumakefile makefile
+e627 cyan go.mod go.sum go.work
+e775 blue groovy
+e611 yellow gruntfile.babel.js gruntfile.coffee gruntfile.js gruntfile.ts
+e610 red gulpfile.babel.js gulpfile.coffee gulpfile.js gulpfile.ts
+f359 cyan hypridle.conf hyprland.conf hyprlandd.conf hyprlock.conf hyprpaper.conf hyprsunset.conf xdph.conf
+f05ca blue i18n.config.js i18n.config.ts
+f35a default i3blocks.conf i3status.conf
+ee72 green index.theme
+e7a9 blue ionic.config.json
+f2ec red jenkinsfile
+f33c blue kdenlive-layoutsrc kdenliverc
+f33d magenta kritadisplayrc kritarc
+f363 default lxde-rc.xml
+f364 cyan lxqt.conf
+e62d magenta mix.lock
+f36e magenta mpv.conf
+e83e default next.config.cjs next.config.js next.config.ts
+e718 red node_modules
+f303 cyan pkgbuild
+e682 yellow platformio.ini
+eeb6 green playwright.config.cjs playwright.config.cts playwright.config.js playwright.config.mjs playwright.config.mts playwright.config.ts
+e674 red pom.xml
+e684 blue prisma.config.mts prisma.config.ts
+e607 magenta procfile
+f351 yellow prusaslicer.ini prusaslicergcodeviewer.ini
+e606 yellow py.typed
+f375 green qtproject.conf
+f00ba default readme readme.md
+e609 cyan rmd
+f06a9 blue robots.txt
+f0483 default security security.md
+e697 red svelte.config.js
+f13ff cyan tailwind.config.js tailwind.config.mjs tailwind.config.ts
+f01a6 cyan taskfile.dist.yaml taskfile.dist.yml taskfile.yaml taskfile.yml
+ebc8 green tmux.conf tmux.conf.local
+e69d cyan tsconfig.json
+f2b8 blue vagrantfile
+e8d3 default vercel.json
+e8d7 magenta vite.config.cjs vite.config.cts vite.config.js vite.config.mjs vite.config.mts vite.config.ts
+e8d9 green vitest.config.cjs vitest.config.cts vitest.config.js vitest.config.mjs vitest.config.mts vitest.config.ts
+f057c yellow vlcrc
+f072b cyan webpack
+f367 yellow weston.ini
+e792 yellow wrangler.jsonc wrangler.toml
+f35e red xmobarrc xmobarrc.hs xmonad.hs
+[endings]
+e69f yellow 3gp avi cast m4v mkv mov mp4 ogv ogx webm wmv
+f01a7 default 3mf fbx obj ply stl wrl wrz
+f410 yellow 7z bz bz2 bz3 gz rar tgz txz xz zip zst
+eb9c default a so
+f001 cyan aac aif aiff ape flac m4a mp3 oga ogg opus pcm spx wav wma wv wvc
+e6b5 blue ada adb
+e6b5 magenta ads
+e7b4 yellow ai
+e70e green android apk
+e730 green apl bqn
+eae8 red app bin elf exe o out
+f179 default applescript
+f099d blue asc
+e637 cyan asm
+f0431 blue asmdef
+f0a16 yellow ass lrc srt ssa sub
+e6b3 red astro
+e60d magenta avif bmp gif heic jpeg jpg jxl png webp
+e795 default awk csh fish ksh sh
+ebe8 blue azcli
+f006f default bak
+e760 green bash
+e615 green bat
+e63a green bazel bzl
+f125f yellow bib
+e63b cyan bicep
+e63b magenta bicepparam
+f2f7 red blade.php
+f00ab yellow blend
+f0ebe blue blp
+f0eeb green brep dwg dxf f3d ifc ige iges igs skp sldasm sldprt slvs ste step stp
+e61e blue c m
+e61d red c++ cc ccm
+f49b default cache
+f423 blue cbl cob cobol cpy
+e645 cyan cfc cfm
+e615 default cfg conf ini
+e60c yellow cjs js mjs
+e768 green clj cljc
+e76a cyan cljd cljs edn
+e794 blue cmake
+e61b yellow coffee
+e715 green conda
+e791 red config.ru gemspec rake rb
+f019a yellow cow
+e61d cyan cp cpp cppm cxx cxxm ixx mm mpp
+e62f default cr
+f019 green crdownload download fdmdownload part torrent
+f031b yellow cs
+f1997 blue cshtml
+e60b yellow cson json json5 jsonc jsonl webmanifest
+f0aae blue csproj
+e6b8 magenta css
+e64a green csv
+e628 cyan cts mts ts
+e64b green cu
+f0cb9 red cue m3u m3u8 pls
+e64b magenta cuh
+e7af red d
+e628 yellow d.ts
+e798 blue dart
+e706 default db dump sql sqlite sqlite3
+f361 default dconf
+f108 magenta desktop
+e728 default diff patch
+eb9c yellow dll lib
+f022c blue doc docx
+f0868 blue dockerfile dockerignore
+f1049 blue dot gv
+e28c red drl
+e707 blue dropbox
+e28b yellow ebook epub mobi
+f30d blue ebuild
+e62d magenta eex ex exs heex leex
+e60e yellow ejs
+e632 blue el elc eln
+e62c cyan elm
+f462 yellow env
+f031 default eot flc flf lff otf ttf woff woff2
+e631 yellow epp pp
+e60e red erb htm slim
+e7b1 magenta erl hrl
+e7a7 cyan f# fs fsi fsscript fsx
+f121a magenta f90
+f336 red fcbak fcmacro fcmat fcparam fcscript fcstd fcstd1 fctb fctl
+e7b7 green feature
+e6af yellow fnl
+f379 yellow fodg odg
+f37a yellow fodp odp
+f378 green fods ods
+f37c cyan fodt odt
+e855 blue frag geom glsl vert
+f042b blue gcode
+e65f default gd godot tres tscn
+e702 red git
+f1b2 yellow glb
+f005 magenta gleam
+e779 default gnumakefile makefile mk
+e627 cyan go
+e6b5 default gpr
+f20e magenta gql graphql
+e660 cyan gradle
+f362 default gresource
+f0fd magenta h hh hpp hxx
+e60e default haml
+e60f yellow hbs mustache
+e667 blue hex
+e61f magenta hs lhs
+e736 red html
+f1d8 cyan http
+f0858 blue huff
+f0ec magenta hurl
+e666 yellow hx
+f073 blue ical icalendar ics ifb
+e60d yellow ico
+e271 default image img iso
+f0c6 default import
+f129 yellow info nfo
+f34b cyan ino
+e80f yellow ipynb
+e738 yellow jar
+e738 red java
+e624 magenta jl
+e625 cyan jsx
+f35b blue jwmrc
+f0bc4 default kbx
+f23e green kdb kdbx
+f33c blue kdenlive kdenlivetitle
+f34c default kicad_dru kicad_mod kicad_pcb kicad_prl kicad_pro kicad_sch kicad_sym kicad_wks
+f17c default ko
+f33d magenta kpp kra krz
+e634 blue kt kts
+e672 default lck lock
+e614 magenta less
+e60a yellow license
+e670 green liquid
+f0331 default log
+e620 blue lua luac luau
+f076 red magnet
+e609 default markdown
+e2a6 magenta material
+f48a default md
+f0565 blue md5 sha1 sha224 sha256 sha384 sha512
+f48a cyan mdx
+f032a green mint
+e67a yellow ml mli
+edfe blue mo
+f06d red mojo 🔥
+f370 blue msf
+e677 yellow nim
+f313 blue nix
+e847 blue norg
+e60b green nswag
+f054 green nu
+f37b magenta odf
+f07e2 blue odin
+e633 green org
+f487 default pck
+eaeb red pdf
+e608 magenta php
+e769 cyan pl pm t
+f1ab cyan po pot qm strings xcstrings
+f0227 red ppt pptx
+eef6 blue prefab
+e684 blue prisma
+e7a1 yellow pro
+f0a0a blue ps1 psd1 psm1
+e7b8 cyan psb psd
+f0dd6 yellow pub
+e606 blue pxd pxi pyw pyx
+e606 yellow py pyc pyd pyi pyo
+f375 green qml qrc qss
+e21c green query
+f07d4 blue r
+ebf6 yellow rasi
+f1998 blue razor
+e688 red res resi
+f0627 red rkt
+e7a8 yellow rlib
+e609 cyan rmd
+f05c6 green rproj
+e68b yellow rs
+e619 yellow rss
+e637 blue s
+e603 red sass scss
+e737 red sbt sc scala
+f34e yellow scad
+f0627 default scm
+f0627 yellow sig signature sml
+e70c magenta sln slnx suo vsix
+e656 cyan sol
+f499 yellow spec.js test.js
+f499 cyan spec.jsx spec.ts test.jsx test.ts
+f499 blue spec.tsx test.tsx
+e8b3 magenta stories.js stories.jsx stories.mjs stories.svelte stories.ts stories.tsx stories.vue
+e600 green styl
+e7aa yellow sublime
+f035b green sv svh v vh vhd vhdl
+e697 red svelte svx
+f0721 yellow svg svgz
+e755 yellow swift xcplayground
+f06d3 blue tbc tcl
+eac4 yellow templ tmpl
+f489 green terminal
+e69b green tex
+e69a blue tf
+f15b blue tfvars
+ebc8 green tmux
+e6b2 red toml
+e772 yellow tsconfig typoscript
+e7ba blue tsx
+e61c green twig
+f0219 green txt
+f37f cyan typ
+f2d0 blue ui
+e721 default unity
+e8d1 magenta vala
+e81e yellow vi
+e62b green vim
+e6ac blue vsh
+e6a0 green vue
+e6a1 blue wasm
+f072b cyan webpack
+e691 blue x
+f0673 blue xaml
+f338 default xcf
+f021b green xls xlsx
+e691 cyan xm
+f05c0 yellow xml
+e786 red xpi
+f05c0 cyan xslt
+e745 yellow xul
+e8eb red yaml yml
+e6a9 yellow zig
+e795 green zsh
+[folders]
+e5fb red .git
+e5fd default .github
+e5fa green node_modules
+e5fc blue .config .idea .vscode config configs
+f0c82 blue doc docs
+f024f magenta assets images img media public static
+f107f yellow bin scripts tools
+f06eb yellow build dist out target
+f12e3 green data datasets
+f0253 cyan lib libs packages vendor
+f08ac red .ssh secrets
+f0968 green spec test tests __tests__
