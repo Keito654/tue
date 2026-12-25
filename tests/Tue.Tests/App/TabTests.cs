@@ -209,7 +209,7 @@ public class TabTests
         Assert.IsLessThan(all / 2, app.Workbench.Editors.Active.Bounds.Width);
         // Another group brings all of them back.
         app.Press("ctrl+k x", "ctrl+k left");
-        Assert.IsLessThan(all / 2, app.Workbench.Editors.Active.Bounds.Width);
+        Assert.HasCount(4, app.Screen.Split("one a"));
         Assert.AreEqual(app.Workbench.Editors.Groups[1], app.Workbench.Editors.Active);
     }
 
