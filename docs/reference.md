@@ -104,6 +104,7 @@ Ctrl+K Ctrl+S で、すべてのコマンドとキーの一覧が開きます。
 
 Ctrl+P の欄では、フォルダにあるファイルを名前で探します。`appcs` のように文字を飛ばして打っても、フォルダの名前を空白で区切って足しても見つかります。
 何も打たないときは、最近開いた順に並びます。もう一度 Ctrl+P を押すと次の行へ移るので、Ctrl+P と Enter だけで直前のファイルに戻れます。
+ファイルが 10 万件より多いフォルダでは、10 万件だけから探します。そのことは一覧の下に表示します。
 Ctrl+Enter で決めると、右のグループに開きます。Ctrl+Enter が届かない端末では Ctrl+\ を使ってください。
 
 | 打つもの | 働き |
@@ -236,7 +237,7 @@ Ctrl+Tab は押すとすぐ前のタブへ移り、続けて押すとさらに�
 選択範囲がないときの切り取りとコピーは、行全体が対象です。
 選択範囲は、カーソルのある単語、括弧の中、括弧を含む範囲、行、全体の順に広がります。狭めると、広げる前に順に戻ります。
 選択の起点は Esc で取り消せます。
-右端での折り返しは、Alt+Z か「表示」メニューで、開いているすべてのファイルについて一時的に切り替えられます。settings.json は書き換えません。ずっと変えるときは「オプション」メニューの「エディタ」で切り替えてください。次に起動したときか settings.json を保存したときに、`editor.wordWrap` の値に戻ります。
+右端での折り返しは、Alt+Z か「表示」メニューで、開いているすべてのファイルについて一時的に切り替えられます。settings.json は書き換えません。ずっと変えるときは「オプション」メニューの「エディタ」で切り替えてください。次に起動したときか `editor.wordWrap` を変えたときに、その値に戻ります。
 Alt を押しながらホイールを回すと、横にスクロールします。Shift でも同じですが、Windows Terminal や VS Code のターミナルのように、Shift を押している間のホイールをアプリに渡さない端末では動きません。
 Alt+Backspace (Mac では Option+Delete) は、macOS・Linux では kitty keyboard protocol 対応端末で動き、Windows でもそのまま動きます。単語削除には Ctrl+Backspace も使えます。ほかの端末では Ctrl+Shift+Left (macOS では Shift+Alt+Left) で単語を選択してから削除します。
 CSS、HTML、XML、Markdown のように行コメントがない種類のファイルでは、行コメントの各キーは、対象の行全体を1つのブロックコメントで囲みます。
@@ -280,6 +281,8 @@ Shift と Alt を押しながらドラッグするか、中ボタンでドラッ
 | Ctrl+F3、Ctrl+K Ctrl+G | Cmd+F3 | 選択した語で次を検索 |
 | Ctrl+Shift+F3、Ctrl+K Ctrl+Shift+G | Shift+Cmd+F3 | 選択した語で前を検索 |
 
+Ctrl+F と Ctrl+H は、選択した文字を検索欄に入れます。選択していないときは、カーソルのある単語を入れます。単語の上にいなければ、前に入力した文字が残ります。
+
 検索欄と置換欄にいるときは、次のキーも使えます。
 
 | キー | Cmd を使うキー | 操作 |
@@ -321,7 +324,7 @@ Shift と Alt を押しながらドラッグするか、中ボタンでドラッ
 | Shift+F12、Shift+Alt+F12 | | 参照を検索 |
 | F2、Ctrl+K N | | 名前を変更 |
 | Shift+Alt+F、Ctrl+Shift+I | | ドキュメントの整形 |
-| Ctrl+Shift+M、Ctrl+K Shift+M | Shift+Cmd+M | 問題の一覧 |
+| Ctrl+Shift+M、Ctrl+K Shift+M | Shift+Cmd+M | 問題のパネル |
 | F8、Alt+F8 | | 次の問題へ移動 |
 | Shift+F8、Shift+Alt+F8 | | 前の問題へ移動 |
 
@@ -336,7 +339,7 @@ Up、Down、PageUp、PageDown で選び、Enter か Tab で決定します。Esc
 開いていないファイルはディスク上で書き換えるので、その前に確認します。
 開いていないファイルが UTF-8 でないときは、言語サーバーが正しく読めないため変更を中止します。そのファイルを開いてからやり直してください。
 
-エラーと警告は、本文の下線、行番号の色、スクロールバーの印で示します。左下の件数を押すと一覧が開きます。
+エラーと警告は、本文の下線、行番号の色、スクロールバーの印で示します。左下の件数か Ctrl+Shift+M を押すと、下のパネルに一覧が開きます。パネルにフォーカスがあるときにもう一度押すと閉じます。
 
 ステータスバーの言語名の横に、サーバーの状態が出ます。
 
@@ -540,8 +543,10 @@ Ctrl+K , で設定の画面が開きます。上の見出しで分類を選び�
 別のファイルを使うときは `tue --config <ファイル>` で指定します。
 リポジトリに置いたファイルを指定すれば、チームで同じ設定を共有できます。
 
-書かなかった項目には既定値が使われます。コメントと末尾のコンマも書けます。
-読めない内容のときは、ステータスバーに理由を表示します。設定は起動時なら既定値、起動後ならそれまでのままです。
+書かなかった項目には既定値が使われます。中身が空のファイルは、何も書いていないのと同じです。コメントと末尾のコンマも書けます。
+選択肢にない値や種類の違う値を書いた項目は、既定値で動きます。項目の名前と値はステータスバーに表示します。ほかの項目には影響しません。
+JSON として読めないときは、ステータスバーに理由を表示します。設定は起動時なら既定値、起動後ならそれまでのままです。
+`editor.syntaxHighlighting` は `editor.syntaxHighlight` に名前が変わりました。古い名前は読みません。
 
 | 項目 | 既定値 | 内容 |
 |---|---|---|
@@ -553,8 +558,8 @@ Ctrl+K , で設定の画面が開きます。上の見出しで分類を選び�
 | `appearance.pointerShapes` | `true` | マウスポインターの形を場所に合わせて変える |
 | `appearance.highlightActiveGroupBorder` | `true` | 作業中の分割の枠を目立たせる |
 | `appearance.highlightDividers` | `true` | 幅を変えられる境目を、ポインターが載ったときに目立たせる |
-| `appearance.animations` | `false` | 画面の動きを付ける |
-| `appearance.animationDuration` | `150` | 動きにかけるミリ秒。1 から 2000 |
+| `appearance.animations` | `false` | アニメーションを付ける |
+| `appearance.animationDuration` | `150` | アニメーションにかけるミリ秒。1 から 2000 |
 | `editor.tabSize` | `4` | インデントの幅。既存のファイルでは中身から判断する |
 | `editor.insertSpaces` | `true` | タブの代わりに空白を入れる |
 | `editor.autoIndent` | `true` | 改行したときにインデントを引き継ぐ |
@@ -574,9 +579,9 @@ Ctrl+K , で設定の画面が開きます。上の見出しで分類を選び�
 | `editor.inlineBlame` | `false` | カーソルのある行の右に、最後に変えた人と時期を出す |
 | `editor.menuBar` | `true` | メニューバーを表示する |
 | `editor.transparentBackground` | `false` | 背景を塗らず、端末の背景を見せる |
-| `editor.tabBarStyle` | `"extended"` | タブの並び。`"extended"` は3行、`"hidden"` は区切りの1行だけ、`"auto-hide"` はポインターを載せたときだけ出す |
+| `editor.tabBarStyle` | `"extended"` | タブバーの表示。`"extended"` は3行、`"hidden"` は区切りの1行だけ、`"auto-hide"` はポインターを載せたときだけ出す |
 | `editor.gutterStyle` | `"compact"` | 行番号の左右の余白。`"minimal"`、`"compact"`、`"extended"` の順に広い |
-| `editor.borderStyle` | `"rounded"` | 枠の線。`"theme"` と `"default"` はテーマの線、ほかに `"sharp"`、`"double"`、`"bold"`、`"ascii"`、`"none"` |
+| `editor.borderStyle` | `"rounded"` | 枠線の種類。`"theme"` と `"default"` はテーマの線、ほかに `"sharp"`、`"double"`、`"bold"`、`"ascii"`、`"none"` |
 | `editor.selectionStyle` | `"background"` | 選択範囲の見せ方。`"invert"` は文字と背景の色を入れ替える |
 | `editor.fullLineSelection` | `false` | 改行を含む選択を、行の右端まで塗る |
 | `editor.bracketPairColorization` | `false` | 括弧の色を深さで変える。1万行を超えるファイルでは変えない |
@@ -659,7 +664,7 @@ Ctrl+K Ctrl+T で一覧から選べます。選んでいる間は画面の色が
 ### 記号
 
 `appearance.overrides` で、画面の記号を好きな文字に変えられます。`appearance.icons` がどちらの値でも、ここに書いた文字が優先されます。
-書けるのは半角1文字だけです。それ以外の文字や知らない名前は使わず、ステータスバーで知らせます。
+書けるのは半角1文字だけです。それ以外の文字は使わず、ステータスバーで知らせます。ttt にだけある名前など、知らない名前は無視します。
 
 ```json
 {
@@ -675,15 +680,13 @@ Ctrl+K Ctrl+T で一覧から選べます。選んでいる間は画面の色が
 | `arrow-left`、`arrow-right` | はみ出したタブの送り |
 | `close` | 閉じるボタン |
 | `dirty` | 保存していない変更 |
-| `lock` | 読み取り専用のタブ |
 | `more` | メニューを開くボタン |
-| `ellipsis` | 省略した行 |
 | `add`、`remove`、`discard` | ステージ、ステージ解除、変更の破棄 |
 | `replace`、`replace-all` | 置換、すべて置換 |
 | `branch`、`commit` | ブランチ、コミット |
 | `git-merge` | 行の右に出す、最後に変えた人の前 |
 | `panel-explorer`、`panel-search`、`panel-changes`、`panel-pull-request` | サイドバーの見出し |
-| `function`、`class`、`interface`、`module`、`field`、`constant`、`variable`、`string`、`keyword`、`snippet`、`symbol` | 補完候補の種類 |
+| `function`、`class`、`module`、`field`、`constant`、`variable`、`keyword`、`snippet` | 補完候補の種類 |
 
 ### 言語サーバーの設定
 

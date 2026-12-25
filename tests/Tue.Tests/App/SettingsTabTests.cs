@@ -115,7 +115,7 @@ public class SettingsTabTests
     {
         using var app = Opened();
         app.ClickOn("外観");
-        app.ClickOn("枠の線");
+        app.ClickOn("枠線の種類");
         var (x, y) = app.Find("❯ 角丸");
         Assert.AreEqual("角", app.Driver.Screen[x + 1, y + 2].Text);
         app.Press("down", "down", "enter");
@@ -212,6 +212,19 @@ public class SettingsTabTests
         app.Workbench.Commands["settings.openJson"].Run();
         app.Tick();
         Assert.HasCount(2, app.Workbench.Editors.Tabs.ToArray());
+    }
+
+    [TestMethod]
+    public void A_theme_that_cannot_be_read_is_not_chosen()
+    {
+        using var app = new TestApp((Settings, """{ "theme": "nord" }"""), (".settings/themes/broken.json", "{"));
+        var before = Palette.Source;
+        app.Press("ctrl+k ctrl+t");
+        app.Type("broken");
+        app.Press("enter");
+        Assert.Contains("テーマ「broken」を読めません", app.Screen);
+        Assert.AreSame(before, Palette.Source);
+        Assert.AreEqual("""{ "theme": "nord" }""", app.Read(Settings));
     }
 
     [TestMethod]

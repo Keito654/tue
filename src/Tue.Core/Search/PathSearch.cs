@@ -46,12 +46,24 @@ public static class PathSearch
         foreach (var word in words)
         {
             // Whatever the name matches, the whole path matches too, and most paths do not.
-            if (Scattered(word, path) is not { } anywhere) return null;
+            if (!Holds(path, word)) return null;
             var (tier, score) = InARow(word, name) is { } a ? (0, a) : InARow(word, path) is { } b ? (1, b)
-                : (Scattered(word, name, onlyStarts: true) ?? Scattered(word, name)) is { } c ? (2, c) : (3, anywhere);
+                : (Scattered(word, name, onlyStarts: true) ?? Scattered(word, name)) is { } c ? (2, c) : (3, Scattered(word, path) ?? 0);
             (worst, sum) = (Math.Max(worst, tier), sum + score);
         }
         return (worst, sum);
+    }
+
+    /// <summary>Whether the characters are there in this order. This runs for every path and every key, so it leaves out the score.</summary>
+    static bool Holds(ReadOnlySpan<char> text, string word)
+    {
+        foreach (var c in word)
+        {
+            var at = text.IndexOfAny(c, char.ToUpperInvariant(c));
+            if (at < 0) return false;
+            text = text[(at + 1)..];
+        }
+        return true;
     }
 
     static int? InARow(ReadOnlySpan<char> word, ReadOnlySpan<char> text)

@@ -10,6 +10,7 @@ sealed class Picker(Workbench workbench, Func<string, IReadOnlyList<ListRow>> fi
 {
     const int MostRows = 10;
 
+    readonly CancellationTokenSource _closed = new();
     Dialog? _dialog;
     IReadOnlyList<ListRow> _rows = [];
     InputBox _input = null!;
@@ -22,6 +23,10 @@ sealed class Picker(Workbench workbench, Func<string, IReadOnlyList<ListRow>> fi
     public string Text { get; init; } = "";
     /// <summary>The list says this when no row fits.</summary>
     public Func<string> Nothing { get; init; } = () => "見つかりませんでした";
+    /// <summary>Stays below the rows, unless it is empty.</summary>
+    public Func<string> Footer { get; init; } = () => "";
+    /// <summary>Stops what still looks for rows.</summary>
+    public CancellationToken Closed => _closed.Token;
     /// <summary>Another row was selected, or none is left.</summary>
     public Action<ListRow?>? Moved { get; init; }
     /// <summary>Takes Enter before the list. Returns whether it did something with the text and closed the picker.</summary>
@@ -58,7 +63,7 @@ sealed class Picker(Workbench workbench, Func<string, IReadOnlyList<ListRow>> fi
             if (Entered?.Invoke(_input.Value.Trim()) != true) Open(_list.Selected);
             return true;
         };
-        Visual[] content = [_input, new Divider(), _list];
+        Visual[] content = [_input, new Divider(), _list, new Note(Footer)];
         if (Title is { } title) content = [new Heading(title), new Gap(), new Divider(), .. content];
         _dialog = workbench.Show(new VStack(content) { VerticalAlignment = Align.Stretch }, Title is null ? default : new(1, 0, 1, 0), Width);
         Refresh(selected);
@@ -68,7 +73,11 @@ sealed class Picker(Workbench workbench, Func<string, IReadOnlyList<ListRow>> fi
     /// <summary>Asks for the rows again, for example because more of them are known now.</summary>
     public void Refresh() => Refresh(Math.Max(0, _list.Selected));
 
-    public void Close() => _dialog!.Close();
+    public void Close()
+    {
+        _closed.Cancel();
+        _dialog!.Close();
+    }
 
     /// <summary>Goes to the next row, and from the last one back to the first.</summary>
     public void Step(int step)
@@ -82,7 +91,8 @@ sealed class Picker(Workbench workbench, Func<string, IReadOnlyList<ListRow>> fi
     void Refresh(int selected)
     {
         _rows = find(_input.Value);
-        _dialog!.Height = 2 + (Title is null ? 2 : 5) + (_rows.Count > 0 ? Math.Min(_rows.Count, MostRows) : Note.HeightOf(Nothing(), _dialog.Width!.Value - 4));
+        var cells = _dialog!.Width!.Value - 4;
+        _dialog.Height = 2 + (Title is null ? 2 : 5) + (_rows.Count > 0 ? Math.Min(_rows.Count, MostRows) : Note.HeightOf(Nothing(), cells)) + (Footer() is { Length: > 0 } footer ? Note.HeightOf(footer, cells) : 0);
         _list.Select(selected);
         Tell(_list.Selected);
     }

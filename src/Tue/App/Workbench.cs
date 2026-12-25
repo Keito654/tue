@@ -25,7 +25,8 @@ sealed partial class Workbench
     {
         (Root, SettingsPath) = (FileNames.Real(Path.GetFullPath(root)), FileNames.Canonical(settingsPath));
         KeybindingsPath = KeybindingsFile.PathBeside(SettingsPath);
-        (Settings, var error) = SettingsFile.Load(SettingsPath);
+        var (settings, error) = SettingsFile.Load(SettingsPath);
+        Settings = settings ?? new();
         Commands = new CommandTable(() => Focused, () => Stroke.EncodingOf(_app), Post, isMac ?? OperatingSystem.IsMacOS());
         Editors = new EditorArea(Commands, Focus)
         {

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Tue.App;
 using Tue.Settings;
 
@@ -17,9 +18,11 @@ public class ReferenceTests
         }
     }
 
+    static string Reference => File.ReadAllText(Path.Combine(Repository, "docs", "reference.md")).ReplaceLineEndings("\n");
+
     static void AssertHas(IEnumerable<string> rows)
     {
-        var reference = File.ReadAllText(Path.Combine(Repository, "docs", "reference.md"));
+        var reference = Reference;
         var missing = rows.Where(row => !reference.Contains(row, StringComparison.OrdinalIgnoreCase)).ToArray();
         Assert.IsEmpty(missing, $"Missing in docs/reference.md:\n{string.Join('\n', missing)}");
     }
@@ -50,14 +53,16 @@ public class ReferenceTests
     [TestMethod]
     public void Lists_every_setting_with_its_default()
     {
-        using var app = new TestApp();
-        app.Workbench.OpenSettings();
-        using var defaults = JsonDocument.Parse(app.Text);
+        using var defaults = JsonDocument.Parse(SettingsFile.ToJson(new()).ToString());
         AssertHas(RowsOf(defaults.RootElement, ""));
     }
 
     [TestMethod]
-    public void Lists_every_icon() => AssertHas(Icon.Names.Select(name => $"`{name}`"));
+    public void Lists_every_icon_and_no_other()
+    {
+        var table = Reference.Split("### 記号")[1].Split("| 使う場所 |")[1].Split("\n\n")[0];
+        CollectionAssert.AreEquivalent(Icon.Names.ToArray(), Regex.Matches(table, "`([^`]+)`").Select(match => match.Groups[1].Value).ToArray());
+    }
 
     static IEnumerable<string> RowsOf(JsonElement section, string prefix)
         => section.EnumerateObject().SelectMany(setting => setting.Value is { ValueKind: JsonValueKind.Object } inner && inner.EnumerateObject().Any()

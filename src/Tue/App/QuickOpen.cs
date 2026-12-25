@@ -19,6 +19,7 @@ sealed partial class QuickOpen
     string[] _commands = [];
     (string Root, QuickOpenSettings Settings)? _listed;
     string[] _names = [];
+    bool _isCut;
 
     public QuickOpen(Workbench workbench)
     {
@@ -44,23 +45,25 @@ sealed partial class QuickOpen
         var commands = _workbench.Commands.Available.Where(command => command.Id != "command.palette" && !command.Id.StartsWith("menu.", StringComparison.Ordinal))
             .OrderBy(command => order.GetValueOrDefault(command.Id, int.MaxValue)).Select(RowOf).ToArray();
         var (isListed, asksForFile) = (_listed == (root, settings), true);
-        if (!isListed) _names = [];
+        if (!isListed) (_names, _isCut) = ([], false);
         var candidates = Candidates();
         Picker picker = null!;
         picker = new Picker(_workbench, Find)
         {
             Text = text, Placeholder = "ファイル名で検索 (> コマンド、: 行)", Key = OnKey,
             Nothing = () => isListed || !asksForFile ? "見つかりませんでした" : "ファイルを調べています…",
+            Footer = () => _isCut && asksForFile ? $"ファイルが多いため、{FileList.Most:N0} 件だけから探しています" : "",
         };
         picker.Show();
         _workbench.Start(async () =>
         {
             // The rows that are known already do not wait for a folder that went away.
-            try { return await FileList.ReadAsync(root, settings.ShowHidden, settings.ShowGitIgnored).ConfigureAwait(false); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
-        }, names =>
+            try { return await FileList.ReadAsync(root, settings.ShowHidden, settings.ShowGitIgnored, picker.Closed).ConfigureAwait(false); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return ([], false); }
+        }, found =>
         {
-            (_listed, _names, isListed) = ((root, settings), names, true);
+            (_listed, isListed) = ((root, settings), true);
+            (_names, _isCut) = found;
             candidates = Candidates();
             picker.Refresh();
         });

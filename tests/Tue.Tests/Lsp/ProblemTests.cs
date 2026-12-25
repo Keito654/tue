@@ -43,9 +43,27 @@ public class ProblemTests
         lsp.App.ClickOn("エラー 1");
         Assert.Contains("a.fk:2  end missing", lsp.App.Screen);
         Assert.DoesNotContain("only a hint", lsp.App.Screen);
-        lsp.App.Type("bad");
         lsp.App.Press("enter");
         Assert.AreEqual(new Position(0, 4), lsp.App.Editor.Caret);
+    }
+
+    [TestMethod]
+    [DataRow("ctrl+k shift+m")]
+    [DataRow("ctrl+shift+m")]
+    public void The_key_opens_the_panel_goes_to_it_and_closes_it(string key)
+    {
+        using var app = new TestApp(KeyEncoding.Kitty, ("a.txt", "one"));
+        app.Open("a.txt");
+        app.Press(key);
+        Assert.Contains("問題はありません", app.Screen);
+        app.Press("ctrl+1");
+        Assert.AreEqual(app.Editor, app.Workbench.Focused);
+        app.Press(key);
+        Assert.IsTrue(app.Workbench.IsBottomPanelVisible);
+        Assert.AreNotEqual(app.Editor, app.Workbench.Focused);
+        app.Press(key);
+        Assert.IsFalse(app.Workbench.IsBottomPanelVisible);
+        Assert.AreEqual(app.Editor, app.Workbench.Focused);
     }
 
     [TestMethod]

@@ -47,8 +47,8 @@ sealed partial class Workbench
         ("表示(V)", 'v',
         [
             "command.palette", "file.quickOpen", "-",
-            "sidebar.explorer", "sidebar.search", "sidebar.searchReplace", "sidebar.changes", "problems.show", "-",
-            "sidebar.toggle", new("下のパネル", "panel.toggle", "-", "panel.problems", "panel.references", "-", "panel.taller", "panel.shorter", "panel.dockRight", "panel.dockBottom"), "terminal.toggle", "terminal.new", "terminal.newInEditor", "terminal.splitInEditor", "terminal.fullscreen", "-",
+            "sidebar.explorer", "sidebar.search", "sidebar.searchReplace", "sidebar.changes", "panel.problems", "-",
+            "sidebar.toggle", new("下のパネル", "panel.toggle", "-", "panel.references", "-", "panel.taller", "panel.shorter", "panel.dockRight", "panel.dockBottom"), "terminal.toggle", "terminal.new", "terminal.newInEditor", "terminal.splitInEditor", "terminal.fullscreen", "-",
             new("移動",
                 "editor.navigateBack", "editor.navigateForward", "editor.goToLastEdit", "-",
                 "editor.goToLine", "editor.goToMatchingBracket", "-",

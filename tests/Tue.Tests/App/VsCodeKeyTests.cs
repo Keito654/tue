@@ -179,7 +179,7 @@ public class VsCodeKeyTests
         ("workbench.action.navigateBack", "editor.navigateBack"),
         ("editor.action.rename", "editor.rename"),
         ("editor.action.formatDocument", "editor.formatDocument"),
-        ("workbench.actions.view.problems", "problems.show"),
+        ("workbench.actions.view.problems", "panel.problems"),
         ("editor.action.marker.nextInFiles", "problems.next"),
         ("editor.action.marker.next", "problems.next"),
         ("editor.action.marker.prevInFiles", "problems.prev"),
