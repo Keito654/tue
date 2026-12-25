@@ -1,8 +1,12 @@
 """Language servers, with fake_server.py in the place of a real one."""
 import json, os, sys, time
 
-F8, F12, SHIFT_F12, CTRL_SPACE, SAVE, END = "\x1b[19~", "\x1b[24~", "\x1b[24;2~", "\x00", "\x13", "\x1b[1;5F"
+from tui import IS_KITTY
+
+F8, F12, SHIFT_F12, CTRL_SPACE, CTRL_T, SAVE, END = "\x1b[19~", "\x1b[24~", "\x1b[24;2~", "\x00", "\x14", "\x13", "\x1b[1;5F"
 HOVER, BACK, RENAME, SHIFT_ALT_F = ("\x0b", "i"), ("\x0b", "-"), ("\x0b", "n"), "\x1bF"
+# As in VS Code. Without the kitty protocol, Ctrl+- of macOS does not arrive.
+WAY_BACK = ("\x1b[1;3D",) if sys.platform != "darwin" else ("\x1b[45;5u",) if IS_KITTY else BACK
 SERVER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fake_server.py")
 
 
@@ -58,6 +62,29 @@ def check_a_name_is_found_explained_and_changed_in_all_files(t):
     app.wait("保存しました")
     assert t.read("dir/c.fk") == "合計値\r\n", t.read("dir/c.fk")
     assert t.read("dir/b.fk") == "一\r\n𠮟👍 合計値\r\n", t.read("dir/b.fk")
+
+
+def check_references_stay_in_the_panel_and_lead_there_and_back(t):
+    t.write("a.fk", "👍 名前 = 1\n")
+    t.write("b.fk", "一\n名前\n")
+    app = start(t, "b.fk")
+    app.wait("(LSP)")
+    app.press("\x1b[B", SHIFT_F12)
+    app.wait("参照 (2 件)")
+    app.press("\x1b", CTRL_T)
+    app.wait("1: ")
+    app.click("参照")
+    app.wait("a.fk:1  👍 名前 = 1")
+    app.click("a.fk:1")
+    app.wait("a.fk ✕")
+    app.press(*WAY_BACK)
+    app.wait("b.fk ✕")
+    app.wait("Ln 2, Col 1")
+    # The key of the terminal goes there first, and hides the panel only from there.
+    app.press(CTRL_T)
+    app.wait_gone("a.fk:1")
+    app.press(CTRL_T)
+    app.wait_gone("ターミナル")
 
 
 def check_problems_are_counted_and_follow_the_text(t):
