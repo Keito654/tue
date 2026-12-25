@@ -93,6 +93,7 @@ def check_the_changes_panel_opens_files_in_their_encoding(t):
     for name in ("表.txt", "印.txt"):
         app.click(f"M {name}")
         app.wait(f"{name} (差分)")
+        app.wait("予定の行")
         assert "元の行" in rows(app, "予定の行")[0], "The versions are not side by side."
         app.press(END)
         typed[name] = app.type_japanese(f"diff of {name}", ["日本語", "ﾊﾞﾅﾅ", "が"])
@@ -105,6 +106,7 @@ def check_the_changes_panel_opens_files_in_their_encoding(t):
         assert staged(name) == expected, staged(name)
         app.click(f"M {name}")
         app.wait(f"{name} (ステージ済み)")
+        app.wait(typed[name])
         assert "元の行" in rows(app, typed[name])[0], "The staged version is not beside the old one."
 
     app.click("! 競合.txt")

@@ -43,7 +43,7 @@ def check_discard_and_new_branch(t):
     t.write("議事録 ぎ.txt", "一\n")
     app = t.start(env=ENV)
     app.press(*CHANGES)
-    app.click("議事録 ぎ.txt")
+    app.click("M 議事録 ぎ.txt")
     app.press(*CHANGES, "d")
     app.wait("元に戻せません")
     app.press(ENTER)

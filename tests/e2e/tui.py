@@ -6,6 +6,11 @@ STRIP = re.compile(rb"\x1b\[[<>=?][0-9;]*[umpqn]|\x1bP.*?\x1b\\|\x1b\][^\x07\x1b
 SYNC_END = b"\x1b[?2026l"
 ASKED = re.compile(rb"\x1b\[(?:6n|\?u|0?c|>1u)")
 
+# Seconds by which the app's output reaches the test late, as from a slow machine. What follows the first frame after a key takes twice as long, because that
+# frame often shows only that the app is busy. Every read is also cut inside the sequences that need an answer and inside its last one.
+LAG = float(os.environ.get("LAG") or 0)
+CUTS = re.compile(rb"(?<=\x1b\[)(?=6n|\?u|0?c|>1u|[^\x1b]+\Z)")
+
 # Terminals such as kitty and Ghostty report keys in another form to programs that ask for it. KEYS=kitty runs the checks as if in one of them.
 IS_KITTY = os.environ.get("KEYS") == "kitty"
 KEY = re.compile(r"\x1b\[200~.*?\x1b\[201~|\x1b\[[0-9;<?]*[A-Za-z~]|\x1bO[A-Z]|\x1b[^\x1b]|[\x00-\x1f]", re.S)
@@ -36,9 +41,16 @@ class Tui:
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLS, 0, 0))
         self.t0 = time.perf_counter() + 0.05
         self.screen = pyte.Screen(COLS, ROWS); self.stream = pyte.ByteStream(self.screen)
-        self.tail = b""; self.frames = []; self.visible = True; self.bytes = 0; self.alive = True; self.reports_keys = False; self.carry = b""
-    def _feed(self, data):
-        arrived = time.perf_counter()  # before the slow Python screen model runs
+        self.tail = b""; self.frames = []; self.visible = True; self.bytes = 0; self.alive = True; self.reports_keys = False; self.carry = b""; self.late = []; self.is_first_frame = True
+    def _read(self):
+        """Queues what the app has written. Nothing at all marks the end."""
+        try: d = os.read(self.fd, 1 << 16)
+        except OSError: d = b""
+        arrived = time.perf_counter()  # before the lag, and before the slow Python screen model runs
+        due = arrived + (LAG if self.is_first_frame else 2 * LAG)
+        if SYNC_END in d: self.is_first_frame = False
+        self.late += [(arrived, due, piece) for piece in (CUTS.split(d) if LAG else [d])]
+    def _feed(self, data, arrived):
         self.bytes += len(data); self.tail += data
         while True:
             i = self.tail.find(SYNC_END)
@@ -50,26 +62,30 @@ class Tui:
     def _apply(self, d):
         for m in re.finditer(rb"\x1b\[\?25([hl])", d): self.visible = m.group(1) == b"h"
         self.stream.feed(STRIP.sub(b"", d))
+    def _answer(self, data):
+        """Answers what the app asks the terminal. A sequence can arrive split between two reads."""
+        both = self.carry + data
+        asked = {m.group() for m in ASKED.finditer(both) if m.end() > len(self.carry)}
+        self.carry = both[-4:]
+        if b"\x1b[6n" in asked: os.write(self.fd, b"\x1b[%d;%dR" % (self.screen.cursor.y + 1, self.screen.cursor.x + 1))
+        # The answer about keys has to come before the one about the kind of terminal, which every terminal gives.
+        if IS_KITTY and b"\x1b[?u" in asked: os.write(self.fd, b"\x1b[?0u")
+        if asked & {b"\x1b[c", b"\x1b[0c"}: os.write(self.fd, b"\x1b[?62;22c")
+        if b"\x1b[>1u" in asked: self.reports_keys = True
     def pump(self, seconds, until=None):
         end = time.perf_counter() + seconds
         while time.perf_counter() < end:
-            if not select.select([self.fd], [], [], 0.002)[0]: continue
-            try: d = os.read(self.fd, 1 << 16)
-            except OSError: self.alive = False; return None
-            if not d: self.alive = False; return None
-            # A sequence can arrive split between two reads.
-            both = self.carry + d
-            asked = {m.group() for m in ASKED.finditer(both) if m.end() > len(self.carry)}
-            self.carry = both[-4:]
-            if b"\x1b[6n" in asked: os.write(self.fd, b"\x1b[%d;%dR" % (self.screen.cursor.y + 1, self.screen.cursor.x + 1))
-            # The answer about keys has to come before the one about the kind of terminal, which every terminal gives.
-            if IS_KITTY and b"\x1b[?u" in asked: os.write(self.fd, b"\x1b[?0u")
-            if asked & {b"\x1b[c", b"\x1b[0c"}: os.write(self.fd, b"\x1b[?62;22c")
-            if b"\x1b[>1u" in asked: self.reports_keys = True
-            self._feed(d)
-            if until and until(self): return self.frames[-1][0] if self.frames else time.perf_counter()
+            has_ended = self.late and not self.late[-1][2]
+            if select.select([] if has_ended else [self.fd], [], [], 0.002)[0]: self._read()
+            while self.late and self.late[0][1] <= time.perf_counter():
+                arrived, _, data = self.late.pop(0)
+                if not data: self.alive = False; return None
+                self._answer(data); self._feed(data, arrived)
+                if until and until(self): return self.frames[-1][0] if self.frames else time.perf_counter()
         return None
-    def send(self, s): os.write(self.fd, (as_kitty_reports(s) if self.reports_keys else s).encode() if isinstance(s, str) else s)
+    def send(self, s):
+        self.is_first_frame = True
+        os.write(self.fd, (as_kitty_reports(s) if self.reports_keys else s).encode() if isinstance(s, str) else s)
     def find(self, text):
         """Cell position just after `text`, or None."""
         for y in range(ROWS):
