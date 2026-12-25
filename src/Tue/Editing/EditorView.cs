@@ -307,6 +307,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         }
         // An edit in this view says itself what is selected after it.
         if (!_editing) _selections = _selections.Map(s => Whole(s.After(change)));
+        if (_pairs.Count > 0) MovePairs(change);
         Matches = [];
         _before.Clear();
         _run = null;
@@ -330,8 +331,6 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         if (Buffer.Version != version) Edited?.Invoke(this);
     }
 
-    public void Insert(string text) => Edit((buffer, s) => LineEdits.Type(buffer, s, text, Document.Indentation, Settings().AutoDedent));
-
     void DeleteTo(Func<Position, Position> target) => Edit((buffer, s) => LineEdits.Delete(buffer, s, target));
 
     public void DeleteWordLeft() => DeleteTo(p => p.Column > 0 ? WordLeft(p) : PreviousInText(p));
@@ -339,12 +338,12 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     public void Undo()
     {
         if (Document.IsReadOnly) Decorations.UndoTarget?.Undo();
-        else Change(Buffer.Undo);
+        else { Change(Buffer.Undo); _pairs.Clear(); }
     }
     public void Redo()
     {
         if (Document.IsReadOnly) Decorations.UndoTarget?.Redo();
-        else Change(Buffer.Redo);
+        else { Change(Buffer.Redo); _pairs.Clear(); }
     }
     public void SelectAll() => Select(new Selection(default, Buffer.End), reveal: false);
 

@@ -20,7 +20,7 @@ public class EditorFuzzTests
         "shift+alt+right", "shift+alt+left", "ctrl+k ctrl+b", "ctrl+k ctrl+k", "ctrl+k ctrl+g", "shift+alt+up", "shift+alt+down", "ctrl+l", "ctrl+]", "ctrl+k ctrl+x",
     ];
 
-    static readonly string[] Texts = ["日本語", "𠮟", "👨‍👩‍👧", "ﾊﾞ", "か\u3099", "a b", "{", "}", "　", "\t", "e\u0301"];
+    static readonly string[] Texts = ["日本語", "𠮟", "👨‍👩‍👧", "ﾊﾞ", "か\u3099", "a b", "{", "}", "　", "\t", "e\u0301", "(", ")", "\""];
 
     [TestMethod]
     [DataRow(11)]
@@ -56,7 +56,7 @@ public class EditorFuzzTests
     public void Several_carets_stay_in_order_and_on_whole_characters(int seed, bool wraps)
     {
         var random = new Random(seed);
-        using var app = Opened(wraps ? 26 : 48, wraps ? [(".settings/settings.json", """{ "editor": { "wordWrap": true } }""")] : []);
+        using var app = Opened(wraps ? 26 : 48, (".settings/settings.json", $$"""{ "editor": { "wordWrap": {{(wraps ? "true" : "false")}}, "autoClosing": { "brackets": true, "quotes": true } } }"""));
         var (log, several) = (new List<string>(), 0);
         for (var i = 0; i < 700; i++)
         {

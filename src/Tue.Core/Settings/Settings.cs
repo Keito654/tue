@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -109,8 +110,15 @@ public sealed record AutoClosingSettings
 public sealed record AutoSurroundSettings
 {
     public bool Enabled { get; init; } = true;
-    /// <summary>Pairs of an opening and a closing character, besides the usual brackets and quotes.</summary>
-    public string[][] ExtraPairs { get; init; } = [];
+    /// <summary>Pairs of an opening and a closing character, besides the usual brackets and quotes. The last one with the same opening character counts.</summary>
+    public string[][] ExtraPairs
+    {
+        get;
+        init => field = Array.TrueForAll(value, pair => pair is [var opener, var closer] && IsOneCharacter(opener) && IsOneCharacter(closer)) ? value
+            : throw new JsonException("editor.autoSurround.extraPairs の組は、[\"«\", \"»\"] のように空白以外の文字を2つ、1文字ずつ書いてください");
+    } = [];
+
+    static bool IsOneCharacter(string? text) => !string.IsNullOrWhiteSpace(text) && StringInfo.GetNextTextElementLength(text) == text.Length;
 }
 
 public sealed record ExplorerSettings

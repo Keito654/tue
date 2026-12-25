@@ -218,6 +218,8 @@ sealed class Highlighter
     const int GuessLines = 200;
     const int CollectEveryLines = 200;
     const int MaxCachedSpans = 4096;
+    /// <summary>StandardTokenType.String, which TextMateSharp keeps to itself.</summary>
+    const int StringToken = 2;
 
     readonly TextBuffer _buffer;
     readonly List<IStateStack?> _states = [];
@@ -242,6 +244,7 @@ sealed class Highlighter
     public string LanguageName { get; private set; } = "Plain Text";
     /// <summary>The theme has changed, so the text has to be read again from the start with <see cref="Advance"/>.</summary>
     public event Action? Restarted;
+    public bool HasLanguage => _grammar is not null;
     public bool IsComplete => _grammar is null || _valid >= _buffer.LineCount;
 
     public async Task LoadAsync(string? path, Action<Action> post, Action loaded)
@@ -331,6 +334,16 @@ sealed class Highlighter
         return spans;
     }
 
+    /// <summary>Whether text that is typed at a place becomes part of a string, or null while the lines before it are not read yet.</summary>
+    public bool? IsInString(int line, int column)
+    {
+        if (_grammar is null) return false;
+        if (_valid < line && line - _valid <= GuessLines) while (_valid < line) Step(_valid);
+        if (_valid < line || column >= MaxLineLength) return null;
+        var tokens = Tokenize(_buffer[line][..column] + "x", line == 0 ? null : _states[line - 1]).Tokens;
+        return tokens.Length > 0 && EncodedTokenAttributes.GetTokenType(tokens[^1]) == StringToken;
+    }
+
     bool TryGetSpans(int line, out StyledSpan[] spans)
     {
         if (_spans.TryGetValue(line, out spans!)) return true;
@@ -369,10 +382,11 @@ sealed class Highlighter
         (_oldValid, _reusableFrom) = (0, int.MaxValue);
     }
 
-    ITokenizeLineResult2 Tokenize(int line, IStateStack? state)
+    ITokenizeLineResult2 Tokenize(int line, IStateStack? state) => Tokenize(_buffer[line], state);
+
+    ITokenizeLineResult2 Tokenize(string text, IStateStack? state)
     {
         _tokenizedSinceCollect++;
-        var text = _buffer[line];
         return _grammar!.TokenizeLine2(text.Length > MaxLineLength ? text[..MaxLineLength] : text, state, TimeSpan.FromMilliseconds(200));
     }
 

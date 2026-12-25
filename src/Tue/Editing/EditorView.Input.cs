@@ -52,7 +52,7 @@ sealed partial class EditorView
             case TerminalKey.Enter when Document.IsReadOnly: Decorations.Activate(Caret.Line); break;
             case TerminalKey.Enter: Edit((buffer, s) => LineEdits.NewLine(buffer, s, Document.Indentation, Settings().AutoIndent)); break;
             case TerminalKey.Backspace when word: DeleteWordLeft(); break;
-            case TerminalKey.Backspace: DeleteTo(Backward); break;
+            case TerminalKey.Backspace: Edit((buffer, s) => LineEdits.Delete(buffer, s, DoomedBefore)); break;
             case TerminalKey.Delete when word: DeleteWordRight(); break;
             case TerminalKey.Delete: DeleteTo(NextInText); break;
             case TerminalKey.Tab when shift: Edit((buffer, s) => LineEdits.Outdent(buffer, s, Document.Indentation)); break;

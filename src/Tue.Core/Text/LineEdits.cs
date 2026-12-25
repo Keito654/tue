@@ -38,20 +38,26 @@ public static class LineEdits
     });
 
     /// <summary>Inserts typed text. A closing bracket typed on a blank line moves out one level.</summary>
-    public static Selections Type(TextBuffer buffer, Selections selections, string text, Indentation indent, bool autoDedent) => buffer.EditEach(selections, selection =>
+    /// <param name="isStep">Keeps this apart from what was typed before when undoing.</param>
+    /// <param name="special">Makes another edit at a selection instead, which has this index, when it does not return null.</param>
+    public static Selections Type(TextBuffer buffer, Selections selections, string text, Indentation indent, bool autoDedent, bool isStep = false, Func<Selection, int, Selection?>? special = null) => buffer.EditEach(selections, (selection, i) =>
     {
+        if (special?.Invoke(selection, i) is { } done) return done;
         var span = selection.Span;
         var (line, column) = span.Start;
         if (autoDedent && span.IsEmpty && text is "}" or ")" or "]" && column > 0 && string.IsNullOrWhiteSpace(buffer[line][..column]))
             span = span with { Start = new(line, column - (buffer[line][column - 1] == '\t' ? 1 : Math.Min(indent.Size, column))) };
         return Selection.At(buffer.Replace(span, text));
-    }, typing: !text.Contains('\n'));
+    }, typing: !isStep && !text.Contains('\n'));
 
     /// <summary>Deletes what is selected, and at a caret the text up to the place that <paramref name="target"/> gives.</summary>
-    public static Selections Delete(TextBuffer buffer, Selections selections, Func<Position, Position> target)
+    public static Selections Delete(TextBuffer buffer, Selections selections, Func<Position, Position> target) => Delete(buffer, selections, p => TextSpan.Between(target(p), p));
+
+    /// <summary>Deletes what is selected, and at a caret the span that <paramref name="doomedAt"/> gives.</summary>
+    public static Selections Delete(TextBuffer buffer, Selections selections, Func<Position, TextSpan> doomedAt)
     {
         // Two carets can reach for the same text, so what goes away is known before the first edit.
-        var doomed = selections.Map(s => s.IsEmpty ? new(target(s.Caret), s.Caret) : s);
+        var doomed = selections.Map(s => s.IsEmpty ? doomedAt(s.Caret) is var (start, end) ? new(start, end) : s : s);
         return buffer.Edit(selections, () => buffer.EditEach(doomed, s => Selection.At(buffer.Replace(s.Span, ""))), typing: selections.All(s => s.IsEmpty));
     }
 

@@ -467,13 +467,13 @@ Ctrl+K , で settings.json が開きます。保存するとすぐに反映さ�
 | `editor.bracketPairColorization` | `false` | 括弧の色を深さで変える |
 | `editor.previewTabs` | `true` | 1回のクリックで開いたファイルを、次に開くファイルと入れ替わるタブに出す |
 | `editor.focusOnOpen` | `false` | 1回のクリックでファイルを開いたときにエディタへ移る |
-| `editor.autoClosing.brackets` | `false` | 開き括弧を打ったときに閉じ括弧も入れる |
+| `editor.autoClosing.brackets` | `false` | 開き括弧を打ったときに閉じ括弧も入れる。行の終わり、空白の前、`)` `]` `}` の前でだけ働く |
 | `editor.autoClosing.quotes` | `false` | 引用符を打ったときに閉じる引用符も入れる |
 | `editor.autoClosing.skipClosing` | `true` | 自動で入った閉じ括弧と同じ文字を打つと、その後ろへ進む |
 | `editor.autoClosing.deletePairs` | `true` | 自動で入った空の組の中で Backspace を押すと、両方消す |
 | `editor.autoClosing.inStrings` | `false` | 文字列の中でも自動で閉じる |
 | `editor.autoClosing.plainText` | `false` | 言語が分からないファイルでも自動で閉じる |
-| `editor.autoSurround.enabled` | `true` | 選択して括弧か引用符を打つと、選択範囲を囲む |
+| `editor.autoSurround.enabled` | `true` | 選択して `(` `[` `{` `"` `'` `` ` `` を打つと、選択範囲を囲む |
 | `editor.autoSurround.extraPairs` | `[]` | 囲むのに使う文字の組を足す。`[["«", "»"]]` のように開きと閉じを1文字ずつ書く |
 | `editor.autoReload` | `true` | 開いているファイルをほかのプログラムが変更したら、自動で読み込み直す。保存していない変更があるファイルは読み込み直さない |
 | `editor.syntaxHighlight` | `true` | シンタックスハイライトを使う |
