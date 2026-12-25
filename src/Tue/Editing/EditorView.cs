@@ -263,6 +263,15 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         Moved?.Invoke(this);
     }
 
+    /// <summary>Scrolls when something on the screen, such as the box to search in, covers the selection.</summary>
+    public void KeepClearOf(Rectangle cover)
+    {
+        var (start, end) = (_selection.Span.Start, _selection.Span.End);
+        var y = Bounds.Y + Rows.RowOf(end) - _topRow;
+        if (y < cover.Y || y >= cover.Bottom || Bounds.X + GutterWidth + CellOf(end) - _leftCell <= cover.X || start.Line == end.Line && Bounds.X + GutterWidth + CellOf(start) - _leftCell >= cover.Right) return;
+        ScrollTo(Rows.RowOf(end) - Math.Max(cover.Bottom - Bounds.Y, TextHeight / 2), _leftCell);
+    }
+
     int MaxTop => Math.Max(0, Rows.Count - Math.Max(1, TextHeight));
 
     void Reveal()

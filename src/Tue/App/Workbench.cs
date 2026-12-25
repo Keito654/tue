@@ -167,10 +167,10 @@ sealed partial class Workbench
     }
 
     // XenoAtom.Terminal.UI draws again only the rectangle around what changed, and loses the wide characters that its left
-    // and right edges cut in two. Only a dialog, a menu or a list over the text has any there. The body is as wide as the window.
+    // and right edges cut in two. Only a dialog, a menu, or a list or field over the text has any there. The body is as wide as the window.
     void KeepWideCharactersWhole()
     {
-        if (Focused != _lastFocus || Focused is EditorView { Popup: not null }) _body.Redraw();
+        if (Focused != _lastFocus || Focused is EditorView { Popup: not null } || Editors.Groups.Any(group => group.Find.View.IsVisible)) _body.Redraw();
     }
 
     Visual? _lastFocus;

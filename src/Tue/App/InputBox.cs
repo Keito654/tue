@@ -120,8 +120,10 @@ sealed class InputBox : Visual, ICursorProvider, IHasScope, ITakesText
 
     int Start => HasPrompt ? 3 : 1;
     /// <summary>The cells for text, with one after it for the cursor.</summary>
-    int Room => Math.Max(1, Bounds.Width - Start - 1 - (Actions.Length == 0 ? 0 : ActionCells.Sum(action => action.Width + 1)));
-    IEnumerable<(FieldAction Action, int Width)> ActionCells => Actions.Select(action => (action, CellText.Width(action.Text(), 4)));
+    int Room => Math.Max(1, Bounds.Width - Start - 1 - ActionCells.Sum(action => action.Width + 1));
+    IEnumerable<(FieldAction Action, int Width)> ActionCells => ShownActions.Select(action => (action, CellText.Width(action.Text(), 4)));
+    /// <summary>In a narrow field the text needs the room.</summary>
+    FieldAction[] ShownActions => Bounds.Width - Start - 1 - Actions.Sum(action => CellText.Width(action.Text(), 4) + 1) < 4 ? [] : Actions;
 
     FieldAction? ActionAt(int localX)
     {

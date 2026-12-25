@@ -167,7 +167,7 @@ public class LookTests
     [TestMethod]
     public void The_found_text_stands_out_from_its_selection()
     {
-        using var app = Opened("\"selectionStyle\": \"invert\"", "one two");
+        using var app = Opened("\"selectionStyle\": \"invert\"", "one two", columns: 80);
         app.Press("ctrl+f");
         app.Type("two");
         app.Press("enter");

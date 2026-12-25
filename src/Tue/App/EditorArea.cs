@@ -111,7 +111,7 @@ sealed class EditorGroup : Visual
     }
 
     protected override int ChildrenCount => _content is null ? 3 : 4;
-    protected override Visual GetChild(int index) => index switch { 0 => _strip, 1 => _menu, 2 => Find.View, _ => _content! };
+    protected override Visual GetChild(int index) => index switch { 0 => _strip, 1 => _menu, 2 when _content is not null => _content, _ => Find.View };
 
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
     {
@@ -125,9 +125,9 @@ sealed class EditorGroup : Visual
         var menu = Math.Min(3, r.Width);
         _strip.Arrange(new Rectangle(r.X, r.Y, r.Width - menu, Math.Min(1, r.Height)));
         _menu.Arrange(new Rectangle(r.Right - menu, r.Y, menu, Math.Min(1, r.Height)));
-        var find = Find.View.IsVisible ? Math.Min(Find.View.DesiredSize.Height, Math.Max(0, r.Height - 1)) : 0;
-        Find.View.Arrange(new Rectangle(r.X, r.Y + 1, r.Width, find));
-        _content?.Arrange(new Rectangle(r.X, r.Y + 1 + find, r.Width, Math.Max(0, r.Height - 1 - find)));
+        var content = new Rectangle(r.X, r.Y + 1, r.Width, Math.Max(0, r.Height - 1));
+        _content?.Arrange(content);
+        Find.View.Arrange(Find.PlaceOn(content));
     }
 
     protected override void RenderOverride(CellBuffer buffer)

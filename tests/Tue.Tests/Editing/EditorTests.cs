@@ -152,7 +152,8 @@ public class EditorTests
         app.Type("猫");
         app.Press("tab");
         app.Type("ねこ");
-        app.ClickOn("すべて置換");
+        app.ClickOn("⟳ すべて");
+        Assert.Contains("2 件を置換しました", app.Screen);
         Assert.AreEqual("ねこと犬\nねこ\n", app.Text);
         app.Press("escape");
         app.Type("！");

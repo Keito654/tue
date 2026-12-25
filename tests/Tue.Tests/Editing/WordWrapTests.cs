@@ -275,6 +275,9 @@ public class WordWrapTests
         using var app = Opened("lazy fox " + Fox);
         app.Press("ctrl+f");
         app.Type("lazy");
+        // The box would cover it in such a narrow window.
+        app.Workbench.Editors.Active.Find.View.IsVisible = false;
+        app.Tick();
         var (x, y) = app.Find("the lazy dog");
         var marked = Enumerable.Range(0, 12).Where(i => app.Driver.Screen[x + i, y].Style.TryGetBackground(out var color) && color == Palette.Match);
         Assert.AreEqual("4 5 6 7", string.Join(' ', marked));
