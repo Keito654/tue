@@ -18,7 +18,8 @@ public class ThemeTests
     {
         var screen = app.Driver.Screen;
         return string.Join('\n', app.Screen.Replace(Path.GetFileName(app.Root), "").Split('\n').Take(screen.Height)
-            .Select((text, y) => $"{text}|{string.Join(' ', Enumerable.Range(0, screen.Width).Select(x => screen[x, y].Style))}"));
+            // Who wrote a line appears in the status bar only after git has answered.
+            .Select((text, y) => $"{(y < screen.Height - 1 ? text : "")}|{string.Join(' ', Enumerable.Range(0, screen.Width).Select(x => $"{ColorsOf(app, x, y)} {screen[x, y].Style.TextStyle}"))}"));
     }
 
     static (Color? Text, Color? Background) ColorsOf(TestApp app, string text) => app.Find(text) is var (x, y) ? ColorsOf(app, x, y) : default;
