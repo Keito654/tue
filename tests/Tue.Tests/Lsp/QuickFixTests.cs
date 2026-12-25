@@ -64,9 +64,23 @@ public class QuickFixTests
     }
 
     [TestMethod]
-    [DataRow("""{ "title": "Fix", "command": "fix", "arguments": [1, "$uri"] }""")]
-    [DataRow("""{ "title": "Fix", "command": { "title": "Fix", "command": "fix", "arguments": [1, "$uri"] } }""")]
-    public void A_command_makes_its_edits_through_the_editor(string action)
+    [DataRow("{ \"title\": \"Fix\", \"edit\": EDIT }", "barfoo", DisplayName = "the edit")]
+    [DataRow("{ \"#error\": \"no\" }", "foo", DisplayName = "an error")]
+    public void An_action_with_a_command_can_get_its_edit_later_too(string answer, string text)
+    {
+        using var lsp = Start($$"""
+            {{Actions("""{ "title": "Fix", "data": 5, "command": { "title": "", "command": "after" } }""")}}, "codeAction/resolve": {{answer.Replace("EDIT", Changes("$root/a.fk", Edit(0, 0, 0, "bar")))}}
+            """);
+        Choose(lsp, "Fix");
+        lsp.WaitForMessage("workspace/executeCommand");
+        Assert.AreEqual("after", (string?)lsp.Got("workspace/executeCommand").Single()["params"]!["command"]);
+        Assert.AreEqual(text, lsp.TextAtServer);
+    }
+
+    [TestMethod]
+    [DataRow("""{ "title": "Fix", "command": "fix", "arguments": [1, "$uri"] }""", 0)]
+    [DataRow("""{ "title": "Fix", "command": { "title": "Fix", "command": "fix", "arguments": [1, "$uri"] } }""", 1)]
+    public void A_command_makes_its_edits_through_the_editor(string action, int resolved)
     {
         using var lsp = Start($$"""
             {{Actions(action)}}, "workspace/executeCommand": { "#apply": {{Changes("$root/a.fk", Edit(0, 0, 3, "bar"))}}, "then": { "#apply": {{Changes("$root/a.fk", Edit(0, 3, 3, "!"))}}, "then": null } }
@@ -78,6 +92,7 @@ public class QuickFixTests
         Assert.AreEqual(("fix", 1), ((string?)question["command"], (int?)question["arguments"]![0]));
         CollectionAssert.AreEqual(new[] { true, true }, Answers(lsp));
         Assert.AreEqual("bar!", lsp.TextAtServer);
+        Assert.HasCount(resolved, lsp.Got("codeAction/resolve"), "The protocol has this question for an action, not for a command alone.");
     }
 
     static bool[] Answers(LspApp lsp) => [.. lsp.Log.Where(message => message["id"]?.ToString() == "apply").Select(message => (bool)message["result"]!["applied"]!)];
