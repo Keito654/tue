@@ -143,6 +143,7 @@ public class ThemeTests
     [TestMethod]
     [DataRow("nowhere", "テーマ「nowhere」がありません")]
     [DataRow("../settings", "テーマ「../settings」がありません")]
+    [DataRow("a\0b", "テーマ「a")]
     [DataRow("broken", "テーマ「broken」を読めません")]
     [DataRow("list", "テーマ「list」を読めません")]
     public void A_theme_that_cannot_be_read_leaves_the_look_and_says_why(string name, string message)

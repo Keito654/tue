@@ -143,8 +143,10 @@ static class Palette
 
     public static void Use(ThemeFile theme, EditorSettings settings)
     {
-        (Source, _isTransparent, _styles) = (theme, settings.TransparentBackground, []);
+        (Source, _isTransparent) = (theme, settings.TransparentBackground);
         Tone.Resolve(ColorOf);
+        // Last, because previews of Markdown read styles on another thread, and one made from old colors must not stay.
+        _styles = [];
         Brackets = [.. theme.BracketColors.Select(Parse)];
         Lines = LinesOf(settings.BorderStyle, theme);
         Theme = new()
