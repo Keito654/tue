@@ -24,13 +24,18 @@ sealed partial class EditorView
         var metrics = new RenderMetrics(gutter, Math.Max(0, Bounds.Width - gutter.Width - 1), TabSize, settings, settings.IndentGuides ? GuideAt(Caret.Line) : null);
         var (rows, focused) = (Rows, HasFocus);
         var isActive = focused || IsActive();
-        var bracket = focused && _selection.IsEmpty ? LineEdits.MatchBracket(Buffer, Caret) : null;
+        var bracket = focused && Selection.IsEmpty ? LineEdits.MatchBracket(Buffer, Caret) : null;
+        Position? terminalCaret = focused ? ShownCaret : null;
         var firstMatch = FirstMatchFrom(_topRow < rows.Count ? rows.NearestLine(_topRow, 1) : 0);
         for (var y = 0; y < Bounds.Height; y++)
         {
             var row = _topRow + y;
             int? value = row < rows.Count ? rows[row] : null;
-            if (value >= 0) RenderLine(buffer, rows, Bounds.Y + y, row, isActive, bracket, ref firstMatch, metrics);
+            if (value >= 0)
+            {
+                RenderLine(buffer, rows, Bounds.Y + y, row, isActive, bracket, ref firstMatch, metrics);
+                if (_selections.Count > 1) RenderOthers(buffer, Bounds.Y + y, row, terminalCaret, metrics);
+            }
             else if (value is { } v && RowMap.RemovedLine(v) is { } removed && Decorations.Removed is var (document, look)) RenderRemoved(buffer, Bounds.Y + y, document, look, removed, rows.StartOf(row), rows.EndOf(row), metrics);
             else RenderSpacer(buffer, Bounds.Y + y, value, focused && row == rows.RowOf(Caret.Line), metrics);
         }
@@ -99,7 +104,7 @@ sealed partial class EditorView
         var text = Buffer[line];
         var shown = text.AsSpan(rowStart..(rowEnd ?? text.Length));
         var tinted = Decorations.LineBackground(line);
-        var background = tinted ?? (isActive && line == Caret.Line && _selection.IsEmpty ? Palette.CurrentLine : Palette.Background);
+        var background = tinted ?? (isActive && HasCaretOnly(line) ? Palette.CurrentLine : Palette.Background);
         var plain = Style.None.WithForeground(Palette.Text).WithBackground(background);
         RenderGutter(buffer, y, Document, Decorations, line, continues: rowStart > 0, plain, metrics);
 
@@ -148,7 +153,7 @@ sealed partial class EditorView
             if (here.Line == line) Paint(buffer, y, row, here.Column, here.Column + 1, Style.None.WithBackground(Palette.Bracket), metrics);
             if (other.Line == line) Paint(buffer, y, row, other.Column, other.Column + 1, Style.None.WithBackground(Palette.Bracket), metrics);
         }
-        RenderSelection(buffer, y, row, _selection.Span, metrics);
+        RenderSelection(buffer, y, row, Selection.Span, metrics);
         // It is selected as well, and its text would not stand out from the color of a selection in every theme.
         if (hasMatch && ActiveMatch >= 0 && ActiveMatch < Matches.Count && Range(Matches[ActiveMatch], line, text.Length) is var (first, last)) Paint(buffer, y, row, first, Math.Min(last, text.Length), Palette.ActiveMatchText, metrics, replaces: true);
         if (metrics.Settings.IndentGuides && rowStart == 0) RenderGuides(buffer, y, line, metrics);

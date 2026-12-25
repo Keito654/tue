@@ -36,18 +36,28 @@ public sealed record CommentSyntax(string? Line, BlockComment? Block)
     };
 }
 
-/// <summary>Edits with block comments that follow the rules of VS Code. Each is one undo step and returns the new selection.</summary>
+/// <summary>Edits with block comments that follow the rules of VS Code. Each is one undo step and returns the new selections.</summary>
 public static class BlockCommentEdits
 {
-    /// <summary>Puts the selection in a comment, or removes the comment it is in.</summary>
-    public static Selection Toggle(TextBuffer buffer, Selection selection, BlockComment tokens)
+    /// <summary>Puts each selection in a comment, or removes the comment it is in.</summary>
+    public static Selections Toggle(TextBuffer buffer, Selections selections, BlockComment tokens)
     {
-        var (start, end) = selection.Span;
+        var comments = selections.Select(selection => CommentOf(buffer, selection.Span, tokens)).ToArray();
+        return buffer.EditEach(selections, (selection, i) =>
+        {
+            var isDone = i > 0 && comments[i] is not null && comments[i] == comments[i - 1];
+            if (isDone) return selection;
+            return CommentOf(buffer, selection.Span, tokens) is { } found ? Remove(buffer, selection, tokens, found) : Add(buffer, selection, tokens, selection.Span);
+        });
+    }
+
+    static TextSpan? CommentOf(TextBuffer buffer, TextSpan span, BlockComment tokens)
+    {
+        var (start, end) = span;
         var (open, close) = tokens;
-        var comment = open == close
-            ? Around(buffer, selection.Span, tokens)
+        return open == close
+            ? Around(buffer, span, tokens)
             : Pair(buffer, tokens, start with { Column = LastIndexOf(buffer[start.Line], open, start.Column + open.Length) }, end with { Column = IndexOf(buffer[end.Line], close, end.Column - close.Length) });
-        return comment is { } found ? Remove(buffer, selection, tokens, found) : Add(buffer, selection, tokens, selection.Span);
     }
 
     /// <summary>The comment around a span when both tokens are the same. VS Code cannot remove such a comment, because it takes the closing token for the opening one.</summary>
@@ -66,8 +76,11 @@ public static class BlockCommentEdits
         bool HasOddCount(ReadOnlySpan<char> text) => text.Count(token) % 2 == 1;
     }
 
-    /// <summary>Puts the touched lines in one comment, or removes a comment there. For file types without line comments.</summary>
-    public static Selection CommentLines(TextBuffer buffer, Selection selection, BlockComment tokens, CommentChange change)
+    /// <summary>Puts the lines that each selection touches in one comment, or removes a comment there. For file types without line comments.</summary>
+    public static Selections CommentLines(TextBuffer buffer, Selections selections, BlockComment tokens, CommentChange change)
+        => buffer.EditEach(selections, (selection, i) => i > 0 && selections[i].Lines.First <= selections[i - 1].Lines.Last ? selection : CommentLines(buffer, selection, tokens, change));
+
+    static Selection CommentLines(TextBuffer buffer, Selection selection, BlockComment tokens, CommentChange change)
     {
         var (first, last) = selection.Lines;
         var (start, end) = selection.Span;
@@ -110,11 +123,8 @@ public static class BlockCommentEdits
     static Selection Add(TextBuffer buffer, Selection selection, BlockComment tokens, TextSpan span)
     {
         var (start, end) = span;
-        buffer.Edit(selection.Caret, () =>
-        {
-            buffer.Replace(TextSpan.At(end), " " + tokens.Close);
-            buffer.Replace(TextSpan.At(start), tokens.Open + " ");
-        });
+        buffer.Replace(TextSpan.At(end), " " + tokens.Close);
+        buffer.Replace(TextSpan.At(start), tokens.Open + " ");
         Position Moved(Position p) => p.Line == start.Line && p >= start ? p with { Column = p.Column + tokens.Open.Length + 1 } : p;
         return new(Moved(selection.Anchor), Moved(selection.Caret));
     }
@@ -126,11 +136,8 @@ public static class BlockCommentEdits
         var textEnd = end with { Column = end.Column - tokens.Close.Length };
         if (textStart < textEnd && buffer[start.Line].AsSpan(textStart.Column) is [' ', ..]) textStart = textStart with { Column = textStart.Column + 1 };
         if (textStart < textEnd && buffer[end.Line].AsSpan(0, textEnd.Column) is [.., ' ']) textEnd = textEnd with { Column = textEnd.Column - 1 };
-        buffer.Edit(selection.Caret, () =>
-        {
-            buffer.Replace(new(textEnd, end), "");
-            buffer.Replace(new(start, textStart), "");
-        });
+        buffer.Replace(new(textEnd, end), "");
+        buffer.Replace(new(start, textStart), "");
         Position Moved(Position p) => new TextChange(new(start, textStart), start).Map(new TextChange(new(textEnd, end), textEnd).Map(p));
         return new(Moved(selection.Anchor), Moved(selection.Caret));
     }

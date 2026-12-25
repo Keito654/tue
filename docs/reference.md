@@ -191,24 +191,83 @@ Ctrl+Tab は押すとすぐ前のタブへ移り、続けて押すとさらに�
 | Ctrl+K Ctrl+U | | 行コメントの削除 |
 | Alt+Up | | 行を上へ移動 |
 | Alt+Down | | 行を下へ移動 |
+| Shift+Alt+Up | | 行を上へコピー |
+| Shift+Alt+Down | | 行を下へコピー |
 | Ctrl+Enter | Cmd+Enter | 下に行を挿入 |
+| Ctrl+Shift+Enter | Shift+Cmd+Enter | 上に行を挿入 |
+| Ctrl+L | Cmd+L | 行を選択 |
+| Ctrl+] | Cmd+] | 行の字下げを増やす |
+| Ctrl+[ | Cmd+[ | 行の字下げを減らす |
+| Ctrl+K Ctrl+X | | 行末の空白を削除 |
 | Alt+Delete | | 単語の終わりまで削除 |
 | Alt+Backspace | | 単語の始まりまで削除 |
 | Ctrl+Shift+K、Ctrl+K K | Shift+Cmd+K | 行を削除 |
 | Ctrl+K J | | 行を結合 |
 | Ctrl+K O | | 行を並べ替え |
 | Ctrl+G | | 行へ移動 |
+| Shift+Alt+Right (macOS 以外)、Ctrl+Shift+Right (macOS) | | 選択範囲を広げる |
+| Shift+Alt+Left (macOS 以外)、Ctrl+Shift+Left (macOS) | | 選択範囲を狭める |
+| Ctrl+K Ctrl+B | | 選択の起点を設定 |
+| Ctrl+K Ctrl+K | | 起点からカーソルまで選択 |
 | Ctrl+Shift+\、Ctrl+K M | Shift+Cmd+\ | 対応する括弧へ移動 |
+| Ctrl+K Ctrl+Q | | 最後に編集した場所へ移動 |
+| Ctrl+Up | | カーソルを動かさずに1行上へスクロール |
+| Ctrl+Down | | カーソルを動かさずに1行下へスクロール |
+| Alt+PageUp | | カーソルを動かさずに1画面上へスクロール |
+| Alt+PageDown | | カーソルを動かさずに1画面下へスクロール |
 | Ctrl+K Ctrl+L、Ctrl+K [ | | 折りたたみの切り替え |
+| Ctrl+Shift+[ | Alt+Cmd+[ | 折りたたむ |
+| Ctrl+Shift+] | Alt+Cmd+] | 展開 |
+| Ctrl+K Ctrl+Shift+L | | 内側も含めて折りたたみを切り替え |
+| Ctrl+K Ctrl+[ | | 内側も含めて折りたたむ |
+| Ctrl+K Ctrl+] | | 内側も含めて展開 |
 | Ctrl+K Ctrl+0、Ctrl+K 0 | | すべて折りたたむ |
 | Ctrl+K Ctrl+J、Ctrl+K 9 | | すべて展開 |
+| Ctrl+K Ctrl+1、Ctrl+K 1 | | 1 段目を折りたたむ |
+| Ctrl+K Ctrl+2、Ctrl+K 2 | | 2 段目を折りたたむ |
+| Ctrl+K Ctrl+3、Ctrl+K 3 | | 3 段目を折りたたむ |
+| Ctrl+K Ctrl+4、Ctrl+K 4 | | 4 段目を折りたたむ |
+| Ctrl+K Ctrl+5、Ctrl+K 5 | | 5 段目を折りたたむ |
+| Ctrl+K Ctrl+6、Ctrl+K 6 | | 6 段目を折りたたむ |
+| Ctrl+K Ctrl+7、Ctrl+K 7 | | 7 段目を折りたたむ |
 | Alt+Z | | 右端での折り返しの切り替え |
 
+「折りたたむ」をもう一度押すと、1つ外側も折りたたみます。「1 段目を折りたたむ」などは、カーソルのある場所を開いたままにします。
 選択範囲がないときの切り取りとコピーは、行全体が対象です。
+選択範囲は、カーソルのある単語、括弧の中、括弧を含む範囲、行、全体の順に広がります。狭めると、広げる前に順に戻ります。
+選択の起点は Esc で取り消せます。
 右端での折り返しは、Alt+Z か「表示」メニューで、開いているすべてのファイルについて一時的に切り替えられます。settings.json は書き換えません。ずっと変えるときは「オプション」メニューの「エディタ」で切り替えてください。次に起動したときか settings.json を保存したときに、`editor.wordWrap` の値に戻ります。
 Alt を押しながらホイールを回すと、横にスクロールします。Shift でも同じですが、Windows Terminal や VS Code のターミナルのように、Shift を押している間のホイールをアプリに渡さない端末では動きません。
-Alt+Backspace (Mac では Option+Delete) は、macOS・Linux では kitty keyboard protocol 対応端末で動き、Windows でもそのまま動きます。単語削除には Ctrl+Backspace も使えます。ほかの端末では Alt+Shift+Left や Ctrl+Shift+Left で単語を選択してから削除します。
+Alt+Backspace (Mac では Option+Delete) は、macOS・Linux では kitty keyboard protocol 対応端末で動き、Windows でもそのまま動きます。単語削除には Ctrl+Backspace も使えます。ほかの端末では Ctrl+Shift+Left (macOS では Shift+Alt+Left) で単語を選択してから削除します。
 CSS、HTML、XML、Markdown のように行コメントがない種類のファイルでは、行コメントの各キーは、対象の行全体を1つのブロックコメントで囲みます。
+
+### 複数のカーソル
+
+| キー | Cmd を使うキー | 操作 |
+|---|---|---|
+| Ctrl+D | Cmd+D | 次の一致を選択に追加 |
+| Ctrl+K Ctrl+D | | 選択を次の一致へ移動 |
+| Ctrl+Shift+L、Ctrl+F2、Ctrl+K A | Shift+Cmd+L | 一致をすべて選択 |
+| Ctrl+Alt+Up、Ctrl+Shift+Up | | カーソルを上に追加 |
+| Ctrl+Alt+Down、Ctrl+Shift+Down | | カーソルを下に追加 |
+| Shift+Alt+I | | 選択した行の終わりにカーソルを追加 |
+| Ctrl+U | Cmd+U | カーソルの操作を元に戻す |
+| Esc | | カーソルを1つに戻す |
+| Ctrl+Shift+Alt+Up | | 矩形選択を上へ広げる |
+| Ctrl+Shift+Alt+Down | | 矩形選択を下へ広げる |
+| Ctrl+Shift+Alt+Left | | 矩形選択を左へ広げる |
+| Ctrl+Shift+Alt+Right | | 矩形選択を右へ広げる |
+| Ctrl+Shift+Alt+PageUp | | 矩形選択を1画面上へ広げる |
+| Ctrl+Shift+Alt+PageDown | | 矩形選択を1画面下へ広げる |
+
+Alt を押しながらクリックすると、その場所にカーソルを追加します。カーソルのある場所をクリックすると、そのカーソルを外します。
+Shift と Alt を押しながらドラッグするか、中ボタンでドラッグすると、矩形に選択します。端末がこれらの操作を自分で使うときは、キーで選択してください。
+
+文字の入力、削除、カーソルの移動、行の操作、コメントは、すべてのカーソルに効きます。元に戻すと、1回で全部戻ります。
+複数の選択範囲をコピーして同じ数のカーソルに貼り付けると、1つずつ入ります。ほかのテキストも、行の数とカーソルの数が同じなら1行ずつ入ります。
+
+何も選択していないときの Ctrl+D は、カーソルのある単語を選択します。そのあとは、大文字と小文字を区別して、同じ単語だけを探します。
+範囲を選択してから Ctrl+D を押したときは、単語の一部にも一致します。大文字と小文字を区別するかどうかは、検索欄の設定に従います。
 
 ### 検索と置換
 
@@ -218,6 +277,8 @@ CSS、HTML、XML、Markdown のように行コメントがない種類のファ�
 | Ctrl+H、Ctrl+R | Alt+Cmd+F | 置換 |
 | F3、Ctrl+K G | Cmd+G | 次を検索 |
 | Shift+F3、Ctrl+K Shift+G | Shift+Cmd+G | 前を検索 |
+| Ctrl+F3、Ctrl+K Ctrl+G | Cmd+F3 | 選択した語で次を検索 |
+| Ctrl+Shift+F3、Ctrl+K Ctrl+Shift+G | Shift+Cmd+F3 | 選択した語で前を検索 |
 
 検索欄と置換欄にいるときは、次のキーも使えます。
 
@@ -228,6 +289,7 @@ CSS、HTML、XML、Markdown のように行コメントがない種類のファ�
 | Alt+R | Alt+Cmd+R | 正規表現を使う |
 | Ctrl+Shift+1 | Shift+Cmd+1 | 1件を置換 |
 | Ctrl+Alt+Enter、Alt+A | Cmd+Enter、Alt+Cmd+Enter | すべて置換 |
+| Alt+Enter、Ctrl+K A | | 一致をすべて選択してエディタへ移動 |
 
 ### Markdown プレビュー
 
@@ -519,13 +581,13 @@ Ctrl+K , で設定の画面が開きます。上の見出しで分類を選び�
 | `editor.bracketPairColorization` | `false` | 括弧の色を深さで変える。1万行を超えるファイルでは変えない |
 | `editor.previewTabs` | `true` | 1回のクリックで開いたファイルを、次に開くファイルと入れ替わるタブに出す |
 | `editor.focusOnOpen` | `false` | 1回のクリックでファイルを開いたときにエディタへ移る |
-| `editor.autoClosing.brackets` | `false` | 開き括弧を打ったときに閉じ括弧も入れる |
+| `editor.autoClosing.brackets` | `false` | 開き括弧を打ったときに閉じ括弧も入れる。行の終わり、空白の前、`)` `]` `}` の前でだけ働く |
 | `editor.autoClosing.quotes` | `false` | 引用符を打ったときに閉じる引用符も入れる |
 | `editor.autoClosing.skipClosing` | `true` | 自動で入った閉じ括弧と同じ文字を打つと、その後ろへ進む |
 | `editor.autoClosing.deletePairs` | `true` | 自動で入った空の組の中で Backspace を押すと、両方消す |
 | `editor.autoClosing.inStrings` | `false` | 文字列の中でも自動で閉じる |
 | `editor.autoClosing.plainText` | `false` | 言語が分からないファイルでも自動で閉じる |
-| `editor.autoSurround.enabled` | `true` | 選択して括弧か引用符を打つと、選択範囲を囲む |
+| `editor.autoSurround.enabled` | `true` | 選択して `(` `[` `{` `"` `'` `` ` `` を打つと、選択範囲を囲む |
 | `editor.autoSurround.extraPairs` | `[]` | 囲むのに使う文字の組を足す。`[["«", "»"]]` のように開きと閉じを1文字ずつ書く |
 | `editor.autoReload` | `true` | 開いているファイルをほかのプログラムが変更したら、自動で読み込み直す。保存していない変更があるファイルは読み込み直さない |
 | `editor.syntaxHighlight` | `true` | シンタックスハイライトを使う |

@@ -1,6 +1,6 @@
 import contextlib, errno, json, os, random, subprocess, sys
 
-CTRL_S, CTRL_W, CTRL_Q, CTRL_Z, END = "\x13", "\x17", "\x11", "\x1a", "\x1b[F"
+CTRL_D, CTRL_S, CTRL_W, CTRL_Q, CTRL_Z, END = "\x04", "\x13", "\x17", "\x11", "\x1a", "\x1b[F"
 
 
 def check_japanese_is_typed_saved_and_undone(t):
@@ -75,6 +75,26 @@ def check_folding_hides_lines(t):
     app.click("⋯ 1 行")
     app.press("\x0b", "9")
     app.wait("int 値")
+
+
+def check_several_carets_type_japanese(t):
+    t.write("a.cs", "値 = 値 + 値;\n")
+    app = t.start("a.cs", wait_for="値 = 値")
+    app.press(CTRL_D, CTRL_D, CTRL_D)
+    app.wait("3 カーソル")
+    app.send("合計"); app.wait("合計 = 合計 + 合計;")
+    app.press("\x1b", CTRL_S)
+    assert t.read("a.cs") == "合計 = 合計 + 合計;\n", t.read("a.cs")
+    app.press(CTRL_Z, CTRL_S)
+    assert t.read("a.cs") == "値 = 値 + 値;\n", t.read("a.cs")
+
+
+def check_brackets_and_quotes_come_in_pairs(t):
+    t.write("settings.json", json.dumps({"editor": {"autoClosing": {"brackets": True, "quotes": True}}}))
+    t.write("a.cs", "\n値;\n")
+    app = t.start("--config", t.path("settings.json"), "a.cs", wait_for="C#")
+    app.press("f", "(", '"', "あ", '"', ")", "[", "\x7f", "\x1b[B", "\x1b[H", CTRL_D, "{", CTRL_S)
+    assert t.read("a.cs") == 'f("あ")\n{値};\n', t.read("a.cs")
 
 
 def check_a_long_line_wraps_at_the_right_edge(t):

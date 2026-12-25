@@ -57,6 +57,20 @@ public class CompletionTests
     }
 
     [TestMethod]
+    public void Every_caret_takes_the_item()
+    {
+        using var lsp = Start(text: "\nx\n");
+        lsp.App.Press("ctrl+alt+down", "ctrl+alt+down");
+        lsp.App.Type("p");
+        WaitForList(lsp, "print");
+        lsp.App.Type("ri");
+        lsp.App.Press("enter");
+        Assert.AreEqual("print\nprintx\nprint", lsp.App.Text);
+        lsp.App.Press("ctrl+z");
+        Assert.AreEqual("pri\nprix\npri", lsp.App.Text);
+    }
+
+    [TestMethod]
     [DataRow("ctrl+space")]
     [DataRow("ctrl+k space")]
     public void The_command_opens_the_list_anywhere(string key)

@@ -160,11 +160,19 @@ sealed class Completion
         Close();
         var (editor, server) = (request.Editor, request.Known.Server);
         var resolved = item.Additional is null && server.Capabilities.ResolvesItems ? server.ResolveAsync(item) : null;
-        editor.Edit((buffer, selection) =>
+        editor.Edit((buffer, selections) =>
         {
-            var end = selection.Caret;
-            buffer.Edit(end, () => end = buffer.Replace(request.SpanOf(item), item.Text));
-            return Selection.At(end);
+            var (caret, span) = (selections.Main.Caret, request.SpanOf(item));
+            var (left, right) = (buffer.GetText(new(span.Start, caret)), buffer.GetText(new(caret, span.End)));
+            return buffer.EditEach(selections, s => Selection.At(buffer.Replace(WordAt(s), item.Text)));
+
+            // The other carets take the item as well, but only replace the text that the list was made for.
+            TextSpan WordAt(Selection s)
+            {
+                var ((line, column), text) = (s.Caret, buffer[s.Caret.Line]);
+                var isSame = s.IsEmpty && text.AsSpan(0, column).EndsWith(left) && text.AsSpan(column).StartsWith(right);
+                return isSame ? new(new(line, column - left.Length), new(line, column + right.Length)) : s.Span;
+            }
         });
         if (item.Additional is { Count: > 0 } additional) Add(additional);
         if (resolved is not null) _workbench.Start(() => resolved, answer => Add(answer.Additional ?? []));
@@ -175,7 +183,7 @@ sealed class Completion
             var mapped = edits.Select(edit => (Start: _servers.Map(editor.Document, request.Version, edit.Span.Start), End: _servers.Map(editor.Document, request.Version, edit.Span.End), edit.Text)).ToArray();
             if (mapped.Any(edit => edit.Start is null || edit.End is null)) throw new IOException("候補に付いていた変更 (using や import など) を追加できませんでした");
             var fitting = TextEdits.Fit(editor.Document.Buffer.Lines, mapped.Select(edit => new TextEdit(new(edit.Start!.Value, edit.End!.Value), edit.Text)));
-            editor.Edit((buffer, selection) => { TextEdits.Apply(buffer, selection.Caret, fitting); return editor.Selection; });
+            editor.Edit((buffer, selections) => buffer.EditAround(selections, () => TextEdits.Apply(buffer, editor.Caret, fitting)));
         }
     }
 }
