@@ -124,6 +124,7 @@ sealed class MenuSheet : Visual, IModalVisual
     MenuBar? _bar;
     int _menu = -1;
     (int X, int Y) _at;
+    Rectangle _control;
     bool _isArmed;
 
     public MenuSheet(TerminalApp app)
@@ -140,6 +141,15 @@ sealed class MenuSheet : Visual, IModalVisual
     {
         _at = (x, y);
         _levels.Add(new(items));
+        Show();
+    }
+
+    /// <summary>Opens a list below a control, as wide as the control or wider.</summary>
+    public void Open(IReadOnlyList<MenuItem> items, Rectangle control, int selected)
+    {
+        (_at, _control) = ((control.X, control.Bottom), control);
+        _levels.Add(new(items));
+        if (selected >= 0) Select(_levels[0], selected);
         Show();
     }
 
@@ -313,7 +323,7 @@ sealed class MenuSheet : Visual, IModalVisual
     {
         var (level, window) = (_levels[index], _app.Root.Bounds);
         if (level.Items.Count == 0) return default;
-        var (width, height) = (Math.Min(WidthOf(level.Items), window.Width), level.Items.Count + 2);
+        var (width, height) = (Math.Min(Math.Max(WidthOf(level.Items), _control.Width), window.Width), level.Items.Count + 2);
         int x, y;
         if (index > 0)
         {
@@ -324,8 +334,8 @@ sealed class MenuSheet : Visual, IModalVisual
         else
         {
             (x, y) = _at;
-            // Above the pointer rather than under it.
-            if (_bar is null && y + height > window.Bottom && y - height >= window.Y) y -= height;
+            // Above the pointer or the control rather than over it.
+            if (_bar is null && y + height > window.Bottom && y - _control.Height - height >= window.Y) y -= _control.Height + height;
         }
         var top = _bar is null ? window.Y : Math.Min(_at.Y, window.Bottom - 3);
         height = Math.Min(height, window.Bottom - top);

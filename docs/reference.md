@@ -46,7 +46,21 @@ Mac で Alt を使うキーには、Option を Alt として送るように端�
 
 ### キーの変更
 
-Ctrl+K Ctrl+S で keybindings.json が開きます。settings.json と同じフォルダにあり、保存するとすぐに反映されます。
+Ctrl+K Ctrl+S で、すべてのコマンドとキーの一覧が開きます。名前、ID、キーで絞り込めます。
+
+| キー | 操作 |
+|---|---|
+| Enter、ダブルクリック | 選んだコマンドのキーを変える。新しいキーを押して Enter で決める。続けて2つ押すと、2つ続けて押すキーになる |
+| Delete | 選んだコマンドのキーをなくす |
+| Tab | 「閉じる」「変更」「リセット」「解除」「JSON で編集」のボタンへ移る |
+| Escape | 閉じる。新しいキーを待っている間は取り消し |
+
+- 変更はすぐに保存されます。変えたコマンドには `*` が付き、「リセット」で既定のキーに戻ります。
+- 同じキーを使うほかのコマンドがあれば、一覧の下に出ます。
+- 新しいキーは、そのコマンドのキーをすべて置き換えます。複数のキーを割り当てるときは keybindings.json に書いてください。
+- 端末が自分で使うキーは tue に届かないため、押しても入りません。
+
+変更は settings.json と同じフォルダの keybindings.json に入ります。「JSON で編集」か、コマンドパレットの「keybindings.json を開く」で開けます。保存するとすぐに反映されます。
 `tue --config <ファイル>` で起動したときは、そのファイルと同じフォルダの keybindings.json を使います。
 
 ```json
@@ -79,6 +93,7 @@ Ctrl+K Ctrl+S で keybindings.json が開きます。settings.json と同じフ�
 | Ctrl+PageUp、Alt+, | Shift+Cmd+[ | 前のタブ |
 | Ctrl+K Enter | | タブを固定 |
 | Ctrl+,、Ctrl+K , | Cmd+, | 設定 |
+| Ctrl+K Ctrl+T | | テーマの選択 |
 | Ctrl+K Ctrl+S、Ctrl+K Y | | キーの設定 |
 | Ctrl+Shift+P、F1、Ctrl+P | Shift+Cmd+P | コマンドパレット |
 | Ctrl+Q | Cmd+Q | 終了 |
@@ -116,7 +131,7 @@ Ctrl+K Ctrl+S で keybindings.json が開きます。settings.json と同じフ�
 | Alt+Z | | 右端での折り返しの切り替え |
 
 選択範囲がないときの切り取りとコピーは、行全体が対象です。
-右端での折り返しは、Alt+Z か「表示」メニューで、開いているすべてのファイルについて一時的に切り替えられます。settings.json は書き換えません。次に起動したときか settings.json を保存したときに、`editor.wordWrap` の値に戻ります。
+右端での折り返しは、Alt+Z か「表示」メニューで、開いているすべてのファイルについて一時的に切り替えられます。settings.json は書き換えません。ずっと変えるときは「オプション」メニューの「エディタ」で切り替えてください。次に起動したときか settings.json を保存したときに、`editor.wordWrap` の値に戻ります。
 Alt を押しながらホイールを回すと、横にスクロールします。Shift でも同じですが、Windows Terminal や VS Code のターミナルのように、Shift を押している間のホイールをアプリに渡さない端末では動きません。
 Alt+Backspace (Mac では Option+Delete) は、macOS・Linux では kitty keyboard protocol 対応端末で動き、Windows でもそのまま動きます。単語削除には Ctrl+Backspace も使えます。ほかの端末では Alt+Shift+Left や Ctrl+Shift+Left で単語を選択してから削除します。
 CSS、HTML、XML、Markdown のように行コメントがない種類のファイルでは、行コメントの各キーは、対象の行全体を1つのブロックコメントで囲みます。
@@ -357,7 +372,17 @@ Linux でターミナルを使うには、カーネル 5.3 以降が必要です
 
 ## 設定
 
-Ctrl+K , で settings.json が開きます。保存するとすぐに反映されます。
+Ctrl+K , で設定の画面が開きます。上の見出しで分類を選び、項目を変えてから「適用」を押すと settings.json に保存します。変えた項目だけを書き、ほかの行とコメントは残します。
+
+| キー | 操作 |
+|---|---|
+| Tab、Shift+Tab、Up、Down | 項目を移る |
+| Left、Right | 分類を移る (分類の見出しにいるとき) |
+| Space、Enter | 切り替える。一覧から選ぶ |
+| Ctrl+S | 適用 |
+
+適用する前に「キャンセル」を押すかタブを閉じると、変更は捨てられます。
+表の形をした項目は画面では変えられません。「settings.json で編集」か、コマンドパレットの「settings.json を開く」で開いて書いてください。保存するとすぐに反映されます。
 
 | OS | 場所 |
 |---|---|
@@ -460,6 +485,8 @@ Ctrl+K , で settings.json が開きます。保存するとすぐに反映さ�
 | `lsp.servers` | `{}` | 言語サーバーの追加と変更 |
 
 ### テーマ
+
+Ctrl+K Ctrl+T で一覧から選べます。選んでいる間は画面の色が変わり、Enter で保存、Escape で元に戻ります。
 
 組み込みのテーマは [ttt](https://github.com/eugenioenko/ttt) のものです。`theme` には次の名前を書きます。
 

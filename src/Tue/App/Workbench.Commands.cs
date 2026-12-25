@@ -1,4 +1,5 @@
 using Tue.Editing;
+using Tue.Settings;
 using Tue.Text;
 
 namespace Tue.App;
@@ -14,11 +15,9 @@ sealed partial class Workbench
 
         App("file.new", "新しいファイル", "ctrl+n|cmd+n", () => OpenTab(new FileTab(Document.Untitled(Settings, Post), () => Settings.Editor)));
         App("workspace.openFolder", "フォルダを開く…", "ctrl+k ctrl+o|ctrl+o|cmd+o", () => Prompt("フォルダを開く", Root, OpenFolder));
-        App("file.save", "保存", "ctrl+s|cmd+s", () => { if (ActiveTab?.Document is { } document) Save(document); });
+        App("file.save", "保存", "ctrl+s|cmd+s", () => { if (ActiveTab?.Document is { } document) Save(document); else (ActiveTab as SettingsTab)?.Apply(); });
         App("file.saveAs", "名前を付けて保存…", "ctrl+shift+s|shift+cmd+s|ctrl+k shift+s", () => { if (ActiveTab?.Document is { IsReadOnly: false } document) SaveAs(document); });
         App("file.encoding", "文字コード…", null, ChangeEncoding);
-        App("settings.open", "設定", "ctrl+,|cmd+,|ctrl+k ,", OpenSettings);
-        App("view.keybindings", "キーの設定", "ctrl+k ctrl+s|ctrl+k y", OpenKeybindings);
         Global("editor.quit", "終了", "ctrl+q|cmd+q", Quit);
         App("command.palette", "コマンドパレット", "ctrl+shift+p|f1|shift+cmd+p|ctrl+p", ShowCommandPalette);
 

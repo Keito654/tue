@@ -15,10 +15,11 @@ sealed record SettingItem(SettingKind Kind, string Key, string Label)
     /// <summary>The command that changes only this setting. Its name is the one of ttt.</summary>
     public string Command { get; init; } = "";
 
-    /// <summary>The text of a field as a value for settings.json, or what to write instead.</summary>
+    /// <summary>A text as a value for settings.json, or what is wrong with it.</summary>
     public (JsonNode? Value, string? Error) Parse(string text)
     {
-        if (Kind == SettingKind.Text) return (text, null);
+        if (Kind == SettingKind.Toggle) return (text == "true", null);
+        if (Kind != SettingKind.Number) return (text, null);
         if (int.TryParse(text.Trim(), out var number) && number >= Range.Min && number <= Range.Max) return (number, null);
         return (null, Range.Max == int.MaxValue ? $"{Range.Min} 以上の数を入力してください" : $"{Range.Min} から {Range.Max} までの数を入力してください");
     }

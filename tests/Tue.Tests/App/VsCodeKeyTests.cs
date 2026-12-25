@@ -15,6 +15,7 @@ public class VsCodeKeyTests
         ("workbench.action.files.save", "file.save"),
         ("workbench.action.files.saveAs", "file.saveAs"),
         ("workbench.action.openSettings", "settings.open"),
+        ("workbench.action.selectTheme", "theme.switch"),
         ("workbench.action.openGlobalKeybindings", "view.keybindings"),
         ("workbench.action.quit", "editor.quit"),
         ("workbench.action.showCommands", "command.palette"),

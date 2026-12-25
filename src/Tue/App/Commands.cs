@@ -120,6 +120,8 @@ sealed class CommandTable(Func<Visual?> focus, Func<KeyEncoding> encoding, Actio
     /// <summary>Shells know ESC b and ESC f themselves.</summary>
     public bool TakesOptionArrows => isMac && Here != Scope.Terminal;
 
+    public Stroke? StrokeOf(TerminalKeyEvent key) => Stroke.From(TakesOptionArrows ? Stroke.OptionArrow(key) : key, encoding());
+
     Scope Here => (focus() as IHasScope)?.Scope ?? Scope.App;
     bool IsHere(Scope scope) => scope == Here || scope == Scope.Global || (scope == Scope.App && Here != Scope.Terminal);
 
@@ -135,7 +137,7 @@ sealed class CommandTable(Func<Visual?> focus, Func<KeyEncoding> encoding, Actio
     public bool Press(TerminalKeyEvent key)
     {
         Refresh();
-        if (Stroke.From(TakesOptionArrows ? Stroke.OptionArrow(key) : key, encoding()) is not { } stroke) { EndShortcut(); return false; }
+        if (StrokeOf(key) is not { } stroke) { EndShortcut(); return false; }
         if (_first.Value is { } first)
         {
             if (stroke == new Stroke("escape")) { EndShortcut(); return true; }

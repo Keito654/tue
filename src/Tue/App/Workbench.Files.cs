@@ -217,6 +217,7 @@ sealed partial class Workbench
         foreach (var tab in Editors.Tabs) tab.Editor?.RefreshRows();
     }
 
+    /// <summary>Opens settings.json itself. The first time it gets every setting with its default.</summary>
     public void OpenSettings()
     {
         try { SettingsFile.EnsureExists(SettingsPath); }
