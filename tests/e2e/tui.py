@@ -129,7 +129,7 @@ class Tui:
         seen = len(self._frames)
         self.pump(10, until=lambda t: len(t._frames) >= seen + count)
         assert len(self._frames) >= seen + count, "the screen no longer changes"
-        return [frame[1:3] for frame in self._frames[seen:]]
+        return [frame[1:3] for frame in self._frames[seen:seen + count]]
     def resize(self, rows, columns):
         self.screen.resize(rows, columns)
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, columns, 0, 0))

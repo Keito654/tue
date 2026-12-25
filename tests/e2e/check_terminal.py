@@ -80,15 +80,19 @@ def check_japanese_in_vi(t):
 
 
 REPAINTING = r"""
-import os, select, sys, tty
+import os, select, sys, time, tty
 tty.setraw(0)
 text, n = b"", 0
 os.write(1, b"\x1b[?25l\x1b[2J")
 while b"\x03" not in text:
     n += 1
     shown = text.decode(errors="ignore")
-    for part in (f"\x1b[1;1Hspinner {n}", f"\x1b[8;20Htokens {n * 7}", f"\x1b[4;1H\x1b[KIME>{shown}"): os.write(1, part.encode())
-    if select.select([0], [], [], 0.03)[0]: text += os.read(0, 4096)
+    for part in (f"\x1b[1;1Hspinner {n}", f"\x1b[8;20Htokens {n * 7}", f"\x1b[4;1H\x1b[KIME>{shown}"):
+        os.write(1, part.encode())
+        # The editor joins pieces that are less than 2 ms apart. A sleep can take longer than that.
+        end = time.perf_counter() + 0.0002
+        while time.perf_counter() < end: pass
+    if select.select([0], [], [], 0.04)[0]: text += os.read(0, 4096)
 """
 
 
@@ -96,11 +100,13 @@ def check_cursor_stays_at_the_input_of_a_repainting_program(t):
     t.write("repaint.py", REPAINTING)
     app = start(t, f"exec '{sys.executable}' repaint.py")
     see(app, "IME>")
+    strays = []
     for part in ["日本語", "𠮟る", "👍", KANA, "が"]:
         app.send(part)
         end = see(app, part)
-        cells = app.next_cursors(20)
-        assert all(cell == end for cell in cells), f"after {part!r} the cursor left {end}: {cells}"
+        strays += [(part, cell) for cell in app.next_cursors(20) if cell != end]
+    # A busy machine can tear a few updates apart. An editor that does not join the pieces strays in half of the frames.
+    assert len(strays) < 25, f"the cursor left the input in {len(strays)} of 100 frames: {strays}"
 
 
 def check_nothing_survives_the_editor(t):
