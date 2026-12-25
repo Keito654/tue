@@ -112,9 +112,8 @@ sealed partial class EditorView
         var row = _topRow + e.LocalY;
         if (middle || shift && alt)
         {
-            var (toRow, toCell) = (Math.Min(row, Rows.Count - 1), CellUnder(e.LocalX));
             _drag = Drag.Box;
-            SelectBox(middle ? new(toRow, toCell, toRow, toCell) : (_run as Box ?? new(Rows.RowOf(Selection.Anchor), CellOf(Selection.Anchor), 0, 0)) with { ToRow = toRow, ToCell = toCell });
+            if (middle) StartBox(row, CellUnder(e.LocalX)); else DragBox(CurrentBox, row, CellUnder(e.LocalX));
             return;
         }
         if (e.LocalX == Bounds.Width - 1)
@@ -175,7 +174,7 @@ sealed partial class EditorView
         var y = Math.Clamp(e.LocalY, 0, Math.Max(0, TextHeight - 1));
         if (_drag == Drag.Box)
         {
-            if (_run is Box box) SelectBox(box with { ToRow = Math.Min(_topRow + y, Rows.Count - 1), ToCell = CellUnder(e.LocalX) });
+            if (_run is Box box) DragBox(box, _topRow + y, CellUnder(e.LocalX));
             return;
         }
         var at = PositionAt(e.LocalX, y);

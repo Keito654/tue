@@ -22,8 +22,8 @@ sealed partial class EditorView
 
     Dictionary<Position, int>? WantedCells(bool ofLines) => _run is Cells cells && (cells.AreOfLines == ofLines || _wrap.Cells == 0) ? cells.At : null;
 
-    /// <summary>The run of a block selection: the row and the cell where it started, and where it is now.</summary>
-    sealed record Box(int FromRow, int FromCell, int ToRow, int ToCell);
+    /// <summary>The run of a block selection: where it started and where it is now. The cells can be to the right of the text. The places stand for the rows, which get other numbers when a part of a diff is hidden.</summary>
+    sealed record Box(Position From, int FromCell, Position To, int ToCell);
 
     readonly List<(Selections Selections, int TopRow, int LeftCell)> _before = [];
 
@@ -142,21 +142,33 @@ sealed partial class EditorView
     /// <summary>Makes the block selection larger or smaller, or starts one at the main selection.</summary>
     public void ExtendBox(int rows, int cells)
     {
-        var box = _run as Box ?? new(Rows.RowOf(Selection.Anchor), CellOf(Selection.Anchor), Rows.RowOf(Caret), CellOf(Caret));
-        var widest = 0;
-        for (var row = Math.Min(box.FromRow, box.ToRow); row <= Math.Max(box.FromRow, box.ToRow); row++)
+        var box = CurrentBox;
+        var (from, to, widest) = (Rows.RowOf(box.From), Rows.RowOf(box.To), 0);
+        for (var row = Math.Min(from, to); row <= Math.Max(from, to); row++)
             if (Rows[row] >= 0) widest = Math.Max(widest, CellOf(EndOfRow(row)));
         var cell = cells > 0 ? Math.Max(box.ToCell, Math.Min(box.ToCell + cells, widest)) : Math.Max(0, box.ToCell + cells);
-        SelectBox(box with { ToRow = Math.Clamp(box.ToRow + rows, 0, Rows.Count - 1), ToCell = cell });
+        SelectBox(box with { To = rows == 0 ? box.To : PositionIn(to + rows, rows, cell), ToCell = cell });
     }
 
     public void ExtendBoxByPage(int direction) => ExtendBox(direction * RowsOfPage, 0);
 
+    Box CurrentBox => _run as Box ?? new(Selection.Anchor, CellOf(Selection.Anchor), Caret, CellOf(Caret));
+
+    void StartBox(int row, int cell)
+    {
+        var at = PositionIn(row, -1, cell);
+        SelectBox(new(at, cell, at, cell));
+    }
+
+    /// <summary>Moves the end of a block to a row. A blank row stands for the last one before it.</summary>
+    void DragBox(Box box, int row, int cell) => SelectBox(box with { To = PositionIn(row, Rows.RowOf(box.From).CompareTo(row), cell), ToCell = cell });
+
     void SelectBox(Box box)
     {
         var (inside, ends) = (new List<Selection>(), new List<Selection>());
-        var step = box.ToRow < box.FromRow ? -1 : 1;
-        for (var row = box.FromRow; row != box.ToRow + step; row += step)
+        var (from, to) = (Rows.RowOf(box.From), Rows.RowOf(box.To));
+        var step = to < from ? -1 : 1;
+        for (var row = from; row != to + step; row += step)
         {
             if (Rows[row] < 0) continue;
             var end = EndOfRow(row);

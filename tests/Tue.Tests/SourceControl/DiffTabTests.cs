@@ -299,6 +299,32 @@ public class DiffTabTests
     }
 
     [TestMethod]
+    [DataRow("diff.toggleContext")]
+    [DataRow("diff.toggleUnified")]
+    public void A_block_selection_goes_on_after_the_rows_change(string command)
+    {
+        using var app = Changed((20, "new\n"), (50, "x\ny\nz\n"));
+        var tab = app.Unstaged("a.txt");
+        void Toggle() { app.Workbench.Commands[command].Run(); app.Workbench.Focus(tab.Editor!); app.Tick(); }
+        string Selected() => string.Join(' ', app.Editor.Selections.Select(s => $"{s.Caret.Line}:{s.Anchor.Column}-{s.Caret.Column}"));
+
+        app.Editor.GoTo(new(21, 2));
+        app.Press("ctrl+shift+alt+up");
+        Toggle();
+        app.Press("ctrl+shift+alt+right");
+        Assert.AreEqual("20:2-3 21:2-3", Selected());
+        Toggle();
+        app.Press("ctrl+shift+alt+down", "ctrl+shift+alt+down");
+        Assert.AreEqual("21:2-3 22:2-3", Selected());
+
+        if (command == "diff.toggleContext") Toggle();
+        app.Press("ctrl+end", "ctrl+shift+alt+up");
+        Toggle();
+        app.Press("ctrl+shift+alt+right", "ctrl+shift+alt+left", "ctrl+shift+alt+up");
+        Assert.IsTrue(app.Editor.Selections.All(s => s.Caret == app.Editor.Document.Buffer.Clamp(s.Caret)));
+    }
+
+    [TestMethod]
     public void Random_edits_keep_rows_and_cursor_right()
     {
         var random = new Random(7);
