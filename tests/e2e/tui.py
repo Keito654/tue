@@ -41,7 +41,7 @@ class Tui:
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLS, 0, 0))
         self.t0 = time.perf_counter() + 0.05
         self.screen = pyte.Screen(COLS, ROWS); self.stream = pyte.ByteStream(self.screen)
-        self.tail = b""; self.frames = []; self.visible = True; self.bytes = 0; self.alive = True; self.reports_keys = False; self.carry = b""; self.late = []; self.is_first_frame = True
+        self.tail = b""; self._frames = []; self.visible = True; self.bytes = 0; self.alive = True; self.reports_keys = False; self.carry = b""; self.late = []; self.is_first_frame = True
     def _read(self):
         """Queues what the app has written. Nothing at all marks the end."""
         try: d = os.read(self.fd, 1 << 16)
@@ -56,7 +56,7 @@ class Tui:
             i = self.tail.find(SYNC_END)
             if i < 0: break
             part, self.tail = self.tail[:i + len(SYNC_END)], self.tail[i + len(SYNC_END):]
-            self._apply(part); self.frames.append((arrived, self.screen.cursor.x, self.screen.cursor.y, self.visible))
+            self._apply(part); self._frames.append((arrived, self.screen.cursor.x, self.screen.cursor.y, self.visible))
         cut = self.tail.rfind(b"\x1b")
         if b"\x1b[?2026h" not in self.tail and (cut < 0 or len(self.tail) - cut > 64): self._apply(self.tail); self.tail = b""
     def _apply(self, d):
@@ -81,7 +81,7 @@ class Tui:
                 arrived, _, data = self.late.pop(0)
                 if not data: self.alive = False; return None
                 self._answer(data); self._feed(data, arrived)
-                if until and until(self): return self.frames[-1][0] if self.frames else time.perf_counter()
+                if until and until(self): return self._frames[-1][0] if self._frames else time.perf_counter()
         return None
     def send(self, s):
         self.is_first_frame = True
@@ -98,7 +98,10 @@ class Tui:
                 if n >= i + len(text): return (cells[k + 1][0] if k + 1 < len(cells) else COLS), y
         return None
     def text(self): return "\n".join(line.rstrip() for line in self.screen.display)
-    def cursor(self): return self.frames[-1][1:3]
+    def _is_cursor_after(self, text):
+        _, x, y, _ = self._frames[-1]; row = self.screen.buffer[y]
+        is_inside_wide_character = row[x].data == ""
+        return not is_inside_wide_character and "".join(row[i].data for i in range(x)).endswith(text)
     def settle(self, quiet=0.25, limit=5):
         """Reads until the app has been silent for a moment."""
         end = time.perf_counter() + limit
@@ -116,6 +119,17 @@ class Tui:
     def wait_gone(self, text, seconds=10):
         if self.find(text): self.pump(seconds, until=lambda t: not t.find(text))
         assert not self.find(text), f"{text!r} is still there"
+    def wait_cursor_after(self, text, where="here"):
+        """Waits until the cursor is right after a text, and checks that it stays there."""
+        if not self._is_cursor_after(text): self.pump(10, until=lambda t: t._is_cursor_after(text))
+        self.settle(0.05)
+        assert self._is_cursor_after(text), f"{where}: the cursor is at {self._frames[-1][1:3]}, not after {text!r}"
+    def next_cursors(self, count):
+        """Waits for that many frames and returns the cell of the cursor in each."""
+        seen = len(self._frames)
+        self.pump(10, until=lambda t: len(t._frames) >= seen + count)
+        assert len(self._frames) >= seen + count, "the screen no longer changes"
+        return [frame[1:3] for frame in self._frames[seen:]]
     def resize(self, rows, columns):
         self.screen.resize(rows, columns)
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, columns, 0, 0))
@@ -134,9 +148,7 @@ class Tui:
         """Types what an IME commits and checks that the text shows and the cursor stays right after it."""
         for part in parts:
             self.send(part)
-            self.pump(10, until=lambda t: t.cursor() == t.find(part))
-            end = self.wait(part)
-            assert self.cursor() == end, f"{field}: cursor {self.cursor()} is not after {part!r} at {end}"
+            self.wait_cursor_after(part, field)
         return "".join(parts)
     def cpu_seconds(self):
         t = subprocess.run(["ps", "-o", "time=", "-p", str(self.pid)], capture_output=True, text=True).stdout.strip()

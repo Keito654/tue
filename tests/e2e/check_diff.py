@@ -60,9 +60,8 @@ def check_diff_fits_a_small_screen(t):
     app.wait(f"{NAME} (差分)")
     app.press(END)
     app.type_japanese("scrolled sideways")
-    app.press(SHIFT_F6, HOME)
-    x, y = app.cursor()
-    assert x < 40 and "20 行目です" in app.text().split("\n")[y], (x, y)
+    app.press(SHIFT_F6, HOME, END)
+    app.wait_cursor_after("20 行目です", "on the old side")  # The new side says something else.
     app.press("x", "\x7f", CTRL_S, F6)
     app.type_japanese("back on the new side")
 

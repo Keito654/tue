@@ -41,7 +41,7 @@ def check_japanese_reaches_a_program(t):
     app.press("cat > out.txt\r")
     typed = app.type_japanese("cat")
     app.press(" " + KANA)
-    assert app.wait(KANA) == app.cursor(), f"cursor {app.cursor()} is not after {KANA}"
+    app.wait_cursor_after(KANA)
     app.press("か\u3099👨‍👩‍👧", "\r", CTRL_D, "echo end\r")
     app.wait("│end")
     assert t.read("out.txt") == f"{typed} {KANA}か\u3099👨‍👩‍👧\n", t.read("out.txt")
@@ -61,7 +61,7 @@ def check_japanese_at_the_zsh_prompt(t):
     app.press("echo ")
     typed = app.type_japanese("zsh")
     app.press(" " + KANA)
-    assert app.wait(KANA) == app.cursor(), app.cursor()
+    app.wait_cursor_after(KANA)
     app.press(" > out.txt\r")
     wait_for(lambda: os.path.exists(t.path("out.txt")) and t.read("out.txt"), "the file", app)
     assert t.read("out.txt") == f"{typed} {KANA}\n", t.read("out.txt")
@@ -73,7 +73,7 @@ def check_japanese_in_vi(t):
     app.press("i")
     typed = app.type_japanese("vi")
     app.press(KANA)
-    assert app.wait(KANA) == app.cursor(), app.cursor()
+    app.wait_cursor_after(KANA)
     app.press("\x1b", ":wq\r")
     app.wait_gone("1: ")
     assert t.read("日本語.txt") == typed + KANA + "\n", t.read("日本語.txt")
@@ -99,11 +99,8 @@ def check_cursor_stays_at_the_input_of_a_repainting_program(t):
     for part in ["日本語", "𠮟る", "👍", KANA, "が"]:
         app.send(part)
         end = see(app, part)
-        seen = len(app.frames)
-        app.pump(10, until=lambda a: len(a.frames) >= seen + 20)
-        frames = app.frames[seen:]
-        assert len(frames) >= 20, "the program stopped painting"
-        assert all(f[1:3] == end for f in frames), f"after {part!r} the cursor left {end}: {[f[1:3] for f in frames]}"
+        cells = app.next_cursors(20)
+        assert all(cell == end for cell in cells), f"after {part!r} the cursor left {end}: {cells}"
 
 
 def check_nothing_survives_the_editor(t):
