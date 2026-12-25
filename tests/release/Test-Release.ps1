@@ -162,10 +162,6 @@ function Write-FakePublishDir {
         $wrongArchDir = Join-Path $PublishDir 'arm64'
         New-Item -ItemType Directory -Path $wrongArchDir -Force | Out-Null
         [System.IO.File]::WriteAllText((Join-Path $wrongArchDir 'OpenConsole.exe'), 'wrong-arch')
-    } elseif ($Rid -eq 'win-arm64') {
-        $wrongArchDir = Join-Path $PublishDir 'x64'
-        New-Item -ItemType Directory -Path $wrongArchDir -Force | Out-Null
-        [System.IO.File]::WriteAllText((Join-Path $wrongArchDir 'OpenConsole.exe'), 'wrong-arch')
     }
 }
 
@@ -216,13 +212,9 @@ if ($cliArgs.Count -gt 0 -and $cliArgs[0] -eq 'publish') {
 
     $exeName = if ($rid -like 'win-*') { 'cs-ttt.exe' } else { 'cs-ttt' }
     $runtimeFiles = switch ($rid) {
-        'win-x64'     { @('conpty.dll', 'x64/OpenConsole.exe') }
-        'win-arm64'   { @('conpty.dll', 'arm64/OpenConsole.exe') }
-        'linux-x64'   { @('libporta_pty.so') }
-        'linux-arm64' { @('libporta_pty.so') }
-        'osx-x64'     { @('libporta_pty.dylib') }
-        'osx-arm64'   { @('libporta_pty.dylib') }
-        default       { throw "Fake dotnet: unknown RID $rid" }
+        'win-x64'   { @('conpty.dll', 'x64/OpenConsole.exe') }
+        'linux-x64' { @('libporta_pty.so') }
+        default     { throw "Fake dotnet: unknown RID $rid" }
     }
 
     $exePath = Join-Path $outDir $exeName
@@ -475,8 +467,10 @@ try {
         Assert-Throws { Resolve-ReleaseSpec -Version '1.2.3.4' } 'Invalid SemVer'
     }
 
-    Invoke-TestCase 'Resolve-ReleaseSpec rejects unknown RID' {
-        Assert-Throws { Resolve-ReleaseSpec -Version '0.1.0' -Rid @('freebsd-x64') } 'Unsupported RID'
+    Invoke-TestCase 'Resolve-ReleaseSpec rejects unsupported RIDs' {
+        foreach ($rid in 'osx-x64', 'osx-arm64', 'linux-arm64', 'win-arm64') {
+            Assert-Throws { Resolve-ReleaseSpec -Version '0.1.0' -Rid @($rid) } 'Unsupported RID'
+        }
     }
 
     Invoke-TestCase 'Resolve-ReleaseSpec rejects combining -DryRun and -LocalOnly' {

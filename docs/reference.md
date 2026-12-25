@@ -23,7 +23,7 @@ Ctrl+K か Ctrl+L を押すと、画面の下に「次のキーを待ってい�
 | Ctrl+Q | 終了 |
 
 タブの移動には Ctrl+PageDown と Ctrl+PageUp も使えます。
-Alt+. と Alt+, は、macOS・Linux では kitty や Ghostty のような kitty keyboard protocol 対応端末で動き、Windows でもそのまま動きます。
+Alt+. と Alt+, は、Linux では kitty や Ghostty のような kitty keyboard protocol 対応端末で動き、Windows でもそのまま動きます。
 
 一覧で選んだだけのファイルは仮のタブで開き、次に選んだファイルと入れ替わります。
 編集するか、ダブルクリックするか、固定すると残ります。
@@ -64,12 +64,10 @@ Alt+. と Alt+, は、macOS・Linux では kitty や Ghostty のような kitty 
 選択範囲がないときの切り取りとコピーは、行全体が対象です。
 右端での折り返しは、Alt+Z か「表示」メニューで、開いているすべてのファイルについて一時的に切り替えられます。settings.json は書き換えません。次に起動したときか settings.json を保存したときに、`editor.wordWrap` の値に戻ります。
 Alt を押しながらホイールを回すと、横にスクロールします。Shift でも同じですが、Windows Terminal や VS Code のターミナルのように、Shift を押している間のホイールをアプリに渡さない端末では動きません。
-Alt+Backspace (Mac では Option+Delete) は、macOS・Linux では kitty keyboard protocol 対応端末で動き、Windows でもそのまま動きます。単語削除には Ctrl+Backspace も使えます。ほかの端末では Alt+Shift+Left や Ctrl+Shift+Left で単語を選択してから削除します。
+Alt+Backspace は、Linux では kitty keyboard protocol 対応端末で動き、Windows でもそのまま動きます。単語削除には Ctrl+Backspace も使えます。ほかの端末では Alt+Shift+Left や Ctrl+Shift+Left で単語を選択してから削除します。
 Ctrl+/ はキー入力が文字を送る環境や ConPTY で動きます。Windows の一部キーボード配列 (`VK_OEM_2` が文字を送らない環境) では、「編集」メニューの「行コメントの切り替え」を使ってください。
-macOS では、⌘/ をアプリに渡す kitty keyboard protocol 対応端末なら、⌘/ でも切り替えられます。
 CSS、HTML、XML、Markdown のように行コメントがない種類のファイルでは、行コメントの各キーは、対象の行全体を1つのブロックコメントで囲みます。
 ブロックコメントは、kitty keyboard protocol 対応端末なら Ctrl+Shift+A でも切り替えられます。
-Mac で Shift+Alt+A (Shift+Option+A) を使うには、Option を Alt として送るように端末を設定します。設定できない端末では、「編集」メニューの「ブロックコメントの切り替え」を使ってください。
 
 ### Markdown プレビュー
 
@@ -291,7 +289,7 @@ Windows Terminal の既定のキー割り当ては、Alt+Up、Alt+Down、Alt+Lef
 
 | OS | 場所 |
 |---|---|
-| macOS、Linux | `~/.config/cs-ttt/settings.json` (`XDG_CONFIG_HOME` があればその中) |
+| Linux | `~/.config/cs-ttt/settings.json` (`XDG_CONFIG_HOME` があればその中) |
 | Windows | `%APPDATA%\cs-ttt\settings.json` (`XDG_CONFIG_HOME` は使わず常にこの場所) |
 
 別のファイルを使うときは `cs-ttt --config <ファイル>` で指定します。
