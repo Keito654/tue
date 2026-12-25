@@ -33,7 +33,7 @@ sealed class CaretCommands
     {
         const int widest = 68;
         var at = editor.Caret;
-        MarkdownRow[] problems = [.. editor.Document.Problems.Where(p => p.Span.Start <= at && at <= p.Span.End).OrderBy(p => p.Severity).SelectMany(p => TextWrap.Lines(p.Source.Length > 0 ? $"{p.Message} ({p.Source})" : p.Message, widest).Select(line => new MarkdownRow(line, [new(0, line.Length, XenoAtom.Terminal.UI.Style.None.WithForeground(p.Severity.ColorOf()))], 0, false)))];
+        MarkdownRow[] problems = [.. editor.Document.Problems.Where(p => p.Span.Start <= at && at <= p.Span.End).OrderBy(p => p.Severity).SelectMany(p => TextWrap.Lines(p.Source.Length > 0 ? $"{p.Message} ({p.Source})" : p.Message, widest).Select(line => new MarkdownRow(line, [new(0, line.Length, XenoAtom.Terminal.UI.Style.None.WithForeground(p.Severity.ColorOf()))], 0)))];
         _box = null;
         if (problems.Length > 0) Show(problems);
         var first = _box;
@@ -43,16 +43,18 @@ sealed class CaretCommands
             // The user closed the box with the problems before the answer came.
             if (first is not null && editor.Popup != first) return;
             var text = hover.Text.Trim();
-            if (text.Length > 0) Show([.. problems, .. problems.Length > 0 ? [new MarkdownRow("", [], 0, false)] : (MarkdownRow[])[], .. hover.IsMarkdown ? MarkdownLayout.Render(text, widest) : TextWrap.Lines(text, widest).Select(line => new MarkdownRow(line, [], 0, false))]);
+            if (text.Length > 0) Show([.. problems, .. problems.Length > 0 ? [new MarkdownRow("", [], 0)] : (MarkdownRow[])[], .. hover.IsMarkdown ? MarkdownLayout.Render(text, widest) : TextWrap.Lines(text, widest).Select(line => new MarkdownRow(line, [], 0))]);
             else if (first is null) _workbench.Info("ここには説明がありません");
         });
 
         void Show(IReadOnlyList<MarkdownRow> rows)
         {
+            var code = new CodeColors(_workbench.Post, () => _box?.Redraw());
+            code.Read(rows);
             var box = _box = new RowList
             {
                 IsPopup = true,
-                Count = () => rows.Count, Draw = (buffer, row, area, style) => buffer.Write(area.X + 1, area.Y, rows[row].Text, style, rows[row].Spans),
+                Count = () => rows.Count, Draw = (buffer, row, area, style) => buffer.Write(area.X + 1, area.Y, rows[row].Text, style, _workbench.Settings.Editor.SyntaxHighlight ? code.SpansOf(rows[row]) : rows[row].Spans),
                 Pressed = (_, _) => editor.ClosePopup(),
                 Key = e =>
                 {

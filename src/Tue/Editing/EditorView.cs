@@ -16,6 +16,8 @@ class EditorDecorations
     public virtual IReadOnlyList<(int Start, int End, Tone Color)> Emphasis(int line) => [];
     public virtual (string Glyph, Color Color)? Mark(Document document, int line) => null;
     public virtual GutterLook? Gutter(int line) => null;
+    /// <summary>Blank cells between the gutter and the text, where there are no line numbers.</summary>
+    public virtual int Margin => 0;
     public virtual IEnumerable<ScrollMark> ScrollMarks(Document document, RowMap rows) => [];
     public virtual string GapText(int id) => "";
     public virtual Style GapStyle(int id) => Style.None.WithForeground(Palette.Muted).WithBackground(Palette.Filler);

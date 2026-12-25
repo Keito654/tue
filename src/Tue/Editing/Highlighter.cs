@@ -173,6 +173,13 @@ sealed class Languages
         _styles.Clear();
     }
 
+    /// <summary>A name that a file in this language could have. Markdown names languages in many ways, such as "csharp", "C#" and "cs".</summary>
+    public static string FileNameOf(string language)
+    {
+        bool Is(string name) => name.Equals(language, StringComparison.OrdinalIgnoreCase);
+        return Shared.Value._options.GetAvailableLanguages().Find(known => Is(known.Id) || known.Aliases?.Exists(Is) == true)?.Extensions?.FirstOrDefault() ?? "." + language;
+    }
+
     public static Task<(IGrammar Grammar, string Name, string Id, Languages Languages)?> LoadAsync(string path) => Task.Run(() => Shared.Value.Load(path));
 
     (IGrammar, string, string, Languages)? Load(string path)

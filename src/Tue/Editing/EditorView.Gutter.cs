@@ -10,11 +10,11 @@ namespace Tue.Editing;
 /// <summary>The columns of the gutter, laid out as in ttt. Without line numbers, and in the minimal style, one column shows the fold or else the mark.</summary>
 readonly record struct Gutter
 {
-    public Gutter(EditorSettings settings, int digits)
+    public Gutter(EditorSettings settings, int digits, int margin)
     {
         if (!settings.LineNumbers)
         {
-            (Width, Sign) = (settings.GutterStyle == GutterStyle.Minimal ? 0 : 1, -1);
+            (Width, Sign) = ((settings.GutterStyle == GutterStyle.Minimal ? 0 : 1) + margin, -1);
             return;
         }
         var (before, after) = settings.GutterStyle switch { GutterStyle.Minimal => (0, 1), GutterStyle.Compact => (1, 2), _ => (2, 3) };
@@ -44,7 +44,7 @@ sealed partial class EditorView
     bool _isOverGutter;
     int? _hoveredGap;
 
-    Gutter Gutter => new(Settings(), DigitCountOf(Math.Max(Buffer.LineCount, Decorations.Removed?.Document.Buffer.LineCount ?? 0)));
+    Gutter Gutter => new(Settings(), DigitCountOf(Math.Max(Buffer.LineCount, Decorations.Removed?.Document.Buffer.LineCount ?? 0)), Decorations.Margin);
     int GutterWidth => Gutter.Width;
 
     static int DigitCountOf(int n)
