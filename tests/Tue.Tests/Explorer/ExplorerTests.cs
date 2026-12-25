@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Tue.App;
 using Tue.Files;
 using XenoAtom.Terminal;
+using XenoAtom.Terminal.UI;
 
 namespace Tue.Tests.Explorer;
 
@@ -343,10 +344,163 @@ public class ExplorerTests
     {
         using var app = Start([.. Files, (".env", ""), (".git/HEAD", "")]);
         Assert.IsTrue(Shows(app, ".env"));
-        Assert.IsFalse(Shows(app, ".git"));
+        Assert.IsTrue(Shows(app, ".git"));
+        Assert.AreEqual((Color)Palette.Muted, StyleOf(app, ".git").Text);
         Settings(app, """{ "explorer": { "showHidden": false } }""");
-        Assert.IsFalse(Shows(app, ".env"));
+        Assert.IsFalse(Shows(app, ".env") || Shows(app, ".git"));
         Assert.IsTrue(Shows(app, "a.txt"));
+    }
+
+    static (Color? Text, Color? Background) StyleOf(TestApp app, string text)
+    {
+        var (x, y) = app.Find(text);
+        var style = app.Driver.Screen[x, y].Style;
+        return (style.TryGetForeground(out var color) ? color : null, style.TryGetBackground(out var background) ? background : null);
+    }
+
+    static bool IsMarked(TestApp app, string name)
+    {
+        var view = app.Workbench.Sidebar.Current!.View;
+        return app.Driver.Screen[view.Bounds.X, view.Bounds.Y + Array.FindIndex(app.RowsOf(view), row => row.Contains(name))].Style == Palette.SelectedRow;
+    }
+
+    /// <summary>The rows with their indentation and arrows, without the root.</summary>
+    static string[] Rows(TestApp app) => [.. app.RowsOf(app.Workbench.Sidebar.Current!.View).Skip(1).TakeWhile(row => row.Length > 0)];
+
+    [TestMethod]
+    public void Files_begin_below_the_arrows_of_the_folders_beside_them()
+    {
+        using var app = Start(Files);
+        app.Press("down", "right", "down", "right");
+        Assert.AreEqual(app.Workbench.Sidebar.Current!.View.Bounds.X, app.Find("⌄").X);
+        CollectionAssert.AreEqual(new[] { "  ⌄ src", "    ⌄ deep", "      x.cs", "    main.cs", "  a.txt", "  b.txt" }, Rows(app));
+    }
+
+    [TestMethod]
+    public void Icons_stand_before_the_names_and_below_each_other_when_folders_have_them_too()
+    {
+        using var app = Start(Files);
+        Settings(app, """{ "appearance": { "icons": "nerd-font" }, "explorer": { "showHidden": false } }""");
+        CollectionAssert.AreEqual(new[] { "  \uEAB6 src", "  \uF15C a.txt", "  \uF15C b.txt" }, Rows(app).Select(row => row.Replace("\U000F0219", "\uF15C")).ToArray());
+        Settings(app, """{ "appearance": { "icons": "nerd-font" }, "explorer": { "showHidden": false, "folderIcons": true } }""");
+        Assert.AreEqual(app.Find("src").X, app.Find("a.txt").X);
+        Assert.AreEqual(app.Workbench.Sidebar.Current!.View.Bounds.X + 6, app.Find("src").X);
+        Settings(app, "{ }");
+        Icons.Use(new());
+    }
+
+    [TestMethod]
+    public void Folders_that_hold_only_one_folder_share_a_row_once_they_are_open()
+    {
+        using var app = Start(("a/b/c/x.txt", ""), ("a/b/c/y.txt", ""), ("d.txt", ""));
+        app.Press("down");
+        CollectionAssert.AreEqual(new[] { "  › a", "  d.txt" }, Rows(app));
+        app.Press("right");
+        CollectionAssert.AreEqual(new[] { "  ⌄ a/b/c", "    x.txt", "    y.txt", "  d.txt" }, Rows(app));
+        app.Press("right", "enter", "ctrl+k e", "left", "left");
+        CollectionAssert.AreEqual(new[] { "  › a/b/c", "  d.txt" }, Rows(app));
+        app.Press("left", "enter");
+        CollectionAssert.AreEqual(Array.Empty<string>(), Rows(app), "Left goes from the whole row to the folder above it.");
+        app.Press("enter", "down", "right");
+
+        app.Write("a/z.txt", "");
+        app.WaitFor(() => Shows(app, "z.txt"), "the row to come apart");
+        CollectionAssert.AreEqual(new[] { "  ⌄ a", "    ⌄ b/c", "      x.txt", "      y.txt", "    z.txt", "  d.txt" }, Rows(app));
+
+        Settings(app, """{ "explorer": { "compactFolders": false, "showHidden": false } }""");
+        CollectionAssert.AreEqual(new[] { "  ⌄ a", "    ⌄ b", "      ⌄ c", "        x.txt", "        y.txt", "    z.txt", "  d.txt" }, Rows(app));
+    }
+
+    [TestMethod]
+    public void The_menu_is_about_the_folder_under_the_mouse()
+    {
+        using var app = Start(("one/two/three/x.txt", ""), ("d.txt", ""));
+        app.Press("down", "right");
+        ShowMenu(app, "two");
+        app.ClickOn("名前の変更");
+        app.Type("２");
+        app.Press("enter");
+        app.WaitFor(() => Rows(app)[0] == "  ⌄ one/２/three", "the new name");
+        Assert.IsTrue(File.Exists(app.PathOf("one/２/three/x.txt")));
+        app.Press("m");
+        app.ClickOn("新しいファイル…");
+        app.Type("last.txt");
+        app.Press("enter");
+        Assert.IsTrue(File.Exists(app.PathOf("one/２/three/last.txt")), "The keyboard works on the last one.");
+    }
+
+    [TestMethod]
+    public void The_filter_finds_every_folder_of_a_row()
+    {
+        using var app = Start([.. Files, ("one/two/x.txt", "")]);
+        app.Press("down", "right");
+        app.Type("/");
+        app.Type("one");
+        Assert.AreEqual("  ⌄ one/two", Rows(app)[2]);
+        Assert.IsFalse(Shows(app, "src") || Shows(app, "x.txt"));
+    }
+
+    [TestMethod]
+    public void The_file_in_the_editor_is_marked_and_the_selection_only_while_it_is_used()
+    {
+        using var app = Start(Files);
+        app.Press("end", "enter");
+        Assert.IsTrue(IsMarked(app, "b.txt"));
+        app.Press("ctrl+k e", "up");
+        Assert.IsTrue(IsMarked(app, "a.txt") && IsMarked(app, "b.txt"));
+        app.Workbench.Editors.FocusActive();
+        app.Tick();
+        Assert.IsFalse(IsMarked(app, "a.txt"));
+        Assert.IsTrue(IsMarked(app, "b.txt"));
+    }
+
+    [TestMethod]
+    public void The_tree_follows_the_editor_only_when_it_should()
+    {
+        using var app = Start(Files);
+        app.Open("src/deep/x.cs");
+        Assert.IsFalse(Shows(app, "x.cs"));
+        app.Open("a.txt");
+        Settings(app, """{ "explorer": { "autoReveal": true } }""");
+        app.Press("escape");
+        app.Open("src/deep/x.cs");
+        Assert.IsTrue(Shows(app, "x.cs"));
+        app.Press("ctrl+k e", "left", "left");
+        app.Workbench.NotifyFilesChanged();
+        app.Tick();
+        Assert.IsFalse(Shows(app, "x.cs"), "What the user closes stays closed until another file is opened.");
+    }
+
+    [TestMethod]
+    public void Keys_do_what_they_do_in_VS_Code()
+    {
+        using var app = new TestApp([.. Files, (".settings/settings.json", """{ "explorer": { "useTrash": false } }""")]);
+        app.Press("ctrl+k e", "end", "up", "shift+alt+c");
+        Assert.AreEqual(app.PathOf("a.txt"), Clipboard.Text(app.Driver.App));
+        app.Press("f2");
+        app.Type("c.txt");
+        app.Press("enter");
+        Assert.IsTrue(File.Exists(app.PathOf("c.txt")));
+        app.Press("delete", "enter");
+        app.WaitFor(() => !File.Exists(app.PathOf("c.txt")), "the file to go");
+        app.Press("home", "f2", "delete");
+        Assert.DoesNotContain("名前を変更", app.Screen);
+    }
+
+    [TestMethod]
+    public void A_file_opens_in_the_pane_to_the_right_which_is_made_when_there_is_none()
+    {
+        using var app = new TestApp(KeyEncoding.Kitty, Files);
+        app.Open("b.txt");
+        app.Press("ctrl+k e", "end", "up", "ctrl+enter");
+        Assert.HasCount(2, app.Workbench.Editors.Groups);
+        Assert.AreEqual("a", app.Text);
+        app.Press("ctrl+k left", "ctrl+k e", "up", "right", "end", "up", "up");
+        ShowMenu(app, "main.cs");
+        app.ClickOn("横に開く");
+        Assert.HasCount(2, app.Workbench.Editors.Groups);
+        Assert.AreEqual("class 猫;", app.Text);
+        Assert.HasCount(2, app.Workbench.Editors.Active.Tabs);
     }
 
     [TestMethod]

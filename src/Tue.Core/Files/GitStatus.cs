@@ -3,7 +3,7 @@ using Tue.Git;
 namespace Tue.Files;
 
 /// <summary>What git says about a file. A folder shows the highest value of what it contains.</summary>
-public enum FileState { Unchanged, Ignored, Added, Modified, Conflicted }
+public enum FileState { Unchanged, Ignored, StagedAdded, Added, StagedDeleted, Deleted, StagedModified, Modified, Conflicted }
 
 /// <summary>The states of the files below one folder, by path relative to that folder.</summary>
 public sealed class GitStatus
@@ -36,9 +36,11 @@ public sealed class GitStatus
     void Add(RepositoryStatus status, string prefix)
     {
         prefix = FileNames.Compose(prefix);
-        var added = status.Staged.Concat(status.Unstaged).Where(c => c.Kind is ChangeKind.Added or ChangeKind.Untracked).Select(c => c.Path).ToHashSet(PathComparer);
         foreach (var path in status.Ignored) AddPath(path, FileState.Ignored);
-        foreach (var change in status.Staged.Concat(status.Unstaged)) AddPath(change.Path, added.Contains(change.Path) ? FileState.Added : FileState.Modified);
+        // A new file stays one when it changes after it was staged.
+        var added = status.Staged.Where(change => change.Kind == ChangeKind.Added).Select(change => change.Path).ToHashSet(PathComparer);
+        foreach (var change in status.Staged) AddPath(change.Path, StateOf(change.Kind, isStaged: true));
+        foreach (var change in status.Unstaged) AddPath(change.Path, StateOf(added.Contains(change.Path) ? ChangeKind.Added : change.Kind, isStaged: false));
         foreach (var change in status.Conflicts) AddPath(change.Path, FileState.Conflicted);
 
         void AddPath(string path, FileState state)
@@ -52,6 +54,14 @@ public sealed class GitStatus
             Mark(path, state);
         }
     }
+
+    public static FileState StateOf(ChangeKind kind, bool isStaged) => kind switch
+    {
+        ChangeKind.Conflicted => FileState.Conflicted,
+        ChangeKind.Added or ChangeKind.Untracked or ChangeKind.Renamed or ChangeKind.Copied => isStaged ? FileState.StagedAdded : FileState.Added,
+        ChangeKind.Deleted => isStaged ? FileState.StagedDeleted : FileState.Deleted,
+        _ => isStaged ? FileState.StagedModified : FileState.Modified,
+    };
 
     void Mark(string path, FileState state)
     {

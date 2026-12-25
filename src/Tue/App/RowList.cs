@@ -35,6 +35,10 @@ sealed class RowList : Visual, IHasScope, ITakesText
     public Action<string>? Typed { get; init; }
     public Action<int>? Moved { get; init; }
     public Func<string> Placeholder { get; init; } = () => "";
+    /// <summary>Whether to show which row is selected. A list shows it while the keyboard is on the list, and one that is worked from a field for longer.</summary>
+    public Func<bool>? ShowsSelection { get; init; }
+    /// <summary>Rows that look selected without being it, such as the file in the editor.</summary>
+    public Func<int, bool>? IsMarked { get; init; }
 
     public bool IsPopup { get; init { field = value; Focusable = !value; } }
 
@@ -74,11 +78,11 @@ sealed class RowList : Visual, IHasScope, ITakesText
     void OnKey(KeyEventArgs e)
     {
         e.Handled = true;
-        var isAtTop = e.Key == TerminalKey.Up && Selected <= 0;
-        if (!isAtTop && Move(e.Key)) return;
+        var isAtEnd = e.Key == TerminalKey.Up && Selected <= 0 || e.Key == TerminalKey.Down && Selected == Count() - 1;
+        if (!isAtEnd && Move(e.Key)) return;
         if (e.Key == TerminalKey.Home) Select(0);
         else if (e.Key == TerminalKey.End) Select(Count() - 1);
-        else e.Handled = Key?.Invoke(e) == true || isAtTop;
+        else e.Handled = Key?.Invoke(e) == true || isAtEnd;
     }
 
     protected override void OnTextInput(TextInputEventArgs e) => Gate.OnText(e);
@@ -138,10 +142,12 @@ sealed class RowList : Visual, IHasScope, ITakesText
         _top = Math.Clamp(_top, 0, Math.Max(0, count - height));
         var width = RowWidth;
         var plain = IsPopup ? Palette.PopupBase : Palette.PanelBase;
+        var showsSelection = IsPopup || (ShowsSelection?.Invoke() ?? HasFocus);
         for (var y = 0; y < height; y++)
         {
             var row = _top + y;
-            var style = row == Selected && row < count ? IsPopup ? Palette.PopupSelectedRow : HasFocus ? Palette.SelectedRow : Palette.IdleRow : plain;
+            var isSelected = row < count && (row == Selected && showsSelection || IsMarked?.Invoke(row) == true);
+            var style = !isSelected ? plain : IsPopup ? Palette.PopupSelectedRow : Palette.SelectedRow;
             for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y + y, new Rune(' '), x < width ? style : plain);
             if (row < count) Draw(buffer, row, new Rectangle(Bounds.X, Bounds.Y + y, width, 1), style);
         }

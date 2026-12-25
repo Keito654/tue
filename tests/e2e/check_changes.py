@@ -25,17 +25,17 @@ def check_a_japanese_file_is_staged_and_committed_with_a_japanese_message(t):
     t.write("-新規 ﾌｧｲﾙ.txt", "x\n")
     app = t.start("議事録 ぎ.txt", wait_for="変更", env=ENV)
     app.press(*CHANGES)
-    app.wait("変更 2")
+    app.wait("変更 (2)")
     app.press(DOWN, " ")
-    app.wait("ステージ済み 1")
-    app.press(UP * 5)
+    app.wait("ステージ済み (1)")
+    app.click("にコミット")
     message = app.type_japanese("commit message")
     app.press(ENTER)
     app.wait("コミットしました")
     assert t.git("log", "-1", "--format=%an %s").strip() == f"山田 太郎 {message}"
     assert t.git("-c", "core.quotepath=false", "show", "--format=", "--name-only").strip() == "議事録 ぎ.txt"
-    app.wait(f"› {message}")
-    app.wait("コミットメッセージ")  # The field is empty again.
+    app.wait(f"› ● {message}")
+    app.wait("にコミット")  # The field is empty again.
 
 
 def check_discard_and_new_branch(t):
@@ -50,7 +50,7 @@ def check_discard_and_new_branch(t):
     app.wait("変更はありません")
     assert t.read("議事録 ぎ.txt") == "一\n二\n三\n"
     t.write("消える.txt", "x\n")
-    app.wait("変更 1")
+    app.wait("変更 (1)")
     app.click("U 消える.txt", button=2)
     app.click("変更を破棄…")
     app.wait("ファイルが削除され")
@@ -71,7 +71,7 @@ def check_push_and_pull_with_a_remote(t):
     t.git("init", "--bare", "-b", "main", remote)
     app = t.start("議事録 ぎ.txt", wait_for="三", env=ENV)
     app.press(*CHANGES)
-    app.wait("› 最初")
+    app.wait("› ● 最初")
     choose(app, "push")
     app.wait("リモートがありません")
     t.git("remote", "add", "origin", remote)
@@ -93,7 +93,7 @@ def check_push_and_pull_with_a_remote(t):
     app.wait("pullに失敗しました")
     app.wait("CONFLICT")
     app.press(ENTER)
-    app.wait("競合 1")
+    app.wait("競合 (1)")
     app.wait("! 議事録 ぎ.txt")
 
 
@@ -129,7 +129,7 @@ def check_an_idle_panel_costs_almost_nothing(t):
     repository(t)
     app = t.start("議事録 ぎ.txt", wait_for="三", env=ENV)
     app.press(*CHANGES)
-    app.wait("› 最初")
+    app.wait("› ● 最初")
     app.settle(0.5)
     before = app.cpu_seconds()
     app.pump(6)
