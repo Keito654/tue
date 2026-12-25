@@ -58,6 +58,8 @@ sealed class TerminalPane : Visual, ICursorProvider, IHasScope, ITakesText
 
     XTerm.Terminal Screen => _session.Screen;
     void Redraw() => _version.Value++;
+    /// <summary>Changes with everything that the terminal shows.</summary>
+    public int Version => _version.Value;
 
     protected override void OnTextInput(TextInputEventArgs e) => Gate.OnText(e);
 

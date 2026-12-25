@@ -124,6 +124,9 @@ sealed class TerminalPanel : Visual, IPanel, IFramed
         _shown?.Arrange(r with { X = r.X + cells + line, Width = r.Width - cells - line });
     }
 
+    /// <summary>The panel is drawn again with its terminal, because the framework cuts wide characters at the edge of what it draws again. Beside the numbers that edge would go through the header and the text above the panel.</summary>
+    protected override void RenderOverride(CellBuffer buffer) => _ = _shown?.Version;
+
     public void AddLines(FrameLines lines)
     {
         if (NumberCells > 0) lines.AddVertical(Bounds.X + NumberCells, Bounds.Y, Bounds.Height);
