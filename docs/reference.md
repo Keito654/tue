@@ -404,7 +404,7 @@ Windows Terminal の既定のキー割り当ては、Alt+Up、Alt+Down、Alt+Lef
   "editor": { "selection": { "bg": "#434c5e" }, "bracketColors": ["yellow", "magenta", "#88c0d0"] },
   // コードの色。"bold" と "italic" も書ける
   "syntax": { "comment": { "fg": "#616e88", "italic": true } },
-  // VS Code のテーマの tokenColors もそのまま書ける。当てはまる規則があれば "syntax" より優先する
+  // VS Code のテーマの tokenColors もそのまま書ける。書いたときは "syntax" を使わず、当てはまる規則のない部分は標準の文字色になる
   "tokenColors": [{ "scope": "keyword.control", "settings": { "foreground": "#81a1c1" } }]
 }
 ```
