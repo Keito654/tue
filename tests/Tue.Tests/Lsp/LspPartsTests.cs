@@ -69,7 +69,7 @@ public class LspPartsTests
         {
             var (settings, error) = SettingsFile.Load(path);
             Assert.IsNull(error);
-            return ServerCatalog.Merge(settings.Lsp);
+            return ServerCatalog.Merge(settings!.Lsp);
         }
         finally { File.Delete(path); }
     }

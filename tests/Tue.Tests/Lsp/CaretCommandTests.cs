@@ -27,6 +27,23 @@ public class CaretCommandTests
     }
 
     [TestMethod]
+    public void The_definition_opens_beside_the_text()
+    {
+        using var lsp = new LspApp($"\"textDocument/definition\": {Place("$root/b.fk", 1, 2, 5)}", files: [("a.fk", "foo here"), ("b.fk", "x\n  foo there")]);
+        lsp.Open("a.fk");
+        lsp.App.Press("ctrl+k f12");
+        lsp.App.WaitFor(() => lsp.App.Workbench.Editors.Groups.Count == 2 && lsp.App.Text.StartsWith("x"), "the definition");
+        Assert.AreEqual(new Position(1, 2), lsp.App.Editor.Caret);
+        Assert.Contains("foo here", lsp.App.Screen);
+        lsp.App.Press("alt+left");
+        Assert.AreEqual("foo here", lsp.App.Text);
+        Assert.AreEqual(lsp.App.Workbench.Editors.Groups[0], lsp.App.Workbench.Editors.Active);
+        lsp.App.Press("ctrl+k f12");
+        lsp.App.WaitFor(() => lsp.App.Text.StartsWith("x"), "the definition again");
+        Assert.HasCount(2, lsp.App.Workbench.Editors.Groups, "The group on the right is used again.");
+    }
+
+    [TestMethod]
     public void The_way_back_leads_to_the_text_and_not_to_the_number_of_its_line()
     {
         using var lsp = new LspApp($"\"textDocument/definition\": {Place("$uri", 0, 0, 3)}", files: ("a.fk", "def\n\nuse"));

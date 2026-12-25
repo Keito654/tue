@@ -15,7 +15,7 @@ def open_diff(t, **changed):
     t.git("commit", "-qm", "init")
     t.write(NAME, lines(**changed))
     app = t.start(NAME, wait_for="1 行目")
-    app.press(CTRL_K, "d")
+    app.run("diff.open")
     app.wait("変更 1/")
     return app
 

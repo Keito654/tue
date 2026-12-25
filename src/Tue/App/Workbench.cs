@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Tue.Editing;
 using Tue.Files;
+using Tue.Lsp;
 using Tue.Settings;
 using Tue.Text;
 using XenoAtom.Terminal;
@@ -25,12 +26,13 @@ sealed partial class Workbench
     {
         (Root, SettingsPath) = (FileNames.Real(Path.GetFullPath(root)), FileNames.Canonical(settingsPath));
         KeybindingsPath = KeybindingsFile.PathBeside(SettingsPath);
-        (Settings, var error) = SettingsFile.Load(SettingsPath);
+        var (settings, error) = SettingsFile.Load(SettingsPath);
+        Settings = settings ?? new();
         Commands = new CommandTable(() => Focused, () => Stroke.EncodingOf(_app), Post, isMac ?? OperatingSystem.IsMacOS());
         Editors = new EditorArea(Commands, Focus)
         {
             RequestClose = Close, TabMenu = TabMenu,
-            TabBarStyle = () => Settings.Editor.TabBarStyle, MarksActive = () => Settings.Appearance.HighlightActiveGroupBorder,
+            TabBarStyle = () => IsZen ? TabBarStyle.Hidden : Settings.Editor.TabBarStyle, MarksActive = () => Settings.Appearance.HighlightActiveGroupBorder,
         };
         Editors.ActiveChanged += () => { ActiveEditorChanged?.Invoke(); _status.Redraw(); };
         Editors.TabChanged += _status.Redraw;
@@ -42,7 +44,8 @@ sealed partial class Workbench
         _frame = new Frame(_body) { Look = () => Settings.Appearance };
         _frame.Used += Commands.EndShortcut;
         _status.Hint = () => Commands.IsShortcutOpen ? "次のキーを待っています (Esc で取り消し)" : "";
-        View = new CommandRoot(Commands, _pointer = new PointerShapes(new DockLayout(_menuBar, _frame, _status), () => Settings.Appearance.PointerShapes));
+        _status.IsHidden = () => IsZen;
+        View = new CommandRoot(Commands, _pointer = new PointerShapes(new DockLayout(_menuBar, _frame, _status), () => Settings.Appearance.PointerShapes)) { EscapedTwice = () => { if (IsZen) ToggleZen(); } };
         var (badTheme, badIcons) = (UseTheme(Settings.Theme), Icons.Use(Settings.Appearance));
         if ((error ?? badTheme ?? badIcons) is { } problem) _status.Show(problem, true, Post);
         _laidOutFor = Settings;
@@ -183,11 +186,11 @@ sealed partial class Workbench
     }
 
     // XenoAtom.Terminal.UI draws again only the rectangle around what changed, and loses the wide characters that its left
-    // and right edges cut in two. Only a dialog, a menu, a list or field over the text, or a group that another one hides has any there.
+    // and right edges cut in two. Only a dialog, a menu, a list, hint or field over the text, or a group that another one hides has any there.
     // The frame is as wide as the window.
     void KeepWideCharactersWhole()
     {
-        if (Focused != _lastFocus || Focused is EditorView { Popup: not null } || Editors.HidesGroups || Editors.Groups.Any(group => group.Find.View.IsVisible)) _frame.Redraw();
+        if (Focused != _lastFocus || Focused is EditorView { Popup: not null } or EditorView { CallHint: not null } || Editors.HidesGroups || Editors.Groups.Any(group => group.Find.View.IsVisible)) _frame.Redraw();
     }
 
     Visual? _lastFocus;
@@ -215,6 +218,8 @@ sealed partial class Workbench
     public void RedrawStatus() => _status.Redraw();
     public Func<Document, string> DescribeLanguage { get; set; } = document => document.Highlighter.LanguageName;
     public event Action? LanguageClicked;
+    /// <summary>Asks for the symbols of a file. Fails with the reason when nothing knows them.</summary>
+    public Func<Document, Task<IReadOnlyList<Symbol>>> SymbolsOf { get; set; } = _ => Task.FromException<IReadOnlyList<Symbol>>(new IOException("シンボルを調べられません"));
 
     void FocusNextArea(int step)
     {

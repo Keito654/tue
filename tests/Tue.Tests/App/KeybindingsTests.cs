@@ -58,6 +58,7 @@ public class KeybindingsTests
     [DataRow("""{ "file.save": "x+", "no.such": "" }""", "(ほか 1 件)")]
     [DataRow("""{ "file.save": 1 }""", "keybindings.json を読めません")]
     [DataRow("{ ", "keybindings.json を読めません")]
+    [DataRow("""{ "file.save": "\ud800" }""", "keybindings.json を読めません")]
     public void Mistakes_are_reported_and_leave_the_other_keys_alone(string json, string message)
     {
         var app = With(json, ("a.txt", "x"));
@@ -149,6 +150,30 @@ public class KeybindingsTests
         app.Workbench.SetKeys("file.new", []);
         app.Press("ctrl+n");
         Assert.IsNull(app.Workbench.ActiveTab);
+    }
+
+    [TestMethod]
+    [DataRow("/* { \"file.new\": \"alt+8\" } */ { }", "/* { \"file.new\": \"alt+8\" } */ {\n  \"file.new\": \"alt+9\"\n}")]
+    [DataRow("// {\n{ \"file.new\": \"\" }", "// {\n{ \"file.new\": \"alt+9\" }")]
+    public void Braces_in_a_comment_at_the_start_are_left_alone(string before, string after)
+    {
+        var app = With(before);
+        Assert.IsTrue(app.Workbench.SetKeys("file.new", [Shortcut.Parse("alt+9")]), app.Screen);
+        Assert.AreEqual(after, app.Read(Keys));
+        app.Press("alt+9");
+        Assert.IsNotNull(app.Workbench.ActiveTab);
+    }
+
+    [TestMethod]
+    [DataRow("")]
+    [DataRow(" \t\r\n")]
+    public void An_empty_file_is_one_without_keys(string empty)
+    {
+        var app = With(empty);
+        Assert.DoesNotContain("keybindings.json", app.Screen);
+        Assert.IsTrue(app.Workbench.SetKeys("file.new", [Shortcut.Parse("alt+9")]), app.Screen);
+        app.Press("alt+9");
+        Assert.IsNotNull(app.Workbench.ActiveTab);
     }
 
     [TestMethod]

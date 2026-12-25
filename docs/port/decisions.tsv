@@ -84,7 +84,7 @@ ts	phase	decision	why	evidence	result
 2026-12-25T19:02:04Z	panels	ファイルの種類のアイコンの表は nvim-web-devicons (MIT) から作る	ttt と同じ見た目の Nerd Font アイコンにするため	src/Tue/App/file-icons.txt	ライセンスの表示を配布物の ttt-LICENSE.txt に足した
 2026-12-25T19:07:25Z	input	Ctrl+Tab は押すとすぐ前のタブへ移り、1秒以内に続けて押すとさらに前へたどる	端末ライブラリがキーを離したことを伝えないので、VS Code の「Ctrl を離したら決定」はできない	TabTests、XenoAtom.Terminal 2.7.0	従来の端末では Ctrl+K L で同じことができる
 2026-12-25T19:07:25Z	input	ターミナルの中の Ctrl+P と Alt+数字はシェルへ渡す	シェルの履歴などで使う。VS Code と ttt は Ctrl+P を自分で取る	KeyTests、TerminalTests	ターミナルの中では F1 か Ctrl+Shift+P のパレットに名前を入れるか、本文へ戻ってから開く
-2026-12-25T19:07:25Z	files	クイックオープンの一覧は rg、git、自前の走査の順に試す	検索パネルと同じ道具を使い、どちらもない環境でも動かす	10 万ファイルで、一覧が出るまで 79 から 95 ms、1文字ごとの更新は 6 から 55 ms	rg も git もないときは 10 万件で打ち切る
+2026-12-25T19:07:25Z	files	クイックオープンの一覧は rg、git、自前の走査の順に試す	検索パネルと同じ道具を使い、どちらもない環境でも動かす	実在のパス 10 万件で、1文字ごとの更新は中央値 5 から 79 ms、1回ごとの最大は 123 ms (Apple M5)。15 万件では検索だけで 142 ms	どの道具でも 10 万件で打ち切り、一覧の下にそう出す。閉じたら動いている道具も止める
 2026-12-25T19:07:25Z	files	最近開いたファイルと使ったコマンドは、終わるときと SIGHUP、SIGTERM のときに state.json へ書く	設定と混ぜない。ファイル名と recentCommands は ttt と同じで、recentFiles は tue だけのキー。端末の窓を閉じて終わる人の分も残す	RecentFileTests、check_navigation。4つ同時に終えたとき、160 個中 127 個の損失が 40 個中 0 個になった	同時に終わる tue は state.json.lock で順番を待つ。SIGKILL と異常終了では、その回の分が残らない
 2026-12-25T19:16:20Z	look	検索バーを、本文を押し下げる行から、右上に浮く枠に変える	ttt と同じ。検索を開いても本文の行がずれない	ttt の実画面、FindBarTests	一致がバーに隠れるときは本文を送る。ファイルの先頭の近くでは送れず、隠れることがある
 2026-12-25T19:16:20Z	look	editor.cursorStyle が空のときは、端末のカーソルの形を変えない	ttt は空でも縦線にするが、利用者が端末で選んだ形を勝手に変えない	tests/e2e の表示の確認	指定したときだけ送り、終了時に戻す
@@ -96,3 +96,13 @@ ts	phase	decision	why	evidence	result
 2026-12-25T19:48:18Z	ui	隠したサイドバーと下部パネルは画面の部品の木から外す	隠れた部品の中が変わると、前にあった場所の本文だけが描き直され、全角文字が半分消える	ShellTests	look の取り込み後のテストで見つけた
 2026-12-25T19:48:18Z	ui	画面の動きは既定で無効にし、無効のときは途中の画面を描かない	既定値は ttt と同じ。SSH で余計な通信をしない	tests/e2e/check_shell.py	サイドバーの開閉1回の出力は 2 回まで
 2026-12-25T20:22:09Z	editor	着色の1行ごとの時間の上限 (200 ms) をなくす	混んだマシンでは行の途中で止まり、下の行の色が編集するまで全部ずれる	HighlighterTests。負荷の中の ThemeTests は 100 回中 14 回の失敗が 0 回になった	行は 5000 文字で切ってあり、測った約 20 の言語で1行の最大は 21 ms。C++ の作り物の行では 1.3 秒かかる
+2026-12-25T20:52:45Z	settings	設定の使えない値は、その項目だけ既定値にして名前を出す	1つの誤りで、同じファイルのほかの設定が全部無視されていた。ttt も項目ごとに既定値にする	SettingsTests	JSON として壊れているファイルは、これまでどおり直前の設定のままにする
+2026-12-25T20:52:45Z	settings	settings.json は既定値を並べずに空のオブジェクトで作る	ttt と同じ。既定値を書き出すと、後の版で変わった既定値がその人に届かない	SettingsTests	設定の一覧は設定画面と docs/reference.md で見る
+2026-12-25T20:52:45Z	settings	オプションメニューの切り替えは押すたびに settings.json へ書く。Alt+Z だけは書かない	ttt と同じ。Alt+Z は VS Code でも一時の切り替え	WordWrapTests	Alt+Z の状態は、editor.wordWrap を変えるか終了するまで残る
+2026-12-25T20:52:45Z	input	Ctrl+P をコマンドパレットからクイックオープンに変える。パレットは F1 と Ctrl+Shift+P	VS Code と同じ	VsCodeKeyTests、QuickOpenTests	これまで Ctrl+P でパレットを開いていた人には変わる。Ctrl+P の後に > を打つとパレットになる
+2026-12-25T20:52:45Z	input	Ctrl+Shift+M は下のパネルの「問題」の開閉にし、選択式の problems.show を消す	VS Code と同じ。同じ一覧が2つ要らない	ProblemTests	問題の名前での絞り込みはできなくなる
+2026-12-25T20:52:45Z	input	Ctrl+F と Ctrl+H は、カーソルの下の単語を検索欄に入れ、カーソルは動かさない	VS Code と同じ。動かすと、Esc の後に打った文字が単語を上書きする	FindBarTests	単語の上にいないときは、前に探した文字が残る
+2026-12-25T20:53:51Z	lsp	言語サーバーからの編集 (workspace/applyEdit) は、利用者が選んだコマンドの実行中だけ受ける	サーバーが勝手にファイルを書き換えられないようにする	QuickFixTests、clangd での実行	開いていないファイルを変えるときは、名前の変更と同じ確認を出す
+2026-12-25T20:53:51Z	input	Ctrl+K D は、保存した内容との比較にする。diff.open はキーなし	VS Code と同じ。ttt の Ctrl+K D は既定のキーではなく、前の理由が誤りだった	VsCodeKeyTests、DiffTabTests	このファイルの差分は、変更の一覧、メニュー、パレットから開く
+2026-12-25T20:53:51Z	ui	Zen モード (Ctrl+K Z) は設定に書かない一時の表示にし、メッセージの行だけは出す	隠した状態のまま次に起動すると戻し方が分からない。エラーを隠さない	ShellTests、check_shell	端末の全画面にはしない
+2026-12-25T20:53:51Z	input	VS Code の既定キーの全コマンドを、同じ、ない (代わりを書く)、要らない、のどれかに分けてテストで守る	これまでの表は tue にある操作しか見ておらず、機能がないキーの漏れに気づけなかった	VsCodeKeyTests、docs/reference.md の「VS Code にあって tue にないキー」	キーを足すと、一覧から消すまでテストが落ちる

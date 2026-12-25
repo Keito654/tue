@@ -159,10 +159,7 @@ sealed class RowList : Visual, IHasScope, ITakesText, IHasMenu
             if (row < count) Draw(buffer, row, new Rectangle(Bounds.X, Bounds.Y + y, width, 1), style);
         }
         if (count == 0) Note.Draw(buffer, Bounds, Placeholder());
-        if (!HasScrollBar) return;
-        var size = Math.Max(1, height * height / count);
-        var top = (int)((long)_top * (height - size) / (count - height));
-        for (var i = 0; i < height; i++) buffer.SetCell(Bounds.Right - 1, Bounds.Y + i, new Rune(' '), plain.WithBackground(i >= top && i < top + size ? Palette.ScrollThumb : Palette.ScrollTrack));
+        if (HasScrollBar) new ScrollBar(height, count, _top, []).Draw(buffer, Bounds.Right - 1, Bounds.Y, default);
     }
 }
 
@@ -208,6 +205,8 @@ sealed record ListRow(params (string Text, Tone Color)[] Left)
     public Action? Open { get; init; }
     /// <summary>Opens it beside the active editor. Null when there is no difference.</summary>
     public Action? OpenAside { get; init; }
+    /// <summary>Shows what it opens while the user is still choosing.</summary>
+    public Action? Show { get; init; }
 
     public int Width => Left.Concat(Right).Sum(part => CellText.Width(part.Text, 4));
 

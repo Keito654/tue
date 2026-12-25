@@ -15,6 +15,8 @@ public sealed partial class LanguageServer
     static readonly TimeSpan LongestStart = TimeSpan.FromSeconds(30), LongestAnswer = TimeSpan.FromSeconds(10), LongestStop = TimeSpan.FromMilliseconds(300);
     /// <summary>While a server loads a project, it lets the question for problems wait.</summary>
     static readonly TimeSpan LongestDiagnosis = TimeSpan.FromMinutes(5);
+    /// <summary>The server waits for the user when its command changes files that are not open.</summary>
+    static readonly TimeSpan LongestCommand = TimeSpan.FromMinutes(5);
 
     readonly string _program;
     readonly string _root;
@@ -23,6 +25,8 @@ public sealed partial class LanguageServer
     readonly StringBuilder _errors = new();
     readonly Task _running;
     JsonRpc? _rpc;
+    Action<IReadOnlyList<FileEdit>, Action<bool>>? _apply;
+    volatile IOException? _refusal;
 
     /// <param name="program">The path that <see cref="Programs.Find"/> found for the command.</param>
     public LanguageServer(ServerDefinition definition, string program, string root, Action<Action> post)
@@ -161,15 +165,21 @@ public sealed partial class LanguageServer
         ["capabilities"] = JsonNode.Parse("""
             {
               "general": { "positionEncodings": ["utf-16"] },
-              "workspace": { "configuration": true, "workspaceFolders": true, "workspaceEdit": { "documentChanges": true }, "didChangeConfiguration": {}, "diagnostics": { "refreshSupport": true } },
+              "workspace": { "configuration": true, "workspaceFolders": true, "applyEdit": true, "executeCommand": {}, "workspaceEdit": { "documentChanges": true }, "didChangeConfiguration": {}, "diagnostics": { "refreshSupport": true } },
               "textDocument": {
                 "synchronization": { "didSave": true },
-                "publishDiagnostics": { "versionSupport": true },
+                "publishDiagnostics": { "versionSupport": true, "dataSupport": true },
                 "diagnostic": {},
                 "completion": { "contextSupport": true, "completionItem": { "snippetSupport": false, "labelDetailsSupport": true, "resolveSupport": { "properties": ["additionalTextEdits"] } } },
                 "hover": { "contentFormat": ["markdown", "plaintext"] },
                 "definition": { "linkSupport": true }, "implementation": { "linkSupport": true }, "typeDefinition": { "linkSupport": true },
-                "references": {}, "rename": {}, "formatting": {}
+                "references": {}, "rename": {}, "formatting": {}, "rangeFormatting": {},
+                "documentSymbol": { "hierarchicalDocumentSymbolSupport": true, "symbolKind": { "valueSet": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26] } },
+                "signatureHelp": { "contextSupport": true, "signatureInformation": { "activeParameterSupport": true, "parameterInformation": { "labelOffsetSupport": true } } },
+                "codeAction": {
+                  "codeActionLiteralSupport": { "codeActionKind": { "valueSet": ["", "quickfix", "refactor", "refactor.extract", "refactor.inline", "refactor.rewrite", "source", "source.organizeImports", "source.fixAll"] } },
+                  "dataSupport": true, "disabledSupport": true, "resolveSupport": { "properties": ["edit", "command"] }
+                }
               }
             }
             """),
@@ -178,18 +188,32 @@ public sealed partial class LanguageServer
     // A collection expression would call the generic Add, which native AOT does not allow.
     JsonArray Folders() => new(new JsonObject { ["uri"] = DocumentUri.From(_root), ["name"] = Path.GetFileName(_root) });
 
-    JsonNode? Answer(string method, JsonElement parameters)
+    async Task<JsonNode?> Answer(string method, JsonElement parameters)
     {
         switch (method)
         {
             case "workspace/configuration":
                 return new JsonArray([.. parameters.GetProperty("items").EnumerateArray().Select(item => ServerCatalog.Section(Definition.Settings, item.TryGetProperty("section", out var section) ? section.GetString() : null))]);
             case "workspace/workspaceFolders": return Folders();
-            case "workspace/applyEdit": return new JsonObject { ["applied"] = false };
+            case "workspace/applyEdit": return new JsonObject { ["applied"] = await ApplyAsync(parameters.GetProperty("edit")).ConfigureAwait(false) };
             case "workspace/diagnostic/refresh": _post(() => DiagnosesOutdated?.Invoke()); return null;
             case "client/registerCapability" or "client/unregisterCapability" or "window/workDoneProgress/create": return null;
             default: throw new RpcException(RpcException.MethodNotFound, method);
         }
+    }
+
+    async Task<bool> ApplyAsync(JsonElement edit)
+    {
+        IReadOnlyList<FileEdit> files;
+        try { files = Protocol.ReadWorkspaceEdit(edit); }
+        catch (IOException e) { _refusal = e; return false; }
+        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _post(() =>
+        {
+            if (_apply is { } apply) apply(files, applied => done.TrySetResult(applied));
+            else done.TrySetResult(false);
+        });
+        return await done.Task.ConfigureAwait(false);
     }
 
     void OnNotification(string method, JsonElement parameters)
@@ -201,13 +225,14 @@ public sealed partial class LanguageServer
     static JsonObject Named(string uri) => new() { ["uri"] = uri };
     static JsonObject At(Position p) => new() { ["line"] = p.Line, ["character"] = p.Column };
     static JsonObject At(string uri, Position p) => new() { ["textDocument"] = Named(uri), ["position"] = At(p) };
+    static JsonObject At(TextSpan span) => new() { ["start"] = At(span.Start), ["end"] = At(span.End) };
 
     public void Open(string uri, string language, int version, string text)
         => _rpc!.Notify("textDocument/didOpen", new JsonObject { ["textDocument"] = new JsonObject { ["uri"] = uri, ["languageId"] = language, ["version"] = version, ["text"] = text } });
 
     /// <param name="edits">Each one counts on the text after the one before it.</param>
     public void Change(string uri, int version, IEnumerable<TextEdit> edits)
-        => SendChange(uri, version, [.. edits.Select(edit => new JsonObject { ["range"] = new JsonObject { ["start"] = At(edit.Span.Start), ["end"] = At(edit.Span.End) }, ["text"] = edit.Text })]);
+        => SendChange(uri, version, [.. edits.Select(edit => new JsonObject { ["range"] = At(edit.Span), ["text"] = edit.Text })]);
 
     public void Replace(string uri, int version, string text) => SendChange(uri, version, new JsonObject { ["text"] = text });
 
@@ -256,10 +281,68 @@ public sealed partial class LanguageServer
         return AskAsync("textDocument/rename", parameters, Protocol.ReadWorkspaceEdit);
     }
 
-    public Task<IReadOnlyList<TextEdit>> FormatAsync(string uri, Indentation indentation) => AskAsync("textDocument/formatting", new()
+    /// <param name="span">What to format, or null for the whole text.</param>
+    public Task<IReadOnlyList<TextEdit>> FormatAsync(string uri, Indentation indentation, TextSpan? span = null)
     {
-        ["textDocument"] = Named(uri), ["options"] = new JsonObject { ["tabSize"] = indentation.Size, ["insertSpaces"] = !indentation.UseTabs },
-    }, Protocol.ReadEdits);
+        var parameters = new JsonObject { ["textDocument"] = Named(uri), ["options"] = new JsonObject { ["tabSize"] = indentation.Size, ["insertSpaces"] = !indentation.UseTabs } };
+        if (span is { } part) parameters["range"] = At(part);
+        return AskAsync(span is null ? "textDocument/formatting" : "textDocument/rangeFormatting", parameters, Protocol.ReadEdits);
+    }
+
+    public Task<IReadOnlyList<Symbol>> SymbolsAsync(string uri) => AskAsync("textDocument/documentSymbol", new() { ["textDocument"] = Named(uri) }, Protocol.ReadSymbols);
+
+    /// <param name="typed">The character that led to the question, or null when it was a command or another edit.</param>
+    /// <param name="isShown">Whether the user already sees a signature.</param>
+    public Task<Signature?> SignatureAsync(string uri, Position at, string? typed, bool isShown)
+    {
+        var parameters = At(uri, at);
+        var context = new JsonObject { ["triggerKind"] = typed is not null ? 2 : isShown ? 3 : 1, ["isRetrigger"] = isShown };
+        if (typed is not null) context["triggerCharacter"] = typed;
+        parameters["context"] = context;
+        return AskAsync("textDocument/signatureHelp", parameters, Protocol.ReadSignature);
+    }
+
+    /// <param name="problems">The ones at the span, where they are now.</param>
+    public Task<IReadOnlyList<CodeAction>> ActionsAsync(string uri, TextSpan span, IEnumerable<Diagnostic> problems)
+    {
+        var resolves = Capabilities.ResolvesActions;
+        return AskAsync("textDocument/codeAction", new()
+        {
+            ["textDocument"] = Named(uri), ["range"] = At(span),
+            ["context"] = new JsonObject { ["diagnostics"] = new JsonArray([.. problems.Select(Raw)]), ["triggerKind"] = 1 },
+        }, result => Protocol.ReadActions(result, resolves));
+
+        static JsonNode Raw(Diagnostic problem)
+        {
+            var raw = JsonObject.Create(problem.Raw)!;
+            raw["range"] = At(problem.Span);
+            return raw;
+        }
+    }
+
+    /// <summary>What an action changes, and the command to run after that. A server can leave both out of the list to answer faster.</summary>
+    public async Task<(IReadOnlyList<FileEdit> Edits, ServerCommand? Command)> OpenAsync(CodeAction action)
+    {
+        var (edits, command) = Protocol.ReadAction(action.Raw);
+        if (edits.Count > 0 || command is not null || !Capabilities.ResolvesActions) return (edits, command);
+        return await AskAsync("codeAction/resolve", JsonObject.Create(action.Raw)!, Protocol.ReadAction).ConfigureAwait(false);
+    }
+
+    /// <summary>Runs a command that the user chose. Only until it ends can the server edit files.</summary>
+    /// <param name="apply">Gets the edits, and has to say whether it made them.</param>
+    /// <exception cref="IOException">The command failed, or it wanted an edit that the editor cannot make.</exception>
+    public async Task<bool> RunAsync(ServerCommand command, Action<IReadOnlyList<FileEdit>, Action<bool>> apply)
+    {
+        (_apply, _refusal) = (apply, null);
+        var parameters = new JsonObject { ["command"] = command.Name };
+        if (command.Arguments.ValueKind == JsonValueKind.Array) parameters["arguments"] = JsonArray.Create(command.Arguments);
+        try
+        {
+            var isDone = await _rpc!.RequestAsync("workspace/executeCommand", parameters, _ => true, LongestCommand).ConfigureAwait(false);
+            return _refusal is { } refusal ? throw refusal : isDone;
+        }
+        finally { _post(() => { if (_apply == apply) _apply = null; }); }
+    }
 
     /// <param name="previous">The id of the last report, so that the server can say that nothing changed.</param>
     public Task<(string? Id, IReadOnlyList<Diagnostic>? Diagnostics)> DiagnoseAsync(string uri, string? previous, CancellationToken cancel)

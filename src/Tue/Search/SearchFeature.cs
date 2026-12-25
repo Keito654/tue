@@ -13,6 +13,7 @@ static class SearchFeature
         workbench.Commands.Add("sidebar.searchPrev", "前の検索結果へ移動", "shift+f4", Scope.App, () => panel.Step(-1));
         void InPanel(string id, string title, string keys, Action run) => workbench.Commands.Add(id, title, keys, Scope.Search, run);
         InPanel("sidebar.searchToggleCase", "大文字と小文字を区別する", "alt+c|alt+cmd+c", panel.ToggleCase);
+        InPanel("sidebar.searchToggleWholeWord", "単語単位で検索する", "alt+w|alt+cmd+w", panel.ToggleWholeWord);
         InPanel("sidebar.searchToggleRegex", "正規表現を使う", "alt+r|alt+cmd+r", panel.ToggleRegex);
         InPanel("sidebar.searchToggleFilters", "検索するファイルの条件", "ctrl+shift+j|shift+cmd+j", panel.ToggleFilters);
         InPanel("sidebar.searchReplaceAll", "すべて置換…", "ctrl+alt+enter|alt+cmd+enter|alt+a", panel.ReplaceAll);

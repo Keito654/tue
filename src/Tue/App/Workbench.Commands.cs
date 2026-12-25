@@ -31,6 +31,7 @@ sealed partial class Workbench
         InEditor("search.findPrev", "前を検索", "shift+f3|shift+cmd+g|ctrl+k shift+g", _ => Editors.Active.Find.Step(-1));
         void InFind(string id, string title, string keys, Action<FindBar> run) => Commands.Add(id, title, keys, Scope.Find, () => run(Editors.Active.Find));
         InFind("search.toggleCase", "大文字と小文字を区別する", "alt+c|alt+cmd+c", find => find.ToggleCase());
+        InFind("search.toggleWholeWord", "単語単位で検索する", "alt+w|alt+cmd+w", find => find.ToggleWholeWord());
         InFind("search.toggleRegex", "正規表現を使う", "alt+r|alt+cmd+r", find => find.ToggleRegex());
         InFind("search.replaceOne", "1件を置換", "ctrl+shift+1|shift+cmd+1", find => find.ReplaceOne());
         InFind("search.replaceAll", "すべて置換", "ctrl+alt+enter|cmd+enter|alt+cmd+enter|alt+a", find => find.ReplaceAll());
@@ -53,7 +54,8 @@ sealed partial class Workbench
         Editor("view.scrollDown", "下へスクロール", null, e => e.ScrollBy(1));
         App("options.toggleWordWrap", "右端での折り返しの切り替え", "alt+z", () =>
         {
-            Settings = Settings with { Editor = Settings.Editor with { WordWrap = !Settings.Editor.WordWrap } };
+            _wordWrap = (_wordWrap?.Saved ?? Settings.Editor.WordWrap, !Settings.Editor.WordWrap);
+            Settings = Settings with { Editor = Settings.Editor with { WordWrap = _wordWrap.Value.Shown } };
             foreach (var tab in Editors.Tabs) tab.Editor?.RefreshRows();
         });
 

@@ -27,9 +27,12 @@ public static class KeybindingsFile
     /// <summary>Reads the keys of every command that the file names. No keys means that the user took them away.</summary>
     public static (Dictionary<string, string[]> Keys, string? Error) Load(string path)
     {
-        try { return (File.Exists(path) ? Parse(File.ReadAllText(path)).Keys : [], null); }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { return ([], $"keybindings.json を読めません: {e.Message}"); }
+        try { return (Parse(Read(path)).Keys, null); }
+        catch (Exception e) when (SettingsFile.IsExpected(e)) { return ([], $"keybindings.json を読めません: {e.Message}"); }
     }
+
+    /// <summary>A missing file and one with nothing in it are both one without keys.</summary>
+    static string Read(string path) => File.Exists(path) && File.ReadAllText(path) is var text && !string.IsNullOrWhiteSpace(text) ? text : "{\n}\n";
 
     static (Dictionary<string, string[]> Keys, bool IsList) Parse(string json)
     {
@@ -66,14 +69,16 @@ public static class KeybindingsFile
     {
         try
         {
-            var text = File.Exists(path) ? File.ReadAllText(path) : "{\n}\n";
+            var text = Read(path);
             var (own, isList) = Parse(text);
             var json = isList ? own.Aggregate("{\n}\n"u8.ToArray(), (json, entry) => JsonEdit.Set(json, [entry.Key], NodeOf(entry.Value), null)) : Encoding.UTF8.GetBytes(text);
             var edited = keys is null ? JsonEdit.Remove(json, command) : JsonEdit.Set(json, [command], NodeOf(keys), null);
+            var written = Parse(Encoding.UTF8.GetString(edited)).Keys.GetValueOrDefault(command);
+            if (keys is null ? written is not null : written?.SequenceEqual(keys) != true) throw new JsonException($"{command} を書き換えられません");
             if (edited != json) SettingsFile.Replace(path, edited);
             return null;
         }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { return $"keybindings.json に書けません: {e.Message}"; }
+        catch (Exception e) when (SettingsFile.IsExpected(e)) { return $"keybindings.json に書けません: {e.Message}"; }
     }
 
     static JsonNode NodeOf(string[] keys) => keys switch { [] => "", [var only] => only, _ => new JsonArray([.. keys.Select(key => (JsonNode)key)]) };

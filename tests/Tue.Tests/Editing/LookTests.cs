@@ -296,8 +296,10 @@ public class LookTests
         app.Tick();
         var (left, y) = app.Find("one");
         var right = app.Screen.Split('\n')[y].LastIndexOf("one");
+        (Color?, Color?) Numbers() => (Foreground(app, left - 4 - Left, y - Top), Foreground(app, right - 4 - Left, y - Top));
         (Color?, Color?) Shown() => (Background(app, left - Left, y - Top), Background(app, right - Left, y - Top));
         Assert.AreEqual((Palette.Background, Palette.CurrentLine), Shown());
+        Assert.AreEqual((Palette.LineNumber, Palette.Text), Numbers());
         app.Press("ctrl+f");
         app.Type("zzz");
         Assert.AreEqual((Palette.Background, Palette.CurrentLine), Shown(), "While searching.");
@@ -306,8 +308,10 @@ public class LookTests
         app.Tick();
         Assert.IsFalse(app.Editor.HasFocus);
         Assert.AreEqual((Palette.Background, Palette.CurrentLine), Shown(), "While the sidebar has the focus.");
+        Assert.AreEqual((Palette.LineNumber, Palette.Text), Numbers());
         app.Driver.Click(left, y);
         app.Tick();
         Assert.AreEqual((Palette.CurrentLine, Palette.Background), Shown());
+        Assert.AreEqual((Palette.Text, Palette.LineNumber), Numbers());
     }
 }

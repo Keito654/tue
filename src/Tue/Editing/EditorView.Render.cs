@@ -11,7 +11,7 @@ namespace Tue.Editing;
 
 sealed partial class EditorView
 {
-    readonly record struct RenderMetrics(Gutter Gutter, int TextWidth, int TabSize, EditorSettings Settings, Guide? ActiveGuide);
+    readonly record struct RenderMetrics(Gutter Gutter, int TextWidth, int TabSize, EditorSettings Settings, Guide? ActiveGuide, bool IsActive);
 
     readonly List<ScrollMark> _scrollMarks = [];
 
@@ -21,9 +21,8 @@ sealed partial class EditorView
         var (settings, gutter) = (Settings(), Gutter);
         Document.IsHighlighted = settings.SyntaxHighlight;
         if (Decorations.Removed?.Document is { } old) old.IsHighlighted = settings.SyntaxHighlight;
-        var metrics = new RenderMetrics(gutter, Math.Max(0, Bounds.Width - gutter.Width - 1), TabSize, settings, settings.IndentGuides ? GuideAt(Caret.Line) : null);
         var (rows, focused) = (Rows, HasFocus);
-        var isActive = focused || IsActive();
+        var metrics = new RenderMetrics(gutter, Math.Max(0, Bounds.Width - gutter.Width - 1), TabSize, settings, settings.IndentGuides ? GuideAt(Caret.Line) : null, focused || IsActive());
         var bracket = focused && Selection.IsEmpty ? LineEdits.MatchBracket(Buffer, Caret) : null;
         Position? terminalCaret = focused ? ShownCaret : null;
         var firstMatch = FirstMatchFrom(_topRow < rows.Count ? rows.NearestLine(_topRow, 1) : 0);
@@ -33,7 +32,7 @@ sealed partial class EditorView
             int? value = row < rows.Count ? rows[row] : null;
             if (value >= 0)
             {
-                RenderLine(buffer, rows, Bounds.Y + y, row, isActive, bracket, ref firstMatch, metrics);
+                RenderLine(buffer, rows, Bounds.Y + y, row, bracket, ref firstMatch, metrics);
                 if (_selections.Count > 1) RenderOthers(buffer, Bounds.Y + y, row, terminalCaret, metrics);
             }
             else if (value is { } v && RowMap.RemovedLine(v) is { } removed && Decorations.Removed is var (document, look)) RenderRemoved(buffer, Bounds.Y + y, document, look, removed, rows.StartOf(row), rows.EndOf(row), metrics);
@@ -46,6 +45,7 @@ sealed partial class EditorView
             AddProblemMarks(rows);
         }
         ScrollBar.Draw(buffer, Bounds.Right - 1, Bounds.Y, Palette.ScrollbarGlyphs);
+        RenderCallHint(buffer);
         RenderPopupBox(buffer);
     }
 
@@ -98,13 +98,13 @@ sealed partial class EditorView
         for (var i = 0; i < width; i++) buffer.SetCell(x + i, y, new Rune(' '), style);
     }
 
-    void RenderLine(CellBuffer buffer, RowMap rows, int y, int row, bool isActive, (Position Here, Position Other)? bracket, ref int match, in RenderMetrics metrics)
+    void RenderLine(CellBuffer buffer, RowMap rows, int y, int row, (Position Here, Position Other)? bracket, ref int match, in RenderMetrics metrics)
     {
         var (line, rowStart, rowEnd) = (rows[row], rows.StartOf(row), rows.EndOf(row));
         var text = Buffer[line];
         var shown = text.AsSpan(rowStart..(rowEnd ?? text.Length));
         var tinted = Decorations.LineBackground(line);
-        var background = tinted ?? (isActive && HasCaretOnly(line) ? Palette.CurrentLine : Palette.Background);
+        var background = tinted ?? (metrics.IsActive && HasCaretOnly(line) ? Palette.CurrentLine : Palette.Background);
         var plain = Style.None.WithForeground(Palette.Text).WithBackground(background);
         RenderGutter(buffer, y, Document, Decorations, line, continues: rowStart > 0, plain, metrics);
 

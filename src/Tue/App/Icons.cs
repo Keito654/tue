@@ -26,13 +26,14 @@ readonly record struct Icon
         var refused = new List<string>();
         foreach (var (name, glyph) in settings.Overrides)
         {
-            var index = Known.FindIndex(icon => icon.Name == name);
+            // Settings of ttt can name icons that only ttt has.
+            if (Known.FindIndex(icon => icon.Name == name) is not (>= 0 and var index)) continue;
             // Rows and tabs count on one cell for each icon.
-            if (index >= 0 && glyph.EnumerateRunes().Count() == 1 && CellText.WidthOf(glyph) == 1 && !char.IsControl(glyph[0])) glyphs[index] = glyph;
-            else refused.Add(name);
+            if (glyph.EnumerateRunes().Count() == 1 && CellText.WidthOf(glyph) == 1 && !char.IsControl(glyph[0])) glyphs[index] = glyph;
+            else refused.Add($"{name} \"{glyph}\"");
         }
         _glyphs = glyphs;
-        return refused.Count == 0 ? null : $"appearance.overrides には、アイコンの名前と半角1文字の組を書いてください: {string.Join(", ", refused)}";
+        return refused.Count == 0 ? null : $"appearance.overrides の記号は半角1文字で書いてください: {string.Join("、", refused)}";
     }
 
     public static implicit operator string(Icon icon) => _glyphs[icon._index];
@@ -51,9 +52,7 @@ static class Icons
     public static readonly Icon ArrowRight = new("arrow-right", "›", "\uEB70");
     public static readonly Icon Close = new("close", "✕");
     public static readonly Icon Dirty = new("dirty", "●");
-    public static readonly Icon Lock = new("lock", "⚿", "\uEA75");
     public static readonly Icon More = new("more", "⋮");
-    public static readonly Icon Ellipsis = new("ellipsis", "⋯");
     public static readonly Icon Add = new("add", "+");
     public static readonly Icon Remove = new("remove", "−");
     public static readonly Icon Discard = new("discard", "✕");
@@ -71,15 +70,12 @@ static class Icons
 
     public static readonly Icon Function = new("function", "ƒ", "\uEA8C");
     public static readonly Icon Class = new("class", "◆", "\uEB5B");
-    public static readonly Icon Interface = new("interface", "◇", "\uEB61");
     public static readonly Icon Module = new("module", "▤", "\uEA8B");
     public static readonly Icon Field = new("field", "▪", "\uEB5F");
     public static readonly Icon Constant = new("constant", "●", "\uEB5D");
     public static readonly Icon Variable = new("variable", "●", "\uEA88");
-    public static readonly Icon String = new("string", "§", "\uEB8D");
     public static readonly Icon Keyword = new("keyword", "■", "\uEB62");
     public static readonly Icon Snippet = new("snippet", "■", "\uEB66");
-    public static readonly Icon Symbol = new("symbol", "•", "\uEB63");
 
     static bool _hasFileIcons;
 
