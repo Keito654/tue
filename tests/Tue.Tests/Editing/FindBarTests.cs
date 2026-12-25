@@ -50,6 +50,49 @@ public class FindBarTests
     }
 
     [TestMethod]
+    [DataRow("ctrl+f")]
+    [DataRow("ctrl+r")]
+    public void The_word_at_the_caret_goes_into_the_field(string key)
+    {
+        using var app = Opened("one two\n+ two\ntwo");
+        app.Editor.GoTo(new(1, 4));
+        app.Press(key);
+        Assert.MatchesRegex("[›⌄] two .* 2/3 ▲", app.Screen);
+        app.Press("escape");
+        Assert.AreEqual(Selection.At(new(1, 4)), app.Editor.Selection, "The caret stays where it was.");
+        app.Press(key, "enter");
+        Assert.AreEqual(new Position(2, 0), app.Editor.Selection.Span.Start);
+        app.Press("escape");
+        app.Editor.GoTo(new(0, 4));
+        app.Press(key);
+        Assert.Contains("1/3", app.Screen);
+        app.Press("enter");
+        Assert.Contains("2/3", app.Screen);
+        app.Press("escape");
+        app.Editor.GoTo(new(0, 1));
+        app.Press(key);
+        Assert.MatchesRegex("[›⌄] one .* 1/1 ▲", app.Screen);
+        app.Press("escape");
+        app.Editor.GoTo(new(1, 0));
+        app.Press(key);
+        Assert.MatchesRegex("[›⌄] one .* 1 件 ▲", app.Screen, "There is no word here.");
+        app.Type("two");
+        Assert.MatchesRegex("[›⌄] two .* 2/3 ▲", app.Screen);
+    }
+
+    [TestMethod]
+    public void What_is_selected_is_no_pattern()
+    {
+        using var app = Opened("axb a.b");
+        app.Press("ctrl+f");
+        app.ClickOn(".*");
+        app.Press("escape");
+        app.Editor.GoTo(new(0, 4), new(0, 7));
+        app.Press("ctrl+f");
+        Assert.Contains("1/1", app.Screen);
+    }
+
+    [TestMethod]
     public void The_arrow_opens_the_row_to_replace()
     {
         using var app = Opened("one one\none");
