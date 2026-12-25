@@ -18,7 +18,7 @@ def check_words_are_completed_behind_japanese_text(t):
     app.wait("(LSP)")
     app.press(END, "𠮟る👍ﾊﾞ ", "co")
     app.wait("変数")
-    assert app.cursor() == app.wait("ﾊﾞ co"), "the list moved the cursor"
+    assert app.wait("ﾊﾞ co") == app.cursor(), "the list moved the cursor"
     app.press("\r")
     app.wait("ﾊﾞ counter")
     app.press("\r", CTRL_SPACE)
