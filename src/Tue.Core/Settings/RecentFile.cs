@@ -19,24 +19,39 @@ public static class RecentFile
     /// <summary>A file that cannot be read counts as empty, because only an order depends on it.</summary>
     public static Recent Load(string path)
     {
-        try { return File.Exists(path) ? JsonSerializer.Deserialize(File.ReadAllText(path), SettingsJson.Default.Recent) ?? new() : new(); }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { return new(); }
+        try { return Read(path); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(); }
     }
 
-    /// <summary>Puts these in front of what the file has now, because another tue may have written to it.</summary>
-    public static void Add(string path, IEnumerable<string> commands, IEnumerable<string> files)
+    static Recent Read(string path)
     {
-        try
+        try { return File.Exists(path) ? JsonSerializer.Deserialize(File.ReadAllText(path), SettingsJson.Default.Recent) ?? new() : new(); }
+        catch (JsonException) { return new(); }
+    }
+
+    /// <summary>Puts these in front of what the file has now. All tue in the windows of a terminal end with it at the same moment, so they take turns.</summary>
+    public static void Add(string path, string[] commands, string[] files)
+    {
+        if (commands.Length + files.Length == 0) return;
+        for (var tries = 50; tries > 0; tries--)
         {
-            var now = Load(path);
-            var next = new Recent
+            try
             {
-                RecentCommands = [.. commands.Concat(now.RecentCommands).Distinct().Take(Recent.MostCommands)],
-                RecentFiles = [.. files.Concat(now.RecentFiles).Distinct().Take(Recent.MostFiles)],
-            };
-            if (next.RecentCommands.SequenceEqual(now.RecentCommands) && next.RecentFiles.SequenceEqual(now.RecentFiles)) return;
-            SettingsFile.Replace(path, JsonSerializer.SerializeToUtf8Bytes(next, SettingsJson.Default.Recent));
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                // The file stays. If it went away, one tue could lock the old one and another a new one.
+                using var turn = new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+                var now = Read(path);
+                var next = new Recent
+                {
+                    RecentCommands = [.. commands.Concat(now.RecentCommands).Distinct().Take(Recent.MostCommands)],
+                    RecentFiles = [.. files.Concat(now.RecentFiles).Distinct().Take(Recent.MostFiles)],
+                };
+                if (!next.RecentCommands.SequenceEqual(now.RecentCommands) || !next.RecentFiles.SequenceEqual(now.RecentFiles))
+                    SettingsFile.Replace(path, JsonSerializer.SerializeToUtf8Bytes(next, SettingsJson.Default.Recent));
+                return;
+            }
+            catch (IOException) { Thread.Sleep(10); }
+            catch (UnauthorizedAccessException) { return; }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 }

@@ -319,7 +319,8 @@ public static class SettingsFile
     {
         if (File.Exists(path)) path = File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName ?? path;
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var next = path + ".new";
+        // Another tue may be writing the same file.
+        var next = $"{path}.{Path.GetRandomFileName()}";
         try
         {
             if (File.Exists(path))

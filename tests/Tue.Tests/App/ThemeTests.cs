@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
 using Tue.App;
+using Tue.Editing;
 using Tue.Settings;
+using Tue.SourceControl;
 using Tue.Tests.SourceControl;
 using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Styling;
@@ -20,7 +22,13 @@ public class ThemeTests
         var screen = app.Driver.Screen;
         return string.Join('\n', app.Screen.Replace(Path.GetFileName(app.Root), "").Split('\n').Take(screen.Height)
             // Who wrote a line appears in the status bar only after git has answered.
-            .Select((text, y) => $"{(y < screen.Height - 1 ? text : "")}|{string.Join(' ', Enumerable.Range(0, screen.Width).Select(x => $"{ColorsOf(app, x, y)} {screen[x, y].Style.TextStyle}"))}"));
+            .Select((text, y) => $"{(y < screen.Height - 1 ? text : "")}|{string.Join(' ', Enumerable.Range(0, screen.Width).Select(x => $"{Short(ColorsOf(app, x, y))} {screen[x, y].Style.TextStyle}"))}"));
+    }
+
+    static string Short((Color? Text, Color? Background) colors)
+    {
+        return $"{Name(colors.Text)}/{Name(colors.Background)}";
+        static string Name(Color? color) => color is { IsRgbLike: true } c ? $"#{c.R:x2}{c.G:x2}{c.B:x2}{c.A:x2}" : $"{color?.Kind} {color?.Index}";
     }
 
     static (Color? Text, Color? Background) ColorsOf(TestApp app, string text) => app.Find(text) is var (x, y) ? ColorsOf(app, x, y) : default;
@@ -35,19 +43,26 @@ public class ThemeTests
 
     static Color Hex(string color) => Palette.Parse(color);
 
+    /// <summary>The colors of code come from the background, line by line.</summary>
     static void WaitForColors(TestApp app)
     {
-        app.WaitFor(() => app.Workbench.ActiveTab is not { Document: { } document } || document.Highlighter is { LanguageName: not "Plain Text", IsComplete: true }, "the language");
-        var (last, since) = (Look(app), DateTime.UtcNow);
-        app.WaitFor(() =>
+        app.Tick();
+        app.WaitFor(() => app.Workbench.ActiveTab switch
         {
-            if (Look(app) is var now && now != last) (last, since) = (now, DateTime.UtcNow);
-            return DateTime.UtcNow - since > TimeSpan.FromMilliseconds(200);
-        }, "the colors to settle");
+            null => true,
+            DiffTab diff => diff.Panes.Cast<EditorView>().All(side => IsColored(side.Document)),
+            var tab => tab.Document is not { } document || IsColored(document),
+        }, "the language");
+
+        static bool IsColored(Document document) => document.Highlighter is { LanguageName: not "Plain Text", IsComplete: true };
     }
+
+    static void WaitForGit(TestApp app, string file, Color color) => app.WaitFor(() => ColorsOf(app, file).Text == color, $"git to color {file}");
 
     static void Open(TestApp app, string what)
     {
+        // Git does not know the settings.
+        WaitForGit(app, ".settings", Palette.Success);
         switch (what)
         {
             case "code":
@@ -61,14 +76,23 @@ public class ThemeTests
                 break;
             case "diff":
                 app.Write("a.cs", Code.Replace("int x", "long y"));
+                // Otherwise the explorer notices the change at some point within its next two seconds.
+                app.Workbench.NotifyFilesChanged();
+                WaitForGit(app, "a.cs", Palette.Warning);
                 app.Unstaged("a.cs");
                 break;
             case "palette": app.Workbench.Commands["command.palette"].Run(); break;
             case "menu": app.Workbench.Commands["menu.f"].Run(); break;
             case "dialog": app.Workbench.Choose("本当に?", ("はい", () => { })); break;
         }
-        app.Tick();
         WaitForColors(app);
+    }
+
+    static void WaitForLook(TestApp app, string expected)
+    {
+        try { app.WaitFor(() => Look(app) == expected, "the look"); }
+        // The message of the wait shows the text alone, and most often a color is what differs.
+        catch (AssertFailedException) { foreach (var (row, now) in expected.Split('\n').Zip(Look(app).Split('\n'))) Assert.AreEqual(row, now); throw; }
     }
 
     [TestMethod]
@@ -92,7 +116,7 @@ public class ThemeTests
 
         app.Workbench.ChangeSettings(("theme", "turbo-vision"), ("editor.borderStyle", "theme"));
 
-        app.WaitFor(() => Look(app) == expected, "the new look");
+        WaitForLook(app, expected);
     }
 
     [TestMethod]
@@ -109,7 +133,7 @@ public class ThemeTests
         Assert.AreEqual("{ }", app.Read(Settings));
 
         app.Workbench.PreviewTheme(null);
-        app.WaitFor(() => Look(app) == before, "the theme of the settings");
+        WaitForLook(app, before);
     }
 
     [TestMethod]

@@ -14,26 +14,25 @@ sealed partial class QuickOpen
     const int MostRows = 100;
 
     readonly Workbench _workbench;
-    // This run only. What it used joins the file when tue quits.
-    readonly List<string> _files = [];
-    readonly List<string> _commands = [];
+    // This run only, the latest first. They join the file when tue ends. That can be on another thread, so the arrays never change.
+    string[] _files = [];
+    string[] _commands = [];
     (string Root, QuickOpenSettings Settings)? _listed;
     string[] _names = [];
 
     public QuickOpen(Workbench workbench)
     {
         _workbench = workbench;
-        workbench.ActiveEditorChanged += () => { if (workbench.ActiveTab is FileTab { Document.Path: { } path }) Remember(_files, path); };
-        workbench.Closing += () => RecentFile.Add(RecentPath, _commands, _files);
+        workbench.ActiveEditorChanged += () => { if (workbench.ActiveTab is FileTab { Document.Path: { } path }) _files = Latest(path, _files); };
+        workbench.Closing += Save;
+        workbench.Killed += Save;
     }
 
     string RecentPath => RecentFile.PathBeside(_workbench.SettingsPath);
 
-    static void Remember(List<string> list, string item)
-    {
-        list.Remove(item);
-        list.Insert(0, item);
-    }
+    void Save() => RecentFile.Add(RecentPath, _commands, _files);
+
+    static string[] Latest(string item, string[] list) => [item, .. list.Where(other => other != item)];
 
     public void Show(string text)
     {
@@ -141,7 +140,7 @@ sealed partial class QuickOpen
     ListRow RowOf(Command command) => new((command.Title, Palette.Text), ($"  {command.Id}", Palette.Muted))
     {
         Right = [(_workbench.Commands.ShortcutOf(command.Id) ?? "", Palette.Muted)],
-        Open = () => { Remember(_commands, command.Id); command.Run(); },
+        Open = () => { _commands = Latest(command.Id, _commands); command.Run(); },
     };
 
     static int? NumberOf(Group digits) => digits.Length > 0 ? int.Parse(digits.Value) : null;
