@@ -55,7 +55,19 @@ sealed class ExplorerPanel : IPanel
     public string Title => "エクスプローラー";
     public Visual View { get; }
     public Visual FocusTarget => _filterRow.IsVisible ? _filter : _list;
-    public IEnumerable<MenuItem> Menu => MenuOf(Current ?? _tree.Root);
+    public IEnumerable<MenuItem> Menu
+    {
+        get
+        {
+            var node = Current ?? _tree.Root;
+            return
+            [
+                _workbench.Commands.Entry("sidebar.search"), MenuItem.Separator(),
+                Item("explorer.newFile", () => NewFile(node)), Item("explorer.newFolder", () => NewFolder(node)), Item("explorer.refresh", Reload, "R"), MenuItem.Separator(),
+                Item("explorer.collapseAll", CollapseAll), Item("explorer.find", OpenFilter, "/"), _workbench.Commands.Entry("explorer.revealActiveFile"),
+            ];
+        }
+    }
 
     bool IsShown => _workbench.Sidebar.IsVisible && _workbench.Sidebar.Current == this;
     string? ActivePath => _workbench.ActiveTab?.Document?.Path;
@@ -244,7 +256,7 @@ sealed class ExplorerPanel : IPanel
         if (e.Button == TerminalMouseButton.Right) ContextMenu.Show(_list, MenuOf(row < 0 ? node : NodeAt(node, e.LocalX)), e.UiX, e.UiY);
         else if (e.Button != TerminalMouseButton.Left || row < 0) return;
         else if (node.IsFolder) Toggle(node);
-        else _workbench.OpenFile(node.Path, preview: true, focus: false);
+        else _workbench.OpenFile(node.Path, preview: true, focus: _workbench.Settings.Editor.FocusOnOpen);
     }
 
     void OnDoubleClicked(int row, PointerEventArgs e)
@@ -337,11 +349,7 @@ sealed class ExplorerPanel : IPanel
 
     public void OpenToSide(FileNode node)
     {
-        if (node.IsFolder) return;
-        var editors = _workbench.Editors;
-        if (editors.Neighbor(1, 0) is { } right) editors.Active = right;
-        else if (editors.Active.Tabs.Count > 0 && editors.Split(sideBySide: true) is null) { _workbench.Error("これ以上は分割できません"); return; }
-        _workbench.OpenFile(node.Path);
+        if (!node.IsFolder && _workbench.TurnToSide()) _workbench.OpenFile(node.Path);
     }
 
     public void NewFile(FileNode node) => Ask($"{FolderOf(node).Label} に新しいファイルを作成", "", name =>

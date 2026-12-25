@@ -3,7 +3,6 @@ using Tue.Editing;
 using Tue.Files;
 using Tue.Settings;
 using Tue.Text;
-using XenoAtom.Terminal.UI.Controls;
 
 namespace Tue.App;
 
@@ -28,7 +27,7 @@ sealed partial class Workbench
         {
             var document = GetDocument(path);
             var tab = Editors.Active.Tabs.FirstOrDefault(t => t.Key == FileTab.KeyOf(document.Path!)) ?? new FileTab(document, () => Settings.Editor) { IsPreview = preview };
-            if (!preview) tab.IsPreview = false;
+            if (!preview || !Settings.Editor.PreviewTabs) tab.IsPreview = false;
             OpenTab(tab, focus);
             if (at is { } position) tab.Editor!.GoTo(position, selectTo);
             return tab.Editor;
@@ -52,6 +51,7 @@ sealed partial class Workbench
         else
         {
             if (tab.Editor is { } editor) Watch(editor);
+            tab.IsPreview &= Settings.Editor.PreviewTabs;
             group.Add(tab);
         }
         if (focus) Focus(group.Current!.FocusTarget);
@@ -61,6 +61,7 @@ sealed partial class Workbench
     public void Watch(EditorView editor)
     {
         editor.Typed += (typed, text) => Typed?.Invoke(typed, text);
+        editor.MenuWanted += ShowMenu;
         editor.Moved += moved =>
         {
             if (moved != ActiveEditor) return;
@@ -79,8 +80,7 @@ sealed partial class Workbench
 
     public void Close(EditorGroup group, Tab tab)
     {
-        var shownElsewhere = tab.Document is { } document && Editors.Tabs.Any(t => t != tab && t.Document == document);
-        if (!tab.IsDirty || shownElsewhere) { CloseNow(group, tab); return; }
+        if (!tab.IsDirty || IsShownElsewhere(tab)) { CloseNow(group, tab); return; }
         Choose($"{tab.Title} の変更を保存しますか？",
             ("保存", () => Save(tab.Document!, () => CloseNow(group, tab))),
             ("保存しない", () => CloseNow(group, tab)));
@@ -89,6 +89,7 @@ sealed partial class Workbench
     public void CloseNow(EditorGroup group, Tab tab)
     {
         var hadFocus = group.HasFocusWithin || Focused is null;
+        RememberClosed(group, tab);
         group.Remove(tab);
         Editors.Collapse(group);
         if (hadFocus) Editors.FocusActive();
@@ -97,18 +98,6 @@ sealed partial class Workbench
     public void CloseNow(Tab tab)
     {
         if (Editors.Groups.FirstOrDefault(g => g.Tabs.Contains(tab)) is { } group) CloseNow(group, tab);
-    }
-
-    IEnumerable<MenuItem> TabMenu(EditorGroup group)
-    {
-        Editors.Active = group;
-        yield return Commands.Entry("tab.splitRight");
-        yield return Commands.Entry("tab.splitDown");
-        if (group.Current is null) yield break;
-        yield return MenuItem.Separator();
-        yield return Commands.Entry("tab.pin");
-        yield return Commands.Entry("tab.close");
-        yield return new MenuItem("他のタブを閉じる", () => { foreach (var tab in group.Tabs.Where(t => t != group.Current && !t.IsDirty).ToArray()) CloseNow(group, tab); });
     }
 
     public void Quit()
@@ -276,13 +265,11 @@ sealed partial class Workbench
 
     public void OnPathRenamed(string from, string to)
     {
-        foreach (var document in Documents)
-        {
-            if (document.Path is not { } open) continue;
-            if (FileNames.IsSame(open, from)) document.Rename(to);
-            else if (FileNames.IsSameOrUnder(open, from)) document.Rename(Path.Combine(to, RelativePathUnder(open, from)));
-        }
+        foreach (var document in Documents) if (document.Path is { } open && NewPathOf(open) is var path && path != open) document.Rename(path);
+        for (var i = 0; i < _closed.Count; i++) _closed[i] = _closed[i] with { Path = NewPathOf(_closed[i].Path) };
         FilesChanged?.Invoke();
+
+        string NewPathOf(string path) => FileNames.IsSame(path, from) ? to : FileNames.IsSameOrUnder(path, from) ? Path.Combine(to, RelativePathUnder(path, from)) : path;
     }
 
     static string RelativePathUnder(string path, string folder)

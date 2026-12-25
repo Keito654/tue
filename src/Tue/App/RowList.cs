@@ -10,7 +10,7 @@ using XenoAtom.Terminal.UI.Styling;
 
 namespace Tue.App;
 
-sealed class RowList : Visual, IHasScope, ITakesText
+sealed class RowList : Visual, IHasScope, ITakesText, IHasMenu
 {
     readonly State<int> _version = new(0);
     int _top;
@@ -99,6 +99,13 @@ sealed class RowList : Visual, IHasScope, ITakesText
         if (e.IsSecondReport()) { if (row >= 0 && e.Button == TerminalMouseButton.Left) DoubleClicked?.Invoke(row, e); return; }
         if (row >= 0) Select(row);
         Pressed?.Invoke(row, e);
+    }
+
+    /// <summary>Does what a right click on the selected row does.</summary>
+    public void OpenMenu()
+    {
+        var (x, y) = (Bounds.X + 4, Bounds.Y + Math.Max(0, Selected - _top));
+        Pressed?.Invoke(Selected, new() { RawEvent = new() { X = x, Y = y, Kind = TerminalMouseKind.Down, Button = TerminalMouseButton.Right }, UiX = x, UiY = y });
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)

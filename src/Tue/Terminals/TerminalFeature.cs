@@ -11,7 +11,7 @@ static class TerminalFeature
         void App(string id, string title, string? keys, Action run) => workbench.Commands.Add(id, title, keys, Scope.App, run);
         void Global(string id, string title, string keys, Action run) => workbench.Commands.Add(id, title, keys, Scope.Global, run);
 
-        Global("terminal.toggle", "ターミナルの切り替え", "ctrl+`|ctrl+t", () => workbench.ShowBottomPanel(!workbench.IsBottomPanelVisible));
+        Global("terminal.toggle", "ターミナルの切り替え", "ctrl+`|ctrl+t", () => workbench.ShowBottomPanel(!panel.HasFocusWithin));
         Global("terminal.fullscreen", "ターミナルの最大化", "alt+t", workbench.MaximizeBottomPanel);
         InTerminal("terminal.next", "次のターミナル", "ctrl+pagedown|shift+cmd+]|alt+pagedown", _ => Step(1));
         InTerminal("terminal.prev", "前のターミナル", "ctrl+pageup|shift+cmd+[|alt+pageup", _ => Step(-1));

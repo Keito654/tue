@@ -7,7 +7,7 @@ public class PaletteTests
     {
         var app = new TestApp(("a.txt", text));
         app.Open("a.txt");
-        app.Press("ctrl+p");
+        app.Press("f1");
         return app;
     }
 
@@ -60,9 +60,9 @@ public class PaletteTests
     public void Shows_the_chosen_row_and_its_key_on_a_small_screen()
     {
         using var app = new TestApp(60, 14);
-        app.Press("ctrl+p");
+        app.Press("f1");
         Assert.Contains("Ctrl+N ", app.Screen);
-        for (var i = 0; i < 9; i++) app.Press("pagedown");
+        for (var i = 0; i < 20; i++) app.Press("pagedown");
         Assert.Contains("terminal.moveToPanel", app.Screen);
     }
 
@@ -72,7 +72,7 @@ public class PaletteTests
         using var app = Opened();
         app.Type("editor.undo");
         Assert.Contains("元に戻す", app.Screen);
-        app.Press("escape", "ctrl+k e", "ctrl+p");
+        app.Press("escape", "ctrl+k e", "f1");
         app.Type("editor.undo");
         Assert.DoesNotContain("元に戻す", app.Screen);
     }

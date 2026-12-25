@@ -187,7 +187,7 @@ public class RefactoringTests
         lsp.App.Type("1");
         lsp.App.Press("ctrl+k i");
         WaitFor(lsp, "(LSP エラー)");
-        lsp.App.Press("ctrl+p");
+        lsp.App.Press("f1");
         lsp.App.Type("lsp.restart");
         lsp.App.Press("enter");
         lsp.WaitForMessage("textDocument/didOpen", 2);

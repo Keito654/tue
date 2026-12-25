@@ -201,7 +201,7 @@ public class KeybindingsTests
         string[] Rivals(string id, string keys) => [.. _app.Workbench.Commands.RivalsOf(id, Shortcut.Parse(keys)).Select(command => command.Id).Order()];
         Assert.AreSequenceEqual((string[])["file.save"], Rivals("file.new", "ctrl+s"));
         Assert.AreSequenceEqual((string[])["command.palette"], Rivals("file.new", "f1"));
-        Assert.IsEmpty(Rivals("file.new", "alt+9"));
+        Assert.IsEmpty(Rivals("file.new", "alt+="));
         // A key that starts others would make them useless.
         Assert.Contains("sidebar.explorer", Rivals("file.new", "ctrl+k"));
     }

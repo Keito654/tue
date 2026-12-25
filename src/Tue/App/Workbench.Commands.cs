@@ -24,13 +24,13 @@ sealed partial class Workbench
         void InEditor(string id, string title, string? keys, Action<EditorView> run) => Commands.Add(id, title, keys, Scope.App, () => { if (ActiveEditor is { } editor) run(editor); });
 
         App("file.new", "新しいファイル", "ctrl+n|cmd+n", () => OpenTab(new FileTab(Document.Untitled(Settings, Post), () => Settings.Editor)));
-        App("workspace.openFolder", "フォルダを開く…", "ctrl+k ctrl+o|ctrl+o|cmd+o", () => Prompt("フォルダを開く", Root, OpenFolder));
         App("file.save", "保存", "ctrl+s|cmd+s", () => { if (ActiveTab?.Document is { } document) Save(document); });
         App("file.saveAs", "名前を付けて保存…", "ctrl+shift+s|shift+cmd+s|ctrl+k shift+s", () => { if (ActiveTab?.Document is { IsReadOnly: false } document) SaveAs(document); });
         App("file.encoding", "文字コード…", null, ChangeEncoding);
         App("settings.open", "設定", "ctrl+,|cmd+,|ctrl+k ,", OpenSettings);
         App("view.keybindings", "キーの設定", "ctrl+k ctrl+s|ctrl+k y", OpenKeybindings);
         Global("editor.quit", "終了", "ctrl+q|cmd+q", Quit);
+        App("workspace.openFolder", "フォルダを開く…", "ctrl+k ctrl+o|ctrl+o|cmd+o", () => Prompt("フォルダを開く", Root, OpenFolder));
         App("command.palette", "コマンドパレット", "ctrl+shift+p|f1|shift+cmd+p|ctrl+p", ShowCommandPalette);
 
         Editor("editor.undo", "元に戻す", "ctrl+z|cmd+z", e => e.Undo());
@@ -77,14 +77,16 @@ sealed partial class Workbench
         });
 
         Global("sidebar.toggle", "サイドバーの切り替え", "ctrl+b|cmd+b", () => ShowSidebar(!Sidebar.IsVisible));
-        App("sidebar.focus", "サイドバーへ移動", "ctrl+0|cmd+0", () => { if (Sidebar.Current is { } panel) ShowPanel(panel); });
+        App("sidebar.focus", "サイドバーへ移動", "pc:ctrl+0|cmd+0", () => { if (Sidebar.Current is { } panel) ShowPanel(panel); });
         App("tab.next", "次のタブ", "ctrl+pagedown|shift+cmd+]|alt+.", () => StepTab(1));
         App("tab.prev", "前のタブ", "ctrl+pageup|shift+cmd+[|alt+,", () => StepTab(-1));
         App("tab.pin", "タブを固定", "ctrl+k enter", () => { if (ActiveTab is { } tab) { tab.IsPreview = false; Editors.Active.Redraw(); } });
-        App("tab.close", "タブを閉じる", "ctrl+w|ctrl+f4|cmd+w", () => { if (ActiveTab is { } tab) Close(Editors.Active, tab); });
+        App("tab.close", "タブを閉じる", "ctrl+w|ctrl+f4|cmd+w", () => { if (ActiveTab is { } tab) Close(Editors.Active, tab); else { Editors.Collapse(Editors.Active); Editors.FocusActive(); } });
+        RegisterTabs();
         App("tab.splitRight", "右に分割", "ctrl+\\|cmd+\\", () => SplitActive(sideBySide: true));
         App("tab.splitDown", "下に分割", "ctrl+k ctrl+\\", () => SplitActive(sideBySide: false));
         Global("panel.toggle", "下のパネルの切り替え", "ctrl+j|cmd+j|ctrl+k b", () => ShowBottomPanel(!IsBottomPanelVisible));
+        App("view.contextMenu", "メニューを表示", "shift+f10", ShowMenuOfFocus);
         Global("focus.nextGroup", "次の領域へ移動", "f6", () => FocusNextArea(1));
         Global("focus.prevGroup", "前の領域へ移動", "shift+f6", () => FocusNextArea(-1));
         foreach (var (name, title, dx, dy) in ((string, string, int, int)[])[("left", "左", -1, 0), ("right", "右", 1, 0), ("up", "上", 0, -1), ("down", "下", 0, 1)])

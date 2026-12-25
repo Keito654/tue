@@ -142,7 +142,7 @@ readonly record struct Stroke(string Key, TerminalModifiers Modifiers = Terminal
     }
 
     /// <summary>Whether a program in a terminal can do something with the key. The others arrive there as a different key.</summary>
-    public bool IsForPrograms => !Cmd && !(Ctrl && (Key == "tab" || (Key is [var c] && (Shift || !(char.IsAsciiLetter(c) || c is '\\' or ']' or '[' or '/' or '-')))));
+    public bool IsForPrograms => !Cmd && !(Ctrl && (Key == "tab" || (Key is [var c] && (Shift || !(char.IsAsciiLetter(c) || c is '\\' or ']' or '[' or '/' or '-' or '6')))));
 
     public override string ToString() => $"{(Ctrl ? "ctrl+" : "")}{(Shift ? "shift+" : "")}{(Alt ? "alt+" : "")}{(Cmd ? "cmd+" : "")}{Key}";
 
