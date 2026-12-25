@@ -364,7 +364,7 @@ public class ThemeTests
     [DataRow("{ \"fg\": { \"fg\": null }, \"\": [] }")]
     public void No_theme_breaks_the_editor(string value)
     {
-        using var app = new TestApp((Settings, "{ }"), (".settings/themes/mine.json", WholeTheme), ("a.cs", Code));
+        using var app = new TestApp((Settings, """{ "editor": { "borderStyle": "theme" } }"""), ("a.cs", Code));
         app.Open("a.cs");
         WaitForColors(app);
         var number = 0;

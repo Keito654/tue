@@ -45,8 +45,8 @@ public sealed class ThemeFile
     {
         IReadOnlyList<string> brackets = ["yellow", "magenta", "blue"];
         Read(json, "");
-        if (json.TryGetProperty("editor", out var editor) && editor.TryGetProperty("bracketColors", out var colors)) brackets = [.. colors.EnumerateArray().Select(c => c.GetString() ?? "")];
-        if (json.TryGetProperty("tokenColors", out var rules)) TokenColors = [.. rules.EnumerateArray().SelectMany(TokensOf)];
+        if (Member(Member(json, "editor"), "bracketColors") is { ValueKind: JsonValueKind.Array } colors) brackets = [.. ItemsOf(colors).Select(c => TextOf(c) ?? "")];
+        TokenColors = [.. ItemsOf(Member(json, "tokenColors")).SelectMany(TokensOf)];
         Resolve();
         BracketColors = [.. brackets.Select(c => Color(c) ?? (this[$"syntax.{c}.fg"] is { Length: > 0 } syntax ? syntax : this[$"terminal.{c}"])).Where(c => c != "").Take(6)];
     }
@@ -54,9 +54,9 @@ public sealed class ThemeFile
     /// <summary>A color as "#rrggbb", a line character, or "true". Empty if the theme does not say.</summary>
     public string this[string path] => _values.GetValueOrDefault(path, "");
     public IReadOnlyList<string> BracketColors { get; }
-    public IReadOnlyList<TokenColor> TokenColors { get; } = [];
+    public IReadOnlyList<TokenColor> TokenColors { get; }
 
-    const string DefaultName = "default-dark";
+    public const string DefaultName = "default-dark";
     public static ThemeFile Default { get; } = Parse(BuiltIn(DefaultName)!);
 
     /// <param name="folder">Holds the themes of the user. They win over built-in ones with the same name.</param>
@@ -96,21 +96,26 @@ public sealed class ThemeFile
         {
             var path = prefix + item.Name;
             if (item.Value.ValueKind == JsonValueKind.Object) Read(item.Value, path + ".");
-            else if (item.Value.ValueKind is JsonValueKind.True or JsonValueKind.False) _values[path] = item.Value.GetBoolean() ? "true" : "";
-            else if (item.Value.ValueKind == JsonValueKind.String && (prefix == "borders." ? item.Value.GetString() : Color(item.Value.GetString()!)) is { Length: > 0 } value) _values[path] = value;
+            else if (item.Name is "bold" or "italic") { if (item.Value.ValueKind is JsonValueKind.True or JsonValueKind.False) _values[path] = item.Value.GetBoolean() ? "true" : ""; }
+            else if ((prefix == "borders." ? TextOf(item.Value) : Color(TextOf(item.Value))) is { Length: > 0 } value) _values[path] = value;
         }
     }
 
+    // Users write themes by hand. A value of the wrong kind counts as missing, like a color that is none.
+    static JsonElement? Member(JsonElement? json, string name) => json is { ValueKind: JsonValueKind.Object } parent && parent.TryGetProperty(name, out var value) ? value : null;
+    static IEnumerable<JsonElement> ItemsOf(JsonElement? json) => json is { ValueKind: JsonValueKind.Array } list ? list.EnumerateArray() : [];
+    static string? TextOf(JsonElement? json) => json is { ValueKind: JsonValueKind.String } text ? text.GetString() : null;
+
     static IEnumerable<TokenColor> TokensOf(JsonElement rule)
     {
-        if (!rule.TryGetProperty("scope", out var scope) || !rule.TryGetProperty("settings", out var settings)) return [];
-        var foreground = settings.TryGetProperty("foreground", out var color) ? Color(color.GetString() ?? "") : null;
-        var font = settings.TryGetProperty("fontStyle", out var style) ? style.GetString() : null;
-        var scopes = scope.ValueKind == JsonValueKind.Array ? scope.EnumerateArray().Select(s => s.GetString()!) : scope.GetString()!.Split(',');
+        if (Member(rule, "settings") is not { } settings) return [];
+        var (foreground, font) = (Color(TextOf(Member(settings, "foreground"))), TextOf(Member(settings, "fontStyle")));
+        var scope = Member(rule, "scope");
+        var scopes = TextOf(scope)?.Split(',') ?? ItemsOf(scope).Select(item => TextOf(item) ?? "");
         return scopes.Select(s => new TokenColor(string.Join(' ', s.Split(default(char[]), StringSplitOptions.RemoveEmptyEntries)), foreground, font)).Where(t => t.Scope != "");
     }
 
-    static string? Color(string text)
+    static string? Color(string? text)
     {
         if (text is not ['#', .. var hex] || !hex.All(char.IsAsciiHexDigit)) return null;
         if (hex.Length is 3 or 4) hex = string.Concat(hex[..3].Select(c => new string(c, 2)));
