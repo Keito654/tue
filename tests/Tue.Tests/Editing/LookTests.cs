@@ -238,4 +238,48 @@ public class LookTests
         app.Resize(20, 14);
         CollectionAssert.AreEqual(new[] { "  1  The quick", "     brown fox", "" }, app.Rows()[..3], "The edge still ends a row.");
     }
+
+    [TestMethod]
+    public void The_scroll_commands_move_by_half_the_height_or_as_many_rows_as_set()
+    {
+        using var app = Opened("", new string('\n', 100));
+        app.Workbench.Commands["view.scrollDown"].Run();
+        Assert.AreEqual(app.Editor.Bounds.Height / 2, app.Editor.TopRow);
+        Assert.AreEqual(0, app.Editor.Caret.Line);
+        Change(app, "\"scrollLines\": 3");
+        app.Workbench.Commands["view.scrollDown"].Run();
+        app.Workbench.Commands["view.scrollDown"].Run();
+        app.Workbench.Commands["view.scrollUp"].Run();
+        Assert.AreEqual(app.Editor.Bounds.Height / 2 + 3, app.Editor.TopRow);
+    }
+
+    [TestMethod]
+    public void The_terminal_gets_the_shape_of_the_cursor_only_when_one_is_set()
+    {
+        using var app = Opened("", "text");
+        Assert.DoesNotContain(" q", app.Sent);
+        foreach (var (style, sent) in new[] { ("block", "\e[1 q"), ("underline", "\e[3 q"), ("bar", "\e[5 q"), ("", "\e[0 q") })
+        {
+            Change(app, $"\"cursorStyle\": \"{style}\"");
+            Assert.EndsWith(sent, app.Sent[..(app.Sent.LastIndexOf(" q") + 2)]);
+        }
+    }
+
+    [TestMethod]
+    public void The_author_of_the_line_shows_behind_it()
+    {
+        using var app = TestGit.AppWithCommit(("a.txt", "one\ntwo\n"));
+        app.Open("a.txt");
+        app.WaitFor(() => app.Screen.Contains("山田 太郎"), "the author in the status bar");
+        Assert.DoesNotContain("one   ⎇", app.Screen);
+        Change(app, "\"inlineBlame\": true");
+        Assert.Contains("one   ⎇  山田 太郎, ", app.Screen);
+        app.Press("down");
+        Assert.DoesNotContain("one   ⎇", app.Screen);
+        app.WaitFor(() => app.Screen.Contains("two   ⎇  山田 太郎, "), "the author of the next line");
+        app.Type("x");
+        app.WaitFor(() => app.Screen.Contains("xtwo   ⎇  未コミット"), "that the line is changed");
+        Change(app, "\"inlineBlame\": false");
+        Assert.DoesNotContain("two   ⎇", app.Screen);
+    }
 }

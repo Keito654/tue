@@ -70,7 +70,8 @@ sealed partial class Workbench
         using var title = session.Instance.UseTitle(Title);
         // No update callback: passing one keeps the loop waking on a timer even when nothing happens.
         Attach(new TerminalApp(View, session.Instance, Options));
-        _app!.Run();
+        try { _app!.Run(); }
+        finally { UseCursorStyle(CursorStyle.Default); }
     }
 
     public static TerminalAppOptions Options => new()
@@ -99,6 +100,8 @@ sealed partial class Workbench
             foreach (var action in _beforeAttach) app.Post(action);
             _beforeAttach.Clear();
         }
+        UseCursorStyle(Settings.Editor.CursorStyle);
+        SettingsChanged += () => UseCursorStyle(Settings.Editor.CursorStyle);
         _ = TickForever();
         _ = WaitForKeyEncoding();
     }

@@ -70,6 +70,8 @@ sealed partial class Workbench
         Editor("fold.toggle", "折りたたみの切り替え", "ctrl+k ctrl+l|ctrl+k [", e => e.ToggleFold(e.Caret.Line));
         Editor("fold.collapseAll", "すべて折りたたむ", "ctrl+k ctrl+0|ctrl+k 0", e => e.FoldAll());
         Editor("fold.expandAll", "すべて展開", "ctrl+k ctrl+j|ctrl+k 9", e => e.UnfoldAll());
+        Editor("view.scrollUp", "上へスクロール", null, e => e.ScrollBy(-1));
+        Editor("view.scrollDown", "下へスクロール", null, e => e.ScrollBy(1));
         App("options.toggleWordWrap", "右端での折り返しの切り替え", "alt+z", () =>
         {
             Settings = Settings with { Editor = Settings.Editor with { WordWrap = !Settings.Editor.WordWrap } };

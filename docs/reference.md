@@ -388,7 +388,7 @@ Ctrl+K , で settings.json が開きます。保存するとすぐに反映さ�
 | `editor.wordWrapBreak` | `"word"` | `"word"` は単語の切れ目で、`"character"` は文字単位で折り返す |
 | `editor.indentGuides` | `false` | インデントの縦線を引く |
 | `editor.highlightFirstIndentGuide` | `true` | いちばん外側のインデントの縦線も、カーソルがあるときに目立たせる |
-| `editor.scrollLines` | `0` | 上下にスクロールするコマンドで動く行数。`0` は表示の高さの半分 |
+| `editor.scrollLines` | `0` | コマンド「上へスクロール」(`view.scrollUp`) と「下へスクロール」(`view.scrollDown`) で動く行数。`0` は表示の高さの半分 |
 | `editor.mouseScrollLines` | `3` | ホイール1目盛りで動く行数。1 から 20 |
 | `editor.showTrailingNewline` | `true` | 末尾の改行の後ろの空行を表示する |
 | `editor.cursorStyle` | `""` | カーソルの形。`"block"`、`"underline"`、`"bar"`。空なら端末の設定に従う |
@@ -402,7 +402,7 @@ Ctrl+K , で settings.json が開きます。保存するとすぐに反映さ�
 | `editor.borderStyle` | `"rounded"` | 枠の線。`"theme"` と `"default"` はテーマの線、ほかに `"sharp"`、`"double"`、`"bold"`、`"ascii"`、`"none"` |
 | `editor.selectionStyle` | `"background"` | 選択範囲の見せ方。`"invert"` は文字と背景の色を入れ替える |
 | `editor.fullLineSelection` | `false` | 改行を含む選択を、行の右端まで塗る |
-| `editor.bracketPairColorization` | `false` | 括弧の色を深さで変える |
+| `editor.bracketPairColorization` | `false` | 括弧の色を深さで変える。1万行を超えるファイルでは変えない |
 | `editor.previewTabs` | `true` | 1回のクリックで開いたファイルを、次に開くファイルと入れ替わるタブに出す |
 | `editor.focusOnOpen` | `false` | 1回のクリックでファイルを開いたときにエディタへ移る |
 | `editor.autoClosing.brackets` | `false` | 開き括弧を打ったときに閉じ括弧も入れる |
@@ -502,6 +502,7 @@ Ctrl+K , で settings.json が開きます。保存するとすぐに反映さ�
 | `add`、`remove`、`discard` | ステージ、ステージ解除、変更の破棄 |
 | `replace`、`replace-all` | 置換、すべて置換 |
 | `branch`、`commit` | ブランチ、コミット |
+| `git-merge` | 行の右に出す、最後に変えた人の前 |
 | `panel-explorer`、`panel-search`、`panel-changes`、`panel-pull-request` | サイドバーの見出し |
 | `function`、`class`、`interface`、`module`、`field`、`constant`、`variable`、`string`、`keyword`、`snippet`、`symbol` | 補完候補の種類 |
 

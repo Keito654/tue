@@ -12,6 +12,7 @@ namespace Tue.Tests;
 
 sealed class TestApp : IDisposable
 {
+    readonly InMemoryTerminalBackend _backend;
     readonly TerminalInstance _terminal;
     readonly KeyEncoding _keys;
 
@@ -32,7 +33,8 @@ sealed class TestApp : IDisposable
         prepare(Root);
         Workbench = new Workbench(Root, PathOf(".settings/settings.json"), isMac);
         Features.Register(Workbench);
-        _terminal = new TerminalInstance(new InMemoryTerminalBackend(new TerminalSize(columns, rows)));
+        _backend = new InMemoryTerminalBackend(new TerminalSize(columns, rows));
+        _terminal = new TerminalInstance(_backend);
         Driver = new TerminalAppDriver(new TerminalApp(Workbench.View, _terminal, Workbench.Options));
         Workbench.Attach(Driver.App);
         Driver.Start();
@@ -53,6 +55,9 @@ sealed class TestApp : IDisposable
     public EditorView Editor => Workbench.ActiveEditor ?? throw new AssertFailedException("No editor is open.");
     public string Text => string.Join('\n', Editor.Document.Buffer.Lines);
     public string Screen => Driver.Screen.GetText();
+
+    /// <summary>All that the terminal has got so far.</summary>
+    public string Sent => _backend.GetOutText();
 
     public string PathOf(string path) => Path.Combine(Root, path);
     public string Read(string path) => File.ReadAllText(PathOf(path));

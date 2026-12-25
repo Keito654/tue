@@ -60,6 +60,7 @@ static class Icons
     public static readonly Icon Replace = new("replace", "⟳", "\uEB3D");
     public static readonly Icon ReplaceAll = new("replace-all", "⟳", "\uEB3C");
     public static readonly Icon Branch = new("branch", "⎇", "\uE702");
+    public static readonly Icon GitMerge = new("git-merge", "⎇", "\uF419");
     public static readonly Icon Commit = new("commit", "●", "\uEAFC");
 
     public static readonly Icon PanelExplorer = new("panel-explorer", "⌂", "\uEAF0");

@@ -183,6 +183,11 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         Redraw();
     }
 
+    /// <summary>Muted text after the end of a line. It is not part of the text.</summary>
+    public (int Line, string Text)? Note { get; set { if (field != value) { field = value; Redraw(); } } }
+
+    public void ScrollBy(int direction) => ScrollTo(TopRow + direction * (Settings().ScrollLines is > 0 and var rows ? rows : Math.Max(1, TextHeight / 2)), _leftCell);
+
     public void Detach()
     {
         Buffer.Changed -= OnBufferChanged;
@@ -305,6 +310,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         _selection = new(Whole(change.Map(_selection.Anchor)), Whole(change.Map(_selection.Caret)));
         Matches = [];
         _popupAt = change.Map(_popupAt);
+        Note = null;
     }
 
     public void Edit(Func<TextBuffer, Selection, Selection> edit)

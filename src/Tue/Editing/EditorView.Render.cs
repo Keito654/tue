@@ -160,8 +160,15 @@ sealed partial class EditorView
         Fill(buffer, start, y, right - start, plain);
         if (continues) return;
         foreach (var (from, _, _, color) in problems) if (from >= Buffer[line].Length && x >= left && x < right) buffer.SetCell(x, y, new Rune(' '), plain.WithForeground(color) | TextStyle.Underline);
-        if (Folds.EndOf(line) is { } hiddenEnd && x + 1 < right)
-            buffer.Write(Math.Max(left, x + 1), y, CellText.Fit($"⋯ {hiddenEnd - line} 行", right - x - 1), plain.WithForeground(Palette.LineNumber));
+        if (Folds.EndOf(line) is { } hiddenEnd) x = WriteAfter(1, $"⋯ {hiddenEnd - line} 行", Palette.LineNumber);
+        if (Note is var (noted, note) && noted == line) WriteAfter(3, note, Palette.Muted);
+
+        int WriteAfter(int gap, string text, Color color)
+        {
+            var (from, end) = (x + gap, x + gap + CellText.Width(text, 4));
+            if (from >= left && from < right) buffer.Write(from, y, CellText.Fit(text, right - from), plain.WithForeground(color));
+            return end;
+        }
     }
 
     /// <summary>Draws one selection on a row whose text is drawn already.</summary>
