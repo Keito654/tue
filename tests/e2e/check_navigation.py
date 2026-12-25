@@ -32,6 +32,21 @@ def check_quick_open(c):
     app.wait("notes.txt ✕")
 
 
+def check_what_was_used_last_is_known_after_the_window_was_closed(c):
+    files(c)
+    app = c.start(".", "README.md", "docs/notes.txt")
+    app.press("\x1bOP", "wordWrap", "\r")
+    app.close_window()
+    app = c.start(".")
+    app.press(CTRL_P, "\r")
+    app.wait("notes.txt ✕")
+    app.press("\x1bOP")
+    app.wait("右端での折り返しの切り替え")
+    rows = app.text().split("\n")
+    first = next(y for y, row in enumerate(rows) if "├──" in row or "│──" in row) + 1
+    assert "右端での折り返しの切り替え" in rows[first], "the command that ran last is not the first one"
+
+
 def check_tabs_and_the_way_back(c):
     files(c)
     app = c.start(".", "README.md", "docs/notes.txt", "src/app/Program.cs")
