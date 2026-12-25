@@ -29,7 +29,7 @@ public sealed record AppearanceSettings
 {
     public IconSet Icons { get; init; }
     /// <summary>Glyphs by icon name. They win over both icon sets.</summary>
-    public Dictionary<string, string> Overrides { get; init; } = [];
+    public Dictionary<string, string> Overrides { get; init => field = value.ContainsValue(null!) ? throw new JsonException() : value; } = [];
     public ScrollbarGlyphs ScrollbarGlyphs { get; init; }
     /// <summary>Takes effect at the next start, because the terminal is opened with it.</summary>
     public ColorDepth ColorDepth { get; init; }
@@ -245,7 +245,7 @@ public static class SettingsFile
         try
         {
             if (!File.Exists(path)) return (new(), null);
-            var (settings, refused) = Read(Encoding.UTF8.GetBytes(File.ReadAllText(path)));
+            var (settings, refused) = Read(WithoutBlank(Encoding.UTF8.GetBytes(File.ReadAllText(path))));
             return (settings, refused.Count == 0 ? null : $"settings.json に使えない値があります: {string.Join("、", refused)}");
         }
         catch (Exception e) when (IsExpected(e)) { return (null, $"settings.json を読めません: {e.Message}"); }
@@ -253,8 +253,11 @@ public static class SettingsFile
 
     static byte[] Empty => [.. "{}"u8, .. Encoding.UTF8.GetBytes(Environment.NewLine)];
 
+    /// <summary>A file with nothing in it says as much as one with no settings.</summary>
+    static byte[] WithoutBlank(byte[] json) => json.AsSpan().IndexOfAnyExcept(" \t\r\n"u8) < 0 ? Empty : json;
+
     /// <summary>Half of a character in a text makes the JSON reader throw an InvalidOperationException.</summary>
-    static bool IsExpected(Exception e) => e is JsonException or InvalidOperationException or IOException or UnauthorizedAccessException;
+    internal static bool IsExpected(Exception e) => e is JsonException or InvalidOperationException or IOException or UnauthorizedAccessException;
 
     static (AppSettings Settings, IReadOnlyList<string> Refused) Read(byte[] json)
     {
@@ -303,7 +306,7 @@ public static class SettingsFile
         {
             var file = File.Exists(path) ? File.ReadAllBytes(path) : Empty;
             var mark = file.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? Encoding.UTF8.Preamble.Length : 0;
-            var json = file[mark..];
+            var json = WithoutBlank(file[mark..]);
             var defaults = ToJson(new());
             var edited = json;
             foreach (var (key, value) in changes) edited = JsonEdit.Set(edited, key.Split('.'), value, defaults.At(key));

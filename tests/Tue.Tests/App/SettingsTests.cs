@@ -97,10 +97,22 @@ public class SettingsTests
     }
 
     [TestMethod]
+    [DataRow("")]
+    [DataRow(" \t\r\n")]
+    [DataRow("\uFEFF\n")]
+    public void An_empty_file_is_one_without_settings(string empty)
+    {
+        using var app = With(empty);
+        Assert.DoesNotContain("settings.json", app.Screen);
+        Assert.IsTrue(app.Workbench.ChangeSettings(("theme", "nord")), app.Screen);
+        Assert.AreEqual("nord", app.Workbench.Settings.Theme);
+        Assert.AreEqual("nord", (string?)JsonNode.Parse(app.Read(Settings))!["theme"]);
+    }
+
+    [TestMethod]
     [DataRow("{ \"editor\": { ")]
     [DataRow("[]")]
     [DataRow("null")]
-    [DataRow("")]
     [DataRow("""{ "terminal": { "shell": "\ud800" } }""")]
     [DataRow("""{ "\ud800": 1, "editor": { "tabSize": "2" } }""")]
     public void A_broken_file_is_not_written(string broken)
@@ -120,6 +132,7 @@ public class SettingsTests
     [DataRow("""{ "editor": { "tabSize": 2, "autoClosing": null }, "theme": "nord" }""", "editor.autoClosing null")]
     [DataRow("""{ "editor": { "tabSize": 2, "encoding": "utf-9" }, "theme": "nord" }""", "editor.encoding \"utf-9\"")]
     [DataRow("""{ "editor": { "tabSize": 2 }, "theme": "nord", "terminal": 5 }""", "terminal 5")]
+    [DataRow("""{ "editor": { "tabSize": 2 }, "theme": "nord", "appearance": { "overrides": { "close": null, "more": "M" } } }""", "appearance.overrides.close null")]
     [DataRow("""{ "editor": { "tabSize": 2 }, "theme": "nord", "terminal": { "args": "-l" } }""", "terminal.args \"-l\"")]
     [DataRow("""{ "editor": { "tabSize": 2 }, "theme": "nord", "lsp": { "servers": { "good": { "command": ["x"], "languages": { ".x": "x" } }, "bad": { "command": "x" } } } }""", "lsp.servers.bad {\"command\":\"x\"}")]
     [DataRow("""{ "editor": { "tabSize": "2", "tabSize": 2 }, "theme": 3, "theme": "nord", "sidebar": { "width": 1.5 } }""", "editor.tabSize \"2\"、theme 3、sidebar.width 1.5")]
