@@ -82,3 +82,7 @@ ts	phase	decision	why	evidence	result
 2026-12-25T18:47:01Z	input	キー設定の画面では、重なったキーを相手から消さず、知らせるだけにする	ttt は相手のキーを消すが、気づかないうちに別のコマンドのキーがなくなる	KeybindingsDialogTests	自分で決めたキーが既定のキーより優先される
 2026-12-25T19:02:03Z	panels	変更と検索の行はパスで出し、長いときは頭を … で削る	ttt の並びに合わせる。ttt の検索結果は終わりを切るが、それではファイル名が消える	ttt の実画面、SearchPanelTests、ChangesPanelTests	名前の変更は緑、消えたファイルを含むフォルダは赤 (ttt と同じ)
 2026-12-25T19:02:04Z	panels	ファイルの種類のアイコンの表は nvim-web-devicons (MIT) から作る	ttt と同じ見た目の Nerd Font アイコンにするため	src/Tue/App/file-icons.txt	ライセンスの表示を配布物の ttt-LICENSE.txt に足した
+2026-12-25T19:07:25Z	input	Ctrl+Tab は押すとすぐ前のタブへ移り、1秒以内に続けて押すとさらに前へたどる	端末ライブラリがキーを離したことを伝えないので、VS Code の「Ctrl を離したら決定」はできない	TabTests、XenoAtom.Terminal 2.7.0	従来の端末では Ctrl+K L で同じことができる
+2026-12-25T19:07:25Z	input	ターミナルの中の Ctrl+P と Alt+数字はシェルへ渡す	シェルの履歴などで使う。VS Code と ttt は Ctrl+P を自分で取る	KeyTests、TerminalTests	ターミナルの中では F1 か Ctrl+Shift+P のパレットに名前を入れるか、本文へ戻ってから開く
+2026-12-25T19:07:25Z	files	クイックオープンの一覧は rg、git、自前の走査の順に試す	検索パネルと同じ道具を使い、どちらもない環境でも動かす	10 万ファイルで、一覧が出るまで 79 から 95 ms、1文字ごとの更新は 6 から 55 ms	rg も git もないときは 10 万件で打ち切る
+2026-12-25T19:07:25Z	files	最近開いたファイルと使ったコマンドは state.json に残す	設定と混ぜない。名前は ttt と同じ	src/Tue.Core/Settings/RecentFile.cs	終了するときだけ書く。端末ごと閉じるとその回の分は残らないので、統合後に見直す
