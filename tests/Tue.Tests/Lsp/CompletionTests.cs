@@ -1,3 +1,4 @@
+using Tue.App;
 using Tue.Text;
 
 namespace Tue.Tests.Lsp;
@@ -35,8 +36,11 @@ public class CompletionTests
         Assert.IsTrue(lsp.App.Find("print").Y < lsp.App.Find("pop").Y);
         Assert.IsTrue(lsp.App.Find("pop").Y < lsp.App.Find("Path").Y);
         Assert.IsTrue(lsp.App.Find("Path").Y < lsp.App.Find("spin").Y);
-        Assert.Contains("関数", lsp.App.Screen);
-        Assert.Contains("str -> None", lsp.App.Screen);
+        Assert.Contains("╭─────────────────────╮", lsp.App.Screen);
+        Assert.Contains("│ ■ print str -> None │", lsp.App.Screen);
+        Assert.Contains("│ ■ spin         変数 │", lsp.App.Screen, "The kind shows where the server tells nothing else.");
+        var (x, y) = lsp.App.Find("■ print");
+        Assert.IsTrue(lsp.App.Driver.Screen[x, y].Style.TryGetForeground(out var color) && color == Palette.SyntaxFunction);
         Assert.Contains("pathlib", lsp.App.Screen);
         Assert.DoesNotContain("other", lsp.App.Screen);
         lsp.App.Type("a");
@@ -103,10 +107,10 @@ public class CompletionTests
         using var lsp = Start();
         lsp.App.Type("print");
         WaitForServer(lsp);
-        WaitForList(lsp, "関数");
+        WaitForList(lsp, "str -> None");
         lsp.App.Press("enter");
         Assert.AreEqual("print\n", lsp.App.Text);
-        Assert.DoesNotContain("関数", lsp.App.Screen);
+        Assert.DoesNotContain("str -> None", lsp.App.Screen);
     }
 
     [TestMethod]
@@ -232,11 +236,11 @@ public class CompletionTests
     public void The_list_stays_inside_of_the_editor()
     {
         using var lsp = Start(text: new string(' ', 85));
-        lsp.App.Resize(60, 12);
+        lsp.App.Resize(62, 15);
         lsp.App.Press("end");
         lsp.App.Type("p");
         WaitForList(lsp, "print");
-        Assert.Contains("関数", lsp.App.Screen);
+        Assert.Contains("変数", lsp.App.Screen);
         lsp.App.Resize(60, 4);
         lsp.App.Resize(60, 30);
         lsp.App.Type("r");

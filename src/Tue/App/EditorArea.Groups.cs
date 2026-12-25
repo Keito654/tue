@@ -23,6 +23,8 @@ sealed partial class EditorArea
     /// <summary>Where the groups were before one of them took the whole area.</summary>
     Dictionary<EditorGroup, Rectangle>? _placesBefore;
 
+    public bool HidesGroups => !IsVisible || _placesBefore is not null;
+
     static IEnumerable<SplitPane> Splits(Visual node) => node is SplitPane split ? [split, .. Splits(split.First!), .. Splits(split.Second!)] : [];
 
     /// <summary>Gives every group the same width, and the same height to those above each other.</summary>

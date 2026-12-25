@@ -72,18 +72,11 @@ sealed partial class EditorView
         return best?.ColorOf();
     }
 
-    void DrawProblemScrollMarks(CellBuffer buffer, RowMap rows, int x, int height, int total, int top, int size)
+    void AddProblemMarks(RowMap rows)
     {
         var problems = Document.Problems;
-        if (problems.Count == 0) return;
-        var warningColor = Severity.Warning.ColorOf();
         for (var i = 0; i < problems.Count; i++)
-            if (problems[i].Severity == Severity.Warning)
-                DrawScrollMark(buffer, x, height, total, top, size, rows.RowOf(problems[i].Span.Start), warningColor);
-        var errorColor = Severity.Error.ColorOf();
-        for (var i = 0; i < problems.Count; i++)
-            if (problems[i].Severity == Severity.Error)
-                DrawScrollMark(buffer, x, height, total, top, size, rows.RowOf(problems[i].Span.Start), errorColor);
+            if (problems[i] is { IsSerious: true, Severity: var severity, Span.Start: var start }) _scrollMarks.Add(new(rows.RowOf(start), 1, severity.ColorOf(), severity == Severity.Error ? 5 : 4));
     }
 
     /// <summary>Goes to the next problem from the caret, or with -1 to the one before it, and from the last on to the first.</summary>

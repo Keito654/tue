@@ -119,7 +119,7 @@ sealed partial class EditorGroup : Visual, IFramed, IHasMenu
     }
 
     protected override int ChildrenCount => 4;
-    protected override Visual GetChild(int index) => index switch { 0 => _strip, 1 => _menu, 2 => Find.View, _ => _content };
+    protected override Visual GetChild(int index) => index switch { 0 => _strip, 1 => _menu, 2 => _content, _ => Find.View };
 
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
     {
@@ -135,9 +135,9 @@ sealed partial class EditorGroup : Visual, IFramed, IHasMenu
         var menu = hasTabs ? Math.Min(3, r.Width) : 0;
         _strip.Arrange(r with { Height = top });
         _menu.Arrange(new Rectangle(r.Right - menu, r.Y + 1, menu, Math.Min(menu, 1)));
-        var find = Find.View.IsVisible ? Math.Min(Find.View.DesiredSize.Height, r.Height - top) : 0;
-        Find.View.Arrange(new Rectangle(r.X, r.Y + top, r.Width, find));
-        _content.Arrange(new Rectangle(r.X, r.Y + top + find, r.Width, r.Height - top - find));
+        var content = new Rectangle(r.X, r.Y + top, r.Width, r.Height - top);
+        _content.Arrange(content);
+        Find.View.Arrange(Find.PlaceOn(content));
     }
 
     public int OpenRows(bool atLeft) => _strip.Bounds.Height == TabStrip.Rows ? TabStrip.Rows - 1 : 0;
@@ -212,6 +212,8 @@ sealed partial class EditorArea : Visual, IFramed
             _active = value;
             old.Redraw();
             value.Redraw();
+            old.Current?.Editor?.Redraw();
+            value.Current?.Editor?.Redraw();
             ActiveChanged?.Invoke();
         }
     }

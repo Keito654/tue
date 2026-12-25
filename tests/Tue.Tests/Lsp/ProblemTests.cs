@@ -27,7 +27,7 @@ public class ProblemTests
         Assert.IsFalse(IsMarked(StyleOf(lsp.App, "foo", 3), Palette.Danger));
         Assert.IsTrue(IsMarked(StyleOf(lsp.App, "abc", 3), Palette.Warning));
         Assert.IsTrue(IsMarked(StyleOf(lsp.App, "xyz"), Palette.Muted));
-        Assert.IsTrue(StyleOf(lsp.App, "2   abc").TryGetForeground(out var number) && number == Palette.Warning);
+        Assert.IsTrue(StyleOf(lsp.App, "2  abc").TryGetForeground(out var number) && number == Palette.Warning);
 
         lsp.App.Press("f8");
         Assert.Contains("bad name more", lsp.App.Screen);
@@ -108,6 +108,8 @@ public class ProblemTests
         using var lsp = new LspApp($"\"#notify\": {Published("$uri", Problem(150, 0, 1, 2, "warning"), Problem(150, 0, 1, 1, "error"))}", files: ("a.fk", string.Join('\n', Enumerable.Range(0, 200))));
         lsp.Open("a.fk");
         lsp.App.WaitFor(() => lsp.App.Screen.Contains("エラー 1"), "the problems");
-        Assert.IsTrue(StyleOf(lsp.App, "▐").TryGetForeground(out var color) && color == Palette.Danger);
+        var (screen, bar) = (lsp.App.Driver.Screen, lsp.App.Editor.Bounds);
+        var marked = Enumerable.Range(0, screen.Height).Where(y => screen[bar.Right - 1, y].Style is var style && (style.TryGetForeground(out var color) && color == Palette.Danger || style.TryGetBackground(out color) && color == Palette.Danger));
+        Assert.AreEqual(bar.Y + 150 * bar.Height / 200, marked.Single());
     }
 }

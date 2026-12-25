@@ -1,6 +1,7 @@
 using System.Text;
 using Tue.App;
 using Tue.Editing;
+using Tue.Settings;
 using XenoAtom.Terminal;
 using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Controls;
@@ -33,6 +34,7 @@ sealed class TerminalPane : Visual, ICursorProvider, IHasScope, ITakesText
         _session.TitleChanged += () => Retitled?.Invoke();
         _session.Ended += error => { if (error is not null) workbench.Error(error); Ended?.Invoke(); };
         workbench.Closing += StopAndWait;
+        workbench.SettingsChanged += Fit;
         Focusable = true;
         HorizontalAlignment = Align.Stretch;
         VerticalAlignment = Align.Stretch;
@@ -47,6 +49,7 @@ sealed class TerminalPane : Visual, ICursorProvider, IHasScope, ITakesText
 
     public async void Stop()
     {
+        _workbench.SettingsChanged -= Fit;
         await _session.Stop().ConfigureAwait(false);
         _workbench.Post(() => _workbench.Closing -= StopAndWait);
     }
@@ -129,7 +132,7 @@ sealed class TerminalPane : Visual, ICursorProvider, IHasScope, ITakesText
         return e.Handled = true;
     }
 
-    (int X, int Y) CellAt(PointerEventArgs e) => (Math.Clamp(e.LocalX, 0, Screen.Cols - 1), Math.Clamp(e.LocalY, 0, Screen.Rows - 1));
+    (int X, int Y) CellAt(PointerEventArgs e) => (Math.Clamp(e.LocalX - Padding, 0, Screen.Cols - 1), Math.Clamp(e.LocalY, 0, Screen.Rows - 1));
 
     static MouseButton ButtonOf(PointerEventArgs e) => e.Button switch
     {
@@ -202,16 +205,22 @@ sealed class TerminalPane : Visual, ICursorProvider, IHasScope, ITakesText
         _workbench.Post(Fit);
     }
 
+    const int LeastColumns = 2;
+    /// <summary>The blank columns on each side. A narrow pane has fewer.</summary>
+    int Padding => Math.Clamp((Bounds.Width - LeastColumns) / 2, 0, _workbench.Settings.Terminal.PaddingX);
+    int Columns => Bounds.Width - 2 * Padding;
+
     void Fit()
     {
-        if (Bounds.Width > 0 && Bounds.Height > 0) _session.StartOrResize(Math.Max(2, Bounds.Width), Bounds.Height);
+        if (Bounds.Width > 0 && Bounds.Height > 0) _session.StartOrResize(Math.Max(LeastColumns, Columns), Bounds.Height);
+        Redraw();
     }
 
     /// <summary>The real cursor follows the program even when it hides its own, because the IME opens there.</summary>
     public bool TryGetCursorCell(out int x, out int y)
     {
         var buffer = Screen.Buffer;
-        (x, y) = (Bounds.X + Math.Clamp(buffer.X, 0, Math.Max(0, Bounds.Width - 1)), Bounds.Y + buffer.YBase + buffer.Y - buffer.YDisp);
+        (x, y) = (Bounds.X + Padding + Math.Clamp(buffer.X, 0, Math.Max(0, Columns - 1)), Bounds.Y + buffer.YBase + buffer.Y - buffer.YDisp);
         return HasFocus && y >= Bounds.Y && y < Bounds.Bottom;
     }
 
@@ -230,6 +239,8 @@ sealed class TerminalPane : Visual, ICursorProvider, IHasScope, ITakesText
         var reversed = screen.ReverseVideo;
         var selection = screen.Selection;
         var hasSelection = selection.HasSelection;
+        var inverts = _workbench.Settings.Terminal.SelectionStyle == SelectionStyle.Invert;
+        var (left, columns, blank) = (Bounds.X + Padding, Columns, Style.None.WithForeground(Palette.TerminalText).WithBackground(Palette.TerminalBackground));
         var hasLast = false;
         AttributeData lastAttr = default;
         var lastSelected = false;
@@ -238,7 +249,9 @@ sealed class TerminalPane : Visual, ICursorProvider, IHasScope, ITakesText
         {
             var line = yDisp + y < lines.Length ? lines[yDisp + y] : null;
             var screenY = Bounds.Y + y;
-            for (var x = 0; x < Bounds.Width; x++)
+            for (var x = Bounds.X; x < left; x++) buffer.SetCell(x, screenY, new Rune(' '), blank);
+            for (var x = left + columns; x < Bounds.Right; x++) buffer.SetCell(x, screenY, new Rune(' '), blank);
+            for (var x = 0; x < columns; x++)
             {
                 var cell = line is not null && x < line.Length ? line[x] : BufferCell.Space;
                 if (cell.Width == 0) continue;
@@ -247,27 +260,27 @@ sealed class TerminalPane : Visual, ICursorProvider, IHasScope, ITakesText
                 if (hasLast && selected == lastSelected && cell.Attributes.Equals(lastAttr)) style = lastStyle;
                 else
                 {
-                    style = StyleOf(cell.Attributes, reversed, selected);
+                    style = StyleOf(cell.Attributes, reversed != (selected && inverts), selected && !inverts);
                     (hasLast, lastAttr, lastSelected, lastStyle) = (true, cell.Attributes, selected, style);
                 }
                 var content = cell.Content;
                 if (cell.Width == 1)
                 {
                     if (content is { Length: 1 } && content[0] is >= ' ' and < '\x7f')
-                        buffer.SetCell(Bounds.X + x, screenY, new Rune(content[0]), style);
+                        buffer.SetCell(left + x, screenY, new Rune(content[0]), style);
                     else
                     {
-                        buffer.SetCell(Bounds.X + x, screenY, new Rune(' '), style);
+                        buffer.SetCell(left + x, screenY, new Rune(' '), style);
                         if (content is { Length: > 0 } && content != " ")
-                            buffer.WriteText(Bounds.X + x, screenY, CellText.Visible(content), style);
+                            buffer.WriteText(left + x, screenY, CellText.Visible(content), style);
                     }
                 }
                 else
                 {
                     // A few scripts are narrower for the framework than for the emulator, so clear every cell first.
-                    for (var i = 0; i < cell.Width && x + i < Bounds.Width; i++) buffer.SetCell(Bounds.X + x + i, screenY, new Rune(' '), style);
-                    if (content is { Length: > 0 } && content != " " && x + cell.Width <= Bounds.Width)
-                        buffer.WriteText(Bounds.X + x, screenY, CellText.Visible(content), style);
+                    for (var i = 0; i < cell.Width && x + i < columns; i++) buffer.SetCell(left + x + i, screenY, new Rune(' '), style);
+                    if (content is { Length: > 0 } && content != " " && x + cell.Width <= columns)
+                        buffer.WriteText(left + x, screenY, CellText.Visible(content), style);
                 }
             }
         }

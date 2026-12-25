@@ -1,5 +1,6 @@
 using Tue.Settings;
 using Tue.Text;
+using XenoAtom.Ansi;
 using XenoAtom.Terminal;
 
 namespace Tue.App;
@@ -36,7 +37,7 @@ sealed partial class Workbench
             (var theme, error) = ThemeFile.Load(ThemeFolder, name);
             if (theme is not null) (_themeFile, _theme) = (file, theme);
         }
-        Palette.Use(_theme, Settings.Editor);
+        Palette.Use(_theme, Settings);
         Palette.Dress(View);
         // Together these reach every row of the window, so what lies over them is drawn again too.
         _menuBar.Redraw();
@@ -44,6 +45,19 @@ sealed partial class Workbench
         _status.Redraw();
         ThemeChanged?.Invoke();
         return error;
+    }
+
+    /// <summary>Says nothing to the terminal while its own shape is to stay.</summary>
+    void UseCursorStyle(CursorStyle style)
+    {
+        var shape = style switch
+        {
+            CursorStyle.Block => AnsiCursorStyle.BlinkingBlock,
+            CursorStyle.Underline => AnsiCursorStyle.BlinkingUnderline,
+            CursorStyle.Bar => AnsiCursorStyle.BlinkingBar,
+            _ => AnsiCursorStyle.Default,
+        };
+        if (_app?.Terminal.Cursor is { } cursor && cursor.Style != shape) cursor.Style = shape;
     }
 
     public static TerminalOptions TerminalOptions(ColorDepth depth)

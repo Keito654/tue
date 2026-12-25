@@ -37,9 +37,9 @@ public class DiffTabTests
         Assert.HasCount(2, app.Row("line 41").Split("line 41")[1..]);
         Assert.HasCount(2, app.Row("⋯ 16 行 ⋯").Split("⋯ 16 行 ⋯")[1..]);
         Assert.IsFalse(app.Screen.Contains("line 10"));
-        var gap = app.Find("⋯ 16 行 ⋯");
+        var gap = app.Find("› ⋯ 16 行 ⋯");
         app.ClickOn("⋯ 16 行 ⋯");
-        Assert.AreEqual(gap, app.Find("line 1"), "Opened lines start where the gap was.");
+        Assert.AreEqual((gap.X + 1, gap.Y), app.Find("line 1"), "Opened lines start where the gap was.");
         Assert.HasCount(2, app.Row("line 10").Split("line 10")[1..]);
     }
 
@@ -317,7 +317,7 @@ public class DiffTabTests
             Assert.IsFalse(editor.Document.IsReadOnly);
             if (app.Cursor is not var (x, y)) { Assert.Fail($"step {step}: no cursor\n{app.Screen}"); return; }
             var line = buffer[editor.Caret.Line];
-            if (editor.Caret.Column < line.Length && !app.Rows()[y - 2].Contains('⋯'))
+            if (editor.Caret.Column < line.Length && !app.Screen.Split('\n')[y].Contains('⋯'))
             {
                 var expected = CellText.Visible(line.AsSpan(editor.Caret.Column..CellText.Next(line, editor.Caret.Column))).ToString();
                 Assert.AreEqual(expected[..1], app.Driver.Screen[x, y].Text[..1], $"step {step}\n{app.Screen}");

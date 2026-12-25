@@ -48,8 +48,8 @@ public class ShellTests
             ╭──────────────────────────────╮╭─────────╮             ╭─────────╮
             │ ファイル  検索  変更       ⋮ ││ a.txt ✕ │          ⋮  │ a.txt ✕ │          ⋮
             ├──────────────────────────────┼╯         ╰────────────┬╯         ╰────────────╮
-            │⌄ root                        │  1   日本語           │  1   日本語           │
-            │  › .settings                 │  2   two              │  2   two              │
+            │⌄ root                        │  1  日本語            │  1  日本語            │
+            │  › .settings                 │  2  two               │  2  two               │
             │  a.txt                       │                       │                       │
             │  b.txt                       │                       │                       │
             │  c.txt                       │                       │                       │
@@ -70,7 +70,7 @@ public class ShellTests
              ╭─────────╮
              │ a.txt ✕ │                                             ⋮
             ╭╯         ╰───────────────────────────────────────────────╮
-            │  1   日本語                                              │
+            │  1  日本語                                               │
             """);
         Run(app, "terminal.fullscreen");
         app.WaitFor(() => app.Screen.Contains("ready"), "the terminal");
@@ -78,7 +78,7 @@ public class ShellTests
             ╭──────────────────────────────────────────────────────────╮
             │ ターミナル  問題  参照                       1: sh  +  ⋮ │
             ├──────────────────────────────────────────────────────────┤
-            │ready                                                     │
+            │ ready                                                    │
             """);
         Assert.StartsWith("╰───", Rows(app)[14]);
         Run(app, "sidebar.toggle");
@@ -107,6 +107,33 @@ public class ShellTests
             app.Resize(61, 16);
             app.Resize(60, 16);
             Assert.AreEqual(app.Screen, drawn, key);
+        }
+    }
+
+    [TestMethod]
+    [DataRow("日本語日本語日本語日本語日本語日本語")]
+    [DataRow("a日本語日本語日本語日本語日本語日本語")]
+    public void What_is_hidden_does_not_cut_the_text_in_its_place(string text)
+    {
+        using var app = Start();
+        app.Write("a.txt", string.Join('\n', Enumerable.Repeat(text, 9)));
+        Open(app, "a.txt");
+        Run(app, "sidebar.toggle");
+        AssertStays(((RowList)app.Workbench.Sidebar.Current!.FocusTarget).Redraw);
+
+        Open(app, "b.txt");
+        var hidden = app.Editor;
+        Run(app, "tab.splitRight");
+        Open(app, "a.txt");
+        Run(app, "editor.maximizeGroup");
+        AssertStays(hidden.Redraw);
+
+        void AssertStays(Action change)
+        {
+            var drawn = app.Screen;
+            change();
+            app.Tick();
+            Assert.AreEqual(drawn, app.Screen);
         }
     }
 
@@ -199,7 +226,7 @@ public class ShellTests
         Open(app, "a.txt");
         const string Line = """
             ╭──────────────────────────────────────────────────────────╮
-            │  1   日本語                                              │
+            │  1  日本語                                               │
             """;
         AssertRows(app, 1, Line);
         app.Workbench.ChangeSettings(("editor.tabBarStyle", "auto-hide"));
@@ -268,13 +295,13 @@ public class ShellTests
              ╭─────────╮              ╭────────────────────────────────────────────────────╮
              │ a.txt ✕ │            ⋮ │ ターミナル  問題  参照                           ⋮ │
             ╭╯         ╰──────────────┼────────────────────────────────────────────────────┤
-            │  1   日本語             │ 問題はありません                                   │
+            │  1  日本語              │ 問題はありません                                   │
             """);
         Run(app, "panel.dockBottom");
         AssertRows(app, 1, """
             ╭──────────────────────────────────────────────────────────────────────────────╮
-            │  1   日本語                                                                  │
-            │  2   two                                                                     │
+            │  1  日本語                                                                   │
+            │  2  two                                                                      │
             │                                                                              │
             │                                                                              │
             ├──────────────────────────────────────────────────────────────────────────────┤

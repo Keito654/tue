@@ -55,8 +55,10 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
         if (value is not null) AttachChild(value);
     }
 
-    protected override int ChildrenCount => (_first is null ? 0 : 1) + (_second is null ? 0 : 1);
-    protected override Visual GetChild(int index) => index == 0 ? _first ?? _second! : _second!;
+    bool Has(Visual? part) => part is not null && part.Parent == this;
+
+    protected override int ChildrenCount => (Has(_first) ? 1 : 0) + (Has(_second) ? 1 : 0);
+    protected override Visual GetChild(int index) => index == 0 && Has(_first) ? _first! : _second!;
 
     bool HasBoth => _first is { IsVisible: true } && _second is { IsVisible: true };
     int Gap => _sideBySide || !IsFramed ? 1 : 0;
@@ -99,8 +101,8 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
         // Text that wraps has to know how wide its part is, not the window.
         var all = new Rectangle(0, 0, constraints.MaxWidth, constraints.MaxHeight);
         var (first, second) = HasBoth ? Place(all) : (all, all);
-        _first?.Measure(new LayoutConstraints(0, first.Width, 0, first.Height));
-        _second?.Measure(new LayoutConstraints(0, second.Width, 0, second.Height));
+        if (Has(_first)) _first!.Measure(new LayoutConstraints(0, first.Width, 0, first.Height));
+        if (Has(_second)) _second!.Measure(new LayoutConstraints(0, second.Width, 0, second.Height));
         return SizeHints.Flex(Size.Zero, Size.Zero, new Size(int.MaxValue, int.MaxValue), 1, 1, 1, 1);
     }
 
@@ -109,8 +111,8 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
         _ = _shown.Value;
         var none = new Rectangle(r.X, r.Y, 0, 0);
         var (first, second) = HasBoth ? Place(r) : (r, r);
-        _first?.Arrange(_first.IsVisible ? first : none);
-        _second?.Arrange(_second.IsVisible ? second : none);
+        if (Has(_first)) _first!.Arrange(_first.IsVisible ? first : none);
+        if (Has(_second)) _second!.Arrange(_second.IsVisible ? second : none);
     }
 
     public int OpenRows(bool atLeft)
@@ -227,7 +229,11 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
         IsOpen = isOpen;
         var (id, side) = (++_slide, Side!);
         if (duration <= TimeSpan.Zero || App is not { } app) { Finish(); return; }
-        if (isOpen && !side.IsVisible) (_share.Value, side.IsVisible) = (0, true);
+        if (isOpen && !side.IsVisible)
+        {
+            _share.Value = 0;
+            Show(true);
+        }
         var (from, to, start) = (_share.Value, isOpen ? 1.0 : 0.0, Stopwatch.GetTimestamp());
         // After a change of mind only the way back is left.
         duration *= Math.Abs(to - from);
@@ -242,6 +248,20 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
             _ = Task.Delay(FrameTime).ContinueWith(_ => app.Post(Step), TaskScheduler.Default);
         }
 
-        void Finish() => (_share.Value, side.IsVisible) = (1, isOpen);
+        void Finish()
+        {
+            _share.Value = 1;
+            Show(isOpen);
+        }
+
+        // Out of sight it also leaves the window. The framework would draw what lies in its old place again whenever something in it
+        // changes, and cut the wide characters there in two.
+        void Show(bool isVisible)
+        {
+            side.IsVisible = isVisible;
+            if (isVisible == Has(side)) return;
+            if (isVisible) AttachChild(side); else DetachChild(side);
+            _shown.Value++;
+        }
     }
 }

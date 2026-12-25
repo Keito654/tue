@@ -2,16 +2,23 @@ using Tue.App;
 using Tue.Text;
 using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Geometry;
+using XenoAtom.Terminal.UI.Rendering;
 
 namespace Tue.Editing;
 
 sealed partial class EditorView
 {
-    const int LongestPopup = 12;
+    /// <param name="TextStart">Cells of the list before the text that stands below the text of the line.</param>
+    public readonly record struct PopupLayout(int TextStart = 1, int LongestList = 10, bool IsAbove = false)
+    {
+        public PopupLayout() : this(1) { }
+    }
 
     readonly State<RowList?> _popup = new(null);
     Position _popupAt;
     int _popupWidth;
+    PopupLayout _popupLayout;
+    Rectangle _popupBox;
 
     /// <summary>
     /// A list over the text, whose <see cref="RowList.Key"/> sees every key first. The popups of the framework take the focus,
@@ -19,10 +26,11 @@ sealed partial class EditorView
     /// </summary>
     public RowList? Popup { get => _popup.Value; private set => _popup.Value = value; }
 
-    public void ShowPopup(RowList popup, Position at, int width)
+    /// <param name="width">Of the list, without the frame.</param>
+    public void ShowPopup(RowList popup, Position at, int width, PopupLayout? layout = null)
     {
         ClosePopup();
-        (Popup, _popupAt, _popupWidth) = (popup, at, width);
+        (Popup, _popupAt, _popupWidth, _popupLayout) = (popup, at, width, layout ?? new());
         AttachChild(popup);
         Redraw();
     }
@@ -44,18 +52,27 @@ sealed partial class EditorView
         _ = _version.Value;
         var y = view.Y + Rows.RowOf(_popupAt) - _topRow;
         var (above, below) = (y - view.Y, view.Bottom - y - 1);
-        var wanted = Math.Min(popup.Count(), LongestPopup);
-        var isBelow = wanted <= below || below >= above;
+        var wanted = Math.Min(popup.Count(), _popupLayout.LongestList) + 2;
+        var isBelow = _popupLayout.IsAbove ? wanted > above && below > above : wanted <= below || below >= above;
         var height = Math.Min(wanted, isBelow ? below : above);
         if (!HasFocus || above < 0 || below < 0 || height <= 0)
         {
+            _popupBox = default;
             popup.Arrange(new(view.X, view.Y, 0, 0));
             BindingManager.Current.RunAfterTracking(ClosePopup);
             return;
         }
-        var width = Math.Min(_popupWidth, view.Width - 1);
-        // One cell to the left, so that the text of the list starts below the text of the line.
-        var x = view.X + GutterWidth - 1 + CellOf(_popupAt) - _leftCell;
-        popup.Arrange(new(Math.Clamp(x, view.X, view.Right - 1 - width), isBelow ? y + 1 : y - height, width, height));
+        // Without the room for a frame the rows are worth more.
+        var frame = height > 2 ? 1 : 0;
+        var scrollBar = popup.Count() > height - 2 * frame ? 1 : 0;
+        var width = Math.Min(_popupWidth + scrollBar + 2 * frame, view.Width - 1);
+        var x = view.X + GutterWidth + CellOf(_popupAt) - _leftCell - _popupLayout.TextStart - frame;
+        _popupBox = new(Math.Clamp(x, view.X, view.Right - 1 - width), isBelow ? y + 1 : y - height, width, height);
+        popup.Arrange(new(_popupBox.X + frame, _popupBox.Y + frame, width - 2 * frame, height - 2 * frame));
+    }
+
+    void RenderPopupBox(CellBuffer buffer)
+    {
+        if (Popup is not null && _popupBox.Height > 2) buffer.DrawBox(_popupBox, Palette.PopupBase);
     }
 }

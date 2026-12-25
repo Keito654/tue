@@ -117,15 +117,20 @@ sealed class Completion
 
     void Show(Request request)
     {
-        const int widest = 70, longestDetail = 34;
+        const int widest = 58, longestDetail = 34;
         _word = request.Word;
         CompletionItem[] items = [.. from item in request.Items let rank = request.RankOf(item) where rank is not null orderby rank select item];
         if (items.Length == 0) { request.Editor.ClosePopup(); _list = null; return; }
-        ListRow[] rows = [.. items.Select(item => new ListRow((item.Label, Palette.Text)) { Right = [(CellText.Fit(item.Detail, longestDetail), Palette.Muted), (item.Detail.Length > 0 ? "  " : "", Palette.Muted), (item.Kind, Palette.Muted)] })];
+        ListRow[] rows = [.. items.Select(item => new ListRow(("  ", Palette.Text), (item.Label, Palette.Text)) { Right = [(CellText.Fit(item.Detail.Length > 0 ? item.Detail : item.Kind.NameOf(), longestDetail), Palette.SyntaxComment)] })];
         RowList list = null!;
         list = _list = new RowList
         {
-            IsPopup = true, Count = () => rows.Length, Draw = (buffer, row, area, style) => rows[row].Draw(buffer, area, style),
+            IsPopup = true, Count = () => rows.Length, Draw = (buffer, row, area, style) =>
+            {
+                rows[row].Draw(buffer, area, style);
+                var (icon, color) = items[row].Kind.LookOf();
+                buffer.Write(area.X + 1, area.Y, Icons.OfCompletion(icon), style.WithForeground(color));
+            },
             Pressed = (row, e) => { if (row >= 0 && e.Button == TerminalMouseButton.Left) Accept(request, items[row]); },
             Key = e =>
             {
@@ -145,7 +150,7 @@ sealed class Completion
                 return true;
             },
         };
-        request.Editor.ShowPopup(list, request.At with { Column = request.Start }, Math.Min(widest, rows.Max(row => row.Width) + 4));
+        request.Editor.ShowPopup(list, request.At with { Column = request.Start }, Math.Min(widest, rows.Max(row => row.Width) + 3), new(TextStart: 3));
         // Enter after a space must stay a new line, even though some servers send a list then.
         if (request.Word.Length > 0 || request.IsCommand || request.Asks == ".") list.Select(0);
     }

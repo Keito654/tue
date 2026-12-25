@@ -80,7 +80,8 @@ sealed partial class Workbench
         using var title = session.Instance.UseTitle(Title);
         // No update callback: passing one keeps the loop waking on a timer even when nothing happens.
         Attach(new TerminalApp(View, session.Instance, Options));
-        _app!.Run();
+        try { _app!.Run(); }
+        finally { UseCursorStyle(CursorStyle.Default); }
     }
 
     public static TerminalAppOptions Options => new()
@@ -108,6 +109,8 @@ sealed partial class Workbench
             foreach (var action in _beforeAttach) app.Post(action);
             _beforeAttach.Clear();
         }
+        UseCursorStyle(Settings.Editor.CursorStyle);
+        SettingsChanged += () => UseCursorStyle(Settings.Editor.CursorStyle);
         _ = TickForever();
         _ = WaitForKeyEncoding();
     }
@@ -176,10 +179,11 @@ sealed partial class Workbench
     }
 
     // XenoAtom.Terminal.UI draws again only the rectangle around what changed, and loses the wide characters that its left
-    // and right edges cut in two. Only a dialog, a menu or a list over the text has any there. The body is as wide as the window.
+    // and right edges cut in two. Only a dialog, a menu, a list or field over the text, or a group that another one hides has any there.
+    // The frame is as wide as the window.
     void KeepWideCharactersWhole()
     {
-        if (Focused != _lastFocus || Focused is EditorView { Popup: not null }) _frame.Redraw();
+        if (Focused != _lastFocus || Focused is EditorView { Popup: not null } || Editors.HidesGroups || Editors.Groups.Any(group => group.Find.View.IsVisible)) _frame.Redraw();
     }
 
     Visual? _lastFocus;

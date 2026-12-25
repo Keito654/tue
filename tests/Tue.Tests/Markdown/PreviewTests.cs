@@ -135,11 +135,42 @@ public class PreviewTests
         Preview(app, "第60段落");
         Assert.AreEqual(80, app.Editor.Document.Buffer.Lines.Max(line => CellText.Width(line, 4)));
         app.Editor.ScrollTo(app.Editor.Document.Buffer.Lines.ToList().FindIndex(line => line.StartsWith("第30段落")), 0);
-        foreach (var (columns, widest) in new[] { (42, 35), (14, 7), (160, 80) })
+        foreach (var (columns, widest) in new[] { (42, 36), (14, 8), (160, 80) })
         {
             app.Resize(columns, 30);
             app.WaitFor(() => app.Editor.Document.Buffer.Lines.Max(line => CellText.Width(line, 4)) == widest, $"rows of {widest} cells");
             Assert.StartsWith("第30段", app.Editor.Document.Buffer[app.Editor.TopRow] + app.Editor.Document.Buffer[app.Editor.TopRow + 1]);
+        }
+    }
+
+    [TestMethod]
+    public void Rows_are_as_wide_as_set_when_there_is_room()
+    {
+        using var app = Opened(string.Concat(Enumerable.Repeat("あいうえお", 40)), 162);
+        app.Workbench.ShowSidebar(false);
+        Preview(app, "あ");
+        foreach (var (set, widest) in new[] { (40, 40), (120, 120), (1000, 156) })
+        {
+            app.Write(".settings/settings.json", $$"""{ "markdown": { "wrapWidth": {{set}} } }""");
+            app.Workbench.ChangeSettings();
+            app.WaitFor(() => app.Editor.Document.Buffer.Lines.Max(line => CellText.Width(line, 4)) == widest, $"rows of {widest} cells");
+        }
+    }
+
+    [TestMethod]
+    public void Headings_and_code_have_the_colors_of_the_theme()
+    {
+        using var app = Opened("# 見出し\n\n本文 `code`", 100);
+        Preview(app, "見出し");
+        foreach (var theme in new[] { "dracula", "nord" })
+        {
+            app.Write(".settings/settings.json", $$"""{ "theme": "{{theme}}" }""");
+            app.Workbench.ChangeSettings();
+            foreach (var (text, kind) in new[] { ("見出し", "heading"), ("code", "code") })
+            {
+                Assert.IsTrue(Palette.Syntax(kind).TryGetForeground(out var expected));
+                app.WaitFor(() => app.Find(text) is var (x, y) && app.Driver.Screen[x, y].Style.TryGetForeground(out var color) && color == expected, $"{text} in {theme}");
+            }
         }
     }
 
@@ -265,7 +296,7 @@ public class PreviewTests
     {
         using var app = Opened("- 一\n  - 二\n    - 三");
         Preview(app, "三");
-        Assert.AreEqual(app.Workbench.Editors.Bounds.X + 2, app.Find("◦ 一").X);
+        Assert.AreEqual(app.Workbench.Editors.Bounds.X + 1, app.Find("◦ 一").X);
         Assert.DoesNotContain("⌄ ◦", app.Screen);
         app.Press("ctrl+k 0");
         Assert.Contains("◦ 三", app.Screen);

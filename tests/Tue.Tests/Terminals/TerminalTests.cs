@@ -19,7 +19,7 @@ public class TerminalTests
         script ??= "export PS1='> ' BASH_SILENCE_DEPRECATION_WARNING=1; exec /bin/bash --norc --noprofile";
         _app = new TestApp((".settings/settings.json", $$"""{ "terminal": { "shell": "/bin/bash", "args": ["-c", {{JsonSerializer.Serialize(script)}}]{{settings}} } }"""));
         _app.Press("ctrl+t");
-        if (script.EndsWith("noprofile")) WaitFor("│>");
+        if (script.EndsWith("noprofile")) WaitFor("│ >");
     }
 
     void StartKeyViewer(string modes = "") => Start($"stty raw -echo; printf '{modes}ready>'; exec cat -vet");
@@ -96,7 +96,7 @@ public class TerminalTests
         WaitFor("ready>");
         Assert.DoesNotContain("[>1]", Screen);
         _app.Workbench.Commands["terminal.new"].Run();
-        WaitFor("[ 1]│ready>");
+        WaitFor("[ 1]│ ready>");
         Assert.Contains("[>2]", Screen);
         Assert.Contains("────┬───", Screen);
         Assert.Contains("┴────┴───", Screen);
@@ -147,7 +147,7 @@ public class TerminalTests
     [TestMethod]
     public void A_shell_starts_in_a_pane_of_80_by_24()
     {
-        _app = new TestApp(113, 30, (".settings/settings.json", """{ "terminal": { "shell": "/bin/sh", "args": ["-c", "stty size; exec cat"] } }"""));
+        _app = new TestApp(115, 30, (".settings/settings.json", """{ "terminal": { "shell": "/bin/sh", "args": ["-c", "stty size; exec cat"] } }"""));
         _app.Workbench.Commands["terminal.newInEditor"].Run();
         WaitFor("24 80");
     }
@@ -370,6 +370,47 @@ public class TerminalTests
     }
 
     [TestMethod]
+    [DataRow(0, "12 67")]
+    [DataRow(3, "12 61")]
+    [DataRow(1000, "12 3")]
+    public void Blank_columns_stay_beside_the_text(int padding, string size)
+    {
+        Start("stty size > size.txt; exec cat", $", \"padding_x\": {padding}");
+        _app.WaitFor(() => File.Exists(_app.PathOf("size.txt")) && _app.Read("size.txt").EndsWith('\n'), "the size");
+        Assert.AreEqual(size, _app.Read("size.txt").Trim());
+    }
+
+    [TestMethod]
+    public void A_changed_padding_reaches_the_program_and_the_mouse()
+    {
+        Start("trap 'stty size' WINCH; stty size; while :; do sleep 0.05; done");
+        WaitFor("│ 12 65");
+        _app.Write(".settings/settings.json", """{ "terminal": { "padding_x": 4 } }""");
+        _app.Workbench.ChangeSettings();
+        WaitFor("│    12 59");
+        var (x, y) = _app.Find("12 59");
+        _app.Type($"\e[<0;{x + 1};{y + 1}M\e[<32;{x + 5};{y + 1}M\e[<0;{x + 5};{y + 1}m");
+        _app.Press("ctrl+c");
+        Assert.AreEqual("12 59", _app.Workbench.Copied);
+    }
+
+    [TestMethod]
+    [DataRow("background")]
+    [DataRow("invert")]
+    public void The_selection_shows_as_set(string style)
+    {
+        Start("printf 'word \\033[31mred'; sleep 100", $", \"selectionStyle\": \"{style}\"");
+        WaitFor("word red");
+        var (x, y) = _app.Find("word red");
+        _app.Driver.DoubleClick(x + 5, y);
+        _app.Tick();
+        var cell = _app.Driver.Screen[x + 5, y].Style;
+        Assert.IsTrue(cell.TryGetForeground(out var text) & cell.TryGetBackground(out var background));
+        var (red, plain) = ((Color)Palette.Ansi[1], (Color)Palette.TerminalBackground);
+        Assert.AreEqual(style == "invert" ? (plain, red) : (red, (Color)Palette.TerminalSelection), (text, background));
+    }
+
+    [TestMethod]
     public void The_right_button_offers_copy_and_paste()
     {
         Start("printf 'ready>'; exec cat");
@@ -417,16 +458,16 @@ public class TerminalTests
     {
         Start(settings: ", \"scrollback\": 50");
         Run("seq 1 200");
-        WaitFor("│200\n"); // At the start of a line, so not the command itself.
+        WaitFor("│ 200\n"); // At the start of a line, so not the command itself.
         _app.Driver.SendRaw("\e[5;2~"); // Shift+PageUp
         _app.Tick();
-        Assert.DoesNotContain("│200\n", Screen);
+        Assert.DoesNotContain("│ 200\n", Screen);
         var (x, y) = _app.Find("19");
         _app.Driver.Wheel(x, y, 1);
         _app.Tick();
         var before = Screen;
         Run("");
-        WaitFor("│200\n");
+        WaitFor("│ 200\n");
         Assert.AreNotEqual(before, Screen);
     }
 
@@ -451,10 +492,10 @@ public class TerminalTests
     public void The_program_learns_the_new_size()
     {
         Start("trap 'stty size' WINCH; stty size; while :; do sleep 0.05; done");
-        WaitFor("12 67");
+        WaitFor("12 65");
         _app.Driver.Resize(70, 24);
         _app.Tick();
-        WaitFor(" 37\n");
+        WaitFor(" 35\n");
     }
 
     [TestMethod]
@@ -499,7 +540,7 @@ public class TerminalTests
     {
         Start(@"printf '\033[2147483647t\033[2147483647I\033[2147483647*|\033[?40h\033[?3h\033[2147483647$xまだ'; printf '動く\n'; stty size; sleep 100");
         WaitFor("動く");
-        WaitFor("12 67");
+        WaitFor("12 65");
     }
 
     [TestMethod]
