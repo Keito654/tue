@@ -19,7 +19,7 @@ public class JsonRpcTests
         {
             Rpc = new JsonRpc(_toClient.Reader.AsStream(), _fromClient.Writer.AsStream())
             {
-                OnRequest = (method, parameters) => method == "add" ? parameters.GetProperty("a").GetInt32() + 1 : throw new RpcException(RpcException.MethodNotFound, method),
+                OnRequest = async (method, parameters) => method == "add" ? parameters.GetProperty("a").GetInt32() + 1 : throw new RpcException(RpcException.MethodNotFound, method),
                 OnNotification = (method, _) => { lock (Notified) Notified.Add(method); },
             };
             Ended = Rpc.RunAsync();
