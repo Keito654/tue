@@ -15,6 +15,12 @@ $TargetSpecs = [ordered]@{
         Executable    = 'cs-ttt'
         RuntimeFiles  = [string[]]@('libporta_pty.so')
     }
+    'osx-arm64' = [pscustomobject]@{
+        Rid           = 'osx-arm64'
+        ArchiveFormat = 'tar.gz'
+        Executable    = 'cs-ttt'
+        RuntimeFiles  = [string[]]@('libporta_pty.dylib')
+    }
 }
 
 function Get-HostRid {
@@ -25,16 +31,23 @@ function Get-HostRid {
         'win'
     } elseif ([System.Runtime.InteropServices.RuntimeInformation]::IsOSPlatform([System.Runtime.InteropServices.OSPlatform]::Linux)) {
         'linux'
+    } elseif ([System.Runtime.InteropServices.RuntimeInformation]::IsOSPlatform([System.Runtime.InteropServices.OSPlatform]::OSX)) {
+        'osx'
     } else {
         throw "Unsupported operating system: $([System.Runtime.InteropServices.RuntimeInformation]::OSDescription)"
     }
 
     $arch = switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture) {
         ([System.Runtime.InteropServices.Architecture]::X64) { 'x64' }
+        ([System.Runtime.InteropServices.Architecture]::Arm64) { 'arm64' }
         default { throw "Unsupported architecture: $_" }
     }
 
-    return "$os-$arch"
+    $rid = "$os-$arch"
+    if (-not $TargetSpecs.Contains($rid)) {
+        throw "Unsupported host RID: $rid. Supported RIDs: $($TargetSpecs.Keys -join ', ')"
+    }
+    return $rid
 }
 
 function Invoke-CapturedCommand {

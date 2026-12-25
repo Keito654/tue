@@ -214,6 +214,7 @@ if ($cliArgs.Count -gt 0 -and $cliArgs[0] -eq 'publish') {
     $runtimeFiles = switch ($rid) {
         'win-x64'   { @('conpty.dll', 'x64/OpenConsole.exe') }
         'linux-x64' { @('libporta_pty.so') }
+        'osx-arm64' { @('libporta_pty.dylib') }
         default     { throw "Fake dotnet: unknown RID $rid" }
     }
 
@@ -340,6 +341,11 @@ $code = if ($env:FAKE_GIT_EXIT) { [int]$env:FAKE_GIT_EXIT } else { 0 }
 exit $code
 '@
 
+    $shBody = @'
+#!/bin/sh
+printf '{"tool":"sh","args":["%s"]}\n' "$1" >>"$FAKE_LOG_FILE"
+'@
+
     [System.IO.File]::WriteAllText($fakeDotnetScript, $dotnetBody, [System.Text.UTF8Encoding]::new($false))
     [System.IO.File]::WriteAllText($fakeGhScript, $ghBody, [System.Text.UTF8Encoding]::new($false))
     [System.IO.File]::WriteAllText($fakeGitScript, $gitBody, [System.Text.UTF8Encoding]::new($false))
@@ -355,6 +361,11 @@ exit $code
             [System.IO.File]::WriteAllText($shPath, $shContent, [System.Text.UTF8Encoding]::new($false))
             & chmod +x $shPath
         }
+    }
+    if (-not $IsWindows) {
+        $shPath = Join-Path $shimDir 'sh'
+        [System.IO.File]::WriteAllText($shPath, $shBody, [System.Text.UTF8Encoding]::new($false))
+        & chmod +x $shPath
     }
 
     return $shimDir
@@ -468,7 +479,7 @@ try {
     }
 
     Invoke-TestCase 'Resolve-ReleaseSpec rejects unsupported RIDs' {
-        foreach ($rid in 'osx-x64', 'osx-arm64', 'linux-arm64', 'win-arm64') {
+        foreach ($rid in 'osx-x64', 'linux-arm64', 'win-arm64') {
             Assert-Throws { Resolve-ReleaseSpec -Version '0.1.0' -Rid @($rid) } 'Unsupported RID'
         }
     }
@@ -520,26 +531,29 @@ try {
         Assert-Equal $expectedChecksum $checksumRaw 'Checksum file content'
     }
 
-    Invoke-TestCase 'New-ReleasePackage stages only manifest files into tar.gz and writes matching sha256' {
-        $caseDir = Join-Path $tempRoot 'pkg-targz'
-        $publishDir = Join-Path $caseDir 'publish'
-        $outputDir = Join-Path $caseDir 'out'
+    $ptyLibraries = [ordered]@{ 'linux-x64' = 'libporta_pty.so'; 'osx-arm64' = 'libporta_pty.dylib' }
+    foreach ($rid in $ptyLibraries.Keys) {
+        Invoke-TestCase "New-ReleasePackage stages only manifest files for $rid into tar.gz and writes matching sha256" {
+            $caseDir = Join-Path $tempRoot "pkg-targz-$rid"
+            $publishDir = Join-Path $caseDir 'publish'
+            $outputDir = Join-Path $caseDir 'out'
 
-        Write-FakePublishDir -PublishDir $publishDir -Rid 'linux-x64' -AssemblyVersion '0.1.0'
+            Write-FakePublishDir -PublishDir $publishDir -Rid $rid -AssemblyVersion '0.1.0'
 
-        $artifact = New-ReleasePackage `
-            -Rid 'linux-x64' `
-            -Version '0.1.0' `
-            -AssemblyVersion '0.1.0' `
-            -PublishDir $publishDir `
-            -OutputDir $outputDir
+            $artifact = New-ReleasePackage `
+                -Rid $rid `
+                -Version '0.1.0' `
+                -AssemblyVersion '0.1.0' `
+                -PublishDir $publishDir `
+                -OutputDir $outputDir
 
-        Assert-True (Test-Path -LiteralPath $artifact.ArchivePath) 'tar.gz archive must exist'
-        $tarEntries = @(& tar -tzf $artifact.ArchivePath | ForEach-Object { $_.Trim() -replace '^\./', '' } | Sort-Object)
-        Assert-Equal 'cs-ttt,libporta_pty.so' ($tarEntries -join ',') 'tar.gz entries must match manifest exactly'
+            Assert-True (Test-Path -LiteralPath $artifact.ArchivePath) 'tar.gz archive must exist'
+            $tarEntries = @(& tar -tzf $artifact.ArchivePath | ForEach-Object { $_.Trim() -replace '^\./', '' } | Sort-Object)
+            Assert-Equal "cs-ttt,$($ptyLibraries[$rid])" ($tarEntries -join ',') 'tar.gz entries must match manifest exactly'
 
-        $actualHash = (Get-FileHash -LiteralPath $artifact.ArchivePath -Algorithm SHA256).Hash.ToLowerInvariant()
-        Assert-Equal "$actualHash  cs-ttt-0.1.0-linux-x64.tar.gz`n" ([System.IO.File]::ReadAllText($artifact.ChecksumPath)) 'tar.gz checksum'
+            $actualHash = (Get-FileHash -LiteralPath $artifact.ArchivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+            Assert-Equal "$actualHash  cs-ttt-0.1.0-$rid.tar.gz`n" ([System.IO.File]::ReadAllText($artifact.ChecksumPath)) 'tar.gz checksum'
+        }
     }
 
     Invoke-TestCase 'New-ReleasePackage fails when a required runtime file is missing' {
@@ -621,6 +635,11 @@ try {
 
         $ghCalls = @($res.Invocations | Where-Object { $_.tool -eq 'gh' })
         Assert-Equal 0 $ghCalls.Count 'LocalOnly must not invoke gh'
+
+        $testCalls = @($res.Invocations | Where-Object {
+            if ($IsWindows) { $_.tool -eq 'dotnet' -and $_.args[0] -eq 'test' } else { $_.tool -eq 'sh' -and $_.args[0] -like '*/tests/unit.sh' }
+        })
+        Assert-Equal 1 $testCalls.Count 'Expected one unit test run'
 
         $publishCalls = @($res.Invocations | Where-Object { $_.tool -eq 'dotnet' -and $_.args[0] -eq 'publish' })
         Assert-Equal 1 $publishCalls.Count 'Expected one dotnet publish call'
