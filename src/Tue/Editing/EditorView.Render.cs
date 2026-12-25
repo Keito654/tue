@@ -45,6 +45,7 @@ sealed partial class EditorView
             AddProblemMarks(rows);
         }
         ScrollBar.Draw(buffer, Bounds.Right - 1, Bounds.Y, Palette.ScrollbarGlyphs);
+        RenderCallHint(buffer);
         RenderPopupBox(buffer);
     }
 

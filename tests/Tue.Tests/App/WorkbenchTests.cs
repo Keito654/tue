@@ -40,7 +40,7 @@ public class WorkbenchTests
     }
 
     [TestMethod]
-    [DataRow("z", "zone")]
+    [DataRow("q", "qone")]
     [DataRow("あ", "あone")]
     [DataRow("\e[C", "one")]
     [DataRow("\e", "one")]

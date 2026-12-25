@@ -18,13 +18,14 @@ sealed class FindBar
     readonly InputBox _replace;
     readonly FindBox _box;
     bool _matchCase;
+    bool _isWholeWord;
     bool _isRegex;
     (EditorView View, int Version, TextQuery Query)? _scanned;
 
     public FindBar(Func<EditorView?> editor, Action<Visual> focus)
     {
         (_editor, _focus) = (editor, focus);
-        _find = new("検索") { Scope = Scope.Find, Actions = [new(() => "Aa", ToggleCase, () => _matchCase), new(() => ".*", ToggleRegex, () => _isRegex)] };
+        _find = new("検索") { Scope = Scope.Find, Actions = [new(() => "Aa", ToggleCase, () => _matchCase), new(() => "ab", ToggleWholeWord, () => _isWholeWord), new(() => ".*", ToggleRegex, () => _isRegex)] };
         _replace = new("置換") { Scope = Scope.Find, Actions = [new(() => $"{Icons.Replace} 置換", ReplaceOne), new(() => $"{Icons.ReplaceAll} すべて", ReplaceAll)] };
         _find.Edited += Search;
         _find.Intercept = e => OnKey(e.Key, e.Modifiers, () => Step(e.Modifiers.HasFlag(TerminalModifiers.Shift) ? -1 : 1), _replace);
@@ -42,7 +43,7 @@ sealed class FindBar
     public Rectangle PlaceOn(Rectangle text) => _box.PlaceOn(text);
     public bool MatchesCase => _matchCase;
 
-    TextQuery Query => new(_find.Value, _matchCase, _isRegex);
+    TextQuery Query => new(_find.Value, _matchCase, _isRegex, _isWholeWord);
 
     bool OnKey(TerminalKey key, TerminalModifiers modifiers, Action enter, InputBox other)
     {
@@ -56,6 +57,7 @@ sealed class FindBar
     }
 
     public void ToggleCase() { _matchCase = !_matchCase; Search(); }
+    public void ToggleWholeWord() { _isWholeWord = !_isWholeWord; Search(); }
     public void ToggleRegex() { _isRegex = !_isRegex; Search(); }
 
     public void Open(bool replace)

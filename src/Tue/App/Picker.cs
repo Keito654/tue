@@ -1,6 +1,7 @@
 using XenoAtom.Terminal;
 using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Controls;
+using XenoAtom.Terminal.UI.Geometry;
 using XenoAtom.Terminal.UI.Input;
 
 namespace Tue.App;
@@ -79,6 +80,8 @@ sealed class Picker(Workbench workbench, Func<string, IReadOnlyList<ListRow>> fi
         _dialog!.Close();
     }
 
+    public Rectangle Bounds => _dialog!.Bounds;
+
     /// <summary>Goes to the next row, and from the last one back to the first.</summary>
     public void Step(int step)
     {
@@ -88,7 +91,7 @@ sealed class Picker(Workbench workbench, Func<string, IReadOnlyList<ListRow>> fi
     /// <summary>Opens the selected row beside the active editor.</summary>
     public void OpenAside() => Open(_list.Selected, aside: true);
 
-    void Refresh(int selected)
+    public void Refresh(int selected)
     {
         _rows = find(_input.Value);
         var cells = _dialog!.Width!.Value - 4;

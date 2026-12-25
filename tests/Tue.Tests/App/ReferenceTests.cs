@@ -20,7 +20,7 @@ public class ReferenceTests
 
     static string Reference => File.ReadAllText(Path.Combine(Repository, "docs", "reference.md")).ReplaceLineEndings("\n");
 
-    static void AssertHas(IEnumerable<string> rows)
+    internal static void AssertHas(IEnumerable<string> rows)
     {
         var reference = Reference;
         var missing = rows.Where(row => !reference.Contains(row, StringComparison.OrdinalIgnoreCase)).ToArray();

@@ -61,6 +61,54 @@ public class ShellTests
     }
 
     [TestMethod]
+    [DataRow("ctrl+k z")]
+    [DataRow("escape escape")]
+    public void Zen_leaves_only_the_text_until_it_ends(string end)
+    {
+        using var app = Start("""{ "editor": { "wordWrap": true } }""", columns: 80, rows: 16);
+        Open(app, "b.txt", "a.txt");
+        Run(app, "panel.problems");
+        app.Workbench.Editors.FocusActive();
+        app.Press("down");
+        var before = app.Screen;
+        app.Press("ctrl+k z");
+        Assert.Contains("Esc を 2 回押すと戻ります", app.Screen);
+        app.Workbench.Info("");
+        app.Tick();
+        AssertRows(app, 0, $"""
+            ╭{new string('─', 78)}╮
+            │  1  日本語                                                                   │
+            │  2  two                                                                      │
+            """);
+        Assert.AreEqual($"╰{new string('─', 78)}╯", Rows(app)[15]);
+        app.Type("x");
+        app.Press("backspace", "ctrl+z", "ctrl+z");
+        app.Workbench.Error("だめでした");
+        app.Tick();
+        Assert.Contains("だめでした", Rows(app)[15], "A message still has its row.");
+        app.Workbench.Info("");
+        app.Press(end);
+        Assert.AreEqual(before, app.Screen);
+        Assert.AreEqual("""{ "editor": { "wordWrap": true } }""", app.Read(Settings));
+    }
+
+    [TestMethod]
+    public void Escape_closes_something_first_and_leaves_Zen_only_when_nothing_is_open()
+    {
+        using var app = Start();
+        Open(app, "a.txt");
+        app.Press("ctrl+k z", "ctrl+f");
+        app.Type("two");
+        app.Press("escape");
+        Assert.IsFalse(app.Editor.Selection.IsEmpty, "It closed the find bar, which had selected the match.");
+        app.Press("escape");
+        Assert.IsTrue(app.Editor.Selection.IsEmpty);
+        Assert.DoesNotContain("ファイル(F)", app.Screen);
+        app.Press("escape");
+        Assert.Contains("ファイル(F)", app.Screen);
+    }
+
+    [TestMethod]
     public void The_frame_stays_whole_without_the_sidebar_and_with_a_maximized_panel()
     {
         using var app = Start("""{ "terminal": { "shell": "/bin/sh", "args": ["-c", "printf ready; exec cat"] } }""");
