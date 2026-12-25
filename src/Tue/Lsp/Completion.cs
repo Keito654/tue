@@ -155,12 +155,7 @@ sealed class Completion
         Close();
         var (editor, server) = (request.Editor, request.Known.Server);
         var resolved = item.Additional is null && server.Capabilities.ResolvesItems ? server.ResolveAsync(item) : null;
-        editor.Edit((buffer, selection) =>
-        {
-            var end = selection.Caret;
-            buffer.Edit(end, () => end = buffer.Replace(request.SpanOf(item), item.Text));
-            return Selection.At(end);
-        });
+        editor.Edit((buffer, selections) => buffer.Edit(selections, () => Selection.At(buffer.Replace(request.SpanOf(item), item.Text))));
         if (item.Additional is { Count: > 0 } additional) Add(additional);
         if (resolved is not null) _workbench.Start(() => resolved, answer => Add(answer.Additional ?? []));
 
@@ -170,7 +165,7 @@ sealed class Completion
             var mapped = edits.Select(edit => (Start: _servers.Map(editor.Document, request.Version, edit.Span.Start), End: _servers.Map(editor.Document, request.Version, edit.Span.End), edit.Text)).ToArray();
             if (mapped.Any(edit => edit.Start is null || edit.End is null)) throw new IOException("候補に付いていた変更 (using や import など) を追加できませんでした");
             var fitting = TextEdits.Fit(editor.Document.Buffer.Lines, mapped.Select(edit => new TextEdit(new(edit.Start!.Value, edit.End!.Value), edit.Text)));
-            editor.Edit((buffer, selection) => { TextEdits.Apply(buffer, selection.Caret, fitting); return editor.Selection; });
+            editor.Edit((buffer, selections) => buffer.EditAround(selections, () => TextEdits.Apply(buffer, editor.Caret, fitting)));
         }
     }
 }

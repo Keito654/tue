@@ -20,7 +20,7 @@ sealed partial class EditorView
         var textWidth = Math.Max(0, Bounds.Width - gutterWidth - 1);
         var metrics = new RenderMetrics(gutterWidth, textWidth, digitCount, showLineNumbers, TabSize);
         var (rows, focused) = (Rows, HasFocus);
-        var bracket = focused && _selection.IsEmpty ? LineEdits.MatchBracket(Buffer, Caret) : null;
+        var bracket = focused && Selection.IsEmpty ? LineEdits.MatchBracket(Buffer, Caret) : null;
         var firstMatch = FirstMatchFrom(_topRow < rows.Count ? rows.NearestLine(_topRow, 1) : 0);
         for (var y = 0; y < Bounds.Height; y++)
         {
@@ -83,7 +83,7 @@ sealed partial class EditorView
         var text = Buffer[line];
         var shown = text.AsSpan(rowStart..(rowEnd ?? text.Length));
         var tinted = Decorations.LineBackground(line);
-        var background = tinted ?? (focused && line == Caret.Line && _selection.IsEmpty ? Palette.CurrentLine : Palette.Background);
+        var background = tinted ?? (focused && line == Caret.Line && Selection.IsEmpty ? Palette.CurrentLine : Palette.Background);
         var plain = Style.None.WithForeground(Palette.Text).WithBackground(background);
         if (rowStart == 0) RenderGutter(buffer, y, Document, Decorations, line, plain, metrics);
         else Fill(buffer, Bounds.X, y, metrics.GutterWidth, plain);
@@ -92,7 +92,7 @@ sealed partial class EditorView
         var spans = Decorations.Styles(Document, line);
         var emphasis = Decorations.Emphasis(line);
         var problems = FillProblemsOn(line);
-        var selected = Range(_selection.Span, line, text.Length);
+        var selected = Range(Selection.Span, line, text.Length);
         while (match < Matches.Count && Matches[match].End.Line < line) match++;
         var nextMatch = match;
         var hasMatch = nextMatch < Matches.Count && Matches[nextMatch].Start.Line <= line;

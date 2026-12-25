@@ -7,33 +7,33 @@ public class LineEditsTests
 {
     static readonly Indentation Four = new(false, 4);
 
-    static (TextBuffer, Selection) Parse(string text)
+    /// <summary>Reads a text where | marks a caret. With a ^ in the text, every selection has both marks: ^ stands at its other end.</summary>
+    static (TextBuffer, Selections) Parse(string text)
     {
-        Position Take(ref string s, char mark)
-        {
-            var at = s.IndexOf(mark);
-            var before = s[..at];
-            s = s.Remove(at, 1);
-            return TextBuffer.Advance(default, before);
-        }
-        if (!text.Contains('^')) { var only = Take(ref text, '|'); return (new TextBuffer(text), Selection.At(only)); }
-        Position anchor, caret;
-        if (text.IndexOf('^') < text.IndexOf('|')) { anchor = Take(ref text, '^'); caret = Take(ref text, '|'); }
-        else { caret = Take(ref text, '|'); anchor = Take(ref text, '^'); }
-        return (new TextBuffer(text), new Selection(anchor, caret));
+        var marks = new List<Position>();
+        var plain = "";
+        foreach (var c in text)
+            if (c is '|' or '^') marks.Add(TextBuffer.Advance(default, plain));
+            else plain += c;
+        var order = string.Concat(text.Where(c => c is '|' or '^'));
+        List<Selection> selections = !order.Contains('^') ? [.. marks.Select(Selection.At)]
+            : [.. marks.Chunk(2).Select((pair, i) => order[2 * i] == '^' ? new Selection(pair[0], pair[1]) : new Selection(pair[1], pair[0]))];
+        return (new TextBuffer(plain), Selections.Of(selections, 0));
     }
 
-    internal static void Check(string before, string after, Func<TextBuffer, Selection, Selection> edit)
+    internal static void Check(string before, string after, Func<TextBuffer, Selections, Selections> edit)
     {
-        var (buffer, selection) = Parse(before);
+        var (buffer, selections) = Parse(before);
         var original = buffer.GetText();
-        var result = edit(buffer, selection);
-        var (expected, expectedSelection) = Parse(after);
+        var result = edit(buffer, selections);
+        var (expected, expectedSelections) = Parse(after);
         Assert.AreEqual(expected.GetText(), buffer.GetText());
-        Assert.AreEqual(expectedSelection, result);
+        Assert.AreEqual(expectedSelections, result);
         if (buffer.GetText() == original) { Assert.IsFalse(buffer.CanUndo, "No change must leave nothing to undo."); return; }
-        buffer.Undo();
+        Assert.AreEqual(selections, buffer.Undo(), "Undo must select again what was selected.");
         Assert.AreEqual(original, buffer.GetText(), "One undo must restore the text.");
+        Assert.AreEqual(result, buffer.Redo(), "Redo must select what the edit left selected.");
+        Assert.AreEqual(expected.GetText(), buffer.GetText());
     }
 
     [TestMethod]
@@ -86,13 +86,13 @@ public class LineEditsTests
         Check("日本|\n語", "日本|語", LineEdits.Join);
         Check("c\nb\na|", "a\nb\nc|", LineEdits.Sort);
         Check("c|\nb\na\n", "a|\nb\nc\n", LineEdits.Sort);
-        Check("  a|b\nc", "  ab\n  |\nc", LineEdits.InsertBelow);
+        Check("  a|b\nc", "  ab\n  |\nc", (b, s) => LineEdits.InsertBelow(b, s, Four, true));
     }
 
     [TestMethod]
     public void Indent_and_outdent_whole_lines()
     {
-        Check("^a\n\nb|", "^    a\n\n    b|", (b, s) => LineEdits.Indent(b, s, Four) is var r ? new(new(0, 0), r.Caret) : default);
+        Check("^a\n\nb|", "^    a\n\n    b|", (b, s) => LineEdits.Indent(b, s, Four));
         Check("  ^a\n      b|", "^a\n  b|", (b, s) => LineEdits.Outdent(b, s, Four));
     }
 
@@ -103,5 +103,55 @@ public class LineEditsTests
         Assert.AreEqual((new Position(0, 1), new Position(1, 0)), LineEdits.MatchBracket(buffer, new(0, 1)));
         Assert.AreEqual((new Position(1, 0), new Position(0, 1)), LineEdits.MatchBracket(buffer, new(1, 1)));
         Assert.IsNull(LineEdits.MatchBracket(buffer, new(0, 3)));
+    }
+
+    [TestMethod]
+    [DataRow("a^|b^|\n^cd|", "x", "ax^|bx^|\nx^|")]
+    [DataRow("^語|\n|  ^b", "\n", "\n^|\n\n^|b")]
+    [DataRow("{\n    |\n        |", "}", "{\n}|\n    }|")]
+    public void Text_is_typed_at_every_caret(string before, string text, string after) => Check(before, after, (b, s) => LineEdits.Type(b, s, text, Four, true));
+
+    [TestMethod]
+    [DataRow("a {|\n  b|", "a {\n    |\n  b\n  |")]
+    [DataRow("(|)[|]", "(\n    |\n)[\n    |\n]")]
+    public void New_lines_are_added_at_every_caret(string before, string after) => Check(before, after, (b, s) => LineEdits.NewLine(b, s, Four, true));
+
+    [TestMethod]
+    [DataRow("one|\ntwo|", "on|\ntw|")]
+    [DataRow("a|b|c", "|c")]
+    [DataRow("a\n|b\n|", "a|b|")]
+    [DataRow("|a\nb|", "|a\n|")]
+    [DataRow("^ab|c^|", "^|^|")]
+    public void Every_caret_deletes_the_character_before_it(string before, string after) => Check(before, after, (b, s) => LineEdits.Delete(b, s,
+        p => p.Column > 0 ? p with { Column = p.Column - 1 } : p.Line > 0 ? new(p.Line - 1, b[p.Line - 1].Length) : p));
+
+    [TestMethod]
+    [DataRow("a\nb|\nc|\nd", "b|\nc|\na\nd")]
+    [DataRow("a\nb|\nc\nd|", "b|\na\nd|\nc")]
+    [DataRow("a|\nb\nc|", "a|\nc|\nb")]
+    [DataRow("a\n^b\n|^c|", "^b\n|^c|\na")]
+    public void Lines_of_every_selection_move_up(string before, string after) => Check(before, after, (b, s) => LineEdits.Move(b, s, -1));
+
+    [TestMethod]
+    [DataRow("a|\nb\nc|\nd", "b|\nd|")]
+    [DataRow("a|\nb|\nc", "c|")]
+    [DataRow("a\nb|\nc|", "a|")]
+    [DataRow("a|b|\nc", "c|")]
+    public void Lines_of_every_selection_are_deleted(string before, string after) => Check(before, after, LineEdits.Delete);
+
+    [TestMethod]
+    [DataRow("a|\nb\nc|\nd", "a| b\nc| d")]
+    [DataRow("a|\nb|\nc", "a| b\nc")]
+    [DataRow("^a \n  b|\n^c\nd\n|e", "^a b|\n^c d\n|e")]
+    public void Lines_of_every_selection_are_joined(string before, string after) => Check(before, after, LineEdits.Join);
+
+    [TestMethod]
+    public void Line_edits_work_at_every_selection()
+    {
+        Check("^c\nb|\nx\n^z\ny|", "^b\nc|\nx\n^y\nz|", LineEdits.Sort);
+        Check("a|b\nc|", "ab\n|\nc\n|", (b, s) => LineEdits.InsertBelow(b, s, Four, true));
+        Check("|a\n|\n  b|", "    |a\n    |\n      b|", (b, s) => LineEdits.Indent(b, s, Four));
+        Check("a|\n// b|", "// a|\nb|", (b, s) => LineEdits.Comment(b, s, "//", CommentChange.Toggle));
+        Check("a |\n|b  \n\t|", "a|\n|b\n|", LineEdits.TrimTrailingWhitespace);
     }
 }

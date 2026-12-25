@@ -49,8 +49,8 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     (RowMap Rows, int FirstChanged, int OldEnd, int NewEnd)? _reusableWrap;
     int _wrapWidth;
     int _wrapTabSize;
-    Selection _selection;
-    int _desiredCell = -1;
+    Selections _selections;
+    object? _run;
     int _topRow;
     int _leftCell;
     bool _revealAfterLayout = true;
@@ -83,8 +83,10 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     public event Action? Placed;
     public event Action<EditorView, string>? Typed;
 
-    public Selection Selection => _selection;
-    public Position Caret => _selection.Caret;
+    public Selections Selections => _selections;
+    /// <summary>The main selection, for work that is done at one place only.</summary>
+    public Selection Selection => _selections.Main;
+    public Position Caret => Selection.Caret;
     public int TopRow { get { _ = Rows; return _topRow; } }
     public int LeftCell => _leftCell;
     public RowMap Rows
@@ -96,7 +98,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
             if (width != _wrapWidth || width > 0 && tabSize != _wrapTabSize)
             {
                 OutdateRows();
-                (_wrapWidth, _wrapTabSize, _reusableWrap, _desiredCell) = (width, tabSize, null, -1);
+                (_wrapWidth, _wrapTabSize, _reusableWrap, _run) = (width, tabSize, null, null);
                 if (width > 0) _leftCell = 0;
             }
             if (_rows is not null) return _rows;
@@ -161,7 +163,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         return new(line, column == end ? CellText.Previous(Buffer[line], column) : column);
     }
 
-    public string? SelectedWord => !_selection.IsEmpty && _selection.Span is var span && span.Start.Line == span.End.Line ? Buffer.GetText(span) : null;
+    public string? SelectedWord => !Selection.IsEmpty && Selection.Span is var span && span.Start.Line == span.End.Line ? Buffer.GetText(span) : null;
 
     public IReadOnlyList<TextSpan> Matches { get; private set; } = [];
     public int ActiveMatch { get; private set; } = -1;
@@ -189,21 +191,26 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
 
     int? GapOver(int line) => RowMap.GapId(Rows[Rows.RowOf(line)]);
 
+    void ShowCaretLines()
+    {
+        foreach (var selection in _selections) ShowLine(selection.Caret.Line);
+    }
+
     void ShowLine(int line)
     {
         if (Folds.Reveal(line)) (_rows, _reusableWrap) = (null, null);
         if (GapOver(line) is { } gap) Decorations.OpenGap(gap);
     }
 
-    public void Select(Selection selection, bool reveal = true, bool keepDesiredCell = false, bool onGap = false)
+    /// <param name="run">What the next press of the same key goes on with. Any other new selection ends it.</param>
+    public void Select(Selections selections, bool reveal = true, object? run = null, bool onGap = false)
     {
-        selection = new(Whole(selection.Anchor), Whole(selection.Caret));
-        if (selection != _selection && !_editing) Buffer.SealTyping();
-        _selection = selection;
-        if (!keepDesiredCell) _desiredCell = -1;
+        selections = selections.Map(Whole);
+        if (selections != _selections && !_editing) Buffer.SealTyping();
+        (_selections, _run) = (selections, run);
         if (reveal)
         {
-            if (!onGap) ShowLine(Caret.Line);
+            if (!onGap) ShowCaretLines();
             Reveal();
         }
         Redraw();
@@ -212,7 +219,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
 
     public void GoTo(Position position, Position? selectTo = null)
     {
-        Select(new(Buffer.Clamp(position), Buffer.Clamp(selectTo ?? position)), reveal: false);
+        Select(new Selection(Buffer.Clamp(position), Buffer.Clamp(selectTo ?? position)), reveal: false);
         ShowLine(Caret.Line);
         var row = Rows.RowOf(Caret);
         if (TextHeight > 0 && (row < _topRow || row >= _topRow + TextHeight)) _topRow = Math.Clamp(row - TextHeight / 2, 0, MaxTop);
@@ -230,6 +237,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         GoTo(new(line, column));
     }
 
+    Selection Whole(Selection s) => new(Whole(s.Anchor), Whole(s.Caret));
     Position Whole(Position p) => Buffer.Clamp(p) is var inside ? inside with { Column = CellText.Snap(Buffer[inside.Line], inside.Column, forward: true) } : p;
 
     public void ScrollTo(int topRow, int leftCell)
@@ -244,19 +252,30 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
 
     int MaxTop => Math.Max(0, Rows.Count - Math.Max(1, TextHeight));
 
-    void Reveal()
+    void Reveal() => Reveal(_selections);
+
+    /// <summary>Scrolls to the carets. Several that do not fit on the screen together stay where they are, as long as one of them can be seen.</summary>
+    void Reveal(Selections selections)
     {
         if (TextHeight <= 0 || TextWidth <= 0) { _revealAfterLayout = true; return; }
-        var row = Rows.RowOf(Caret);
-        if (row < _topRow) _topRow = row;
-        else if (row >= _topRow + TextHeight) _topRow = row - TextHeight + 1;
+        var (top, bottom) = (Rows.RowOf(selections[0].Caret), Rows.RowOf(selections[^1].Caret));
+        if (bottom - top >= TextHeight)
+        {
+            if (selections.Any(s => IsOnScreen(s.Caret))) return;
+            (selections, top, bottom) = (selections.Main, Rows.RowOf(selections.Main.Caret), Rows.RowOf(selections.Main.Caret));
+        }
+        if (top < _topRow) _topRow = top;
+        else if (bottom >= _topRow + TextHeight) _topRow = bottom - TextHeight + 1;
         _topRow = Math.Clamp(_topRow, 0, MaxTop);
-        var cell = CaretCell;
+        var (left, right) = (selections.Min(s => CellOf(s.Caret)), selections.Max(s => CellOf(s.Caret)));
         if (_wrapWidth > 0) _leftCell = 0;
-        else if (cell < _leftCell) _leftCell = Math.Max(0, cell - Math.Min(8, TextWidth / 4));
-        else if (cell > _leftCell + TextWidth - 2) _leftCell = cell - TextWidth + 2 + Math.Min(8, TextWidth / 4);
+        else if (right - left > TextWidth - 2) { }
+        else if (left < _leftCell) _leftCell = Math.Max(0, left - Math.Min(8, TextWidth / 4));
+        else if (right > _leftCell + TextWidth - 2) _leftCell = right - TextWidth + 2 + Math.Min(8, TextWidth / 4);
         Redraw();
     }
+
+    bool IsOnScreen(Position p) => Rows.RowOf(p) - _topRow is var y && y >= 0 && y < TextHeight && CellOf(p) - _leftCell is var x && x >= 0 && x <= TextWidth;
 
     void OnBufferChanged(TextChange change)
     {
@@ -274,48 +293,50 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
             OutdateRows(isEdit: true);
             if (_anchor is var (at, row)) _anchor = (change.Map(at), row);
         }
-        _selection = new(Whole(change.Map(_selection.Anchor)), Whole(change.Map(_selection.Caret)));
+        // An edit in this view says itself what is selected after it.
+        if (!_editing) _selections = _selections.Map(s => Whole(s.After(change)));
         Matches = [];
         _popupAt = change.Map(_popupAt);
     }
 
-    public void Edit(Func<TextBuffer, Selection, Selection> edit)
+    public void Edit(Func<TextBuffer, Selections, Selections> edit)
     {
         if (Document.IsReadOnly) return;
-        ShowLine(Caret.Line);
+        ShowCaretLines();
+        Change(() => edit(Buffer, _selections));
+    }
+
+    void Change(Func<Selections?> change)
+    {
         _editing = true;
-        try { Select(edit(Buffer, _selection)); }
+        try { if (change() is { } selections) Select(selections); }
         finally { _editing = false; }
     }
 
     public void Insert(string text) => Edit((buffer, s) => LineEdits.Type(buffer, s, text, Document.Indentation, Settings().AutoDedent));
 
-    void DeleteTo(Func<Position, Position> target) => Edit((buffer, s) =>
-    {
-        var span = s.IsEmpty ? TextSpan.Between(s.Caret, target(s.Caret)) : s.Span;
-        return Selection.At(buffer.Replace(span, "", typing: s.IsEmpty));
-    });
+    void DeleteTo(Func<Position, Position> target) => Edit((buffer, s) => LineEdits.Delete(buffer, s, target));
 
     public void DeleteWordLeft() => DeleteTo(p => p.Column > 0 ? WordLeft(p) : PreviousInText(p));
     public void DeleteWordRight() => DeleteTo(p => p.Column < Buffer[p.Line].Length ? WordRight(p) : NextInText(p));
     public void Undo()
     {
         if (Document.IsReadOnly) Decorations.UndoTarget?.Undo();
-        else if (Buffer.Undo() is { } caret) Select(Selection.At(caret));
+        else Change(Buffer.Undo);
     }
     public void Redo()
     {
         if (Document.IsReadOnly) Decorations.UndoTarget?.Redo();
-        else if (Buffer.Redo() is { } caret) Select(Selection.At(caret));
+        else Change(Buffer.Redo);
     }
-    public void SelectAll() => Select(new(default, Buffer.End), reveal: false);
+    public void SelectAll() => Select(new Selection(default, Buffer.End), reveal: false);
 
-    public string TextToCopy => _selection.IsEmpty ? Buffer[Caret.Line] + "\n" : Buffer.GetText(_selection.Span);
+    public string TextToCopy => Selection.IsEmpty ? Buffer[Caret.Line] + "\n" : Buffer.GetText(Selection.Span);
 
     public void DeleteCopied()
     {
-        if (_selection.IsEmpty) Edit(LineEdits.Delete);
-        else Edit((buffer, s) => { buffer.Edit(s.Caret, () => buffer.Replace(s.Span, "")); return Selection.At(s.Span.Start); });
+        if (Selection.IsEmpty) Edit(LineEdits.Delete);
+        else DeleteTo(p => p);
     }
 
     public void Comment(CommentChange change)
@@ -341,7 +362,11 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     void AfterFold()
     {
         (_rows, _reusableWrap) = (null, null);
-        while (Folds.Hiding(Caret.Line) is { } region) _selection = Selection.At(Whole(new(region.Start, Caret.Column)));
+        _selections = _selections.Map(s =>
+        {
+            while (Folds.Hiding(s.Caret.Line) is { } region) s = Selection.At(Whole(new Position(region.Start, s.Caret.Column)));
+            return s;
+        });
         Reveal();
         Moved?.Invoke(this);
     }
@@ -360,11 +385,22 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         return target < 0 || target >= Rows.Count ? p.Line : Rows.NearestLine(target, rows);
     }
 
-    Position ByRows(Position p, int rows)
+    /// <summary>Moves the carets up or down. The run keeps the cells that carets go back to after rows that are too short for them.</summary>
+    void MoveByRows(int rows, bool extend)
     {
-        var row = Rows.RowOf(p);
-        if (_desiredCell < 0) _desiredCell = CellOf(p);
-        return PositionIn(row + rows, rows, _desiredCell);
+        var (wanted, left) = (_run as Dictionary<Position, int>, new Dictionary<Position, int>());
+        Move(s => ByRows(extend || s.IsEmpty ? s.Caret : rows < 0 ? s.Span.Start : s.Span.End), extend, run: left);
+
+        Position ByRows(Position p)
+        {
+            var cell = wanted?.TryGetValue(p, out var before) == true ? before : CellOf(p);
+            var row = Rows.RowOf(p) + rows;
+            var to = OutOfGap(row < 0 ? new(Rows.NearestLine(0, 1), 0)
+                : row >= Rows.Count ? Rows.NearestLine(Rows.Count - 1, -1) is var line ? new(line, Buffer[line].Length) : p
+                : PositionIn(row, rows, cell));
+            if (to != p && CellOf(to) != cell) left[to] = cell;
+            return to;
+        }
     }
 
     Position LineStart(Position p)
@@ -373,11 +409,13 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         return p with { Column = p.Column == text ? 0 : text };
     }
 
-    void MoveTo(Position caret, bool extend, bool keepDesiredCell = false)
+    void Move(Func<Selection, Position> target, bool extend, object? run = null) => Select(_selections.Map(s =>
     {
-        if (GapOver(caret.Line) is not null) caret = new(Rows.NearestLine(Rows.RowOf(caret.Line), 1), 0);
-        Select(extend ? _selection with { Caret = caret } : Selection.At(caret), keepDesiredCell: keepDesiredCell, onGap: true);
-    }
+        var caret = OutOfGap(target(s));
+        return extend ? s with { Caret = caret } : Selection.At(caret);
+    }), run: run, onGap: true);
+
+    Position OutOfGap(Position p) => GapOver(p.Line) is null ? p : new(Rows.NearestLine(Rows.RowOf(p.Line), 1), 0);
 
     int DigitCount => DigitCountOf(Math.Max(Buffer.LineCount, Decorations.Removed?.Document.Buffer.LineCount ?? 0));
 
@@ -405,14 +443,18 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         Placed?.Invoke();
         if (!_revealAfterLayout || finalRect.Height <= 0) return;
         _revealAfterLayout = false;
-        BindingManager.Current.RunAfterTracking(() => GoTo(_selection.Anchor, _selection.Caret));
+        BindingManager.Current.RunAfterTracking(() => { if (_selections.Count > 1) Reveal(); else GoTo(Selection.Anchor, Caret); });
     }
+
+    /// <summary>The caret that the terminal shows: the main one, or another one that is on the screen when that one is not.</summary>
+    Position ShownCaret => _selections.Count == 1 || IsOnScreen(Caret) ? Caret : _selections.Select(s => s.Caret).FirstOrDefault(IsOnScreen, Caret);
 
     /// <summary>The terminal draws the IME's composing text at this cell, so it must be exact.</summary>
     public bool TryGetCursorCell(out int x, out int y)
     {
-        x = Bounds.X + GutterWidth + CaretCell - _leftCell;
-        y = Bounds.Y + Rows.RowOf(Caret) - _topRow;
+        var caret = ShownCaret;
+        x = Bounds.X + GutterWidth + CellOf(caret) - _leftCell;
+        y = Bounds.Y + Rows.RowOf(caret) - _topRow;
         return HasFocus && x >= Bounds.X + GutterWidth && x < Bounds.Right && y >= Bounds.Y && y < Bounds.Bottom;
     }
 }

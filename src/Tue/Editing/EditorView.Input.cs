@@ -26,12 +26,7 @@ sealed partial class EditorView
         e.Handled = true;
     }
 
-    public void Paste(string text) => Edit((buffer, s) =>
-    {
-        var end = s.Caret;
-        buffer.Edit(s.Caret, () => end = buffer.Replace(s.Span, text));
-        return Selection.At(end);
-    });
+    public void Paste(string text) => Edit((buffer, selections) => buffer.EditEach(selections, s => Selection.At(buffer.Replace(s.Span, text))));
 
     protected override void OnKeyDown(KeyEventArgs e) => Gate.OnKey(e);
 
@@ -43,19 +38,17 @@ sealed partial class EditorView
         e.Handled = true;
         switch (e.Key)
         {
-            case TerminalKey.Left when !shift && !word && !_selection.IsEmpty: MoveTo(_selection.Span.Start, false); break;
-            case TerminalKey.Right when !shift && !word && !_selection.IsEmpty: MoveTo(_selection.Span.End, false); break;
-            case TerminalKey.Left: MoveTo(word ? WordLeft(Caret) : PreviousOnScreen(Caret), shift); break;
-            case TerminalKey.Right: MoveTo(word ? WordRight(Caret) : NextOnScreen(Caret), shift); break;
+            case TerminalKey.Left: Move(s => word ? WordLeft(s.Caret) : shift || s.IsEmpty ? PreviousOnScreen(s.Caret) : s.Span.Start, shift); break;
+            case TerminalKey.Right: Move(s => word ? WordRight(s.Caret) : shift || s.IsEmpty ? NextOnScreen(s.Caret) : s.Span.End, shift); break;
             case TerminalKey.Up when word: ScrollTo(_topRow - 1, _leftCell); break;
             case TerminalKey.Down when word: ScrollTo(_topRow + 1, _leftCell); break;
-            case TerminalKey.Up: MoveTo(ByRows(Caret, -1), shift, keepDesiredCell: true); break;
-            case TerminalKey.Down: MoveTo(ByRows(Caret, 1), shift, keepDesiredCell: true); break;
+            case TerminalKey.Up: MoveByRows(-1, shift); break;
+            case TerminalKey.Down: MoveByRows(1, shift); break;
             case TerminalKey.PageUp: Page(-1, shift); break;
             case TerminalKey.PageDown: Page(1, shift); break;
-            case TerminalKey.Home: MoveTo(word ? default : LineStart(Caret), shift); break;
-            case TerminalKey.End when word: Select(shift ? _selection with { Caret = Buffer.End } : Selection.At(Buffer.End)); break;
-            case TerminalKey.End: MoveTo(Caret with { Column = Buffer[Caret.Line].Length }, shift); break;
+            case TerminalKey.Home: Move(s => word ? default : LineStart(s.Caret), shift); break;
+            case TerminalKey.End when word: Select(_selections.Map(s => shift ? s with { Caret = Buffer.End } : Selection.At(Buffer.End))); break;
+            case TerminalKey.End: Move(s => s.Caret with { Column = Buffer[s.Caret.Line].Length }, shift); break;
             case TerminalKey.Enter when GapOver(Caret.Line) is { } gap: Decorations.OpenGap(gap); break;
             case TerminalKey.Enter when Document.IsReadOnly: Decorations.Activate(Caret.Line); break;
             case TerminalKey.Enter: Edit((buffer, s) => LineEdits.NewLine(buffer, s, Document.Indentation, Settings().AutoIndent)); break;
@@ -64,17 +57,18 @@ sealed partial class EditorView
             case TerminalKey.Delete when word: DeleteWordRight(); break;
             case TerminalKey.Delete: DeleteTo(NextInText); break;
             case TerminalKey.Tab when shift: Edit((buffer, s) => LineEdits.Outdent(buffer, s, Document.Indentation)); break;
-            case TerminalKey.Tab when _selection.Span is var span && span.Start.Line != span.End.Line: Edit((buffer, s) => LineEdits.Indent(buffer, s, Document.Indentation)); break;
-            case TerminalKey.Tab: Insert(TabText()); break;
-            case TerminalKey.Escape when !_selection.IsEmpty: MoveTo(Caret, false); break;
+            case TerminalKey.Tab when _selections.Any(s => s.Span.Start.Line != s.Span.End.Line): Edit((buffer, s) => LineEdits.Indent(buffer, s, Document.Indentation)); break;
+            case TerminalKey.Tab: Edit((buffer, selections) => buffer.EditEach(selections, s => Selection.At(buffer.Replace(s.Span, TabText(s.Span.Start))), typing: true)); break;
+            case TerminalKey.Escape when _selections.Count > 1: Select(Selection, onGap: true); break;
+            case TerminalKey.Escape when !Selection.IsEmpty: Move(s => s.Caret, false); break;
             default: e.Handled = false; break;
         }
     }
 
-    string TabText()
+    string TabText(Position p)
     {
         var indent = Document.Indentation;
-        return indent.UseTabs ? "\t" : new string(' ', indent.Size - CellText.CellAt(Buffer[_selection.Span.Start.Line], _selection.Span.Start.Column, TabSize) % indent.Size);
+        return indent.UseTabs ? "\t" : new string(' ', indent.Size - CellText.CellAt(Buffer[p.Line], p.Column, TabSize) % indent.Size);
     }
 
     Position Backward(Position p)
@@ -87,9 +81,8 @@ sealed partial class EditorView
     void Page(int direction, bool extend)
     {
         var rows = Math.Max(1, TextHeight - 1);
-        var caret = ByRows(Caret, direction * rows);
         _topRow = Math.Clamp(_topRow + direction * rows, 0, MaxTop);
-        MoveTo(caret, extend, keepDesiredCell: true);
+        MoveByRows(direction * rows, extend);
     }
 
     Position PositionAt(int localX, int localY) => PositionIn(TopRow + localY, -1, Math.Max(0, _leftCell + localX - GutterWidth), nearest: true);
@@ -117,15 +110,15 @@ sealed partial class EditorView
         if (e.LocalX < GutterWidth) StartDrag(Drag.Lines, LineSpan(at.Line));
         else
         {
-            StartDrag(Drag.Text, TextSpan.At(e.Modifiers.HasFlag(TerminalModifiers.Shift) ? _selection.Anchor : at));
-            Select(new(_dragOrigin.Start, at), onGap: true);
+            StartDrag(Drag.Text, TextSpan.At(e.Modifiers.HasFlag(TerminalModifiers.Shift) ? Selection.Anchor : at));
+            Select(new Selection(_dragOrigin.Start, at), onGap: true);
         }
     }
 
     void StartDrag(Drag kind, TextSpan origin)
     {
         (_drag, _dragOrigin) = (kind, origin);
-        if (kind != Drag.Text) Select(new(origin.Start, origin.End), reveal: false);
+        if (kind != Drag.Text) Select(new Selection(origin.Start, origin.End), reveal: false);
     }
 
     TextSpan LineSpan(int line) => new(new(line, 0), line + 1 < Buffer.LineCount ? new(line + 1, 0) : new(line, Buffer[line].Length));
@@ -140,7 +133,7 @@ sealed partial class EditorView
         else if (e.LocalY >= TextHeight) ScrollTo(_topRow + 1, _leftCell);
         var at = PositionAt(e.LocalX, Math.Clamp(e.LocalY, 0, Math.Max(0, TextHeight - 1)));
         var reached = _drag switch { Drag.Words => WordSpan(at), Drag.Lines => LineSpan(at.Line), _ => TextSpan.At(at) };
-        Select(at < _dragOrigin.Start ? new(_dragOrigin.End, reached.Start) : new(_dragOrigin.Start, reached.End < _dragOrigin.End ? _dragOrigin.End : reached.End), reveal: false);
+        Select(at < _dragOrigin.Start ? new Selection(_dragOrigin.End, reached.Start) : new Selection(_dragOrigin.Start, reached.End < _dragOrigin.End ? _dragOrigin.End : reached.End), reveal: false);
     }
 
     protected override void OnPointerReleased(PointerEventArgs e) => _drag = Drag.None;

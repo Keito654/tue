@@ -129,12 +129,7 @@ sealed class FindBar
         if (_editor() is not { } editor || editor.Document.IsReadOnly || Query.Compile(editor.Document.Format.Encoding).Matcher is not { } matcher || !Scan(editor)) return;
         var span = editor.Selection.Span;
         if (editor.Matches.Contains(span) && ReplacementOf(span) is { } text)
-            editor.Edit((buffer, _) =>
-            {
-                var end = span.End;
-                buffer.Edit(span.End, () => end = buffer.Replace(span, text));
-                return Selection.At(end);
-            });
+            editor.Edit((buffer, selections) => buffer.Edit(selections, () => Selection.At(buffer.Replace(span, text))));
         Step(1);
 
         string? ReplacementOf(TextSpan match)
@@ -148,7 +143,7 @@ sealed class FindBar
     {
         if (_editor() is not { } editor || editor.Document.IsReadOnly || Query.Compile(editor.Document.Format.Encoding).Matcher is not { } matcher) return;
         var count = matcher.ReplaceAll(editor.Document.Buffer, _replace.Value);
-        editor.Select(editor.Selection);
+        editor.Select(editor.Selections);
         Scan(editor);
         _status.Value = count is null ? TooSlow : $"{count} 件を置換";
     }

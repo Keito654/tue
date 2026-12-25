@@ -58,15 +58,14 @@ sealed class InputBox : Visual, ICursorProvider, IHasScope, ITakesText
     void Replace(TextSpan span, string text, bool typing = false)
     {
         var before = Value;
-        var end = _buffer.Replace(span, OneLine(text), typing);
-        Select(Selection.At(end));
+        Select(_buffer.Edit(_selection, () => Selection.At(_buffer.Replace(span, OneLine(text))), typing).Main);
         if (Value != before) Edited?.Invoke();
     }
 
-    void Restore(Position? caret)
+    void Restore(Selections? selections)
     {
-        if (caret is not { } at) return;
-        Select(Selection.At(at));
+        if (selections is not { Main: var selection }) return;
+        Select(selection);
         Edited?.Invoke();
     }
 

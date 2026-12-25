@@ -62,7 +62,7 @@ sealed partial class Workbench
         Editor("editor.moveLineUp", "行を上へ移動", "alt+up", e => e.Edit((b, s) => LineEdits.Move(b, s, -1)));
         Editor("editor.moveLineDown", "行を下へ移動", "alt+down", e => e.Edit((b, s) => LineEdits.Move(b, s, 1)));
         Editor("editor.deleteLine", "行を削除", "ctrl+shift+k|shift+cmd+k|ctrl+k k", e => e.Edit(LineEdits.Delete));
-        Editor("editor.insertLineBelow", "下に行を挿入", "ctrl+enter|cmd+enter", e => e.Edit(LineEdits.InsertBelow));
+        Editor("editor.insertLineBelow", "下に行を挿入", "ctrl+enter|cmd+enter", e => e.Edit((b, s) => LineEdits.InsertBelow(b, s, e.Document.Indentation, Settings.Editor.AutoIndent)));
         Editor("editor.joinLines", "行を結合", "ctrl+k j", e => e.Edit(LineEdits.Join));
         Editor("editor.sortLinesAsc", "行を並べ替え", "ctrl+k o", e => e.Edit(LineEdits.Sort));
         Editor("editor.goToMatchingBracket", "対応する括弧へ移動", "ctrl+shift+\\|shift+cmd+\\|ctrl+k m", e => { if (LineEdits.MatchBracket(e.Document.Buffer, e.Caret) is var (_, other)) e.GoTo(other); });

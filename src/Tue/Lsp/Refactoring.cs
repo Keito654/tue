@@ -123,24 +123,32 @@ sealed class Refactoring
         {
             if (buffer.Version != version) { _workbench.Info("その間に編集されたため、整形しませんでした"); return; }
             var fitting = TextEdits.Fit(buffer.Lines, edits);
-            editor.Edit((_, selection) => Format(buffer, selection, fitting, () => editor.Selection));
+            editor.Edit((_, selections) => Format(buffer, selections, fitting));
             _workbench.Info(buffer.Version == version ? "整形する場所はありませんでした" : "整形しました");
         });
     }
 
-    static Selection Format(TextBuffer buffer, Selection selection, IReadOnlyList<TextEdit> edits, Func<Selection> mapped)
+    static Selections Format(TextBuffer buffer, Selections selections, IReadOnlyList<TextEdit> edits)
     {
-        var caret = selection.Caret;
-        if (!edits.Any(edit => edit.Span.Start < caret && caret < edit.Span.End))
-        {
-            TextEdits.Apply(buffer, caret, edits);
-            return mapped();
-        }
-        // Many servers replace the whole text. The caret would end up at its end.
+        if (!edits.Any(edit => selections.Any(s => edit.Span.Start < s.Caret && s.Caret < edit.Span.End)))
+            return buffer.EditAround(selections, () => TextEdits.Apply(buffer, selections.Main.Caret, edits));
+        // Many servers replace the whole text. The carets would end up at its end.
         var formatted = new TextBuffer([.. buffer.Lines]);
         TextEdits.Apply(formatted, default, edits);
-        var hunk = LineDiff.Compute(buffer.Lines, formatted.Lines).FirstOrDefault(hunk => hunk.OldStart <= caret.Line && caret.Line < hunk.OldEnd);
-        buffer.Edit(caret, () => buffer.SetLines(formatted.Lines));
-        return hunk.OldCount == 0 ? mapped() : Selection.At(buffer.Clamp(caret with { Line = Math.Max(hunk.NewStart, Math.Min(hunk.NewStart + caret.Line - hunk.OldStart, hunk.NewEnd - 1)) }));
+        var hunks = LineDiff.Compute(buffer.Lines, formatted.Lines);
+        return buffer.Edit(selections, () =>
+        {
+            buffer.SetLines(formatted.Lines);
+            return selections.Map(s => hunks.Any(hunk => hunk.OldStart <= s.Caret.Line && s.Caret.Line < hunk.OldEnd) ? Selection.At(Moved(s.Caret)) : new(Moved(s.Anchor), Moved(s.Caret)));
+        });
+
+        Position Moved(Position p)
+        {
+            var above = hunks.LastOrDefault(hunk => hunk.OldStart <= p.Line);
+            var line = p.Line < above.OldEnd
+                ? Math.Max(above.NewStart, Math.Min(above.NewStart + p.Line - above.OldStart, above.NewEnd - 1))
+                : p.Line + above.NewEnd - above.OldEnd;
+            return buffer.Clamp(p with { Line = line });
+        }
     }
 }
