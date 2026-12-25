@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Tue.App;
 using Tue.Settings;
 using Tue.Tests.SourceControl;
@@ -302,6 +303,98 @@ public class ThemeTests
         var b = ThemeFile.Load(app.PathOf(".settings/themes"), "b").Theme!;
         Assert.AreEqual(("#ffffff", "#414141", "#626262"), (b["diff.currentMarker.fg"], b["diff.current.bg"], b["diff.currentMarker.bg"]));
         Assert.AreEqual(("#123456", b["terminal.blue"]), (b["diff.incoming.bg"], b["diff.incoming.fg"]));
+    }
+
+    const string Damage = "(damage)";
+
+    /// <summary>The theme once for every value in it, with a mark in the place of that value.</summary>
+    static IEnumerable<JsonNode> Damaged(JsonNode theme)
+    {
+        yield return JsonValue.Create(Damage);
+        if (theme is JsonObject members)
+            foreach (var name in members.Select(member => member.Key).ToArray())
+                foreach (var part in Damaged(members[name]!))
+                {
+                    var copy = (JsonObject)theme.DeepClone();
+                    copy[name] = part;
+                    yield return copy;
+                }
+        if (theme is JsonArray items)
+            for (var i = 0; i < items.Count; i++)
+                foreach (var part in Damaged(items[i]!))
+                {
+                    var copy = (JsonArray)theme.DeepClone();
+                    copy[i] = part;
+                    yield return copy;
+                }
+    }
+
+    const string WholeTheme = """
+        {
+          "default": { "fg": "#0000c0", "bg": "#101010" },
+          "editor": { "selection": { "bg": "#123456", "bold": true }, "bracketColors": ["yellow", "#88c0d0"], "diagnostics": { "error": { "fg": "#ff0000" } } },
+          "terminal": { "blue": "#1010d8" }, "scrollbar": { "bg": "#222222" }, "menu": { "active": { "italic": true } },
+          "borders": { "horizontal": "=", "topLeft": "┏" },
+          "syntax": { "comment": { "fg": "#c00000", "italic": true } },
+          "tokenColors": [
+            { "scope": "storage", "settings": { "foreground": "#0000d1", "fontStyle": "bold" } },
+            { "name": "x", "scope": ["source.cs keyword.control", "comment"], "settings": { "foreground": "#fafafa" } }
+          ]
+        }
+        """;
+
+    [TestMethod]
+    [DataRow("null")]
+    [DataRow("true")]
+    [DataRow("false")]
+    [DataRow("7")]
+    [DataRow("\"\"")]
+    [DataRow("\" \"")]
+    [DataRow("\"#\"")]
+    [DataRow("\"#fff\"")]
+    [DataRow("\"日本\"")]
+    [DataRow("\"\\n\"")]
+    [DataRow("\"日\"")]
+    [DataRow("\"\\ud800\"")]
+    [DataRow("\"> , *\"")]
+    [DataRow("[]")]
+    [DataRow("[null]")]
+    [DataRow("[[\"comment\"], 1, {}]")]
+    [DataRow("{}")]
+    [DataRow("{ \"fg\": { \"fg\": null }, \"\": [] }")]
+    public void No_theme_breaks_the_editor(string value)
+    {
+        using var app = new TestApp((Settings, "{ }"), (".settings/themes/mine.json", WholeTheme), ("a.cs", Code));
+        app.Open("a.cs");
+        WaitForColors(app);
+        var number = 0;
+        foreach (var theme in Damaged(JsonNode.Parse(WholeTheme)!))
+        {
+            var text = theme.ToJsonString().Replace($"\"{Damage}\"", value);
+            app.Write($".settings/themes/t{++number}.json", text);
+            try
+            {
+                app.Workbench.PreviewTheme($"t{number}");
+                app.Tick();
+                app.Type("x");
+            }
+            catch (Exception e) { Assert.Fail($"{e}\n{text}"); }
+            Assert.Contains("namespace A;", app.Screen, text);
+        }
+        Assert.IsGreaterThan(40, number);
+    }
+
+    [TestMethod]
+    [DataRow("null")]
+    [DataRow("[null, 3]")]
+    public void A_rule_without_a_usable_scope_is_left_out_and_the_others_count(string scope)
+    {
+        var theme = $$"""{ "tokenColors": [{ "scope": {{scope}}, "settings": { "foreground": "#00c000" } }, { "scope": [{{scope}}, "comment"], "settings": { "foreground": "#0000d0" } }, null, { "scope": "storage" }] }""";
+        using var app = new TestApp((".settings/themes/mine.json", theme), (Settings, """{ "theme": "mine" }"""), ("a.cs", Code));
+        app.Open("a.cs");
+        WaitForColors(app);
+        Assert.AreEqual(Hex("#0000d0"), ColorsOf(app, "メモ").Text);
+        Assert.DoesNotContain("テーマ", app.Screen.Split('\n')[^1]);
     }
 
     [TestMethod]
