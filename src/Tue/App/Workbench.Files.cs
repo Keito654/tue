@@ -213,10 +213,12 @@ sealed partial class Workbench
         if (error is not null) { Error(error); return; }
         Settings = settings;
         PreviewTheme(null);
+        if (Icons.Use(settings.Appearance) is { } refused) Error(refused);
         SettingsChanged?.Invoke();
         foreach (var tab in Editors.Tabs) tab.Editor?.RefreshRows();
     }
 
+    /// <summary>Opens settings.json itself. The first time it gets every setting with its default.</summary>
     public void OpenSettings()
     {
         try { SettingsFile.EnsureExists(SettingsPath); }

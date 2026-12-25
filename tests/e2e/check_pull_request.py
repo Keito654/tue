@@ -1,7 +1,7 @@
 import json, os, urllib.parse
 import tui
 
-CTRL_B, END, ENTER, DOWN, F6, ALT_D = "\x02", "\x1b[F", "\r", "\x1b[B", "\x1b[17~", "\x1bd"
+CTRL_B, END, ENTER, DOWN, F6, F10 = "\x02", "\x1b[F", "\r", "\x1b[B", "\x1b[17~", "\x1b[21~"
 HERE = os.path.dirname(os.path.abspath(__file__))
 NAME = "文書/変更メモ.txt"
 
@@ -38,7 +38,7 @@ def check_a_pull_request_is_chosen_in_a_dialog(t):
     t.git("init", "-q")
     t.git("remote", "add", "origin", "git@github.com:octo/app.git")
     app = t.start(env=env)
-    app.press(ALT_D)
+    app.press(F10, ENTER)
     app.click("プルリクエストを開く")
     app.wait("Fix the build")
     typed = app.type_japanese("pull request dialog")
@@ -54,7 +54,7 @@ def check_pull_requests_fit_a_small_screen(t):
     app.wait("続きを表示")
     app.press(ENTER)
     app.wait("後の行")
-    app.press(ALT_D)
+    app.press(F10, ENTER)
     app.click("プルリクエストを開く")
     app.wait("origin が GitHub のリポジトリではない")
     app.type_japanese("dialog on a small screen")

@@ -12,12 +12,19 @@ namespace Tue.SourceControl;
 
 sealed record Row(string Group, string Key, string Text, Action? Open = null)
 {
-    public int Indent { get; init; }
+    public int Depth { get; init; }
+    /// <summary>Whether the rows below this one are shown. Null when it never has any.</summary>
+    public bool? IsUnfolded { get; init; }
+    public Action? Fold { get; init; }
     public string Badge { get; init; } = "";
     public Tone Color { get; init; } = Palette.Muted;
+    public FileIcon? Icon { get; init; }
     public bool IsHeader { get; init; }
+    public bool IsMuted { get; init; }
+    /// <summary>Whether a long text loses its start, as paths do, and not its end.</summary>
+    public bool CutsStart { get; init; }
     public string Detail { get; init; } = "";
-    public (string Glyph, Action Click)[] Buttons { get; init; } = [];
+    public (Icon Icon, Action Click)[] Buttons { get; init; } = [];
     public Action? Toggle { get; init; }
     public Action? Discard { get; init; }
     public Action? OpenFile { get; init; }
@@ -37,7 +44,7 @@ sealed class ChangeList
         _list = new RowList
         {
             Count = () => _rows.Count, Draw = (buffer, row, area, style) => Draw(buffer, _rows[row], area, style), Pressed = OnPressed,
-            Key = e => { if (e.Key != TerminalKey.Enter) return key(e); Selected?.Open?.Invoke(); return true; },
+            Key = e => key(e) || Selected is { } row && OnKey(row, e.Key),
         };
         View = new DockLayout(new Note(() => _notice.Value), _list, null);
     }
@@ -67,6 +74,23 @@ sealed class ChangeList
         return selected;
     }
 
+    bool OnKey(Row row, TerminalKey key)
+    {
+        switch (key)
+        {
+            case TerminalKey.Enter: row.Open?.Invoke(); return true;
+            case TerminalKey.Right when row.IsUnfolded == false:
+            case TerminalKey.Left when row.IsUnfolded == true: row.Fold?.Invoke(); return true;
+            case TerminalKey.Right:
+                if (row.IsUnfolded == true) _list.Move(TerminalKey.Down);
+                return true;
+            case TerminalKey.Left:
+                for (var i = _list.Selected - 1; i >= 0; i--) if (_rows[i].Depth < row.Depth) { _list.Select(i); break; }
+                return true;
+            default: return false;
+        }
+    }
+
     void OnPressed(int index, PointerEventArgs e)
     {
         var row = index < 0 ? null : _rows[index];
@@ -76,6 +100,7 @@ sealed class ChangeList
         {
             var button = e.LocalX - ButtonsStart(row, _list.RowWidth);
             if (button >= 0 && button / 2 < row.Buttons.Length) row.Buttons[button / 2].Click();
+            else if (row.Fold is { } fold && e.LocalX < row.Depth + 2) fold();
             else row.Open?.Invoke();
         }
     }
@@ -85,18 +110,20 @@ sealed class ChangeList
     static void Draw(CellBuffer buffer, Row row, Rectangle area, Style style)
     {
         var buttons = area.X + ButtonsStart(row, area.Width);
-        var end = Math.Min(buttons, area.Right - 1);
-        var x = area.X + 1 + row.Indent;
-        Write(row.Badge, row.Color, row.Badge.Length > 0 ? 1 : 0);
-        Write(row.Text, row.IsHeader ? Palette.Muted : Palette.Text, 1);
-        Write(row.Detail, Palette.Muted, 0);
-        for (var i = 0; i < row.Buttons.Length; i++) buffer.Write(buttons + 2 * i, area.Y, row.Buttons[i].Glyph, style.WithForeground(Palette.Muted));
+        var (x, end) = (area.X + row.Depth, Math.Min(buttons, area.Right) - 1);
+        var color = row.IsHeader || row.IsMuted ? Palette.Muted : Palette.Text;
+        if (row.IsUnfolded is { } isUnfolded) Write(isUnfolded ? Icons.ChevronDown : Icons.ChevronRight, Palette.Text);
+        if (row.Badge.Length > 0) Write(row.Badge, row.Color);
+        if (row.Icon is { } icon) Write(icon.Glyph, icon.Color);
+        Write(row.CutsStart ? CellText.FitEnd(row.Text, end - x) : row.Text, color);
+        Write(row.Detail, Palette.Muted);
+        for (var i = 0; i < row.Buttons.Length; i++) buffer.Write(buttons + 2 * i, area.Y, row.Buttons[i].Icon, Palette.Tint(style, color));
 
-        void Write(string text, Color color, int gap)
+        void Write(string text, Tone color)
         {
             text = CellText.Fit(text, end - x);
-            buffer.Write(x, area.Y, text, style.WithForeground(color));
-            x += CellText.Width(text, 4) + gap;
+            buffer.Write(x, area.Y, text, Palette.Tint(style, color));
+            x += CellText.Width(text, 4) + 1;
         }
     }
 }

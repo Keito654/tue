@@ -20,8 +20,6 @@ static class Comparisons
         Add("diff.toggleContext", "変更箇所のみ / ファイル全体", null, () => (workbench.ActiveTab as DiffTab)?.ToggleContext());
         MergeTab.Register(workbench);
         PullRequestPanel.Register(workbench);
-        workbench.AddMenu("差分(D)", "d", "diff.open", "diff.nextHunk", "diff.prevHunk", null, "diff.toggleUnified", "diff.toggleContext",
-            null, "merge.incoming", "merge.current", "merge.swap", "merge.neither", "merge.manual", "merge.reset", "merge.complete", null, "pr.openDiff");
     }
 
     static void OpenActive(Workbench workbench)

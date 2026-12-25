@@ -56,6 +56,9 @@ public class ReferenceTests
         AssertHas(RowsOf(defaults.RootElement, ""));
     }
 
+    [TestMethod]
+    public void Lists_every_icon() => AssertHas(Icon.Names.Select(name => $"`{name}`"));
+
     static IEnumerable<string> RowsOf(JsonElement section, string prefix)
         => section.EnumerateObject().SelectMany(setting => setting.Value is { ValueKind: JsonValueKind.Object } inner && inner.EnumerateObject().Any()
             ? RowsOf(inner, $"{prefix}{setting.Name}.")

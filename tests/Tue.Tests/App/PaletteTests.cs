@@ -62,7 +62,7 @@ public class PaletteTests
         using var app = new TestApp(60, 14);
         app.Press("ctrl+p");
         Assert.Contains("Ctrl+N ", app.Screen);
-        for (var i = 0; i < 9; i++) app.Press("pagedown");
+        for (var i = 0; i < 20; i++) app.Press("pagedown");
         Assert.Contains("terminal.moveToPanel", app.Screen);
     }
 

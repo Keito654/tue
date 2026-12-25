@@ -15,6 +15,7 @@ enum Scope
     App,
     // The others are the places themselves. What has the focus tells which one it is.
     Editor,
+    Explorer,
     Find,
     Search,
     Terminal,
@@ -120,6 +121,8 @@ sealed class CommandTable(Func<Visual?> focus, Func<KeyEncoding> encoding, Actio
     /// <summary>Shells know ESC b and ESC f themselves.</summary>
     public bool TakesOptionArrows => isMac && Here != Scope.Terminal;
 
+    public Stroke? StrokeOf(TerminalKeyEvent key) => Stroke.From(TakesOptionArrows ? Stroke.OptionArrow(key) : key, encoding());
+
     Scope Here => (focus() as IHasScope)?.Scope ?? Scope.App;
     bool IsHere(Scope scope) => scope == Here || scope == Scope.Global || (scope == Scope.App && Here != Scope.Terminal);
 
@@ -135,7 +138,7 @@ sealed class CommandTable(Func<Visual?> focus, Func<KeyEncoding> encoding, Actio
     public bool Press(TerminalKeyEvent key)
     {
         Refresh();
-        if (Stroke.From(TakesOptionArrows ? Stroke.OptionArrow(key) : key, encoding()) is not { } stroke) { EndShortcut(); return false; }
+        if (StrokeOf(key) is not { } stroke) { EndShortcut(); return false; }
         if (_first.Value is { } first)
         {
             if (stroke == new Stroke("escape")) { EndShortcut(); return true; }
@@ -162,16 +165,11 @@ sealed class CommandTable(Func<Visual?> focus, Func<KeyEncoding> encoding, Actio
         _version.Value++;
     }
 
-    public MenuItem Menu(string title, params string?[] ids)
-    {
-        var menu = new MenuItem(title);
-        foreach (var id in ids) menu.Items.Add(id is null ? MenuItem.Separator() : Entry(id));
-        return menu;
-    }
+    /// <summary>A menu entry.</summary>
+    public MenuItem Entry(string id) => EntryAs(id, _commands[id].Title);
 
-    /// <summary>A menu entry. The command runs once the menu has closed, because closing moves the focus back to where it was.</summary>
-    public MenuItem Entry(string id)
-        => new(_commands[id].Title, () => post(_commands[id].Run)) { Shortcut = new TextBlock(() => ShortcutOf(id) ?? "") };
+    /// <summary>A menu entry with another name than the command.</summary>
+    public MenuItem EntryAs(string id, string label) => new(label, () => post(_commands[id].Run)) { Shortcut = ShortcutOf(id) ?? "" };
 
     /// <summary>The first key of a command that this terminal sends.</summary>
     public string? ShortcutOf(string id)
@@ -211,18 +209,4 @@ sealed class CommandRoot : ContentVisual
 
     public static bool Press(Visual focused, KeyEventArgs e) => e.Handled = Above(focused)?.Press(e.RawEvent) == true;
     public static bool TakesOptionArrows(Visual focused) => Above(focused)?.TakesOptionArrows ?? OperatingSystem.IsMacOS();
-}
-
-static class ContextMenu
-{
-    /// <summary>Opens a menu at a screen cell. Use this instead of <see cref="ContextMenuService"/>, whose actions run before the menu gives the focus back.</summary>
-    public static void Show(Visual target, IEnumerable<MenuItem> items, int x, int y)
-        => ContextMenuService.Show(target, items.Select(item => Deferred(item, target.App!)).ToArray(), x, y);
-
-    static MenuItem Deferred(MenuItem item, TerminalApp app)
-    {
-        if (item.Action.Invoke is { } run) item.Action = new Action(() => app.Post(run));
-        foreach (var child in item.Items) Deferred(child, app);
-        return item;
-    }
 }

@@ -33,7 +33,12 @@ sealed class RowList : Visual, IHasScope, ITakesText
     public Action<int, PointerEventArgs>? DoubleClicked { get; init; }
     public Func<KeyEventArgs, bool>? Key { get; init; }
     public Action<string>? Typed { get; init; }
+    public Action<int>? Moved { get; init; }
     public Func<string> Placeholder { get; init; } = () => "";
+    /// <summary>Whether to show which row is selected. A list shows it while the keyboard is on the list, and one that is worked from a field for longer.</summary>
+    public Func<bool>? ShowsSelection { get; init; }
+    /// <summary>Rows that look selected without being it, such as the file in the editor.</summary>
+    public Func<int, bool>? IsMarked { get; init; }
 
     public bool IsPopup { get; init { field = value; Focusable = !value; } }
 
@@ -43,9 +48,11 @@ sealed class RowList : Visual, IHasScope, ITakesText
 
     public void Select(int row, bool reveal = true)
     {
+        var before = Selected;
         Selected = Math.Clamp(row, Math.Min(0, Count() - 1), Count() - 1);
         _reveal |= reveal;
         Redraw();
+        if (Selected != before) Moved?.Invoke(Selected);
     }
 
     public void Redraw() => _version.Value++;
@@ -71,11 +78,11 @@ sealed class RowList : Visual, IHasScope, ITakesText
     void OnKey(KeyEventArgs e)
     {
         e.Handled = true;
-        var isAtTop = e.Key == TerminalKey.Up && Selected <= 0;
-        if (!isAtTop && Move(e.Key)) return;
+        var isAtEnd = e.Key == TerminalKey.Up && Selected <= 0 || e.Key == TerminalKey.Down && Selected == Count() - 1;
+        if (!isAtEnd && Move(e.Key)) return;
         if (e.Key == TerminalKey.Home) Select(0);
         else if (e.Key == TerminalKey.End) Select(Count() - 1);
-        else e.Handled = Key?.Invoke(e) == true || isAtTop;
+        else e.Handled = Key?.Invoke(e) == true || isAtEnd;
     }
 
     protected override void OnTextInput(TextInputEventArgs e) => Gate.OnText(e);
@@ -135,10 +142,12 @@ sealed class RowList : Visual, IHasScope, ITakesText
         _top = Math.Clamp(_top, 0, Math.Max(0, count - height));
         var width = RowWidth;
         var plain = IsPopup ? Palette.PopupBase : Palette.PanelBase;
+        var showsSelection = IsPopup || (ShowsSelection?.Invoke() ?? HasFocus);
         for (var y = 0; y < height; y++)
         {
             var row = _top + y;
-            var style = row == Selected && row < count ? IsPopup ? Palette.PopupSelectedRow : HasFocus ? Palette.SelectedRow : Palette.IdleRow : plain;
+            var isSelected = row < count && (row == Selected && showsSelection || IsMarked?.Invoke(row) == true);
+            var style = !isSelected ? plain : IsPopup ? Palette.PopupSelectedRow : Palette.SelectedRow;
             for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y + y, new Rune(' '), x < width ? style : plain);
             if (row < count) Draw(buffer, row, new Rectangle(Bounds.X, Bounds.Y + y, width, 1), style);
         }
@@ -146,12 +155,14 @@ sealed class RowList : Visual, IHasScope, ITakesText
         if (!HasScrollBar) return;
         var size = Math.Max(1, height * height / count);
         var top = (int)((long)_top * (height - size) / (count - height));
-        for (var i = top; i < top + size; i++) buffer.SetCell(Bounds.Right - 1, Bounds.Y + i, new Rune(' '), plain.WithBackground(Palette.ScrollThumb));
+        for (var i = 0; i < height; i++) buffer.SetCell(Bounds.Right - 1, Bounds.Y + i, new Rune(' '), plain.WithBackground(i >= top && i < top + size ? Palette.ScrollThumb : Palette.ScrollTrack));
     }
 }
 
 sealed class Note(Func<string> text) : Visual
 {
+    public static int HeightOf(string text, int cells) => Wrap(text, cells - 2).Count();
+
     static IEnumerable<string> Wrap(string text, int cells)
     {
         foreach (var line in text.Split('\n'))
@@ -159,6 +170,9 @@ sealed class Note(Func<string> text) : Visual
             var rest = line;
             while (CellText.Width(rest, 4) > cells && CellText.ColumnAt(rest, cells, 4) is > 0 and var end)
             {
+                var word = end;
+                while (word > 0 && char.IsAsciiLetterOrDigit(rest[word - 1]) && char.IsAsciiLetterOrDigit(rest[word])) word--;
+                if (word > 0) end = word;
                 yield return rest[..end];
                 rest = rest[end..];
             }
@@ -180,32 +194,37 @@ sealed class Note(Func<string> text) : Visual
 
 sealed record ListRow(params (string Text, Tone Color)[] Left)
 {
+    /// <summary>Stays whole. What does not fit beside it is cut off the left side.</summary>
     public (string Text, Tone Color)[] Right { get; init; } = [];
+    /// <summary>Goes to the right too, but gives way to the left side and loses its start first. For paths.</summary>
+    public string Detail { get; init; } = "";
     public Action? Open { get; init; }
 
     public int Width => Left.Concat(Right).Sum(part => CellText.Width(part.Text, 4));
 
     public bool Contains(string[] words)
     {
-        var text = string.Concat(Left.Concat(Right).Select(part => part.Text));
+        var text = string.Concat(Left.Concat(Right).Select(part => part.Text)) + Detail;
         return words.All(word => text.Contains(word, StringComparison.OrdinalIgnoreCase));
     }
 
     public void Draw(CellBuffer buffer, Rectangle area, Style style)
     {
         var right = area.Right - 1 - Right.Sum(part => CellText.Width(part.Text, 4));
-        Draw(Left, area.X + 1, Right.Length > 0 ? right - 1 : right);
+        var end = Draw(Left, area.X + 1, Right.Length > 0 ? right - 1 : right);
         Draw(Right, Math.Max(right, area.X + 1), area.Right);
+        var detail = CellText.FitEnd(Detail, right - end - 3);
+        Draw([(detail, Palette.Muted)], right - CellText.Width(detail, 4), right);
 
-        void Draw((string Text, Tone Color)[] parts, int x, int limit)
+        int Draw((string Text, Tone Color)[] parts, int x, int limit)
         {
             foreach (var (text, color) in parts)
             {
                 var shown = CellText.Fit(text, limit - x);
-                // The selected row may have its own color for plain text.
-                buffer.Write(x, area.Y, shown, color == Palette.Text ? style : style.WithForeground(color));
+                buffer.Write(x, area.Y, shown, Palette.Tint(style, color));
                 x += CellText.Width(shown, 4);
             }
+            return x;
         }
     }
 }

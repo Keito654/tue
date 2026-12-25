@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text;
+using Tue.Files;
 using Tue.Settings;
 using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Styling;
@@ -98,8 +99,6 @@ static class Palette
     /// <summary>The tab that the keyboard is on.</summary>
     public static Style FocusedTab => Of("tabs.selected");
     public static Style SelectedRow => Of("sidebar.selected");
-    /// <summary>The selected row of a list without the focus.</summary>
-    public static Style IdleRow => Base.WithBackground(CurrentLine);
     public static Style PopupSelectedRow => Of("dialog.selected", isPopup: true);
     public static Style PopupDim => Of("dialog.muted", isPopup: true);
     public static Style PopupInput => Of("dialog.input", isPopup: true);
@@ -163,9 +162,7 @@ static class Palette
     {
         root.Style(Theme);
         root.Style(DialogStyle.Default with { LabelBackgroundStyle = PopupBase | TextStyle.Bold });
-        root.Style(MenuBarStyle.Default with { BarStyle = MenuItem, ItemStyle = MenuItem, ItemHoverStyle = MenuActive, ItemOpenStyle = MenuActive, ItemSelectedStyle = MenuActive });
-        root.Style(MenuListStyle.Default with { ItemStyle = PopupBase, SelectedStyle = PopupSelectedRow, HoveredStyle = PopupSelectedRow, DisabledStyle = PopupDim, SeparatorStyle = PopupBase.WithForeground(Border) });
-        root.Style(ButtonStyle.Default with { Normal = ButtonFilled, Hovered = ButtonFocused, Pressed = ButtonFocused, Focused = ButtonFocused });
+        root.Style(ButtonStyle.Default with { Padding = new(1, 0, 1, 0), Normal = Button, Hovered = ButtonFocused, Pressed = ButtonFocused, Focused = ButtonFocused });
     }
 
     /// <summary>The color of a kind of token by its name in ttt themes, such as "comment".</summary>
@@ -173,6 +170,22 @@ static class Palette
 
     /// <summary>Text in a selection. It keeps its color unless the theme has one for this.</summary>
     public static Style Select(Style style) => Source["editor.selection.fg"] == "" ? style.WithBackground(Selection) : style | SelectedText;
+
+    /// <summary>A part of a row in its own color. A selected row has one color for all of it, because the theme picked that one to go with the background.</summary>
+    public static Style Tint(Style row, Tone color) => color == Text || row == SelectedRow || row == PopupSelectedRow ? row : row.WithForeground(color);
+
+    public static Tone Of(FileState state, bool dimsStaged) => state switch
+    {
+        FileState.StagedAdded when dimsStaged => StagedSuccess,
+        FileState.StagedDeleted when dimsStaged => StagedDanger,
+        FileState.StagedModified when dimsStaged => StagedWarning,
+        FileState.StagedAdded or FileState.Added => Success,
+        FileState.StagedDeleted or FileState.Deleted => Danger,
+        FileState.StagedModified or FileState.Modified => Warning,
+        FileState.Conflicted => Conflict,
+        FileState.Ignored => Muted,
+        _ => Text,
+    };
 
     static Color? BackgroundOf(Style style) => style.TryGetBackground(out var color) ? color : null;
 

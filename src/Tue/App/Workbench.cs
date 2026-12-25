@@ -18,7 +18,6 @@ sealed partial class Workbench
     readonly SplitPane _main;
     readonly StatusBar _status = new();
     readonly MenuBar _menuBar = new();
-    readonly List<(string Title, string Mnemonic, List<string?> Ids)> _menus = [];
     readonly List<Action> _beforeAttach = [];
     TerminalApp? _app;
 
@@ -38,8 +37,8 @@ sealed partial class Workbench
         _body.Used += Commands.EndShortcut;
         _status.Hint = () => Commands.IsShortcutOpen ? "次のキーを待っています (Esc で取り消し)" : "";
         View = new CommandRoot(Commands, new DockLayout(_menuBar, _body, _status));
-        error ??= UseTheme(Settings.Theme);
-        if (error is not null) _status.Show(error, true, Post);
+        var (badTheme, badIcons) = (UseTheme(Settings.Theme), Icons.Use(Settings.Appearance));
+        if ((error ?? badTheme ?? badIcons) is { } problem) _status.Show(problem, true, Post);
         RegisterCommands();
     }
 
@@ -84,7 +83,6 @@ sealed partial class Workbench
     {
         app.RemoveGlobalCommand(TerminalApp.DefaultQuitCommandId);
         ReloadKeybindings();
-        foreach (var (title, _, ids) in _menus) _menuBar.Items.Add(Commands.Menu(title, [.. ids]));
         Action keepWide = KeepWideCharactersWhole;
         BindingManager.Current.ValueChanged += binding =>
         {
@@ -183,13 +181,6 @@ sealed partial class Workbench
             if (visual == _body) _lastFocus = Focused;
         }
         if (Focused != _lastFocus) Commands.EndShortcut();
-        // A click on the menu bar gives it the focus, also after the menu closed. Typing must go on where the user was.
-        if (Focused == _menuBar) Post(() =>
-        {
-            if (Focused != _menuBar) return;
-            if (_lastFocus is { App: not null } last) Focus(last);
-            else Editors.FocusActive();
-        });
         _status.Redraw();
     }
 
@@ -203,70 +194,6 @@ sealed partial class Workbench
     public void RedrawStatus() => _status.Redraw();
     public Func<Document, string> DescribeLanguage { get; set; } = document => document.Highlighter.LanguageName;
     public event Action? LanguageClicked;
-
-    public void Choose(string message, params (string Label, Action Run)[] choices)
-    {
-        Dialog dialog = null!;
-        var buttons = choices.Append(("キャンセル", () => { })).Select(choice => new Button(choice.Item1).Click((_, _) =>
-        {
-            dialog.Close();
-            choice.Item2();
-        })).ToArray();
-        for (var i = 0; i < buttons.Length; i++)
-        {
-            var (at, count) = (i, buttons.Length);
-            buttons[i].KeyDown((_, e) =>
-            {
-                if (e.Key is not (TerminalKey.Left or TerminalKey.Right)) return;
-                Focus(buttons[(at + (e.Key == TerminalKey.Left ? count - 1 : 1)) % count]);
-                e.Handled = true;
-            });
-        }
-        dialog = Show("確認", new VStack(Paragraphs(message), new HStack(buttons).Spacing(1)).Spacing(1));
-        Focus(buttons[0]);
-    }
-
-    public void Prompt(string title, string initial, Action<string> then)
-    {
-        Dialog dialog = null!;
-        var input = new InputBox(text: initial) { MinWidth = 50 };
-        input.Intercept = e =>
-        {
-            if (e.Key != TerminalKey.Enter) return false;
-            dialog.Close();
-            if (input.Value.Trim() is { Length: > 0 } answer) then(answer);
-            return true;
-        };
-        dialog = Show(title, input);
-        Focus(input);
-        input.SelectAll();
-    }
-
-    public void Report(string title, string text)
-    {
-        const int maxLines = 15;
-        Dialog dialog = null!;
-        var close = new Button("閉じる").Click((_, _) => dialog.Close());
-        dialog = Show(title, new VStack(Paragraphs(text, maxLines), close).Spacing(1));
-        Focus(close);
-    }
-
-    /// <remarks>A TextBlock draws a line break as a space.</remarks>
-    static VStack Paragraphs(string text, int maxLines = int.MaxValue)
-        => new([.. text.ReplaceLineEndings("\n").Split('\n').TakeLast(maxLines).Select(line => new TextBlock(line.Length == 0 ? " " : CellText.Fit(line, 200)) { Wrap = true, MaxWidth = 70 })]);
-
-    public Dialog Show(string title, Visual content)
-    {
-        var dialog = new Dialog(title, content) { IsModal = true };
-        dialog.KeyDown((_, e) =>
-        {
-            if (e.Key != TerminalKey.Escape) return;
-            e.Handled = true;
-            dialog.Close();
-        });
-        dialog.Show();
-        return dialog;
-    }
 
     IPanel? _bottom;
 
