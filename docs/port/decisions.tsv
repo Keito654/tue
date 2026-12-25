@@ -102,3 +102,7 @@ ts	phase	decision	why	evidence	result
 2026-12-25T20:52:45Z	input	Ctrl+P をコマンドパレットからクイックオープンに変える。パレットは F1 と Ctrl+Shift+P	VS Code と同じ	VsCodeKeyTests、QuickOpenTests	これまで Ctrl+P でパレットを開いていた人には変わる。Ctrl+P の後に > を打つとパレットになる
 2026-12-25T20:52:45Z	input	Ctrl+Shift+M は下のパネルの「問題」の開閉にし、選択式の problems.show を消す	VS Code と同じ。同じ一覧が2つ要らない	ProblemTests	問題の名前での絞り込みはできなくなる
 2026-12-25T20:52:45Z	input	Ctrl+F と Ctrl+H は、カーソルの下の単語を検索欄に入れ、カーソルは動かさない	VS Code と同じ。動かすと、Esc の後に打った文字が単語を上書きする	FindBarTests	単語の上にいないときは、前に探した文字が残る
+2026-12-25T20:53:51Z	lsp	言語サーバーからの編集 (workspace/applyEdit) は、利用者が選んだコマンドの実行中だけ受ける	サーバーが勝手にファイルを書き換えられないようにする	QuickFixTests、clangd での実行	開いていないファイルを変えるときは、名前の変更と同じ確認を出す
+2026-12-25T20:53:51Z	input	Ctrl+K D は、保存した内容との比較にする。diff.open はキーなし	VS Code と同じ。ttt の Ctrl+K D は既定のキーではなく、前の理由が誤りだった	VsCodeKeyTests、DiffTabTests	このファイルの差分は、変更の一覧、メニュー、パレットから開く
+2026-12-25T20:53:51Z	ui	Zen モード (Ctrl+K Z) は設定に書かない一時の表示にし、メッセージの行だけは出す	隠した状態のまま次に起動すると戻し方が分からない。エラーを隠さない	ShellTests、check_shell	端末の全画面にはしない
+2026-12-25T20:53:51Z	input	VS Code の既定キーの全コマンドを、同じ、ない (代わりを書く)、要らない、のどれかに分けてテストで守る	これまでの表は tue にある操作しか見ておらず、機能がないキーの漏れに気づけなかった	VsCodeKeyTests、docs/reference.md の「VS Code にあって tue にないキー」	キーを足すと、一覧から消すまでテストが落ちる
