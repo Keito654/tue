@@ -22,7 +22,7 @@ sealed partial class EditorView
         Document.IsHighlighted = settings.SyntaxHighlight;
         if (Decorations.Removed?.Document is { } old) old.IsHighlighted = settings.SyntaxHighlight;
         var (rows, focused) = (Rows, HasFocus);
-        var metrics = new RenderMetrics(gutter, Math.Max(0, Bounds.Width - gutter.Width - 1), TabSize, settings, settings.IndentGuides ? GuideAt(Caret.Line) : null, focused || IsActive());
+        var metrics = new RenderMetrics(gutter, Math.Max(0, Bounds.Width - gutter.Width - 1), TabSize, settings, settings.IndentGuides ? GuideAt(VisibleCaret.Line) : null, focused || IsActive());
         var bracket = focused && Selection.IsEmpty ? LineEdits.MatchBracket(Buffer, Caret) : null;
         Position? terminalCaret = focused ? ShownCaret : null;
         var firstMatch = FirstMatchFrom(_topRow < rows.Count ? rows.NearestLine(_topRow, 1) : 0);

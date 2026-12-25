@@ -1,5 +1,6 @@
 using Tue.App;
 using Tue.Text;
+using XenoAtom.Terminal.UI;
 using static Tue.Tests.Editing.MarkedText;
 
 namespace Tue.Tests.Editing;
@@ -95,6 +96,8 @@ public class HiddenEndTests
         Assert.AreEqual(2, app.Editor.Rows.Count);
         var (x, y) = app.Find("two");
         Assert.AreEqual((x + 3, y), app.Cursor);
+        Assert.IsTrue(app.Driver.Screen[x - 4, y].Style.TryGetForeground(out var number));
+        Assert.AreEqual<Color>(Palette.Text, number, "The line number.");
         app.Find("Ln 2, Col 4");
         app.Press("right");
         Assert.AreEqual("one\ntwo|\n", app.Marked());
