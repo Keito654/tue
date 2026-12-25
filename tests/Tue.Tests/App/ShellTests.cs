@@ -494,6 +494,17 @@ public class ShellTests
     }
 
     [TestMethod]
+    public void A_panel_that_got_less_than_it_wanted_grows_at_the_first_step()
+    {
+        using var app = Start(columns: 80, rows: 24);
+        Open(app, "a.txt");
+        Run(app, "panel.problems");
+        var top = app.Find("問題  参照").Y;
+        Run(app, "panel.taller");
+        Assert.AreEqual(top - 1, app.Find("問題  参照").Y);
+    }
+
+    [TestMethod]
     public void A_panel_that_slides_in_from_the_right_leaves_the_frame_whole()
     {
         using var app = Start("""{ "panel": { "position": "right" }, "appearance": { "animations": true, "animationDuration": 100 } }""", columns: 90);
