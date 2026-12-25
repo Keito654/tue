@@ -84,7 +84,7 @@ static class Comparisons
     public static void OpenConflict(Workbench workbench, GitRepository repository, string path, bool focus = true)
     {
         if (workbench.FindDocument(repository.Absolute(path)) is { IsDirty: true } edited)
-            workbench.Choose($"{edited.Title} に保存していない変更があります。競合の画面は保存した内容から始めます。", ("保存して開く", () => workbench.Save(edited, () => OpenConflict(workbench, repository, path))));
+            workbench.Choose($"{edited.Title} に保存していない変更があります。競合の画面は保存した内容から始めます。", ("保存して開く(S)", () => workbench.Save(edited, () => OpenConflict(workbench, repository, path))));
         else workbench.Start(() => Conflict.ReadAsync(repository, path), conflict => workbench.OpenTab(conflict.Open(workbench), focus));
     }
 

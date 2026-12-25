@@ -144,7 +144,7 @@ sealed partial class Workbench
         var closing = tabs.OrderBy(tab => Editors.Groups.Any(group => group.Current == tab)).ToArray();
         var dirty = (from tab in closing where tab.IsDirty && !IsShownElsewhere(tab, closing) select tab.Document!).Distinct().ToArray();
         if (dirty.Length == 0) CloseNow();
-        else Choose($"保存していないファイルがあります: {string.Join(", ", dirty.Select(document => document.Title))}", ("すべて保存して閉じる", () => SaveAll(dirty, CloseNow)), ("保存せずに閉じる", CloseNow));
+        else AskToSave(dirty, "閉じる", CloseNow);
 
         void CloseNow() { foreach (var tab in closing) this.CloseNow(tab); }
     }

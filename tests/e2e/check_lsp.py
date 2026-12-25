@@ -54,7 +54,7 @@ def check_a_name_is_found_explained_and_changed_in_all_files(t):
     app.type_japanese("the new name", ("合計", "値"))
     app.press("\r")
     app.wait("開いていない 1 個のファイル")
-    app.press("\r")
+    app.press("r")
     app.wait("3 か所を変更しました")
     app.press(SHIFT_ALT_F)
     app.wait("整形しました")

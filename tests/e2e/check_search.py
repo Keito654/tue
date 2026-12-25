@@ -19,7 +19,7 @@ def check_japanese_is_searched_and_replaced(t):
     app.wait("1 件 / 1 ファイル")
     app.press(TAB)
     app.type_japanese("replace")
-    app.press(ALT_A, "\r")
+    app.press(ALT_A, "r")
     app.wait("1 件を置換しました")
     assert t.read("dir/資料.txt") == f"一行目\r\n前 {text} 後\r\n", t.read("dir/資料.txt")
 

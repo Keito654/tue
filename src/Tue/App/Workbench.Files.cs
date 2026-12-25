@@ -83,9 +83,7 @@ sealed partial class Workbench
     public void Close(EditorGroup group, Tab tab)
     {
         if (!tab.IsDirty || IsShownElsewhere(tab)) { CloseNow(group, tab); return; }
-        Choose($"{tab.Title} の変更を保存しますか？",
-            ("保存", () => Save(tab.Document!, () => CloseNow(group, tab))),
-            ("保存しない", () => CloseNow(group, tab)));
+        Ask($"{tab.Title} の変更を保存しますか？", ^1, ("保存しない(N)", () => CloseNow(group, tab)), Cancel, ("保存(S)", () => Save(tab.Document!, () => CloseNow(group, tab))));
     }
 
     public void CloseNow(EditorGroup group, Tab tab)
@@ -106,10 +104,11 @@ sealed partial class Workbench
     {
         var dirty = Documents.Where(d => d.IsDirty).ToArray();
         if (dirty.Length == 0) { Stop(); return; }
-        Choose($"保存していないファイルがあります: {string.Join(", ", dirty.Select(d => d.Title))}",
-            ("すべて保存して終了", () => SaveAll(dirty, Stop)),
-            ("保存せずに終了", Stop));
+        AskToSave(dirty, "終了", Stop);
     }
+
+    void AskToSave(IReadOnlyList<Document> dirty, string what, Action then)
+        => Ask($"保存していないファイルがあります: {string.Join(", ", dirty.Select(document => document.Title))}", ^1, Cancel, ($"保存せずに{what}(N)", then), ($"すべて保存して{what}(S)", () => SaveAll(dirty, then)));
 
     void SaveAll(IReadOnlyList<Document> documents, Action then)
     {
@@ -138,7 +137,7 @@ sealed partial class Workbench
 
     void WriteBack(Document document, Action? then = null, TextEncoding? encoding = null)
     {
-        if (document.ChangedOnDisk) Choose($"{document.Title} はディスク上で変更されています。上書きしますか？", ("上書き", () => Write(document, null, then, encoding)));
+        if (document.ChangedOnDisk) Choose($"{document.Title} はディスク上で変更されています。上書きしますか？", ("上書き(O)", () => Write(document, null, then, encoding)));
         else Write(document, null, then, encoding);
     }
 
@@ -147,7 +146,7 @@ sealed partial class Workbench
         var path = FileNames.Canonical(Path.GetFullPath(FileNames.ExpandHome(name), Root));
         if (Directory.Exists(path)) Error($"{name} はフォルダです");
         else if (document.Path is { } open && FileNames.IsSame(path, open)) WriteBack(document, then, encoding);
-        else if (File.Exists(path)) Choose($"{name} は既にあります。上書きしますか？", ("上書き", () => Write(document, path, then, encoding)));
+        else if (File.Exists(path)) Choose($"{name} は既にあります。上書きしますか？", ("上書き(O)", () => Write(document, path, then, encoding)));
         else Write(document, path, then, encoding);
     });
 
@@ -156,7 +155,7 @@ sealed partial class Workbench
         try { document.Save(Settings.Editor, newPath, encoding); }
         catch (NotEncodableException e)
         {
-            Choose($"{e.Message}。このファイルを UTF-8 で保存しますか？", ("UTF-8 で保存", () => Write(document, newPath, then, TextEncoding.Utf8)));
+            Ask($"{e.Message}。このファイルを UTF-8 で保存しますか？", ^1, Cancel, ("UTF-8 で保存(S)", () => Write(document, newPath, then, TextEncoding.Utf8)));
             return;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -176,13 +175,13 @@ sealed partial class Workbench
     void ChangeEncoding()
     {
         if (ActiveEditor?.Document is not { IsReadOnly: false } document) return;
-        Choose($"{document.Title} の文字コードは {document.Format.EncodingName} です", [
-            ("別の文字コードで保存", () => Pick(encoding => { if (document.Path is null) SaveAs(document, encoding: encoding); else WriteBack(document, encoding: encoding); })),
-            .. document.Stamp is null || document.Storage is not null ? Array.Empty<(string, Action)>() : [("別の文字コードで開き直す", () => Pick(Reopen))],
+        Ask($"{document.Title} の文字コードは {document.Format.EncodingName} です", 1, [
+            Cancel, ("別の文字コードで保存(S)", () => Pick(encoding => { if (document.Path is null) SaveAs(document, encoding: encoding); else WriteBack(document, encoding: encoding); })),
+            .. document.Stamp is null || document.Storage is not null ? Array.Empty<(string, Action)>() : [("別の文字コードで開き直す(R)", () => Pick(Reopen))],
         ]);
 
         void Pick(Action<TextEncoding> then)
-            => Choose("文字コードを選んでください", [.. Enum.GetValues<TextEncoding>().Where(e => e != document.Format.Encoding).Select(e => (TextFormat.NameOf(e), (Action)(() => then(e))))]);
+            => Ask("文字コードを選んでください", 1, [Cancel, .. Enum.GetValues<TextEncoding>().Where(e => e != document.Format.Encoding).Select(e => (TextFormat.NameOf(e), (Action)(() => then(e))))]);
 
         void Reopen(TextEncoding encoding)
         {

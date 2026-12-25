@@ -33,7 +33,7 @@ public class RefactoringTests
         Rename(lsp, "新しい");
         WaitFor(lsp, "開いていない 1 個のファイル");
         Assert.AreEqual("\ufeff名前\r\n𠮟👍 名前\r\n", System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(lsp.App.PathOf("dir x/日.fk"))));
-        lsp.App.Press("enter");
+        lsp.App.Type("r");
         WaitFor(lsp, "4 か所を変更しました (3 個のファイル)");
         Assert.AreEqual("𠮟 新しい\nx\n", lsp.App.Text);
         Assert.AreEqual("新しい", (string?)lsp.Got("textDocument/rename").Single()["params"]!["newName"]);
@@ -85,7 +85,7 @@ public class RefactoringTests
         Rename(lsp, "y");
         WaitFor(lsp, "元に戻せません");
         locked.IsReadOnly = true;
-        lsp.App.Press("enter");
+        lsp.App.Type("r");
         // Root may write to every file.
         if (OperatingSystem.IsWindows() || Environment.UserName != "root")
         {

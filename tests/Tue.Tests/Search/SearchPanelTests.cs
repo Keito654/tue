@@ -20,7 +20,7 @@ public class SearchPanelTests
         app.Press("ctrl+k r", "tab");
         app.Type(with);
         app.ClickOn("⟳すべて");
-        app.Press("enter");
+        app.Type("r");
         app.WaitFor(() => app.Screen.Contains(message), message);
     }
 

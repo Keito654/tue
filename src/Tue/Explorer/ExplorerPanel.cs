@@ -429,9 +429,9 @@ sealed class ExplorerPanel : IPanel
         if (node.Parent is null) return;
         var path = node.Path;
         if (_workbench.Settings.Explorer.UseTrash)
-            _workbench.Choose($"{node.Label} をゴミ箱に移しますか？", ("ゴミ箱に移す", () => Delete("ゴミ箱に移せません", "ゴミ箱に移しました", () => FileOperations.TrashAsync(path))));
+            _workbench.Choose($"{node.Label} をゴミ箱に移しますか？", ("ゴミ箱に移す(M)", () => Delete("ゴミ箱に移せません", "ゴミ箱に移しました", () => FileOperations.TrashAsync(path))));
         else
-            _workbench.Choose($"{node.Label} を完全に削除しますか？ この操作は元に戻せません。", ("完全に削除", () => Delete("削除できません", "削除しました", () => Task.Run(() => FileOperations.Delete(path)))));
+            _workbench.Choose($"{node.Label} を完全に削除しますか？ この操作は元に戻せません。", ("完全に削除(D)", () => Delete("削除できません", "削除しました", () => Task.Run(() => FileOperations.Delete(path)))));
 
         void Delete(string failure, string success, Func<Task> delete) => _workbench.Start(async () =>
         {

@@ -69,7 +69,7 @@ public class ChangesPanelTests
         app.Press("enter");
         app.WaitForText("すべてステージして");
         Assert.AreEqual("最初", app.Git("log", "-1", "--format=%s").Trim());
-        app.Press("enter");
+        app.Type("m");
         app.WaitForText("変更はありません");
         Assert.AreEqual("全部", app.Git("log", "-1", "--format=%s").Trim());
     }
@@ -126,7 +126,7 @@ public class ChangesPanelTests
         app.WaitForText("元に戻せません");
         app.Git("add", "--all");
         app.Git("commit", "--message=外で");
-        app.Press("enter");
+        app.Type("d");
         app.WaitForText("破棄していません");
         Assert.AreEqual("1\n", app.Read("new.txt"));
     }
@@ -143,6 +143,8 @@ public class ChangesPanelTests
         app.Press("escape");
         Assert.AreEqual("2\n", app.Read("a.txt"));
         app.Press("d", "enter");
+        Assert.AreEqual("2\n", app.Read("a.txt"));
+        app.Press("d", "right", "enter");
         app.WaitForText("変更はありません");
         Assert.AreEqual("1\n", app.Read("a.txt"));
         app.WaitFor(() => app.Text == "1\n", "the open file to follow");
@@ -161,7 +163,7 @@ public class ChangesPanelTests
         app.WaitForText("ステージ済み (1)");
         app.Type("D");
         app.WaitForText("件はファイルが削除されます");
-        app.Press("enter");
+        app.Type("d");
         app.WaitForStatus("M  staged.txt");
         app.WaitFor(() => app.Workbench.ActiveTab is null, "the tab of the deleted file to close");
     }
@@ -434,7 +436,7 @@ public class ChangesPanelTests
         app.OpenChanges("変更 (2)");
         app.Press("down", "d");
         app.WaitForText("元に戻せません");
-        app.Press("enter");
+        app.Type("d");
         app.WaitForText("破棄に失敗しました");
         Assert.AreEqual("日本語のメモ\n", app.Read(untracked));
     }

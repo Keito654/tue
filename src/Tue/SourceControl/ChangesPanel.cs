@@ -206,7 +206,7 @@ sealed class ChangesPanel : IPanel
         var file = repository.Absolute(change.Path);
         _workbench.Start(() => Task.FromResult(File.Exists(file) && File.ReadLines(file).Any(line => line.StartsWith("<<<<<<< ", StringComparison.Ordinal))), hasMarkers =>
         {
-            if (hasMarkers) _workbench.Choose($"{change.Path} には競合の印 (<<<<<<<) が残っています。解決済みとしてステージしますか？", ("ステージ", () => Stage(repository, [change])));
+            if (hasMarkers) _workbench.Choose($"{change.Path} には競合の印 (<<<<<<<) が残っています。解決済みとしてステージしますか？", ("ステージ(S)", () => Stage(repository, [change])));
             else Stage(repository, [change]);
         });
     }
@@ -229,7 +229,7 @@ sealed class ChangesPanel : IPanel
             (_, 0) => $"{changes.Count} 件のファイルの変更を破棄しますか？ 元に戻せません。",
             _ => $"{changes.Count} 件のファイルの変更を破棄しますか？ 元に戻せません。未追跡の {untracked.Length} 件はファイルが削除されます。",
         };
-        _workbench.Choose(question, (untracked.Length == changes.Count ? "削除" : "破棄", () => _model.Run($"{Describe(changes)} の変更の破棄", () => repository.DiscardAsync(changes), () =>
+        _workbench.Choose(question, (untracked.Length == changes.Count ? "削除(D)" : "破棄(D)", () => _model.Run($"{Describe(changes)} の変更の破棄", () => repository.DiscardAsync(changes), () =>
         {
             foreach (var path in untracked.Select(c => repository.Absolute(c.Path)).Where(path => _workbench.FindDocument(path) is not null)) _workbench.OnPathDeleted(path);
         })));
@@ -242,7 +242,7 @@ sealed class ChangesPanel : IPanel
         if (message.Length == 0) { _workbench.Info("コミットメッセージを入力してください"); _workbench.Focus(_message); }
         else if (status.Conflicts.Count > 0) _workbench.Error("競合を解決してからコミットしてください");
         else if (status.Staged.Count > 0 || status.Unstaged.Count == 0 || repository.IsMerging) Run([]);
-        else _workbench.Choose($"ステージ済みの変更がありません。{status.Unstaged.Count} 件の変更をすべてステージしてコミットしますか？", ("コミット", () => Run(status.Unstaged)));
+        else _workbench.Choose($"ステージ済みの変更がありません。{status.Unstaged.Count} 件の変更をすべてステージしてコミットしますか？", ("コミット(M)", () => Run(status.Unstaged)));
 
         void Run(IReadOnlyCollection<Change> toStage) => _model.Run("コミット", async () =>
         {

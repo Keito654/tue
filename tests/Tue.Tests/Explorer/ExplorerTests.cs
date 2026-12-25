@@ -279,6 +279,10 @@ public class ExplorerTests
         app.Press("m");
         app.ClickOn("削除");
         app.Press("enter");
+        Assert.IsTrue(File.Exists(app.PathOf("src/main.cs")));
+        app.Press("m");
+        app.ClickOn("削除");
+        app.Type("d");
         app.WaitFor(() => !Directory.Exists(app.PathOf("src")) && !Shows(app, "src"), "the deletion");
         Assert.IsNull(app.Workbench.ActiveTab);
     }
@@ -295,7 +299,7 @@ public class ExplorerTests
         app.Driver.Click(x, y, TerminalMouseButton.Right);
         app.Tick();
         app.ClickOn("削除");
-        app.Press("enter");
+        app.Type("d");
         app.WaitFor(() => !Shows(app, "zlink"), "the deletion");
         Assert.AreEqual("x", app.Read("src/deep/x.cs"));
     }
@@ -481,7 +485,7 @@ public class ExplorerTests
         app.Type("c.txt");
         app.Press("enter");
         Assert.IsTrue(File.Exists(app.PathOf("c.txt")));
-        app.Press("delete", "enter");
+        app.Press("delete", "d");
         app.WaitFor(() => !File.Exists(app.PathOf("c.txt")), "the file to go");
         app.Press("home", "f2", "delete");
         Assert.DoesNotContain("名前を変更", app.Screen);

@@ -48,7 +48,7 @@ def check_text_is_found_and_replaced(t, name, put, same):
     app.settle(0.6)
     app.press("\x1ba")
     app.wait("置換します")
-    app.press("\r")
+    app.press("r")
     app.wait("置換しました")
     same(t.read_bytes("a.txt"), TEXT.replace("能力", "表現"))
     same(t.read_bytes("b.txt"), "表現と表現\n")
@@ -83,7 +83,7 @@ def check_changes_are_edited_staged_and_discarded(t, name, put, same):
     app.wait("変更 (1)")
     app.press("d")
     app.wait("元に戻せません")
-    app.press("\r")
+    app.press("d")
     app.wait("変更はありません")
     same(t.read_bytes("a.txt"), TEXT)
 
@@ -127,7 +127,7 @@ def check_untouched_bytes_stay(t, name, put, same):
     app.settle(0.6)
     app.press("\x1ba")
     app.wait("置換します")
-    app.press("\r")
+    app.press("r")
     app.wait("置換しました")
     assert t.read_bytes("b.txt") == before.replace(word, new), t.read_bytes("b.txt")
 
