@@ -1,9 +1,9 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using Porta.Pty;
 using Tue.Files;
 using Tue.Terminals;
-using Porta.Pty;
 using XenoAtom.Terminal;
 using XenoAtom.Terminal.UI.Input;
 

@@ -1,11 +1,11 @@
 using System.Buffers;
-using Tue.Text;
 using TextMateSharp.Grammars;
 using TextMateSharp.Internal.Grammars;
 using TextMateSharp.Internal.Grammars.Reader;
 using TextMateSharp.Internal.Types;
 using TextMateSharp.Registry;
 using TextMateSharp.Themes;
+using Tue.Text;
 using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Styling;
 using Theme = TextMateSharp.Themes.Theme;

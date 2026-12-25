@@ -1,15 +1,15 @@
 using System.Buffers;
 using System.Runtime.CompilerServices;
 using System.Text;
-using Tue.App;
-using Tue.Editing;
-using Tue.Text;
 using Markdig;
 using Markdig.Extensions.EmphasisExtras;
 using Markdig.Extensions.Tables;
 using Markdig.Extensions.TaskLists;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
+using Tue.App;
+using Tue.Editing;
+using Tue.Text;
 using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Styling;
 

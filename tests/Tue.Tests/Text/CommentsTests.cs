@@ -1,5 +1,5 @@
-using Tue.Text;
 using TextMateSharp.Grammars;
+using Tue.Text;
 
 namespace Tue.Tests.Text;
 
