@@ -87,9 +87,10 @@ sealed partial class PullRequestPanel : IPanel
             var width = Math.Max(10, _list.Bounds.Width - 3);
             if (_rows is not null && width == _width) return _rows;
             var before = _rows?.Count;
-            (_width, _rows) = (width, Build(width));
-            if (_rows.Count - before is { } added and not 0) _workbench.Post(() => _list.Select(_list.Selected + added));
-            return _rows;
+            var rows = Build(width);
+            (_width, _rows) = (width, rows);
+            if (rows.Count - before is { } added and not 0) _workbench.Post(() => { if (ReferenceEquals(_rows, rows)) _list.Select(_list.Selected + added); });
+            return rows;
         }
     }
 
