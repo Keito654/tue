@@ -1,5 +1,6 @@
 using Tue.App;
 using Tue.Text;
+using Tue.Tests.Editing;
 
 namespace Tue.Tests.App;
 
@@ -38,6 +39,44 @@ public class NavigationTests
         Assert.AreEqual(("b.txt", 0), Here(app));
         app.Press("alt+right");
         Assert.Contains("進む場所がありません", app.Screen);
+    }
+
+    [TestMethod]
+    [DataRow(0, 20)]
+    [DataRow(1, 45)]
+    public void Several_carets_are_at_the_place_of_the_main_one(int main, int line)
+    {
+        using var app = Start();
+        app.Open("a.txt");
+        app.Editor.Select(Selections.Of([Selection.At(new(20, 0)), Selection.At(new(45, 0))], main));
+        app.Tick();
+        app.Open("b.txt");
+        app.Press("alt+left");
+        Assert.AreEqual(("a.txt", line), Here(app));
+        app.Press("alt+left");
+        Assert.AreEqual(("a.txt", 0), Here(app));
+        app.Press("alt+right", "alt+right");
+        Assert.AreEqual(("b.txt", 0), Here(app));
+    }
+
+    [TestMethod]
+    [DataRow(0, 20)]
+    [DataRow(1, 45)]
+    public void Goes_to_the_last_edit_and_back(int main, int line)
+    {
+        using var app = Start();
+        app.Open("a.txt");
+        app.Press("ctrl+k", "ctrl+q");
+        Assert.Contains("まだ編集していません", app.Screen);
+        app.Editor.Select(Selections.Of([Selection.At(new(20, 0)), Selection.At(new(45, 0))], main));
+        app.Type("x");
+        app.Open("b.txt");
+        GoTo(app, 31);
+        app.Press("ctrl+k", "ctrl+q");
+        Assert.AreEqual(("a.txt", line), Here(app));
+        Assert.AreEqual(Selection.At(new(line, 1)), app.Editor.Selections);
+        app.Press("alt+left");
+        Assert.AreEqual(("b.txt", 30), Here(app));
     }
 
     [TestMethod]

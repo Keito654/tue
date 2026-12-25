@@ -254,7 +254,7 @@ sealed partial class Workbench
                 {
                     Editors.Active = group;
                     Focus(pane);
-                    if (pane is EditorView view) view.Select(view.Selection, onGap: true);
+                    if (pane is EditorView view) view.Select(view.Selections, onGap: true);
                 }));
         if (IsBottomPanelVisible) areas.Add((_bottom!.View, _bottom.View, () => Focus(_bottom.FocusTarget)));
         if (areas.Count == 0) return;

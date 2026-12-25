@@ -120,7 +120,7 @@ public class PreviewTests
     {
         using var app = Opened("一\n\n二三四");
         var preview = PreviewRight(app, "二三四");
-        preview.Select(new(new(2, 1), new(2, 3)));
+        preview.Select(new Selection(new(2, 1), new(2, 3)));
         app.Type("〇");
         app.WaitFor(() => TextOf(preview).Contains("〇"), "the new text");
         Assert.AreEqual("三四", preview.SelectedWord);

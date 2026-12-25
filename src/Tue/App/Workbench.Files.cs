@@ -62,6 +62,7 @@ sealed partial class Workbench
     {
         editor.IsActive = () => ActiveEditor == editor;
         editor.Typed += (typed, text) => Typed?.Invoke(typed, text);
+        editor.Edited += edited => _lastEdit = (NameOf(edited.Document), edited.Caret);
         editor.MenuWanted += ShowMenu;
         editor.Moved += moved =>
         {

@@ -75,8 +75,8 @@ public class KeybindingsDialogTests
     public void Two_keys_in_a_row_are_saved_with_the_second()
     {
         using var app = Opened("sidebar.toggle");
-        app.Press("enter", "ctrl+k", "7");
-        Assert.Contains("\"sidebar.toggle\": \"ctrl+k 7\"", app.Read(Keys));
+        app.Press("enter", "ctrl+k", "h");
+        Assert.Contains("\"sidebar.toggle\": \"ctrl+k h\"", app.Read(Keys));
         Assert.Contains("❯ sidebar.toggle ", app.Screen);
         // Keys that mean something in the dialog or in the editor can be recorded too.
         app.Press("enter", "ctrl+w", "ctrl+c");

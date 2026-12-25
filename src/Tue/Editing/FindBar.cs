@@ -40,6 +40,7 @@ sealed class FindBar
     public Visual View => _box;
     /// <summary>Where the box goes on an area with text.</summary>
     public Rectangle PlaceOn(Rectangle text) => _box.PlaceOn(text);
+    public bool MatchesCase => _matchCase;
 
     TextQuery Query => new(_find.Value, _matchCase, _isRegex);
 
@@ -85,6 +86,21 @@ sealed class FindBar
             ? editor.Matches.ToList().FindIndex(m => m.Start >= at.End || m.Start > at.Start && at.IsEmpty)
             : editor.Matches.ToList().FindLastIndex(m => m.End <= at.Start);
         Go(editor, next >= 0 ? next : direction > 0 ? 0 : editor.Matches.Count - 1);
+    }
+
+    /// <summary>Goes to another place with the selected text, or with the word at the caret.</summary>
+    public void StepToSelected(int direction)
+    {
+        if (_editor()?.TextToFind is { } text) _find.SetText(_isRegex ? Regex.Escape(text) : text);
+        Step(direction);
+    }
+
+    /// <summary>Selects every match and goes to the editor, to edit all of them.</summary>
+    public void SelectAll()
+    {
+        if (_editor() is not { } editor || !Scan(editor) || editor.Matches.Count == 0) return;
+        editor.SelectMatches();
+        _focus(editor);
     }
 
     void Search(bool fromCaret)
@@ -135,12 +151,7 @@ sealed class FindBar
         if (_editor() is not { } editor || editor.Document.IsReadOnly || Query.Compile(editor.Document.Format.Encoding).Matcher is not { } matcher || !Scan(editor)) return;
         var span = editor.Selection.Span;
         if (editor.Matches.Contains(span) && ReplacementOf(span) is { } text)
-            editor.Edit((buffer, _) =>
-            {
-                var end = span.End;
-                buffer.Edit(span.End, () => end = buffer.Replace(span, text));
-                return Selection.At(end);
-            });
+            editor.Edit((buffer, selections) => buffer.Edit(selections, () => Selection.At(buffer.Replace(span, text))));
         Step(1);
 
         string? ReplacementOf(TextSpan match)
@@ -154,7 +165,7 @@ sealed class FindBar
     {
         if (_editor() is not { } editor || editor.Document.IsReadOnly || Query.Compile(editor.Document.Format.Encoding).Matcher is not { } matcher) return;
         var count = matcher.ReplaceAll(editor.Document.Buffer, _replace.Value);
-        editor.Select(editor.Selection);
+        editor.Select(editor.Selections);
         Scan(editor);
         _box.Tell(count is null ? "" : "0/0", count is null ? TooSlow : $"{count} 件を置換しました", isError: count is null);
     }
