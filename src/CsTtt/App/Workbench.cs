@@ -89,9 +89,11 @@ sealed partial class Workbench
         app.RemoveGlobalCommand(TerminalApp.DefaultQuitCommandId);
         foreach (var command in Commands.All) if (command.Gesture is not null) app.AddGlobalCommand(command);
         foreach (var (title, _, ids) in _menus) _menuBar.Items.Add(Commands.Menu(title, [.. ids]));
+        Action keepWide = KeepWideCharactersWhole;
         BindingManager.Current.ValueChanged += binding =>
         {
             if (ReferenceEquals(binding.Owner, app) && binding.Accessor.Name == nameof(TerminalApp.FocusedElement)) OnFocusChanged();
+            BindingManager.Current.RunAfterTracking(keepWide);
         };
         RootChanged += () => app.Terminal.Title = Title;
         app.Post(Editors.FocusActive);
@@ -155,6 +157,13 @@ sealed partial class Workbench
     {
         if (!Editors.IsVisible && IsBottomPanelVisible) Focus(_bottom!.FocusTarget);
         else Editors.FocusActive();
+    }
+
+    // XenoAtom.Terminal.UI draws again only the rectangle around what changed, and loses the wide characters that its left
+    // and right edges cut in two. Only a dialog, a menu or a list over the text has any there. The body is as wide as the window.
+    void KeepWideCharactersWhole()
+    {
+        if (Focused != _lastFocus || Focused is EditorView { Popup: not null }) _body.Redraw();
     }
 
     Visual? _lastFocus;

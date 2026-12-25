@@ -14,11 +14,13 @@ sealed class SplitPane : Visual
 
     readonly State<double> _size;
     readonly State<int> _shown = new(0);
+    readonly State<int> _drawn = new(0);
     readonly bool _sideBySide;
     readonly Sizing _sizing;
     Visual? _first;
     Visual? _second;
     bool _dragging;
+    bool _isRedrawing;
 
     public SplitPane(bool sideBySide, Sizing sizing, double size)
     {
@@ -37,6 +39,13 @@ sealed class SplitPane : Visual
     public Visual? Second { get => _second; set { Replace(ref _second, value); _shown.Value++; } }
     public bool IsSideBySide => _sideBySide;
     public double PaneSize { get => _size.Value; set => _size.Value = value; }
+
+    public void Redraw()
+    {
+        if (_isRedrawing) return;
+        _isRedrawing = true;
+        _drawn.Value++;
+    }
 
     void Replace(ref Visual? field, Visual? value)
     {
@@ -89,6 +98,8 @@ sealed class SplitPane : Visual
 
     protected override void RenderOverride(CellBuffer buffer)
     {
+        _ = _drawn.Value;
+        _isRedrawing = false;
         if (!HasBoth) return;
         var at = FirstLength(Length);
         var style = Palette.Base.WithForeground(IsHovered || _dragging ? Palette.Accent : Palette.Border);
