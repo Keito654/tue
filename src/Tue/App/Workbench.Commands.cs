@@ -62,7 +62,7 @@ sealed partial class Workbench
         App("sidebar.focus", "サイドバーへ移動", "pc:ctrl+0|cmd+0", () => { if (Sidebar.Current is { } panel) ShowPanel(panel); });
         App("tab.next", "次のタブ", "ctrl+pagedown|shift+cmd+]|alt+.|ctrl+k ctrl+pagedown", () => StepTab(1));
         App("tab.prev", "前のタブ", "ctrl+pageup|shift+cmd+[|alt+,|ctrl+k ctrl+pageup", () => StepTab(-1));
-        App("tab.pin", "タブを固定", "ctrl+k enter", () => { if (ActiveTab is { } tab) { tab.IsPreview = false; Editors.Active.Redraw(); } });
+        App("tab.pin", "タブを開いたままにする", "ctrl+k enter", () => { if (ActiveTab is { } tab) { tab.IsPreview = false; Editors.Active.Redraw(); } });
         App("tab.close", "タブを閉じる", "ctrl+w|ctrl+f4|cmd+w", () => { if (ActiveTab is { } tab) Close(Editors.Active, tab); else { Editors.Collapse(Editors.Active); Editors.FocusActive(); } });
         RegisterTabs();
         App("tab.splitRight", "右に分割", "ctrl+\\|cmd+\\", () => SplitActive(sideBySide: true));

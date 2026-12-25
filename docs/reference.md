@@ -150,7 +150,7 @@ Tab を押すと、選んだフォルダのパスが欄に入り、その中の�
 | Ctrl+K U | | 保存済みのタブを閉じる |
 | Ctrl+K W | | グループのタブをすべて閉じる |
 | Ctrl+K Ctrl+W、Ctrl+K Ctrl+Shift+W | | すべてのタブを閉じる |
-| Ctrl+K Enter | | タブを固定 |
+| Ctrl+K Enter | | タブを開いたままにする |
 | Ctrl+PageDown、Alt+.、Ctrl+K Ctrl+PageDown | Shift+Cmd+] | 次のタブ |
 | Ctrl+PageUp、Alt+,、Ctrl+K Ctrl+PageUp | Shift+Cmd+[ | 前のタブ |
 | Ctrl+Tab、Ctrl+K L | | 前に使ったタブへ移動 |
@@ -193,7 +193,7 @@ Ctrl+Tab は押すとすぐ前のタブへ移り、続けて押すとさらに�
 分割を閉じても、中のタブは隣のグループに残ります。
 
 一覧で選んだだけのファイルは仮のタブで開き、次に選んだファイルと入れ替わります (`editor.previewTabs`)。
-編集するか、ダブルクリックするか、固定すると残ります。
+編集するか、ダブルクリックするか、「タブを開いたままにする」を実行すると残ります。
 
 ### 編集
 
