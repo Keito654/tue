@@ -29,4 +29,23 @@ public class RecentFileTests
             CollectionAssert.AreEqual(new[] { "state.json", "state.json.lock" }, Directory.GetFiles(app.PathOf(".settings")).Select(Path.GetFileName).Order().ToArray());
         }
     }
+
+    [TestMethod]
+    public void Everything_is_remembered_while_others_read_the_file()
+    {
+        using var app = new TestApp((".settings/state.json", "{ }"));
+        var path = app.PathOf(".settings/state.json");
+        var isDone = false;
+        var reading = Task.Factory.StartNew(() =>
+        {
+            for (; !Volatile.Read(ref isDone); Thread.Sleep(2)) RecentFile.Load(path);
+        }, TaskCreationOptions.LongRunning);
+
+        var files = Enumerable.Range(0, 60).Select(i => $"/new/{i}.txt").ToArray();
+        foreach (var file in files) RecentFile.Add(path, [], [file], []);
+        Volatile.Write(ref isDone, true);
+        reading.Wait();
+
+        CollectionAssert.AreEqual(files.Reverse().ToArray(), RecentFile.Load(path).RecentFiles);
+    }
 }
