@@ -43,6 +43,22 @@ sealed partial class Workbench
         Editor("view.scrollPageDown", "カーソルを動かさずに1画面下へスクロール", "alt+pagedown", e => e.ScrollPages(1));
         Editor("search.findNextSelection", "選択した語で次を検索", "ctrl+f3|cmd+f3|ctrl+k ctrl+g", _ => Editors.Active.Find.StepToSelected(1));
         Editor("search.findPrevSelection", "選択した語で前を検索", "ctrl+shift+f3|shift+cmd+f3|ctrl+k ctrl+shift+g", _ => Editors.Active.Find.StepToSelected(-1));
+        void Folds(string id, string title, string keys, Action<FoldSet, IReadOnlyList<string>, IReadOnlyList<int>> change) => Editor(id, title, keys, e => e.ChangeFolds(change));
+        void FoldsAt(string id, string title, string keys, Action<FoldSet, IReadOnlyList<string>, int> change) => Folds(id, title, keys, (folds, lines, at) => { foreach (var line in at) change(folds, lines, line); });
+        FoldsAt("fold.toggle", "折りたたみの切り替え", "ctrl+k ctrl+l|ctrl+k [", (folds, lines, at) => folds.Toggle(lines, at));
+        FoldsAt("fold.close", "折りたたむ", "ctrl+shift+[|alt+cmd+[", (folds, lines, at) => folds.Collapse(lines, at));
+        FoldsAt("fold.open", "展開", "ctrl+shift+]|alt+cmd+]", (folds, lines, at) => folds.Expand(lines, at));
+        FoldsAt("fold.toggleRecursively", "内側も含めて折りたたみを切り替え", "ctrl+k ctrl+shift+l", (folds, lines, at) => folds.Toggle(lines, at, withInner: true));
+        FoldsAt("fold.closeRecursively", "内側も含めて折りたたむ", "ctrl+k ctrl+[", (folds, lines, at) => folds.SetWithInner(lines, at, isCollapsed: true));
+        FoldsAt("fold.openRecursively", "内側も含めて展開", "ctrl+k ctrl+]", (folds, lines, at) => folds.SetWithInner(lines, at, isCollapsed: false));
+        Folds("fold.collapseAll", "すべて折りたたむ", "ctrl+k ctrl+0|ctrl+k 0", (folds, lines, _) => folds.CollapseAll(lines));
+        Folds("fold.expandAll", "すべて展開", "ctrl+k ctrl+j|ctrl+k 9", (folds, _, _) => folds.ExpandAll());
+        for (var depth = 1; depth <= 7; depth++)
+        {
+            var level = depth;
+            Folds($"fold.level{level}", $"{level} 段目を折りたたむ", $"ctrl+k ctrl+{level}|ctrl+k {level}", (folds, lines, at) => folds.CollapseDepth(lines, level, at));
+        }
+
         Commands.Add("editor.goToLastEdit", "最後に編集した場所へ移動", "ctrl+k ctrl+q", Scope.App, GoToLastEdit);
     }
 

@@ -124,10 +124,23 @@ Ctrl+K Ctrl+S で keybindings.json が開きます。settings.json と同じフ�
 | Alt+PageUp | | カーソルを動かさずに1画面上へスクロール |
 | Alt+PageDown | | カーソルを動かさずに1画面下へスクロール |
 | Ctrl+K Ctrl+L、Ctrl+K [ | | 折りたたみの切り替え |
+| Ctrl+Shift+[ | Alt+Cmd+[ | 折りたたむ |
+| Ctrl+Shift+] | Alt+Cmd+] | 展開 |
+| Ctrl+K Ctrl+Shift+L | | 内側も含めて折りたたみを切り替え |
+| Ctrl+K Ctrl+[ | | 内側も含めて折りたたむ |
+| Ctrl+K Ctrl+] | | 内側も含めて展開 |
 | Ctrl+K Ctrl+0、Ctrl+K 0 | | すべて折りたたむ |
 | Ctrl+K Ctrl+J、Ctrl+K 9 | | すべて展開 |
+| Ctrl+K Ctrl+1、Ctrl+K 1 | | 1 段目を折りたたむ |
+| Ctrl+K Ctrl+2、Ctrl+K 2 | | 2 段目を折りたたむ |
+| Ctrl+K Ctrl+3、Ctrl+K 3 | | 3 段目を折りたたむ |
+| Ctrl+K Ctrl+4、Ctrl+K 4 | | 4 段目を折りたたむ |
+| Ctrl+K Ctrl+5、Ctrl+K 5 | | 5 段目を折りたたむ |
+| Ctrl+K Ctrl+6、Ctrl+K 6 | | 6 段目を折りたたむ |
+| Ctrl+K Ctrl+7、Ctrl+K 7 | | 7 段目を折りたたむ |
 | Alt+Z | | 右端での折り返しの切り替え |
 
+「折りたたむ」をもう一度押すと、1つ外側も折りたたみます。「1 段目を折りたたむ」などは、カーソルのある場所を開いたままにします。
 選択範囲がないときの切り取りとコピーは、行全体が対象です。
 選択範囲は、カーソルのある単語、括弧の中、括弧を含む範囲、行、全体の順に広がります。狭めると、広げる前に順に戻ります。
 選択の起点は Esc で取り消せます。

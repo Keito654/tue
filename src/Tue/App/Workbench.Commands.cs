@@ -68,10 +68,6 @@ sealed partial class Workbench
         Editor("editor.goToMatchingBracket", "対応する括弧へ移動", "ctrl+shift+\\|shift+cmd+\\|ctrl+k m", e => e.GoToBrackets());
 
         RegisterEditorCommands();
-
-        Editor("fold.toggle", "折りたたみの切り替え", "ctrl+k ctrl+l|ctrl+k [", e => e.ToggleFold(e.Caret.Line));
-        Editor("fold.collapseAll", "すべて折りたたむ", "ctrl+k ctrl+0|ctrl+k 0", e => e.FoldAll());
-        Editor("fold.expandAll", "すべて展開", "ctrl+k ctrl+j|ctrl+k 9", e => e.UnfoldAll());
         App("options.toggleWordWrap", "右端での折り返しの切り替え", "alt+z", () =>
         {
             Settings = Settings with { Editor = Settings.Editor with { WordWrap = !Settings.Editor.WordWrap } };

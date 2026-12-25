@@ -368,8 +368,13 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         if (RowSource is null && Folds.Toggle(Buffer.Lines, line) is not null) AfterFold();
     }
 
-    public void FoldAll() { if (RowSource is null) { Folds.CollapseAll(Buffer.Lines); AfterFold(); } }
-    public void UnfoldAll() { Folds.ExpandAll(); AfterFold(); }
+    /// <param name="change">Gets the folds, the text and the first line of every selection.</param>
+    public void ChangeFolds(Action<FoldSet, IReadOnlyList<string>, IReadOnlyList<int>> change)
+    {
+        if (RowSource is not null) return;
+        change(Folds, Buffer.Lines, [.. _selections.Select(s => s.Span.Start.Line).Distinct()]);
+        AfterFold();
+    }
 
     void AfterFold()
     {
