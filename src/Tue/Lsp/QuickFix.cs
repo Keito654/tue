@@ -40,13 +40,14 @@ sealed class QuickFix
 
         void Execute(ServerCommand command)
         {
-            var (known, hasEdited) = (_servers.Versions(server), false);
+            var (known, hasTold) = (_servers.Versions(server), false);
             var running = server.RunAsync(command, (edits, answer) => _refactoring.Apply(what, edits, known, server, isDone =>
             {
-                if (isDone) (known, hasEdited) = (_servers.Versions(server), true);
+                hasTold = true;
+                if (isDone) known = _servers.Versions(server);
                 answer(isDone);
             }));
-            _workbench.Start(() => running, _ => { if (!hasEdited) _workbench.Info($"実行しました: {action.Title}"); });
+            _workbench.Start(() => running, _ => { if (!hasTold) _workbench.Info($"実行しました: {action.Title}"); });
         }
     }
 }

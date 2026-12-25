@@ -62,11 +62,11 @@ def check_a_divider_moves_with_the_mouse_and_the_pointer_shows_it(c):
 def check_nothing_moves_by_itself_unless_animations_are_on(c):
     c.write("a.txt", "text\n")
     for is_on in (False, True):
-        app = configured(c, "a.txt", appearance={"animations": is_on, "animationDuration": 200})
+        app = configured(c, "a.txt", appearance={"animations": is_on, "animationDuration": 1000})
         app.settle()
         before = len(app.frames)
         app.send(CTRL_B)
-        app.pump(1)
+        app.pump(1.5)
         steps = len(app.frames) - before
         assert steps > 4 if is_on else steps <= 2, f"{steps} frames with animations {is_on}"
         app.wait_gone("検索")

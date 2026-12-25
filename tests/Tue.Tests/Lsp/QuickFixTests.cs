@@ -153,9 +153,10 @@ public class QuickFixTests
         lsp.WaitForMessage("workspace/executeCommand");
         lsp.App.Type("1");
         lsp.App.Write(".server/go", "");
-        WaitFor(lsp, "その間に変更されたファイルがある");
         lsp.App.WaitFor(() => Answers(lsp).Length == 1, "the answer");
         Assert.IsFalse(Answers(lsp)[0]);
+        for (var i = 0; i < 40; i++) { lsp.App.Tick(); Thread.Sleep(5); }
+        Assert.Contains("その間に変更されたファイルがある", lsp.App.Screen, "The end of the command does not hide why nothing changed.");
         Assert.AreEqual("1foo", lsp.App.Text);
     }
 
