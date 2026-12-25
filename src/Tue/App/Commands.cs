@@ -15,6 +15,7 @@ enum Scope
     App,
     // The others are the places themselves. What has the focus tells which one it is.
     Editor,
+    Explorer,
     Find,
     Search,
     Terminal,
