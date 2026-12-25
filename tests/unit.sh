@@ -1,13 +1,23 @@
 #!/bin/sh
 # usage: unit.sh     Build tests/Tue.Tests first.
 cd "$(dirname "$0")/Tue.Tests" || exit 1
+[ -x bin/Debug/net11.0/Tue.Tests ] || { echo "Missing bin/Debug/net11.0/Tue.Tests. Build tests/Tue.Tests first." >&2; exit 1; }
 logs=$(mktemp -d)
 export logs
-# With more groups at once than processors, tests with a time limit fail on small machines.
 for folder in */; do
-  ls "$folder"*Tests.cs >/dev/null 2>&1 && echo "${folder%/}"
-done | xargs -P "$(getconf _NPROCESSORS_ONLN)" -n 1 sh -c '
-  bin/Debug/net11.0/Tue.Tests --no-ansi --no-progress --filter "FullyQualifiedName~Tue.Tests.$1." >"$logs/$1" 2>&1
+  set -- "$folder"*Tests.cs
+  [ -f "$1" ] || continue
+  name=${folder%/}
+  if [ "$#" -ge 8 ]; then
+    for file in "$@"; do
+      class=${file##*/}
+      printf '%d %s.%s\n' "$(($(wc -l < "$file")))" "$name" "${class%.cs}"
+    done
+  else
+    printf '%d %s\n' "$(($(cat "$@" | wc -l)))" "$name"
+  fi
+done | LC_ALL=C sort -k1,1nr -k2,2 | cut -d ' ' -f 2 | xargs -P "$(getconf _NPROCESSORS_ONLN)" -n 1 sh -c '
+  bin/Debug/net11.0/Tue.Tests --no-ansi --progress off --filter "FullyQualifiedName~Tue.Tests.$1." >"$logs/$1" 2>&1
   echo $? >"$logs/$1.exit"' sh
 status=0
 for log in "$logs"/*.exit; do
