@@ -319,7 +319,14 @@ sealed partial class EditorView : Visual, ICursorProvider, ITakesText
 
     public void Comment(CommentChange change)
     {
-        if (Document.LineComment is { } token) Edit((buffer, s) => LineEdits.Comment(buffer, s, token, change));
+        var syntax = CommentSyntax.Of(Document.Path);
+        if (syntax.Line is { } token) Edit((buffer, s) => LineEdits.Comment(buffer, s, token, change));
+        else if (syntax.Block is { } tokens) Edit((buffer, s) => BlockCommentEdits.CommentLines(buffer, s, tokens, change));
+    }
+
+    public void ToggleBlockComment()
+    {
+        if (CommentSyntax.Of(Document.Path).Block is { } tokens) Edit((buffer, s) => BlockCommentEdits.Toggle(buffer, s, tokens));
     }
 
     public void ToggleFold(int line)

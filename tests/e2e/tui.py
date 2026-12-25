@@ -16,7 +16,7 @@ def as_kitty_reports(keys):
         key = match.group()
         if key in KITTY_KEYS: return KITTY_KEYS[key]
         if len(key) == 1: return f"\x1b[{ord(key) + 0x60};5u"
-        if len(key) == 2: return f"\x1b[{ord(key[1])};3u"
+        if len(key) == 2: return f"\x1b[{ord(key[1].lower())};{4 if key[1].isupper() else 3}u"
         return key
     return KEY.sub(report, keys)
 

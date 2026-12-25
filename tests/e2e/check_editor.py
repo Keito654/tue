@@ -103,6 +103,18 @@ def check_line_comments_are_added_removed_and_toggled(t):
         assert t.read("a.cs") == after, (keys, t.read("a.cs"))
 
 
+def check_block_comments_are_toggled(t):
+    before = "値 { }\n"
+    t.write("a.css", before)
+    app = t.start("a.css", wait_for="値")
+    for key, after in (("\x1bA", "/*  */値 { }\n"), ("\x1bA", before), ("\x1f", "/* 値 { } */\n"), ("\x1f", before)):
+        app.press(key)
+        app.wait("●")
+        app.press(CTRL_S)
+        app.wait_gone("●")
+        assert t.read("a.css") == after, (key, t.read("a.css"))
+
+
 def check_idle_editor_uses_almost_no_cpu(t):
     t.write("a.cs", "class A { }\n" * 2000)
     app = t.start("a.cs", wait_for="class A")

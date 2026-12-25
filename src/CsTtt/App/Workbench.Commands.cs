@@ -50,6 +50,7 @@ sealed partial class Workbench
 
         Editor("editor.selectAll", "すべて選択", "ctrl+a", e => e.SelectAll());
         Editor("editor.toggleComment", "行コメントの切り替え", "ctrl+/|ctrl+shift+/|ctrl+slash|ctrl+us|cmd+/", e => e.Comment(CommentChange.Toggle));
+        Editor("editor.toggleBlockComment", "ブロックコメントの切り替え", "shift+alt+a|ctrl+shift+a", e => e.ToggleBlockComment());
         Editor("editor.addLineComment", "行コメントの追加", "ctrl+k ctrl+c", e => e.Comment(CommentChange.Add));
         Editor("editor.removeLineComment", "行コメントの削除", "ctrl+k ctrl+u", e => e.Comment(CommentChange.Remove));
         Editor("editor.moveLineUp", "行を上へ移動", "alt+up", e => e.Edit((b, s) => LineEdits.Move(b, s, -1)));
@@ -88,7 +89,7 @@ sealed partial class Workbench
             });
 
         AddMenu("ファイル(F)", "f", "file.new", "workspace.openFolder", null, "file.save", "file.saveAs", "file.encoding", null, "tab.close", "editor.quit");
-        AddMenu("編集(E)", "e", "editor.undo", "editor.redo", null, "editor.cut", "editor.copy", "editor.paste", null, "search.find", "search.replace", "editor.goToLine", null, "editor.toggleComment", "editor.moveLineUp", "editor.moveLineDown", "editor.deleteLine", "editor.insertLineBelow", "editor.joinLines", "editor.sortLinesAsc");
+        AddMenu("編集(E)", "e", "editor.undo", "editor.redo", null, "editor.cut", "editor.copy", "editor.paste", null, "search.find", "search.replace", "editor.goToLine", null, "editor.toggleComment", "editor.toggleBlockComment", "editor.moveLineUp", "editor.moveLineDown", "editor.deleteLine", "editor.insertLineBelow", "editor.joinLines", "editor.sortLinesAsc");
         AddMenu("選択(S)", "s", "editor.selectAll", "editor.goToMatchingBracket");
         AddMenu("表示(V)", "v", "command.palette", null, "sidebar.toggle", "tab.splitRight", "tab.splitDown", "focus.nextGroup", null, "fold.toggle", "fold.collapseAll", "fold.expandAll", "options.toggleWordWrap");
         AddMenu("オプション(O)", "o", "settings.open");

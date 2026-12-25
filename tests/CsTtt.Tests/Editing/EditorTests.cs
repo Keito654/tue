@@ -366,9 +366,10 @@ public class EditorTests
     }
 
     [TestMethod]
-    [DataRow("App.config", "Global\n")]
-    [DataRow("a.runsettings", "Global\n")]
+    [DataRow("App.config", "<!-- Global -->\n")]
+    [DataRow("a.runsettings", "<!-- Global -->\n")]
     [DataRow("a.sln", "# Global\n")]
+    [DataRow("a.txt", "Global\n")]
     public void Ctrl_slash_adds_only_a_comment_the_file_type_has(string name, string expected)
     {
         using var app = new TestApp((name, "Global\n"));
@@ -376,6 +377,42 @@ public class EditorTests
         app.Driver.SendKey('\x1f', TerminalModifiers.Ctrl);
         app.Tick();
         Assert.AreEqual(expected, app.Text);
+    }
+
+    [TestMethod]
+    [DataRow("a.css", "a { }\n", "/* a { } */\n")]
+    [DataRow("a.html", "<p>\n", "<!-- <p> -->\n")]
+    public void Line_comment_keys_use_block_comments_where_the_file_type_has_only_those(string name, string text, string commented)
+    {
+        using var app = new TestApp((name, text));
+        app.Open(name);
+        foreach (var (keys, expected) in ((string, string)[])[("ctrl+/", commented), ("ctrl+/", text), ("ctrl+k ctrl+c", commented), ("ctrl+k ctrl+c", commented), ("ctrl+k ctrl+u", text), ("ctrl+k ctrl+u", text)])
+        {
+            app.Press(keys);
+            Assert.AreEqual(expected, app.Text, keys);
+        }
+    }
+
+    [TestMethod]
+    [DataRow("\eA")]
+    [DataRow("\e[97;4u")]
+    [DataRow("\e[97;6u")]
+    public void The_block_comment_key_toggles_without_typing_a_letter(string key)
+    {
+        using var app = new TestApp(("a.cs", "int x;\n"));
+        app.Open("a.cs");
+        app.Type(key);
+        app.Type("値");
+        Assert.AreEqual("/* 値 */int x;\n", app.Text);
+        app.Type(key);
+        Assert.AreEqual("値int x;\n", app.Text);
+        app.Press("alt+a");
+        Assert.AreEqual("値int x;\n", app.Text);
+        app.Press("ctrl+a", "ctrl+c");
+        Assert.AreEqual("値int x;\n", app.Workbench.Copied);
+        app.Press("ctrl+home");
+        app.Type("猫" + key);
+        Assert.AreEqual("猫/*  */値int x;\n", app.Text);
     }
 
     [TestMethod]
