@@ -220,10 +220,12 @@ static class Protocol
            select new CodeAction(action.GetProperty("title").GetString()!) { Raw = action },
     ];
 
+    /// <summary>A list of actions can hold commands too. Such a command alone has its name where an action has a command inside.</summary>
+    public static bool IsCommand(JsonElement action) => action.Get("command") is { ValueKind: JsonValueKind.String };
+
     public static (IReadOnlyList<FileEdit> Edits, ServerCommand? Command) ReadAction(JsonElement action)
     {
-        // A command alone has its name where an action has a command inside.
-        var command = action.Get("command") is { ValueKind: JsonValueKind.String } ? action : action.Get("command");
+        var command = IsCommand(action) ? action : action.Get("command");
         return (action.Get("edit") is { } edit ? ReadWorkspaceEdit(edit) : [], command is { } given ? new(given.GetProperty("command").GetString()!, given.Get("arguments") ?? default) : null);
     }
 
