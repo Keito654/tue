@@ -14,7 +14,7 @@ sealed partial class Workbench
 
         Editor("multicursor.selectNext", "次の一致を選択に追加", "ctrl+d|cmd+d", e => e.SelectNext(MatchesCase()));
         Editor("multicursor.moveToNext", "選択を次の一致へ移動", "ctrl+k ctrl+d", e => e.SelectNext(MatchesCase(), movesLast: true));
-        Editor("multicursor.selectAll", "一致をすべて選択", "ctrl+shift+l|ctrl+f2|shift+cmd+l|ctrl+k l", e => e.SelectAll(MatchesCase()));
+        Editor("multicursor.selectAll", "一致をすべて選択", "ctrl+shift+l|ctrl+f2|shift+cmd+l|ctrl+k a", e => e.SelectAll(MatchesCase()));
         Editor("multicursor.addCursorAbove", "カーソルを上に追加", "ctrl+alt+up|ctrl+shift+up", e => e.AddCarets(-1));
         Editor("multicursor.addCursorBelow", "カーソルを下に追加", "ctrl+alt+down|ctrl+shift+down", e => e.AddCarets(1));
         Editor("multicursor.undoCursor", "カーソルの操作を元に戻す", "ctrl+u|cmd+u", e => e.UndoSelection());
@@ -23,7 +23,7 @@ sealed partial class Workbench
             Editor($"editor.columnSelect{name}", $"矩形選択を{title}へ広げる", $"ctrl+shift+alt+{name.ToLowerInvariant()}", e => e.ExtendBox(rows, cells));
         Editor("editor.columnSelectPageUp", "矩形選択を1画面上へ広げる", "ctrl+shift+alt+pageup", e => e.ExtendBoxByPage(-1));
         Editor("editor.columnSelectPageDown", "矩形選択を1画面下へ広げる", "ctrl+shift+alt+pagedown", e => e.ExtendBoxByPage(1));
-        Commands.Add("search.selectAllMatches", "一致をすべて選択してエディタへ移動", "alt+enter|ctrl+k l", Scope.Find, () => Editors.Active.Find.SelectAll());
+        Commands.Add("search.selectAllMatches", "一致をすべて選択してエディタへ移動", "alt+enter|ctrl+k a", Scope.Find, () => Editors.Active.Find.SelectAll());
 
         Lines("editor.copyLineUp", "行を上へコピー", "shift+alt+up", (b, s, _) => LineEdits.Copy(b, s, -1));
         Lines("editor.copyLineDown", "行を下へコピー", "shift+alt+down", (b, s, _) => LineEdits.Copy(b, s, 1));
@@ -71,6 +71,7 @@ sealed partial class Workbench
     {
         if (_lastEdit is not var (file, at)) { Info("まだ編集していません"); return; }
         bool Shows(Tab? tab) => tab?.Editor?.Document is { IsReadOnly: false } document && NameOf(document) == file;
+        Visit();
         if (Shows(ActiveTab)) { }
         else if (Editors.Groups.FirstOrDefault(group => group.Tabs.Any(Shows)) is { } group)
         {
@@ -81,5 +82,6 @@ sealed partial class Workbench
         else if (OpenFile(file) is null) return;
         ActiveEditor!.GoTo(at);
         Editors.FocusActive();
+        Visit(isJump: true);
     }
 }

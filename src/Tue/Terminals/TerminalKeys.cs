@@ -41,6 +41,8 @@ static class TerminalKeys
         if (e.Char is not { } c) return null;
         if (ctrl && alt && !char.IsControl(c)) return null;
         if (alt) return $"\e{(shift ? char.ToUpperInvariant(c) : c)}";
+        // The library knows this one only as Ctrl+^.
+        if (ctrl && c == '6') return "\x1e";
         return ctrl || char.IsControl(c) ? c.ToString() : null;
     }
 

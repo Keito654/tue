@@ -221,6 +221,7 @@ sealed class Choice<T>() : JsonStringEnumConverter<T>(JsonNamingPolicy.KebabCase
 [JsonConverter(typeof(Choice<GitFileView>))] public enum GitFileView { List, Tree }
 
 [JsonSerializable(typeof(AppSettings))]
+[JsonSerializable(typeof(Recent))]
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, UseStringEnumConverter = true, RespectNullableAnnotations = true)]
 sealed partial class SettingsJson : JsonSerializerContext;
 

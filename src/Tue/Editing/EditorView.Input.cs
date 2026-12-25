@@ -92,7 +92,15 @@ sealed partial class EditorView
     protected override void OnPointerPressed(PointerEventArgs e)
     {
         // The editor sees what is meant for its popup before the popup does.
-        if (e.Button is not (TerminalMouseButton.Left or TerminalMouseButton.Middle) || e.OriginalSource != this) return;
+        if (e.OriginalSource != this) return;
+        if (e.Button == TerminalMouseButton.Right)
+        {
+            e.Handled = true;
+            var place = PositionAt(e.LocalX, e.LocalY);
+            if (_selections.IndexFrom(place) is var near && (near == _selections.Count || place < _selections[near].Span.Start)) Select(Selection.At(place), reveal: false);
+            if (!e.IsSecondReport()) MenuWanted?.Invoke(this, e.UiX, e.UiY);
+        }
+        if (e.Button is not (TerminalMouseButton.Left or TerminalMouseButton.Middle)) return;
         e.Handled = true;
         var (shift, alt, middle) = (e.Modifiers.HasFlag(TerminalModifiers.Shift), e.Modifiers.HasFlag(TerminalModifiers.Alt), e.Button == TerminalMouseButton.Middle);
         if (e.IsSecondReport())
@@ -130,6 +138,11 @@ sealed partial class EditorView
             StartDrag(Drag.Text, TextSpan.At(shift ? Selection.Anchor : at));
             SelectDragged(new(_dragOrigin.Start, at), reveal: !alt);
         }
+    }
+
+    public void OpenMenu()
+    {
+        if (TryGetCursorCell(out var x, out var y)) MenuWanted?.Invoke(this, x, y + 1); else MenuWanted?.Invoke(this, Bounds.X + GutterWidth, Bounds.Y);
     }
 
     void StartDrag(Drag kind, TextSpan origin)

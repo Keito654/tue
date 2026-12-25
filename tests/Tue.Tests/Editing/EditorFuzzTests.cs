@@ -15,7 +15,7 @@ public class EditorFuzzTests
 
     static readonly string[] CaretKeys =
     [
-        "ctrl+d", "ctrl+k ctrl+d", "ctrl+k l", "ctrl+alt+up", "ctrl+alt+up", "ctrl+alt+up", "ctrl+alt+down", "ctrl+alt+down", "ctrl+alt+down", "ctrl+u", "shift+alt+i", "escape", "ctrl+c",
+        "ctrl+d", "ctrl+k ctrl+d", "ctrl+k a", "ctrl+alt+up", "ctrl+alt+up", "ctrl+alt+up", "ctrl+alt+down", "ctrl+alt+down", "ctrl+alt+down", "ctrl+u", "shift+alt+i", "escape", "ctrl+c",
         "ctrl+shift+alt+up", "ctrl+shift+alt+down", "ctrl+shift+alt+left", "ctrl+shift+alt+right", "ctrl+shift+alt+pagedown",
         "shift+alt+right", "shift+alt+left", "ctrl+k ctrl+b", "ctrl+k ctrl+k", "ctrl+k ctrl+g", "shift+alt+up", "shift+alt+down", "ctrl+l", "ctrl+]", "ctrl+k ctrl+x",
     ];

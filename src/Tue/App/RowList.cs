@@ -10,7 +10,7 @@ using XenoAtom.Terminal.UI.Styling;
 
 namespace Tue.App;
 
-sealed class RowList : Visual, IHasScope, ITakesText
+sealed class RowList : Visual, IHasScope, ITakesText, IHasMenu
 {
     readonly State<int> _version = new(0);
     int _top;
@@ -99,6 +99,13 @@ sealed class RowList : Visual, IHasScope, ITakesText
         if (e.IsSecondReport()) { if (row >= 0 && e.Button == TerminalMouseButton.Left) DoubleClicked?.Invoke(row, e); return; }
         if (row >= 0) Select(row);
         Pressed?.Invoke(row, e);
+    }
+
+    /// <summary>Does what a right click on the selected row does.</summary>
+    public void OpenMenu()
+    {
+        var (x, y) = (Bounds.X + 4, Bounds.Y + Math.Max(0, Selected - _top) + 1);
+        Pressed?.Invoke(Selected, new() { RawEvent = new() { X = x, Y = y, Kind = TerminalMouseKind.Down, Button = TerminalMouseButton.Right }, UiX = x, UiY = y });
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
@@ -199,6 +206,8 @@ sealed record ListRow(params (string Text, Tone Color)[] Left)
     /// <summary>Goes to the right too, but gives way to the left side and loses its start first. For paths.</summary>
     public string Detail { get; init; } = "";
     public Action? Open { get; init; }
+    /// <summary>Opens it beside the active editor. Null when there is no difference.</summary>
+    public Action? OpenAside { get; init; }
 
     public int Width => Left.Concat(Right).Sum(part => CellText.Width(part.Text, 4));
 

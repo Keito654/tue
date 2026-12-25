@@ -47,7 +47,7 @@ public class CursorTests
         app.Press("ctrl+k ctrl+d");
         Assert.AreEqual("^foo| ^Foo| food\n日本 ^foo| 日本語\nfoo", app.Marked());
         app.Press("escape");
-        app.Press("ctrl+k l");
+        app.Press("ctrl+k a");
         Assert.AreEqual("^foo| ^Foo| ^foo|d\n日本 ^foo| 日本語\n^foo|", app.Marked());
     }
 
@@ -317,5 +317,18 @@ public class CursorTests
         using var app = Opened("a a a");
         app.Press("ctrl+d", "ctrl+d", "ctrl+d");
         app.Find("(3 カーソル)");
+    }
+
+    [TestMethod]
+    [DataRow(0, 1, "^one| two\n^one| two")]
+    [DataRow(1, 3, "^one| two\n^one| two")]
+    [DataRow(1, 5, "one two\none t|wo")]
+    public void A_right_click_keeps_the_selections_that_it_hits(int line, int column, string after)
+    {
+        using var app = Opened("^one| two\n^one| two");
+        var (x, y) = app.Find("one two");
+        app.Type($"\e[<2;{x + column + 1};{y + line + 1}M\e[<2;{x + column + 1};{y + line + 1}m");
+        Assert.AreEqual(after, app.Marked());
+        app.Find("コピー");
     }
 }
