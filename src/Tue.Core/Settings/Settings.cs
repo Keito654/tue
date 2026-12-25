@@ -293,6 +293,8 @@ public static class SettingsFile
         catch (Exception e) when (IsExpected(e)) { return (null, $"settings.json を読めません: {e.Message}"); }
     }
 
+    static readonly JsonDocumentOptions Lenient = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+
     static byte[] Empty => [.. "{}"u8, .. Encoding.UTF8.GetBytes(Environment.NewLine)];
 
     static byte[] WithoutBlank(byte[] json) => json.AsSpan().IndexOfAnyExcept(" \t\r\n"u8) < 0 ? Empty : json;
@@ -305,7 +307,7 @@ public static class SettingsFile
         try { return (JsonSerializer.Deserialize(json, SettingsJson.Default.AppSettings) ?? new(), []); }
         catch (JsonException) { }
 
-        using var file = JsonDocument.Parse(json, new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+        using var file = JsonDocument.Parse(json, Lenient);
         if (file.RootElement.ValueKind != JsonValueKind.Object) throw new JsonException("{ で始まっていません");
         var (settings, usable, refused) = (new AppSettings(), new JsonObject(), new List<string>());
         Take(file.RootElement, usable, ToJson(settings), "");
@@ -367,9 +369,19 @@ public static class SettingsFile
             return settings;
         }
         if (path is not ["editor", "languageOverrides", _, ..]) return JsonEdit.Set(json, path, value, At(defaults, path));
-        if (At(JsonNode.Parse(json, documentOptions: new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }), path.AsSpan(..3)) is null && At(defaults, path.AsSpan(..3)) is JsonObject entry)
+        if (!Has(json, path.AsSpan(..3)) && At(defaults, path.AsSpan(..3)) is JsonObject entry)
             foreach (var (name, initial) in entry) json = JsonEdit.Set(json, [.. path[..3], name], initial, null);
         return JsonEdit.Set(json, path, value, null);
+    }
+
+    /// <remarks>A <see cref="JsonNode"/> of the file would throw where a name is there twice. This takes the last one, as everything else does.</remarks>
+    static bool Has(byte[] json, ReadOnlySpan<string> path)
+    {
+        using var file = JsonDocument.Parse(json, Lenient);
+        var at = file.RootElement;
+        foreach (var name in path)
+            if (at.ValueKind != JsonValueKind.Object || !at.TryGetProperty(name, out at)) return false;
+        return at.ValueKind != JsonValueKind.Null;
     }
 
     // A crash or a full disk in the middle of writing must not cost the user the old settings.
