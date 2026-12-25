@@ -177,6 +177,15 @@ public class QuickFixTests
     }
 
     [TestMethod]
+    public void An_edit_without_a_text_is_told_and_changes_nothing()
+    {
+        using var lsp = Start(Actions($$"""{ "title": "Fix", "edit": {{Changes("$uri", Edit(0, 0, 3, "bar").Replace("\"bar\"", "null"))}} }"""));
+        Choose(lsp, "Fix");
+        WaitFor(lsp, "言語サーバーの答えに newText がありません");
+        Assert.AreEqual("foo", lsp.App.Text);
+    }
+
+    [TestMethod]
     public void Nothing_to_do_is_told()
     {
         using var lsp = Start("\"textDocument/codeAction\": null");
