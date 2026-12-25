@@ -1,3 +1,5 @@
+using System.Text;
+using Tue.Editing;
 using Tue.Settings;
 using XenoAtom.Terminal;
 using XenoAtom.Terminal.UI;
@@ -81,6 +83,7 @@ sealed class FrameLines(Rectangle area)
 sealed class Frame : Visual
 {
     readonly Visual _content;
+    readonly Edge _edge = new();
     readonly State<int> _drawn = new(0);
     bool _isRedrawing;
 
@@ -90,6 +93,7 @@ sealed class Frame : Visual
         HorizontalAlignment = Align.Stretch;
         VerticalAlignment = Align.Stretch;
         AttachChild(content);
+        AttachChild(_edge);
         AddHandler(PasteEvent, (_, _) => Used?.Invoke(), handledEventsToo: true);
         AddHandler(PointerPressedEvent, (_, _) => Used?.Invoke(), handledEventsToo: true);
     }
@@ -113,17 +117,23 @@ sealed class Frame : Visual
         _drawn.Value++;
     }
 
-    protected override int ChildrenCount => 1;
-    protected override Visual GetChild(int index) => _content;
+    protected override int ChildrenCount => 2;
+    protected override Visual GetChild(int index) => index == 0 ? _content : _edge;
 
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
     {
-        _content.Measure(new LayoutConstraints(0, Math.Max(0, constraints.MaxWidth - 2), 0, Math.Max(0, constraints.MaxHeight - 1)));
+        var inside = new LayoutConstraints(0, Math.Max(0, constraints.MaxWidth - 2), 0, Math.Max(0, constraints.MaxHeight - 1));
+        _content.Measure(inside);
+        _edge.Measure(inside);
         return SizeHints.Flex(Size.Zero, Size.Zero, new Size(int.MaxValue, int.MaxValue), 1, 1, 1, 1);
     }
 
     protected override void ArrangeCore(in Rectangle r)
-        => _content.Arrange(new Rectangle(r.X + 1, r.Y, Math.Max(0, r.Width - 2), Math.Max(0, r.Height - 1)));
+    {
+        var inside = new Rectangle(r.X + 1, r.Y, Math.Max(0, r.Width - 2), Math.Max(0, r.Height - 1));
+        _content.Arrange(inside);
+        _edge.Arrange(inside.Width > 0 ? inside with { X = inside.Right - 1, Width = 1 } : inside);
+    }
 
     protected override void RenderOverride(CellBuffer buffer)
     {
@@ -139,5 +149,25 @@ sealed class Frame : Visual
         lines.AddHorizontal(r.X, r.Bottom - 1, r.Width);
         lines.Add(_content, r);
         lines.Draw(buffer);
+    }
+}
+
+/// <summary>Clears the wide characters that a panel sliding past the right end of the frame leaves half inside. A terminal would show the other half over the line, and the framework would not know that the line is gone.</summary>
+sealed class Edge : Visual
+{
+    public Edge()
+    {
+        IsHitTestVisible = false;
+        HorizontalAlignment = Align.Stretch;
+        VerticalAlignment = Align.Stretch;
+    }
+
+    protected override SizeHints MeasureCore(in LayoutConstraints constraints)
+        => SizeHints.Flex(Size.Zero, Size.Zero, new Size(1, int.MaxValue), 0, 1, 1, 1);
+
+    protected override void RenderOverride(CellBuffer buffer)
+    {
+        for (var y = Bounds.Y; y < Bounds.Bottom; y++)
+            if (buffer.GetCell(Bounds.X, y) is var cell && CellText.WidthOf(cell.Grapheme ?? cell.Rune.ToString()) > 1) buffer.SetCell(Bounds.X, y, new Rune(' '), cell.Style);
     }
 }
