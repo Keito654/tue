@@ -27,7 +27,7 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
     Visual? _second;
     bool _dragging;
     /// <summary>Whether the user chose the size here. Any other size has to leave a third to the other side.</summary>
-    bool _isChosen;
+    readonly State<bool> _isChosen = new(false);
     bool _isOverGrip;
     int _slide;
 
@@ -45,7 +45,7 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
     public Visual? First { get => _first; set { Replace(ref _first, value); _shown.Value++; } }
     public Visual? Second { get => _second; set { Replace(ref _second, value); _shown.Value++; } }
     public bool IsSideBySide { get => _sideBySide; set { _sideBySide = value; _shown.Value++; } }
-    public double PaneSize { get => _size.Value; set => (_isChosen, _size.Value) = (false, value); }
+    public double PaneSize { get => _size.Value; set => (_isChosen.Value, _size.Value) = (false, value); }
 
     void Replace(ref Visual? field, Visual? value)
     {
@@ -74,7 +74,7 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
             Sizing.Second => room - (int)_size.Value,
             _ => (int)Math.Round(room * _size.Value),
         };
-        var rest = _isChosen ? least : Math.Max(least, room / 3);
+        var rest = _isChosen.Value ? least : Math.Max(least, room / 3);
         return _sizing == Sizing.First ? Math.Clamp(wanted, least, room - rest) : Math.Clamp(wanted, _sizing == Sizing.Second ? rest : least, room - least);
     }
 
@@ -192,7 +192,7 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
         var length = _sideBySide ? Bounds.Width : Bounds.Height;
         var at = _sideBySide ? e.UiX - Bounds.X : e.UiY - Bounds.Y - (Grip.Y - Place(Bounds).First.Bottom);
         var room = Math.Max(1, length - Gap);
-        _isChosen = true;
+        _isChosen.Value = true;
         _size.Value = _sizing switch
         {
             Sizing.First => Math.Clamp(at, 3, Math.Max(3, room - 3)),
@@ -215,7 +215,7 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
         if (!HasBoth) return;
         var (first, second) = Place(Bounds);
         var side = _sizing == Sizing.First ? first : second;
-        (_isChosen, _size.Value) = (true, Math.Max(3, (_sideBySide ? side.Width : side.Height) + step));
+        (_isChosen.Value, _size.Value) = (true, Math.Max(3, (_sideBySide ? side.Width : side.Height) + step));
     }
 
     Visual? Side => _sizing == Sizing.First ? _first : _second;
