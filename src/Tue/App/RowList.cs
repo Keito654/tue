@@ -208,6 +208,8 @@ sealed record ListRow(params (string Text, Tone Color)[] Left)
     public Action? Open { get; init; }
     /// <summary>What the Tab key puts into the field above the list.</summary>
     public string? Completion { get; init; }
+    /// <summary>What one click does, for a row where that is less than <see cref="Open"/>.</summary>
+    public Action? Preview { get; init; }
     /// <summary>Opens it beside the active editor. Null when there is no difference.</summary>
     public Action? OpenAside { get; init; }
 

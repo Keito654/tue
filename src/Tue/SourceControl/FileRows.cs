@@ -46,8 +46,9 @@ sealed class FileRows(Func<bool> isTree, Action changed)
     /// <summary>Where the next folder of a path ends, or -1. A repository inside of this one is listed with a "/" at its end, and is no folder.</summary>
     static int FolderEnd(string path, int start) => path.IndexOf('/', start) is var end && end == path.Length - 1 ? -1 : end;
 
-    public static Row Of(string group, string key, Change change, Action open) => new(group, key, change.Path, open)
+    public static Row Of(string group, string key, Change change, Action<bool> open) => new(group, key, change.Path)
     {
+        OpenTab = open,
         Badge = change.Kind switch
         {
             ChangeKind.Added => "A",

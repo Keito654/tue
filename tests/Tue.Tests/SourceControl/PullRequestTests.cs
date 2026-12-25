@@ -113,6 +113,7 @@ public class PullRequestTests
         StringAssert.Contains(app.Screen, "最後の行");
 
         Choose(app, "変更.cs");
+        Assert.IsTrue(app.Workbench.Sidebar.HasFocusWithin);
         StringAssert.Contains(app.Screen, "変更.cs (#12)");
         StringAssert.Contains(app.Screen, "main → topic");
         StringAssert.Contains(app.Row("// 後"), "// 前");

@@ -1,4 +1,5 @@
 using Tue.Git;
+using Tue.SourceControl;
 
 namespace Tue.Tests.SourceControl;
 
@@ -13,7 +14,6 @@ public class ChangesPanelTests
         app.Write("a.txt", "2\n");
         app.OpenChanges("変更 (2)");
         app.ClickOn("日本語 名.txt");
-        app.OpenChanges("変更 (2)");
         app.Type(" ");
         app.WaitForText("ステージ済み (1)");
         app.ClickOn("(main) に");
@@ -242,6 +242,39 @@ public class ChangesPanelTests
         app.WaitForText("a.txt @");
         app.WaitForText("+二");
         Assert.IsTrue(app.Editor.Document.IsReadOnly);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_click_moves_to_the_editor_only_when_the_setting_says_so(bool focusOnOpen)
+    {
+        using var app = TestGit.AppWithCommit(("a.txt", "1\n"), ("b.txt", "1\n"), (".settings/settings.json", $$"""{ "editor": { "focusOnOpen": {{(focusOnOpen ? "true" : "false")}} } }"""));
+        app.Write("a.txt", "2\n");
+        app.Write("b.txt", "2\n");
+        app.Write("c.txt", "2\n");
+        app.OpenChanges("変更 (3)");
+        foreach (var (row, shown) in (ReadOnlySpan<(string, string)>)[("M a.txt", "変更 1/1"), ("U c.txt", " c.txt ✕"), ("● 最初", "Author: 山田 太郎")])
+        {
+            app.ClickOn(row);
+            app.WaitForText(shown);
+            Assert.AreEqual(focusOnOpen, app.Workbench.Editors.Active.HasFocusWithin, row);
+        }
+    }
+
+    [TestMethod]
+    public void Enter_and_a_double_click_move_to_the_editor()
+    {
+        using var app = TestGit.AppWithCommit(("a.txt", "1\n"));
+        app.Write("a.txt", "2\n");
+        app.OpenChanges("M a.txt");
+        var (x, y) = app.Find("M a.txt");
+        app.ClickLikeATerminal(x, y);
+        app.ClickLikeATerminal(x, y);
+        app.WaitFor(() => app.Workbench.Editors.Active.HasFocusWithin, "the diff to have the focus");
+        app.OpenChanges("● 最初");
+        app.Press("end", "down", "down", "enter");
+        app.WaitFor(() => app.Workbench.ActiveTab is PatchTab && app.Workbench.Editors.Active.HasFocusWithin, "the commit to have the focus");
     }
 
     [TestMethod]

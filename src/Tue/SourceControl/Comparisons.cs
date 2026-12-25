@@ -40,19 +40,19 @@ static class Comparisons
         });
     }
 
-    public static void OpenUnstaged(Workbench workbench, GitRepository repository, string path)
+    public static void OpenUnstaged(Workbench workbench, GitRepository repository, string path, bool focus = true)
     {
         var file = repository.Absolute(path);
-        Open(workbench, new($"diff:unstaged:{file}", $"{Path.GetFileName(file)} (差分)", file, "ステージ", "作業ツリー", () => ReadUnstaged(repository, path)));
+        Open(workbench, new($"diff:unstaged:{file}", $"{Path.GetFileName(file)} (差分)", file, "ステージ", "作業ツリー", () => ReadUnstaged(repository, path)), focus);
     }
 
-    public static void OpenStaged(Workbench workbench, GitRepository repository, string path)
+    public static void OpenStaged(Workbench workbench, GitRepository repository, string path, bool focus = true)
     {
         var file = repository.Absolute(path);
-        Open(workbench, new($"diff:staged:{file}", $"{Path.GetFileName(file)} (ステージ済み)", file, "HEAD", "ステージ", () => ReadStaged(repository, path)));
+        Open(workbench, new($"diff:staged:{file}", $"{Path.GetFileName(file)} (ステージ済み)", file, "HEAD", "ステージ", () => ReadStaged(repository, path)), focus);
     }
 
-    static void Open(Workbench workbench, Comparison comparison) => workbench.OpenTab(new DiffTab(workbench, comparison) { IsPreview = true });
+    static void Open(Workbench workbench, Comparison comparison, bool focus) => workbench.OpenTab(new DiffTab(workbench, comparison) { IsPreview = true }, focus);
 
     static async Task<Versions> ReadUnstaged(GitRepository repository, string path)
     {
@@ -81,11 +81,11 @@ static class Comparisons
         if (tab is IHasChanges changes && !changes.Step(direction)) workbench.Info(direction > 0 ? "これより下に変更はありません" : "これより上に変更はありません");
     }
 
-    public static void OpenConflict(Workbench workbench, GitRepository repository, string path)
+    public static void OpenConflict(Workbench workbench, GitRepository repository, string path, bool focus = true)
     {
         if (workbench.FindDocument(repository.Absolute(path)) is { IsDirty: true } edited)
             workbench.Choose($"{edited.Title} に保存していない変更があります。競合の画面は保存した内容から始めます。", ("保存して開く", () => workbench.Save(edited, () => OpenConflict(workbench, repository, path))));
-        else workbench.Start(() => Conflict.ReadAsync(repository, path), conflict => workbench.OpenTab(conflict.Open(workbench)));
+        else workbench.Start(() => Conflict.ReadAsync(repository, path), conflict => workbench.OpenTab(conflict.Open(workbench), focus));
     }
 
     public static bool TryOpenPullRequest(Workbench workbench, string target)

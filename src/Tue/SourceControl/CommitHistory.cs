@@ -28,18 +28,18 @@ sealed class CommitHistory(Workbench workbench, FileRows fileRows, Action change
         var rows = new List<Row>();
         foreach (var commit in _commits)
         {
-            void Open() => ShowPatch(repository, commit, null);
             void Fold() => Toggle(repository, commit);
             var isOpen = _open.Contains(commit.Id);
-            rows.Add(new(Group, commit.Id, commit.Subject.Length > 0 ? commit.Subject : "(メッセージなし)", Open)
+            rows.Add(new(Group, commit.Id, commit.Subject.Length > 0 ? commit.Subject : "(メッセージなし)")
             {
+                OpenTab = focus => ShowPatch(repository, commit, null, focus),
                 Badge = Icons.Commit, Color = Palette.Text, Detail = commit.ShortId, IsUnfolded = isOpen, Fold = Fold, Toggle = Fold,
             });
             if (!isOpen) continue;
             if (!_files.TryGetValue(commit.Id, out var files)) rows.Add(Text(commit.Id + ":loading", "読み込み中…", 1));
             // A merge usually changes nothing that its first parent does not have.
             else if (files.Count == 0) rows.Add(Text(commit.Id + ":empty", "変わったファイルはありません", 1));
-            else rows.AddRange(fileRows.Of(Group, commit.Id + ":", files, file => FileRows.Of(Group, $"{commit.Id}:{file.Path}", file, () => ShowPatch(repository, commit, file))));
+            else rows.AddRange(fileRows.Of(Group, commit.Id + ":", files, file => FileRows.Of(Group, $"{commit.Id}:{file.Path}", file, focus => ShowPatch(repository, commit, file, focus))));
         }
         if (_commits.Count == _wanted) rows.Add(new(Group, "more", "さらに読み込む…", () => { _wanted += PageSize; changed(); }) { Badge = "↓", IsMuted = true });
         return rows;
@@ -68,8 +68,8 @@ sealed class CommitHistory(Workbench workbench, FileRows fileRows, Action change
             workbench.Start(() => repository.FilesOfAsync(commit), files => { _files[commit.Id] = files; changed(); });
     }
 
-    void ShowPatch(GitRepository repository, Commit commit, Change? file)
-        => workbench.Start(() => repository.PatchAsync(commit, file), patch => workbench.OpenTab(PatchTab.Create(workbench, commit, file, patch)));
+    void ShowPatch(GitRepository repository, Commit commit, Change? file, bool focus)
+        => workbench.Start(() => repository.PatchAsync(commit, file), patch => workbench.OpenTab(PatchTab.Create(workbench, commit, file, patch), focus));
 }
 
 /// <summary>What stands above the commits: a title and the branch.</summary>
