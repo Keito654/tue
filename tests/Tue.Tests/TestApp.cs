@@ -26,7 +26,8 @@ sealed class TestApp : IDisposable
     public TestApp(KeyEncoding keys, bool isMac, int columns, int rows, Action<string> prepare, params (string Path, string Text)[] files)
     {
         _keys = keys;
-        Root = Directory.CreateTempSubdirectory("tue-").FullName;
+        // On Windows .NET makes the name six characters longer, which would take room from what stands next to it on the screen.
+        Root = (OperatingSystem.IsWindows() ? Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"tue-{Path.GetRandomFileName()[..6]}")) : Directory.CreateTempSubdirectory("tue-")).FullName;
         // macOS reports the temporary folder through a link. Git and the file system then disagree about paths.
         Root = new DirectoryInfo(Root).ResolveLinkTarget(true)?.FullName ?? (Root.StartsWith("/var/") ? "/private" + Root : Root);
         foreach (var (path, text) in files) Write(path, text);
