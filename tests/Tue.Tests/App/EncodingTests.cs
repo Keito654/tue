@@ -20,7 +20,7 @@ public class EncodingTests
     public void Japanese_typed_into_a_Shift_JIS_file_is_saved_in_Shift_JIS()
     {
         using var app = Start("a.txt", "表示\r\n");
-        Assert.Contains("Shift_JIS  CRLF", app.Screen);
+        Assert.Contains("Shift_JIS   CRLF", app.Screen);
         app.Press("end");
         app.Type("能力ﾊﾞ〜");
         app.Press("ctrl+s");

@@ -250,7 +250,7 @@ public class CompletionTests
     public void The_list_stays_inside_of_the_editor()
     {
         using var lsp = Start(text: new string(' ', 85));
-        lsp.App.Resize(60, 12);
+        lsp.App.Resize(62, 15);
         lsp.App.Press("end");
         lsp.App.Type("p");
         WaitForList(lsp, "print");

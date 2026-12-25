@@ -3,13 +3,14 @@ import fcntl, os, pty, re, select, signal, struct, subprocess, termios, time
 import pyte
 COLS, ROWS = 120, 40
 STRIP = re.compile(rb"\x1b\[[<>=?][0-9;]*[umpqn]|\x1bP.*?\x1b\\|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;]* q|\x1b\[\?[0-9;]*\$p|\x1b_.*?\x1b\\", re.S)
+POINTER = re.compile(rb"\x1b\]22;([a-z-]*)\x1b\\")
 SYNC_END = b"\x1b[?2026l"
 ASKED = re.compile(rb"\x1b\[(?:6n|\?u|0?c|>1u)")
 
 # Terminals such as kitty and Ghostty report keys in another form to programs that ask for it. KEYS=kitty runs the checks as if in one of them.
 IS_KITTY = os.environ.get("KEYS") == "kitty"
 KEY = re.compile(r"\x1b\[200~.*?\x1b\[201~|\x1b\[[0-9;<?]*[A-Za-z~]|\x1bO[A-Z]|\x1b[^\x1b]|[\x00-\x1f]", re.S)
-KITTY_KEYS = {"\x1b": "\x1b[27u", "\x1b[Z": "\x1b[9;2u", "\x1bOR": "\x1b[13~", "\x1b[1;2R": "\x1b[13;2~", "\x00": "\x1b[32;5u", "\x1f": "\x1b[47;5u", "\r": "\r", "\t": "\t"}
+KITTY_KEYS = {"\x1b": "\x1b[27u", "\x1b[Z": "\x1b[9;2u", "\x1bOR": "\x1b[13~", "\x1b[1;2R": "\x1b[13;2~", "\x00": "\x1b[32;5u", "\x1f": "\x1b[47;5u", "\x1c": "\x1b[92;5u", "\r": "\r", "\t": "\t"}
 
 
 def as_kitty_reports(keys):
@@ -36,10 +37,11 @@ class Tui:
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLS, 0, 0))
         self.t0 = time.perf_counter() + 0.05
         self.screen = pyte.Screen(COLS, ROWS); self.stream = pyte.ByteStream(self.screen)
-        self.tail = b""; self.frames = []; self.visible = True; self.bytes = 0; self.alive = True; self.shape = None; self.reports_keys = False; self.carry = b""
+        self.tail = b""; self.frames = []; self.visible = True; self.bytes = 0; self.alive = True; self.reports_keys = False; self.carry = b""; self.pointer = None; self.shape = None
     def _feed(self, data):
         arrived = time.perf_counter()  # before the slow Python screen model runs
         self.bytes += len(data); self.tail += data
+        if shapes := POINTER.findall(self.tail): self.pointer = shapes[-1].decode()
         while True:
             i = self.tail.find(SYNC_END)
             if i < 0: break

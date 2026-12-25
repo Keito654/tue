@@ -317,7 +317,7 @@ public class DiffTabTests
             Assert.IsFalse(editor.Document.IsReadOnly);
             if (app.Cursor is not var (x, y)) { Assert.Fail($"step {step}: no cursor\n{app.Screen}"); return; }
             var line = buffer[editor.Caret.Line];
-            if (editor.Caret.Column < line.Length && !app.Rows()[y - 2].Contains('⋯'))
+            if (editor.Caret.Column < line.Length && !app.Screen.Split('\n')[y].Contains('⋯'))
             {
                 var expected = CellText.Visible(line.AsSpan(editor.Caret.Column..CellText.Next(line, editor.Caret.Column))).ToString();
                 Assert.AreEqual(expected[..1], app.Driver.Screen[x, y].Text[..1], $"step {step}\n{app.Screen}");

@@ -16,13 +16,13 @@ public class ChangesPanelTests
         app.OpenChanges("変更 (2)");
         app.Type(" ");
         app.WaitForText("ステージ済み (1)");
-        app.ClickOn("にコミット");
+        app.ClickOn("(main) に");
         app.Type("修正: 𠮟る「が」を直す #1");
         app.Press("enter");
         app.WaitForText("コミットしました");
         Assert.AreEqual("修正: 𠮟る「が」を直す #1\n", app.Git("log", "-1", "--format=%B").Replace("\n\n", "\n"));
         Assert.AreEqual("日本語 名.txt", app.Git("-c", "core.quotepath=false", "show", "--format=", "--name-only").Trim());
-        app.WaitForText("にコミット");
+        app.WaitForText("(main) に");
         app.WaitForText("› ● 修正");
     }
 
@@ -64,7 +64,7 @@ public class ChangesPanelTests
         app.Write("a.txt", "2\n");
         app.Write("b.txt", "1\n");
         app.OpenChanges("変更 (2)");
-        app.ClickOn("にコミット");
+        app.ClickOn("(main) に");
         app.Type("全部");
         app.Press("enter");
         app.WaitForText("すべてステージして");
@@ -85,7 +85,7 @@ public class ChangesPanelTests
         app.OpenChanges("変更 (1)");
         app.Press("a");
         app.WaitForText("ステージ済み (1)");
-        app.ClickOn("にコミット");
+        app.ClickOn("(main) に");
         app.Type("だめ");
         app.Press("enter");
         app.WaitForText("検査に落ちました");
@@ -105,7 +105,7 @@ public class ChangesPanelTests
         app.Write("a.txt", "1\n");
         app.Git("add", "a.txt");
         app.OpenChanges("ステージ済み (1)");
-        app.ClickOn("にコミット");
+        app.ClickOn("(main) に");
         app.Type("遅い");
         app.Press("enter");
         app.WaitForText("コミットを実行中…");
@@ -201,6 +201,22 @@ public class ChangesPanelTests
     }
 
     [TestMethod]
+    public void A_dot_in_the_header_tells_of_changes()
+    {
+        using var app = Repo.Create(("a.txt", "1\n"));
+        app.Open("a.txt");
+        app.WaitForText("init");
+        Assert.DoesNotContain("● 変更", app.Screen);
+        app.Type("x");
+        app.Press("ctrl+s");
+        app.WaitForText("● 変更");
+        app.Workbench.ChangeSettings(("sidebar.width", 14));
+        app.WaitFor(() => !app.Screen.Contains("● 変更"), "the short header");
+        app.ClickOn("»");
+        Assert.Contains("● 変更", app.Screen);
+    }
+
+    [TestMethod]
     public void A_folder_outside_of_git_can_become_a_repository()
     {
         using var app = new TestApp(("a.txt", "1\n"));
@@ -256,7 +272,7 @@ public class ChangesPanelTests
         using var app = TestGit.AppWithCommit((".settings/settings.json", """{ "git": { "fileView": "tree" } }"""));
         foreach (var path in (string[])["src/app/a.txt", "src/app/b.txt", "src/app/sub/deep/c.txt", "top.txt"]) app.Write(path, "1\n");
         app.OpenChanges("変更 (4)");
-        string[] rows = [.. app.Screen.Split('\n').Skip(app.Find("変更 (4)").Y + 1).Take(6).Select(row => row[..20].TrimEnd())];
+        string[] rows = [.. app.RowsOf(app.Workbench.Sidebar.Current!.View).SkipWhile(row => !row.Contains("変更 (4)")).Skip(1).Take(6).Select(row => row[..20].TrimEnd())];
         CollectionAssert.AreEqual((string[])[" ⌄ src/app", "  ⌄ sub/deep", "   U c.txt", "  U a.txt", "  U b.txt", " U top.txt"], rows);
         app.ClickOn("src/app");
         Assert.DoesNotContain("a.txt", app.Screen);
@@ -398,7 +414,7 @@ public class ChangesPanelTests
         app.Git("add", "a.txt");
         app.Write("メモ.txt", "private\n");
         app.OpenChanges("メモ.txt");
-        app.ClickOn("にコミット");
+        app.ClickOn("(main) に");
         app.Type("取り込み");
         app.Press("enter");
         app.WaitForText("コミットしました");
@@ -416,7 +432,7 @@ public class ChangesPanelTests
         app.Write("a.txt", "1\n");
         app.Git("add", "a.txt");
         app.OpenChanges("ステージ済み (1)");
-        app.ClickOn("にコミット");
+        app.ClickOn("(main) に");
         app.Type("終わる");
         app.Press("enter");
         app.WaitForText("コミットしました");

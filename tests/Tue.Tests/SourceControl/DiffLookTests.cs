@@ -33,7 +33,7 @@ public class DiffLookTests
     static Color? Foreground(TestApp app, int x, int y) => app.Driver.Screen[x, y].Style.TryGetForeground(out var color) ? color : null;
     static Color? Background(TestApp app, int x, int y) => app.Driver.Screen[x, y].Style.TryGetBackground(out var color) ? color : null;
 
-    static string Line(TestApp app, int y) => app.Screen.Split('\n')[y].TrimEnd();
+    static string Line(TestApp app, int y) => app.RowsOf(app.Workbench.Editors)[y - app.Workbench.Editors.Bounds.Y];
     /// <summary>The two sides of a row.</summary>
     static string[] Sides(TestApp app, int y) => [.. Line(app, y).Split('│').Select(side => side.TrimEnd())];
 
@@ -124,7 +124,7 @@ public class DiffLookTests
         Assert.AreEqual((" 13  line 13", " 13  line 13"), (Sides(app, app.Find("line 13").Y)[0], Sides(app, app.Find("line 13").Y)[1]));
 
         app.ClickOn("上下");
-        Assert.StartsWith("  9 −word1 ", app.Row("−word1"));
+        Assert.StartsWith("  9 −word1 ", Line(app, app.Find("−word1").Y));
         Assert.StartsWith("     word", Line(app, app.Find("−word1").Y + 1));
         Assert.AreEqual((Color?)Palette.RemovedLine, Background(app, 60, app.Find("−word1").Y + 1));
 
@@ -155,7 +155,7 @@ public class DiffLookTests
         app.Tick();
         foreach (var word in Words.Split(' ')) app.Type(word + " ");
         Assert.AreEqual((app.Find("line 10").X, app.Find("line 10").Y), app.Cursor);
-        Assert.HasCount(2, app.Row("line 11").Split("line 11")[1..]);
+        Assert.HasCount(2, Line(app, app.Find("line 11").Y).Split("line 11")[1..]);
     }
 
     [TestMethod]

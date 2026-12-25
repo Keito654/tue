@@ -32,7 +32,9 @@ sealed partial class PullRequestPanel : IPanel
         workbench.SettingsChanged += Refresh;
     }
 
+    public string Id => "pullRequest";
     public string Title => "PR";
+    public Icon? Icon => Icons.PanelPullRequest;
     public Visual View => _list;
     public Visual FocusTarget => _list;
     public IEnumerable<MenuItem> Menu => [_workbench.Commands.Entry("pr.refresh"), _workbench.Commands.Entry("pr.close")];

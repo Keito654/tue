@@ -5,12 +5,19 @@ namespace Tue.Tests.App;
 [TestClass]
 public class DialogTests
 {
+    const int Top = 2;
+
+    static int? LeftOfBox(TestApp app) => CellsOf(app, Top).FirstOrDefault(cell => cell.Text == "╭") is { Text: not null } corner ? corner.X : null;
+
+    static IEnumerable<(int X, string Text)> CellsOf(TestApp app, int y)
+        => Enumerable.Range(0, app.Driver.Screen.Width).Where(x => !app.Driver.Screen[x, y].IsWideContinuation).Select(x => (x, app.Driver.Screen[x, y].Text));
+
     static string[] Box(TestApp app)
     {
-        var (left, top) = app.Find("╭");
-        var lines = app.Screen.Split('\n');
-        Assert.AreEqual(2, top);
-        return [.. lines.Skip(top).TakeWhile(line => line.Length > left && "╭│╰".Contains(line[left])).Select(line => line[left..].TrimEnd())];
+        var left = LeftOfBox(app) ?? throw new AssertFailedException($"No box:\n{app.Screen}");
+        var right = CellsOf(app, Top).First(cell => cell.X > left && cell.Text == "╮").X;
+        return [.. Enumerable.Range(Top, app.Driver.Screen.Height - Top).TakeWhile(y => "╭│╰".Contains(app.Driver.Screen[left, y].Text))
+            .Select(y => string.Concat(CellsOf(app, y).Where(cell => cell.X >= left && cell.X <= right).Select(cell => cell.Text)))];
     }
 
     static TestApp Rounded(params (string Path, string Text)[] files) => new([(".settings/settings.json", """{ "editor": { "borderStyle": "rounded" } }"""), .. files]);
@@ -30,7 +37,7 @@ public class DialogTests
             "│" + new string(' ', 30) + "Yes   キャンセル  │",
             "╰" + new string('─', 48) + "╯",
         }, Box(app));
-        Assert.AreEqual(25, app.Find("╭").X);
+        Assert.AreEqual(25, LeftOfBox(app));
     }
 
     [TestMethod]
@@ -85,7 +92,7 @@ public class DialogTests
         app.Type("x");
         app.Press("escape");
         CollectionAssert.AreEqual(new[] { "two", "three", "two", "three", "-", "cancelled" }, told);
-        Assert.DoesNotContain("╭", app.Screen);
+        Assert.IsNull(LeftOfBox(app));
     }
 
     [TestMethod]

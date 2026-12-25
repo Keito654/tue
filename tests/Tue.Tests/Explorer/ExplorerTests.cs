@@ -41,7 +41,7 @@ public class ExplorerTests
     static bool Shows(TestApp app, string name) => Panel(app).Contains(name);
 
     static string[] Panel(TestApp app)
-        => [.. app.Screen.Split('\n').Skip(2).Select(l => l.Split('│')[0].Trim(' ', '›', '⌄')).TakeWhile(l => l.Length > 0)];
+        => [.. app.RowsOf(app.Workbench.Sidebar.Current!.View).Select(l => l.Trim(' ', '›', '⌄')).TakeWhile(l => l.Length > 0)];
 
     [TestMethod]
     public void Lists_folders_first_and_opens_them_by_key()
@@ -359,17 +359,20 @@ public class ExplorerTests
     }
 
     static bool IsMarked(TestApp app, string name)
-        => app.Driver.Screen[1, app.Screen.Split('\n').ToList().FindIndex(2, line => line.Split('│')[0].Contains(name))].Style == Palette.SelectedRow;
+    {
+        var view = app.Workbench.Sidebar.Current!.View;
+        return app.Driver.Screen[view.Bounds.X, view.Bounds.Y + Array.FindIndex(app.RowsOf(view), row => row.Contains(name))].Style == Palette.SelectedRow;
+    }
 
     /// <summary>The rows with their indentation and arrows, without the root.</summary>
-    static string[] Rows(TestApp app) => [.. app.Screen.Split('\n').Skip(3).Select(line => line.Split('│')[0].TrimEnd()).TakeWhile(line => line.Length > 0)];
+    static string[] Rows(TestApp app) => [.. app.RowsOf(app.Workbench.Sidebar.Current!.View).Skip(1).TakeWhile(row => row.Length > 0)];
 
     [TestMethod]
     public void Files_begin_below_the_arrows_of_the_folders_beside_them()
     {
         using var app = Start(Files);
         app.Press("down", "right", "down", "right");
-        Assert.AreEqual(0, app.Find("⌄").X);
+        Assert.AreEqual(app.Workbench.Sidebar.Current!.View.Bounds.X, app.Find("⌄").X);
         CollectionAssert.AreEqual(new[] { "  ⌄ src", "    ⌄ deep", "      x.cs", "    main.cs", "  a.txt", "  b.txt" }, Rows(app));
     }
 
@@ -381,7 +384,7 @@ public class ExplorerTests
         CollectionAssert.AreEqual(new[] { "  \uEAB6 src", "  \uF15C a.txt", "  \uF15C b.txt" }, Rows(app).Select(row => row.Replace("\U000F0219", "\uF15C")).ToArray());
         Settings(app, """{ "appearance": { "icons": "nerd-font" }, "explorer": { "showHidden": false, "folderIcons": true } }""");
         Assert.AreEqual(app.Find("src").X, app.Find("a.txt").X);
-        Assert.AreEqual(6, app.Find("src").X);
+        Assert.AreEqual(app.Workbench.Sidebar.Current!.View.Bounds.X + 6, app.Find("src").X);
         Settings(app, "{ }");
         Icons.Use(new());
     }

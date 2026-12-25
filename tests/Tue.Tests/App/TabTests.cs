@@ -253,6 +253,9 @@ public class TabTests
         app.Press("ctrl+`");
         Assert.IsTrue(app.Workbench.IsBottomPanelVisible);
         Assert.IsInstanceOfType<TerminalPane>(app.Workbench.Focused);
+        app.Workbench.Commands["panel.problems"].Run();
+        app.Press("ctrl+`");
+        Assert.IsInstanceOfType<TerminalPane>(app.Workbench.Focused, "The other tabs of the panel are not the terminal.");
         app.Press("ctrl+`");
         Assert.IsFalse(app.Workbench.IsBottomPanelVisible);
         Assert.AreEqual(app.Editor, app.Workbench.Focused);

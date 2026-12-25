@@ -31,7 +31,7 @@ public class TerminalTests
         _app.Dispose();
     }
 
-    string Screen => string.Concat(_app.Screen.Split('\n').Select(line => line.TrimEnd() + "\n"));
+    string Screen => string.Concat(_app.Screen.Split('\n').Select(line => line.TrimEnd(' ', '│') + "\n"));
 
     void WaitFor(string text) => _app.WaitFor(() => Screen.Contains(text), $"\"{text}\"");
 
@@ -54,7 +54,7 @@ public class TerminalTests
         Assert.IsTrue(_app.Workbench.IsBottomPanelVisible);
         _app.Type("exit\r");
         _app.WaitFor(() => !_app.Workbench.IsBottomPanelVisible, "the panel to close");
-        Assert.AreSame(_app.Workbench.Editors, _app.Workbench.Focused);
+        Assert.IsInstanceOfType<Tue.App.Welcome>(_app.Workbench.Focused);
     }
 
     [TestMethod]
@@ -87,6 +87,26 @@ public class TerminalTests
         WaitFor("echo first");
         Run("echo focus is here");
         WaitFor("focus is here\n");
+    }
+
+    [TestMethod]
+    public void Several_terminals_have_numbers_at_the_left()
+    {
+        Start("printf 'ready>'; exec cat");
+        WaitFor("ready>");
+        Assert.DoesNotContain("[>1]", Screen);
+        _app.Workbench.Commands["terminal.new"].Run();
+        WaitFor("[ 1]│ ready>");
+        Assert.Contains("[>2]", Screen);
+        Assert.Contains("────┬───", Screen);
+        Assert.Contains("┴────┴───", Screen);
+        _app.ClickOn("[ 1]");
+        Assert.Contains("[>1]", Screen);
+        var (x, y) = _app.Find("[ 2]");
+        _app.Driver.Click(x, y, XenoAtom.Terminal.TerminalMouseButton.Middle);
+        _app.Tick();
+        Assert.DoesNotContain("[>1]", Screen);
+        Assert.IsTrue(_app.Workbench.IsBottomPanelVisible);
     }
 
     [TestMethod]
@@ -127,7 +147,7 @@ public class TerminalTests
     [TestMethod]
     public void A_shell_starts_in_a_pane_of_80_by_24()
     {
-        _app = new TestApp(115, 27, (".settings/settings.json", """{ "terminal": { "shell": "/bin/sh", "args": ["-c", "stty size; exec cat"] } }"""));
+        _app = new TestApp(115, 30, (".settings/settings.json", """{ "terminal": { "shell": "/bin/sh", "args": ["-c", "stty size; exec cat"] } }"""));
         _app.Workbench.Commands["terminal.newInEditor"].Run();
         WaitFor("24 80");
     }
@@ -219,8 +239,10 @@ public class TerminalTests
         Start();
         Run("sleep 1000 & echo $! > pid; fg");
         _app.WaitFor(() => IsRunning(_app.PathOf("pid")), "the program to start");
-        _app.ClickOn("✕");
-        _app.WaitFor(() => Screen.Contains("1: bash ✕") is false, "the tab to close");
+        var (x, y) = _app.Find("+  ⋮");
+        _app.Driver.Click(x + 3, y);
+        _app.Tick();
+        _app.ClickOn("ターミナルを閉じる");
         _app.WaitFor(() => !IsRunning(_app.PathOf("pid")), "the program to end");
     }
 
@@ -348,9 +370,9 @@ public class TerminalTests
     }
 
     [TestMethod]
-    [DataRow(0, "11 67")]
-    [DataRow(3, "11 61")]
-    [DataRow(1000, "11 3")]
+    [DataRow(0, "12 67")]
+    [DataRow(3, "12 61")]
+    [DataRow(1000, "12 3")]
     public void Blank_columns_stay_beside_the_text(int padding, string size)
     {
         Start("stty size > size.txt; exec cat", $", \"padding_x\": {padding}");
@@ -362,14 +384,14 @@ public class TerminalTests
     public void A_changed_padding_reaches_the_program_and_the_mouse()
     {
         Start("trap 'stty size' WINCH; stty size; while :; do sleep 0.05; done");
-        WaitFor("│ 11 65");
+        WaitFor("│ 12 65");
         _app.Write(".settings/settings.json", """{ "terminal": { "padding_x": 4 } }""");
         _app.Workbench.ChangeSettings();
-        WaitFor("│    11 59");
-        var (x, y) = _app.Find("11 59");
+        WaitFor("│    12 59");
+        var (x, y) = _app.Find("12 59");
         _app.Type($"\e[<0;{x + 1};{y + 1}M\e[<32;{x + 5};{y + 1}M\e[<0;{x + 5};{y + 1}m");
         _app.Press("ctrl+c");
-        Assert.AreEqual("11 59", _app.Workbench.Copied);
+        Assert.AreEqual("12 59", _app.Workbench.Copied);
     }
 
     [TestMethod]
@@ -470,7 +492,7 @@ public class TerminalTests
     public void The_program_learns_the_new_size()
     {
         Start("trap 'stty size' WINCH; stty size; while :; do sleep 0.05; done");
-        WaitFor("11 65");
+        WaitFor("12 65");
         _app.Driver.Resize(70, 24);
         _app.Tick();
         WaitFor(" 35\n");
@@ -518,7 +540,7 @@ public class TerminalTests
     {
         Start(@"printf '\033[2147483647t\033[2147483647I\033[2147483647*|\033[?40h\033[?3h\033[2147483647$xまだ'; printf '動く\n'; stty size; sleep 100");
         WaitFor("動く");
-        WaitFor("11 65");
+        WaitFor("12 65");
     }
 
     [TestMethod]

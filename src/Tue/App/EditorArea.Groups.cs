@@ -6,7 +6,7 @@ namespace Tue.App;
 
 sealed partial class EditorGroup
 {
-    public void OpenMenu() => ContextMenu.Show(this, _area.TabMenu(this, null), Bounds.Right - 2, Bounds.Y + 1);
+    public void OpenMenu() => ContextMenu.Show(this, _area.TabMenu(this, null), Bounds.Right - 2, Bounds.Y + TabStrip.Rows - 1);
 
     public void Move(int from, int to)
     {
@@ -20,11 +20,10 @@ sealed partial class EditorGroup
 
 sealed partial class EditorArea
 {
-    // Without a tab, the area itself has the focus.
-    public void OpenMenu() => Active.OpenMenu();
-
     /// <summary>Where the groups were before one of them took the whole area.</summary>
     Dictionary<EditorGroup, Rectangle>? _placesBefore;
+
+    public bool HidesGroups => !IsVisible || _placesBefore is not null;
 
     static IEnumerable<SplitPane> Splits(Visual node) => node is SplitPane split ? [split, .. Splits(split.First!), .. Splits(split.Second!)] : [];
 

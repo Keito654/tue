@@ -52,7 +52,10 @@ sealed class ExplorerPanel : IPanel
         workbench.ActiveEditorChanged += () => { _list.Redraw(); FollowActiveFile(); };
     }
 
-    public string Title => "エクスプローラー";
+    public string Id => "explorer";
+    /// <remarks>Short, so that the changes have room next to it.</remarks>
+    public string Title => "ファイル";
+    public Icon? Icon => Icons.PanelExplorer;
     public Visual View { get; }
     public Visual FocusTarget => _filterRow.IsVisible ? _filter : _list;
     public IEnumerable<MenuItem> Menu

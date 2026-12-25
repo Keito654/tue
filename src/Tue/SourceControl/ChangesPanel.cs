@@ -46,7 +46,10 @@ sealed class ChangesPanel : IPanel
         workbench.Tick += Poll;
     }
 
+    public string Id => "changes";
     public string Title => "変更";
+    public Icon? Icon => Icons.PanelChanges;
+    public bool HasNews => _model.Ready?.Status is { } status && status.Conflicts.Count + status.Staged.Count + status.Unstaged.Count > 0;
     public Visual View { get; }
     public Visual FocusTarget => _list.FocusTarget;
     bool IsCurrent => _workbench.Sidebar.Current == this;
@@ -114,7 +117,7 @@ sealed class ChangesPanel : IPanel
             case RepositoryState.Loading: _list.Show("読み込み中…", []); break;
             case RepositoryState.Failed(var reason): _list.Show(reason, []); break;
             case RepositoryState.NotARepository:
-                _list.Show("このフォルダは Git で管理されていません。\n", [new("", "init", "リポジトリを作成 (git init)", Initialize) { Badge = Icons.Add, Color = Palette.Accent }]);
+                _list.Show("このフォルダは Git で管理されていません。\n", [new("", "init", "git init で作成", Initialize) { Badge = Icons.Add, Color = Palette.Accent }]);
                 break;
             case RepositoryState.Ready(var repository, var status, _):
                 List<Row> rows =
