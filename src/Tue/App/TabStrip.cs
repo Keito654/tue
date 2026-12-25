@@ -57,14 +57,13 @@ sealed class TabStrip : Visual
         var places = Place(tabs, selected);
         foreach (var (tab, text, start, _) in places)
         {
-            var style = tab == selected ? Palette.Base.WithForeground(active ? Palette.Accent : Palette.Text) : Palette.PanelBase.WithForeground(Palette.Muted);
+            var style = tab == selected && active ? Palette.ActiveTab : tab == selected ? Palette.Base : Palette.InactiveTab;
             if (tabs[tab].IsPreview) style |= TextStyle.Italic;
-            if (tab == selected && active) style |= TextStyle.Bold;
             buffer.Write(start, Bounds.Y, text, style);
         }
         var (hasMoreLeft, hasMoreRight) = places.Count > 0 ? (places[0].Tab > 0, places[^1].Tab < tabs.Count - 1) : (false, tabs.Count > 0);
-        if (hasMoreLeft) buffer.Write(Bounds.X, Bounds.Y, "‹", Palette.PanelBase.WithForeground(Palette.Muted));
-        if (hasMoreRight) buffer.Write(Bounds.Right - 1, Bounds.Y, "›", Palette.PanelBase.WithForeground(Palette.Muted));
+        if (hasMoreLeft) buffer.Write(Bounds.X, Bounds.Y, "‹", Palette.InactiveTab);
+        if (hasMoreRight) buffer.Write(Bounds.Right - 1, Bounds.Y, "›", Palette.InactiveTab);
     }
 
     (int Tab, bool IsClose)? HitTest(int x)

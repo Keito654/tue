@@ -12,13 +12,13 @@ class EditorDecorations
 {
     public virtual ReadOnlySpan<StyledSpan> Styles(Document document, int line) => document.Highlighter.SpansOf(line);
     public virtual Color? LineBackground(int line) => null;
-    public virtual IReadOnlyList<(int Start, int End, Color Color)> Emphasis(int line) => [];
+    public virtual IReadOnlyList<(int Start, int End, Tone Color)> Emphasis(int line) => [];
     public virtual (string Glyph, Color Color)? Mark(Document document, int line)
         => line >= document.Marks.Count ? null : document.Marks[line] switch
         {
-            LineMark.Added => ("▎", Palette.Success),
-            LineMark.Modified => ("▎", Palette.Accent),
-            LineMark.RemovedAbove => ("▔", Palette.Danger),
+            LineMark.Added => ("▎", Palette.AddedMark),
+            LineMark.Modified => ("▎", Palette.ModifiedMark),
+            LineMark.RemovedAbove => ("▔", Palette.RemovedMark),
             _ => null,
         };
     public virtual IEnumerable<(int Row, Color Color)> ScrollMarks(Document document, RowMap rows)

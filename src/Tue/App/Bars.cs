@@ -48,7 +48,7 @@ sealed class StatusBar : Visual
     {
         _ = _version.Value;
         _hits.Clear();
-        var style = Palette.PanelBase.WithForeground(Palette.Muted);
+        var style = Palette.StatusBar;
         for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y, new Rune(' '), style);
         var left = Bounds.X + 1;
         var (message, isError) = Hint() is { Length: > 0 } hint ? (hint, false) : _message;
@@ -64,7 +64,7 @@ sealed class StatusBar : Visual
             Draw(text, item.Click, right, Bounds.Right);
         }
         if (message.Length > 0 && right - left > 1)
-            buffer.Write(left, Bounds.Y, CellText.Fit(message, right - left - 1), style.WithForeground(isError ? Palette.Danger : Palette.Text));
+            buffer.Write(left, Bounds.Y, CellText.Fit(message, right - left - 1), isError ? style.WithForeground(Palette.Danger) : style);
 
         int Draw(string text, Action? onClick, int x, int limit)
         {

@@ -19,7 +19,8 @@ sealed class Document
         (Path, Title, Buffer, Format, Stamp, _post) = (path, title, buffer, format, stamp, post);
         Indentation = Indentation.Detect(buffer.Lines, settings.Editor.Indentation);
         Highlighter = new Highlighter(buffer);
-        if (settings.Editor.SyntaxHighlighting) LoadLanguage();
+        Highlighter.Restarted += Pump;
+        if (settings.Editor.SyntaxHighlight) LoadLanguage();
         buffer.Changed += change =>
         {
             if (Problems.Count > 0) Problems = [.. Problems.Select(p => p with { Span = new(change.Map(p.Span.Start), change.Map(p.Span.End)) })];

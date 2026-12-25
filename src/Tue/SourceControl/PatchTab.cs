@@ -38,11 +38,11 @@ sealed class PatchTab : Tab
 
     sealed class PatchColors : EditorDecorations
     {
-        readonly Color?[] _backgrounds;
+        readonly Tone?[] _backgrounds;
 
         public PatchColors(TextBuffer patch)
         {
-            _backgrounds = new Color?[patch.LineCount];
+            _backgrounds = new Tone?[patch.LineCount];
             // "---" is a file name above the first "@@" of a file, and a removed line below it.
             var inHunk = false;
             for (var i = 0; i < patch.LineCount; i++)
