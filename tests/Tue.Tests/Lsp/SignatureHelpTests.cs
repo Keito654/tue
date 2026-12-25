@@ -45,6 +45,28 @@ public class SignatureHelpTests
     }
 
     [TestMethod]
+    [DataRow(false, "", DisplayName = "before the next question")]
+    [DataRow(true, "", DisplayName = "before its answer")]
+    [DataRow(true, "2", DisplayName = "before its answer, and typing goes on")]
+    public void Escape_closes_it_also_while_more_is_typed(bool isAsked, string more)
+    {
+        using var lsp = Start($$"""{ "#wait": "go", "then": {{Answer(0)}} }""");
+        lsp.App.Write(".server/go", "");
+        lsp.App.Type("add(");
+        WaitForHint(lsp);
+        File.Delete(lsp.App.PathOf(".server/go"));
+        lsp.App.Type("1");
+        if (isAsked) lsp.WaitForMessage("textDocument/signatureHelp", 2);
+        lsp.App.Press("escape");
+        lsp.App.Type(more);
+        lsp.App.Write(".server/go", "");
+        lsp.Idle();
+        Assert.DoesNotContain(Label, lsp.App.Screen);
+        lsp.App.Type(",");
+        WaitForHint(lsp);
+    }
+
+    [TestMethod]
     public void Typing_goes_on_and_a_closing_parenthesis_ends_it()
     {
         using var lsp = Start(Answer(1));
