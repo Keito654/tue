@@ -103,17 +103,22 @@ class Tui:
     def resize(self, rows, columns):
         self.screen.resize(rows, columns)
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, columns, 0, 0))
+    def act(self, keys):
+        """Sends raw key bytes and waits for the app's reaction. Some keys have none."""
+        seen = self.bytes
+        self.send(keys); self.pump(0.5, until=lambda t: t.bytes > seen); self.settle(0.06)
     def press(self, *keys):
         """Sends raw key bytes one by one, letting the app react to each."""
-        for key in keys: self.send(key); self.settle(0.06)
+        for key in keys: self.act(key)
     def click(self, text, button=0):
         """Clicks the last cell of a text on the screen. Button 2 is the right one."""
         x, y = self.wait(text)
-        self.send(f"\x1b[<{button};{x};{y + 1}M\x1b[<{button};{x};{y + 1}m"); self.settle(0.06)
+        self.act(f"\x1b[<{button};{x};{y + 1}M\x1b[<{button};{x};{y + 1}m")
     def type_japanese(self, field="here", parts=("日本語", "𠮟る", "👍", "ﾊﾞﾅﾅ", "が")):
         """Types what an IME commits and checks that the text shows and the cursor stays right after it."""
         for part in parts:
             self.send(part)
+            self.pump(10, until=lambda t: t.cursor() == t.find(part))
             end = self.wait(part)
             assert self.cursor() == end, f"{field}: cursor {self.cursor()} is not after {part!r} at {end}"
         return "".join(parts)

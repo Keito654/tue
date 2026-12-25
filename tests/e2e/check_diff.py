@@ -46,6 +46,7 @@ def check_japanese_is_typed_into_a_diff_in_one_column(t):
 def check_a_hidden_part_opens_when_typed_into(t):
     app = open_diff(t, l20="20 行目でした\n")
     app.click("⋯ 16 行 ⋯")
+    app.wait("10 行目")
     assert len(rows(app, "10 行目")) == 1 and rows(app, "10 行目")[0].count("10 行目") == 2
     app.press("\x1b[1;5F")
     app.type_japanese("the last hidden line")

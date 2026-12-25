@@ -52,7 +52,9 @@ public class EncodingTests
 
         app.Staged("a.txt");
         StringAssert.Contains(app.Row("構文 ソ"), "機能");
-        app.Press("ctrl+k c", "u");
+        app.Press("ctrl+k c");
+        app.WaitForText("⌄ ステージ済み 1");
+        app.Press("u");
         app.WaitForStatus(" M a.txt");
         CollectionAssert.AreEqual(old, Staged(app));
         CollectionAssert.AreEqual(@new, Bytes(app));
