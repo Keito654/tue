@@ -152,6 +152,18 @@ public class KeybindingsTests
     }
 
     [TestMethod]
+    [DataRow("/* { \"file.new\": \"alt+8\" } */ { }", "/* { \"file.new\": \"alt+8\" } */ {\n  \"file.new\": \"alt+9\"\n}")]
+    [DataRow("// {\n{ \"file.new\": \"\" }", "// {\n{ \"file.new\": \"alt+9\" }")]
+    public void Braces_in_a_comment_at_the_start_are_left_alone(string before, string after)
+    {
+        var app = With(before);
+        Assert.IsTrue(app.Workbench.SetKeys("file.new", [Shortcut.Parse("alt+9")]), app.Screen);
+        Assert.AreEqual(after, app.Read(Keys));
+        app.Press("alt+9");
+        Assert.IsNotNull(app.Workbench.ActiveTab);
+    }
+
+    [TestMethod]
     public void A_broken_file_is_not_overwritten()
     {
         var app = With("{ \"file.new\": ");
