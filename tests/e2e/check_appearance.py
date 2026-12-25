@@ -28,7 +28,7 @@ def check_a_theme_saved_in_the_settings_shows_at_once(c):
     c.write("a.txt", "text\n")
     app = start(c, "dracula", "auto", {})
     assert background(app, "ファイル(F)") == "282a36"
-    app.press("\x01")
+    app.press("\x01", "\x7f")
     app.send('{ "theme": "nord" }')
     app.wait('"nord" }')
     app.press("\x13")
