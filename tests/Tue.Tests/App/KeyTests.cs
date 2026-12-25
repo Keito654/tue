@@ -161,7 +161,7 @@ public class KeyTests
     }
 
     [TestMethod]
-    [DataRow("z", "Ctrl+K Z")]
+    [DataRow("q", "Ctrl+K Q")]
     [DataRow("delete", "Ctrl+K Delete")]
     [DataRow("ctrl+/", "Ctrl+K Ctrl+/")]
     [DataRow("ctrl+r", "Ctrl+K Ctrl+R")]
@@ -176,7 +176,7 @@ public class KeyTests
         Assert.AreEqual("one", app.Text);
         app.Press("z", "ctrl+/");
         Assert.AreEqual("// zone", app.Text);
-        app.Press("ctrl+f", "ctrl+k", "z", "x");
+        app.Press("ctrl+f", "ctrl+k", "q", "x");
         Assert.Contains("0/0", app.Screen);
         app.Press("ctrl+a", "ctrl+c");
         Assert.AreEqual("x", app.Workbench.Copied);
@@ -185,8 +185,8 @@ public class KeyTests
     [TestMethod]
     [DataRow("日本", "日本")]
     [DataRow("日", "日")]
-    [DataRow("zebra", "zebra", DisplayName = "letters that come together from an input method")]
-    [DataRow("zebra\r", "zebra\n")]
+    [DataRow("quiet", "quiet", DisplayName = "letters that come together from an input method")]
+    [DataRow("quiet\r", "quiet\n")]
     [DataRow("\e[200~e\e[201~", "e", DisplayName = "a paste")]
     public void Text_does_not_count_as_the_second_key(string typed, string expected)
     {

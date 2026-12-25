@@ -10,11 +10,13 @@ static class JsonEdit
 {
     static readonly JsonReaderOptions Reading = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
-    /// <param name="json">An object without errors.</param>
     /// <param name="initial">What a missing value stands for. Nothing is added to say the same.</param>
+    /// <exception cref="JsonException">The text is not an object, or broken.</exception>
     public static byte[] Set(byte[] json, ReadOnlySpan<string> path, JsonNode? value, JsonNode? initial)
     {
-        var open = json.AsSpan().IndexOf((byte)'{');
+        var reader = new Utf8JsonReader(json, Reading);
+        if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) throw new JsonException("{ で始まっていません");
+        var open = (int)reader.TokenStartIndex;
         while (true)
         {
             var (found, isObject, last, close) = Find(json, open, path[0]);
@@ -127,7 +129,7 @@ static class JsonEdit
     static string Nested(ReadOnlySpan<string> path, JsonNode? value, Layout layout)
         => "{" + layout.Before + Member(path, value, layout.Deeper) + layout.After + "}";
 
-    static string Raw(JsonNode? value)
+    public static string Raw(JsonNode? value)
     {
         if (value is null) return "null";
         using var stream = new MemoryStream();

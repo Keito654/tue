@@ -27,6 +27,24 @@ def check_the_frame_stays_whole_next_to_japanese(c):
     assert drawn.count("┬╯") == 1 and drawn.count("┴") == 2, drawn
 
 
+def check_zen_shows_only_the_text(c):
+    c.write("a.txt", "日本語\n")
+    app = c.start("a.txt")
+    app.wait("日本語")
+    app.settle()
+    before = app.text()
+    app.press("\x0b", "z")
+    app.wait("Esc を 2 回押すと戻ります")
+    app.wait_gone("ファイル(F)")
+    app.wait_gone("検索")
+    app.type_japanese("the text", ("が",))
+    app.press("\x1a", "\x1b", "\x1b")
+    app.wait("ファイル(F)")
+    app.wait_gone("Esc を 2 回押すと戻ります")
+    app.settle()
+    assert app.text() == before, f"{before}\n\n{app.text()}"
+
+
 def check_a_divider_moves_with_the_mouse_and_the_pointer_shows_it(c):
     c.write("a.txt", "text\n")
     app = c.start("a.txt")

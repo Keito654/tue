@@ -7,7 +7,8 @@ sealed class LspApp : IDisposable
 {
     public const string AllFeatures = """
         "completionProvider": { "triggerCharacters": ["."] }, "hoverProvider": true, "definitionProvider": true, "implementationProvider": true, "typeDefinitionProvider": true,
-        "referencesProvider": true, "renameProvider": true, "documentFormattingProvider": true
+        "referencesProvider": true, "renameProvider": true, "documentFormattingProvider": true, "documentRangeFormattingProvider": true,
+        "documentSymbolProvider": true, "codeActionProvider": { "resolveProvider": true }, "signatureHelpProvider": { "triggerCharacters": ["(", ","] }, "executeCommandProvider": { "commands": ["fix"] }
         """;
 
     /// <param name="answers">The script of the server, without its braces and "capabilities".</param>

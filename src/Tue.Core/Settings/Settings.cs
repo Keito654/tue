@@ -11,7 +11,7 @@ namespace Tue.Settings;
 public sealed record AppSettings
 {
     /// <summary>File name without .json, in the "themes" folder next to settings.json or among the built-in themes.</summary>
-    public string Theme { get; init; } = "default-dark";
+    public string Theme { get; init => field = value == "" ? ThemeFile.DefaultName : value; } = ThemeFile.DefaultName;
     public AppearanceSettings Appearance { get; init; } = new();
     public EditorSettings Editor { get; init; } = new();
     public ExplorerSettings Explorer { get; init; } = new();
@@ -23,13 +23,14 @@ public sealed record AppSettings
     public TerminalSettings Terminal { get; init; } = new();
     public MarkdownSettings Markdown { get; init; } = new();
     public LspSettings Lsp { get; init; } = new();
+    public AutocompleteSettings Autocomplete { get; init; } = new();
 }
 
 public sealed record AppearanceSettings
 {
     public IconSet Icons { get; init; }
     /// <summary>Glyphs by icon name. They win over both icon sets.</summary>
-    public Dictionary<string, string> Overrides { get; init; } = [];
+    public Dictionary<string, string> Overrides { get; init => field = value.ContainsValue(null!) ? throw new JsonException() : value; } = [];
     public ScrollbarGlyphs ScrollbarGlyphs { get; init; }
     /// <summary>Takes effect at the next start, because the terminal is opened with it.</summary>
     public ColorDepth ColorDepth { get; init; }
@@ -53,7 +54,7 @@ public sealed record EditorSettings
     public int WordWrapColumn { get; init => field = Math.Max(value, 0); }
     public WordWrapBreak WordWrapBreak { get; init; }
     /// <summary>By language id, such as "markdown". An entry for Markdown, even an empty one, replaces the default one.</summary>
-    public Dictionary<string, LanguageOverride> LanguageOverrides { get; init => field = value.ContainsKey(Markdown) ? value : new(value) { [Markdown] = new() { WordWrap = true } }; } = new() { [Markdown] = new() { WordWrap = true } };
+    public Dictionary<string, LanguageOverride> LanguageOverrides { get; init => field = value.ContainsKey(Markdown) ? value : new(value) { [Markdown] = Prose }; } = Defaults;
     public bool IndentGuides { get; init; }
     public bool HighlightFirstIndentGuide { get; init; } = true;
     /// <summary>Rows that the scroll commands move. 0 is half the height.</summary>
@@ -95,6 +96,9 @@ public sealed record EditorSettings
     public bool DiffScrollbarGitMarks { get; init; }
 
     const string Markdown = "markdown";
+    static readonly LanguageOverride Prose = new() { WordWrap = true };
+    /// <summary>One object for all, so that settings without the key are equal.</summary>
+    static readonly Dictionary<string, LanguageOverride> Defaults = new() { [Markdown] = Prose };
 
     LanguageOverride Of(string? language) => language is null ? new() : LanguageOverrides.GetValueOrDefault(language) ?? new();
 
@@ -106,6 +110,9 @@ public sealed record EditorSettings
 
     public AutoSurroundSettings AutoSurroundIn(string? language)
         => Of(language).AutoSurround is { } own ? new() { Enabled = own.Enabled ?? AutoSurround.Enabled, ExtraPairs = [.. AutoSurround.ExtraPairs, .. own.ExtraPairs] } : AutoSurround;
+
+    /// <summary>The language itself when it has a setting of its own, and null when the one for every file counts.</summary>
+    public string? OwnerOfWordWrap(string? language) => Of(language).WordWrap is null ? null : language;
 
     /// <summary>Changes the setting that counts for the language, which can be the one for all.</summary>
     public EditorSettings WithWordWrap(string? language, bool isOn)
@@ -150,7 +157,7 @@ public sealed record AutoSurroundSettings
     {
         get;
         init => field = Array.TrueForAll(value, pair => pair is [var opener, var closer] && IsOneCharacter(opener) && IsOneCharacter(closer)) ? value
-            : throw new JsonException("editor.autoSurround.extraPairs の組は、[\"«\", \"»\"] のように空白以外の文字を2つ、1文字ずつ書いてください");
+            : throw new JsonException();
     } = [];
 
     static bool IsOneCharacter(string? text) => !string.IsNullOrWhiteSpace(text) && StringInfo.GetNextTextElementLength(text) == text.Length;
@@ -225,6 +232,12 @@ public sealed record LspSettings
     public Dictionary<string, ServerSettings> Servers { get; init; } = [];
 }
 
+public sealed record AutocompleteSettings
+{
+    /// <summary>Whether to show how to call a function while its arguments are typed.</summary>
+    public bool SignatureHelp { get; init; } = true;
+}
+
 public sealed record ServerSettings
 {
     public string[]? Command { get; init; }
@@ -274,22 +287,64 @@ public static class SettingsFile
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config");
     }
 
-    /// <summary>Reads settings. A missing file gives the defaults, a broken one gives the defaults and an error to show.</summary>
-    public static (AppSettings Settings, string? Error) Load(string path)
+    /// <summary>Reads settings. Without a file they are the defaults, and there are none when the file is broken. A value that a setting does not take counts as missing. The error is there to be shown.</summary>
+    public static (AppSettings? Settings, string? Error) Load(string path)
     {
         try
         {
             if (!File.Exists(path)) return (new(), null);
-            return (JsonSerializer.Deserialize(File.ReadAllText(path), SettingsJson.Default.AppSettings) ?? new(), null);
+            var (settings, refused) = Read(WithoutBlank(Encoding.UTF8.GetBytes(File.ReadAllText(path))));
+            return (settings, refused.Count == 0 ? null : $"settings.json に使えない値があります: {string.Join("、", refused)}");
         }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+        catch (Exception e) when (IsExpected(e)) { return (null, $"settings.json を読めません: {e.Message}"); }
+    }
+
+    static byte[] Empty => [.. "{}"u8, .. Encoding.UTF8.GetBytes(Environment.NewLine)];
+
+    /// <summary>A file with nothing in it says as much as one with no settings.</summary>
+    static byte[] WithoutBlank(byte[] json) => json.AsSpan().IndexOfAnyExcept(" \t\r\n"u8) < 0 ? Empty : json;
+
+    /// <summary>Half of a character in a text makes the JSON reader throw an InvalidOperationException.</summary>
+    internal static bool IsExpected(Exception e) => e is JsonException or InvalidOperationException or IOException or UnauthorizedAccessException;
+
+    static (AppSettings Settings, IReadOnlyList<string> Refused) Read(byte[] json)
+    {
+        try { return (JsonSerializer.Deserialize(json, SettingsJson.Default.AppSettings) ?? new(), []); }
+        catch (JsonException) { /* One value is enough for this. */ }
+
+        using var file = JsonDocument.Parse(json, new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+        if (file.RootElement.ValueKind != JsonValueKind.Object) throw new JsonException("{ で始まっていません");
+        var (settings, usable, refused) = (new AppSettings(), new JsonObject(), new List<string>());
+        Take(file.RootElement, usable, ToJson(settings), "");
+        return (settings, refused);
+
+        void Take(JsonElement section, JsonObject to, JsonObject known, string prefix)
         {
-            return (new(), $"settings.json を読めません: {e.Message}");
+            foreach (var item in section.EnumerateObject())
+            {
+                if (item.Value.ValueKind == JsonValueKind.Object && known[item.Name] is JsonObject inner)
+                {
+                    var part = new JsonObject();
+                    to[item.Name] = part;
+                    Take(item.Value, part, inner, $"{prefix}{item.Name}.");
+                    continue;
+                }
+                to[item.Name] = JsonSerializer.SerializeToNode(item.Value, SettingsJson.Default.JsonElement);
+                try { settings = usable.Deserialize(SettingsJson.Default.AppSettings)!; }
+                catch (JsonException)
+                {
+                    refused.Add($"{prefix}{item.Name} {JsonEdit.Raw(to[item.Name])}");
+                    to.Remove(item.Name);
+                }
+            }
         }
     }
 
     /// <summary>The settings as they would be in the file, with every key.</summary>
     public static JsonObject ToJson(AppSettings settings) => (JsonObject)JsonSerializer.SerializeToNode(settings, SettingsJson.Default.AppSettings)!;
+
+    /// <summary>The value at a key such as "editor.wordWrap".</summary>
+    public static JsonNode? At(this JsonObject settings, string key) => key.Split('.').Aggregate((JsonNode?)settings, (node, name) => (node as JsonObject)?[name]);
 
     /// <summary>Writes these values and keeps the rest of the file as it is, also its comments. When it cannot, the file stays unchanged and the result is an error to show.</summary>
     /// <param name="changes">Keys name the section too, such as "editor.wordWrap".</param>
@@ -297,22 +352,19 @@ public static class SettingsFile
     {
         try
         {
-            var file = File.Exists(path) ? File.ReadAllBytes(path) : [.. "{}"u8, .. Encoding.UTF8.GetBytes(Environment.NewLine)];
+            var file = File.Exists(path) ? File.ReadAllBytes(path) : Empty;
             var mark = file.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? Encoding.UTF8.Preamble.Length : 0;
-            var json = file[mark..];
-            JsonSerializer.Deserialize(json, SettingsJson.Default.AppSettings);
+            var json = WithoutBlank(file[mark..]);
             var defaults = ToJson(new());
             var edited = json;
             foreach (var (key, value) in changes) edited = Set(edited, key.Split('.'), value, defaults);
-            if (edited == json) return null;
-            JsonSerializer.Deserialize(edited, SettingsJson.Default.AppSettings);
-            Replace(path, [.. file[..mark], .. edited]);
+            var written = ToJson(Read(edited).Settings);
+            foreach (var (key, value) in changes)
+                if (!JsonNode.DeepEquals(written.At(key), value)) throw new JsonException($"{key} に {JsonEdit.Raw(value)} は使えません");
+            if (edited != json) Replace(path, [.. file[..mark], .. edited]);
             return null;
         }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
-        {
-            return $"settings.json に書けません: {e.Message}";
-        }
+        catch (Exception e) when (IsExpected(e)) { return $"settings.json に書けません: {e.Message}"; }
     }
 
     static byte[] Set(byte[] json, string[] path, JsonNode? value, JsonObject defaults)
@@ -352,8 +404,7 @@ public static class SettingsFile
 
     public static void EnsureExists(string path)
     {
-        if (File.Exists(path)) return;
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        File.WriteAllText(path, JsonSerializer.Serialize(new AppSettings(), SettingsJson.Default.AppSettings) + Environment.NewLine);
+        // Without the defaults, as in ttt. Written out they would stay when a later version has better ones.
+        if (!File.Exists(path)) Replace(path, Empty);
     }
 }

@@ -194,23 +194,39 @@ sealed partial class Workbench
     /// <summary>Saves settings such as ("editor.wordWrap", true) and applies them at once. On failure it shows why and changes nothing.</summary>
     public bool ChangeSettings(params ReadOnlySpan<(string Key, JsonNode? Value)> changes)
     {
+        foreach (var (key, value) in changes)
+            if (key == "theme" && ThemeFile.Load(ThemeFolder, (string)value!).Error is { } unreadable) { Error(unreadable); return false; }
         if (SettingsFile.Write(SettingsPath, changes) is { } error) { Error(error); return false; }
+        foreach (var (key, _) in changes)
+            if (key.Split('.') is ["editor", .. var place, "wordWrap"]) _wordWrap.Remove(place is [_, var language] ? language : "");
         ReloadSettings();
         return true;
     }
 
+    /// <summary>What Alt+Z chose, until the setting changes. The file does not have it. By the language that has a setting of its own, and "" for the one for every file.</summary>
+    readonly Dictionary<string, (bool Saved, bool Shown)> _wordWrap = [];
+
     void ReloadSettings()
     {
         var (settings, error) = SettingsFile.Load(SettingsPath);
-        if (error is not null) { Error(error); return; }
-        Settings = settings;
-        PreviewTheme(null);
-        if (Icons.Use(settings.Appearance) is { } refused) Error(refused);
-        SettingsChanged?.Invoke();
-        foreach (var tab in Editors.Tabs) tab.Editor?.RefreshRows();
+        if (settings is not null)
+        {
+            var editor = settings.Editor;
+            foreach (var (language, (saved, shown)) in _wordWrap)
+            {
+                if ((settings.Editor.OwnerOfWordWrap(language) ?? "") == language && settings.Editor.WordWrapIn(language).IsOn == saved) editor = editor.WithWordWrap(language, shown);
+                else _wordWrap.Remove(language);
+            }
+            Settings = settings with { Editor = editor };
+            PreviewTheme(null);
+            if (Icons.Use(settings.Appearance) is { } refused) Error(refused);
+            SettingsChanged?.Invoke();
+            foreach (var tab in Editors.Tabs) tab.Editor?.RefreshRows();
+        }
+        if (error is not null) Error(error);
     }
 
-    /// <summary>Opens settings.json itself. The first time it gets every setting with its default.</summary>
+    /// <summary>Opens settings.json itself, and creates it if need be.</summary>
     public void OpenSettings()
     {
         try { SettingsFile.EnsureExists(SettingsPath); }

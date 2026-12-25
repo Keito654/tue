@@ -196,6 +196,10 @@ sealed class CommandTable(Func<Visual?> focus, Func<KeyEncoding> encoding, Actio
 sealed class CommandRoot : ContentVisual
 {
     readonly CommandTable _commands;
+    bool _wasEscape;
+
+    /// <summary>Escape was pressed twice, and at the second time there was nothing left to close.</summary>
+    public Action? EscapedTwice { get; init; }
 
     public CommandRoot(CommandTable commands, Visual content)
     {
@@ -204,6 +208,9 @@ sealed class CommandRoot : ContentVisual
         VerticalAlignment = Align.Stretch;
         AddHandler(KeyDownEvent, (_, e) =>
         {
+            var isEscape = e.Key == TerminalKey.Escape && e.Modifiers == TerminalModifiers.None;
+            if (isEscape && _wasEscape && !e.Handled) EscapedTwice?.Invoke();
+            _wasEscape = isEscape;
             // A field asks before it does anything with a key. The framework has no such step for other controls.
             if (e.OriginalSource is ITakesText) return;
             if (e.Handled) commands.EndShortcut();

@@ -30,6 +30,7 @@ sealed class SearchPanel : IPanel
     readonly RowList _list;
     readonly State<string> _summary = new("");
     readonly State<bool> _matchCase = new(false);
+    readonly State<bool> _isWholeWord = new(false);
     readonly State<bool> _isRegex = new(false);
     readonly State<bool> _isFiltered = new(false);
 
@@ -48,7 +49,7 @@ sealed class SearchPanel : IPanel
     {
         _workbench = workbench;
         _replacer = new Replacer(workbench);
-        _find = new("検索") { Scope = Scope.Search, HasPrompt = true, Actions = [new(() => "Aa", ToggleCase, () => _matchCase.Value), new(() => ".*", ToggleRegex, () => _isRegex.Value)] };
+        _find = new("検索") { Scope = Scope.Search, HasPrompt = true, Actions = [new(() => "Aa", ToggleCase, () => _matchCase.Value), new(() => "ab", ToggleWholeWord, () => _isWholeWord.Value), new(() => ".*", ToggleRegex, () => _isRegex.Value)] };
         _replace = new("置換") { Scope = Scope.Search, HasPrompt = true, Actions = [new(() => $"{Icons.ReplaceAll}すべて", ReplaceAll)] };
         _list = new RowList
         {
@@ -88,7 +89,7 @@ sealed class SearchPanel : IPanel
     ];
 
     bool IsShown => _workbench.Sidebar.IsVisible && _workbench.Sidebar.Current == this;
-    FileQuery Query => new(new(_find.Value, _matchCase.Value, _isRegex.Value), _include.Value, _exclude.Value);
+    FileQuery Query => new(new(_find.Value, _matchCase.Value, _isRegex.Value, _isWholeWord.Value), _include.Value, _exclude.Value);
 
     public void OnShown()
     {
@@ -108,6 +109,7 @@ sealed class SearchPanel : IPanel
     }
 
     public void ToggleCase() { _matchCase.Value = !_matchCase.Value; SearchNow(); }
+    public void ToggleWholeWord() { _isWholeWord.Value = !_isWholeWord.Value; SearchNow(); }
     public void ToggleRegex() { _isRegex.Value = !_isRegex.Value; SearchNow(); }
 
     public void ToggleFilters()

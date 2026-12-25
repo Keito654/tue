@@ -19,6 +19,9 @@ sealed partial class Workbench
     /// <param name="choices">A label can end with the letter that chooses it, as in "保存(S)".</param>
     public void Choose(string message, params (string Label, Action Run)[] choices) => Ask(message, 0, [Cancel, .. choices]);
 
+    /// <param name="closed">Runs when the question is gone, after what the choice does at once.</param>
+    public void Choose(string message, (string Label, Action Run)[] choices, Action closed) => Ask(null, new VStack(Paragraphs(message), new Ending(() => Post(closed))), 0, [Cancel, .. choices]);
+
     public void Report(string title, string text) => Ask(title, Paragraphs(text, maxLines: 15), 0, ("閉じる(C)", () => { }));
 
     void Ask(string message, Index focused, params (string Label, Action Run)[] choices) => Ask(null, Paragraphs(message), focused, choices);
@@ -115,6 +118,13 @@ sealed partial class Workbench
 sealed class Gap : Visual
 {
     protected override SizeHints MeasureCore(in LayoutConstraints constraints) => SizeHints.Fixed(new Size(0, 1));
+}
+
+/// <summary>Takes no room, and tells when what it is in was closed in any way.</summary>
+sealed class Ending(Action closed) : Visual
+{
+    protected override SizeHints MeasureCore(in LayoutConstraints constraints) => SizeHints.Fixed(Size.Zero);
+    protected override void OnDetachedFromApp(TerminalApp app) => closed();
 }
 
 sealed class Heading(string text) : Visual

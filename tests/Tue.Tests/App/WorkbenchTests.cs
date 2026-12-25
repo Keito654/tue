@@ -40,7 +40,7 @@ public class WorkbenchTests
     }
 
     [TestMethod]
-    [DataRow("z", "one")]
+    [DataRow("q", "one")]
     [DataRow("あ", "あone")]
     [DataRow("\e[C", "one")]
     [DataRow("\e", "one")]
@@ -463,11 +463,12 @@ public class WorkbenchTests
     }
 
     [TestMethod]
-    public void Opening_new_settings_has_consistent_line_endings()
+    public void New_settings_are_empty_with_consistent_line_endings()
     {
         using var app = new TestApp();
         app.Workbench.Commands["settings.openJson"].Run();
         app.Tick();
+        Assert.AreEqual("{}", app.Text.TrimEnd());
         Assert.AreEqual(OperatingSystem.IsWindows() ? "CRLF" : "LF", app.Editor.Document.Format.NewLineName);
         Assert.DoesNotContain("改行混在", app.Screen);
     }

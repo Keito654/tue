@@ -18,6 +18,7 @@ sealed class CaretCommands
         (_workbench, _servers) = (workbench, servers);
         Add("editor.hover", "型と説明を表示", "ctrl+k ctrl+i|ctrl+k i", Hover);
         Add("editor.goToDefinition", "定義へ移動", "f12", editor => Find(editor, "definition", "定義"));
+        Add("editor.openDefinitionToSide", "定義を横に開く", "ctrl+k f12|ctrl+k ctrl+f12", editor => Find(editor, "definition", "定義", aside: true));
         Add("editor.goToImplementation", "実装へ移動", "ctrl+f12", editor => Find(editor, "implementation", "実装"));
         Add("editor.goToTypeDefinition", "型の定義へ移動", "ctrl+k shift+d", editor => Find(editor, "typeDefinition", "型の定義"));
         Add("editor.findReferences", "参照を検索", "shift+f12|shift+alt+f12", editor => Find(editor, "references", "参照"));
@@ -67,7 +68,7 @@ sealed class CaretCommands
         }
     }
 
-    void Find(EditorView editor, string feature, string name)
+    void Find(EditorView editor, string feature, string name, bool aside = false)
     {
         if (_servers.Get(editor.Document, feature) is not { } known) return;
         _workbench.Ask(editor, known.Server.FindAsync(feature, known.Uri, editor.Caret), found =>
@@ -84,7 +85,7 @@ sealed class CaretCommands
             });
         });
 
-        void Jump(Location to) => _workbench.JumpTo(to.Path, to.Span.Start);
+        void Jump(Location to) => _workbench.JumpTo(to.Path, to.Span.Start, aside);
     }
 
     string[] Read(IReadOnlyList<Location> places, string?[] texts)

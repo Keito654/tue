@@ -119,7 +119,8 @@ public class PullRequestTests
         StringAssert.Contains(app.Row("// 後"), "// 前");
         app.Type("x");
         Assert.AreEqual("// 後\nclass A;\n", app.Text);
-        app.Press("ctrl+k d");
+        app.Workbench.Commands["diff.open"].Run();
+        app.Tick();
         Assert.IsInstanceOfType<DiffTab>(app.Workbench.ActiveTab);
     }
 

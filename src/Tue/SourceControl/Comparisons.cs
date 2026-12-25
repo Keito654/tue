@@ -12,7 +12,8 @@ static class Comparisons
     {
         void Add(string id, string title, string? keys, Action run) => workbench.Commands.Add(id, title, keys, Scope.App, run);
 
-        Add("diff.open", "このファイルの差分を開く", "ctrl+k d", () => OpenActive(workbench));
+        Add("diff.open", "このファイルの差分を開く", null, () => OpenActive(workbench));
+        Add("diff.compareWithSaved", "保存した内容と比較", "ctrl+k d", () => CompareWithSaved(workbench));
         void AddStep(string id, string title, string keys, int direction) => workbench.Commands.Add(id, title, keys, Scope.App, () => Step(workbench, workbench.ActiveTab, direction), when: () => workbench.ActiveTab is IHasChanges);
         AddStep("diff.nextHunk", "差分の次の変更・競合へ", "alt+f5|f7", 1);
         AddStep("diff.prevHunk", "差分の前の変更・競合へ", "shift+alt+f5|shift+f7", -1);
@@ -38,6 +39,17 @@ static class Comparisons
             if (found.HasConflict) OpenConflict(workbench, found.repository, found.path);
             else OpenUnstaged(workbench, found.repository, found.path);
         });
+    }
+
+    static void CompareWithSaved(Workbench workbench)
+    {
+        if (workbench.ActiveTab?.Document is not { IsReadOnly: false, Storage: null } document) return;
+        if (document.Path is not { } file) { workbench.Info("まだ保存していないファイルなので、比べるものがありません"); return; }
+        Open(workbench, new($"diff:saved:{file}", $"{Path.GetFileName(file)} (保存した内容と比較)", file, "保存した内容", "編集中の内容", async () =>
+        {
+            var saved = File.Exists(file) ? await File.ReadAllBytesAsync(file).ConfigureAwait(false) : null;
+            return new(saved, saved ?? []) { IsWorkingFile = true };
+        }), focus: true);
     }
 
     public static void OpenUnstaged(Workbench workbench, GitRepository repository, string path, bool focus = true)

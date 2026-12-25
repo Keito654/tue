@@ -265,6 +265,16 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         Moved?.Invoke(this);
     }
 
+    /// <summary>Marks a place and scrolls to it, but leaves the caret and folded lines alone.</summary>
+    /// <param name="cover">What lies over the text and must not hide the place.</param>
+    public void Preview(TextSpan span, Rectangle cover)
+    {
+        SetMatches([span], 0);
+        var row = Rows.RowOf(span.Start);
+        if (row >= _topRow && row < _topRow + TextHeight && !IsCovered(span, cover)) return;
+        ScrollTo(row - (cover.Bottom < Bounds.Bottom ? (Math.Max(cover.Bottom, Bounds.Y) + Bounds.Bottom) / 2 - Bounds.Y : TextHeight / 2), _leftCell);
+    }
+
     /// <summary>Goes to a place counted in characters as the user sees them. 𠮟 and emoji take more than one <see cref="Position.Column"/>.</summary>
     public void GoToCharacter(int line, int character)
     {
@@ -300,10 +310,13 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     /// <summary>Scrolls when something on the screen, such as the box to search in, covers the selection.</summary>
     public void KeepClearOf(Rectangle cover)
     {
-        var (start, end) = Selection.Span;
-        var y = Bounds.Y + Rows.RowOf(end) - _topRow;
-        if (y < cover.Y || y >= cover.Bottom || Bounds.X + GutterWidth + CellOf(end) - _leftCell <= cover.X || start.Line == end.Line && Bounds.X + GutterWidth + CellOf(start) - _leftCell >= cover.Right) return;
-        ScrollTo(Rows.RowOf(end) - Math.Max(cover.Bottom - Bounds.Y, TextHeight / 2), _leftCell);
+        if (IsCovered(Selection.Span, cover)) ScrollTo(Rows.RowOf(Selection.Span.End) - Math.Max(cover.Bottom - Bounds.Y, TextHeight / 2), _leftCell);
+    }
+
+    bool IsCovered(TextSpan span, Rectangle cover)
+    {
+        var ((start, end), y) = (span, Bounds.Y + Rows.RowOf(span.End) - _topRow);
+        return y >= cover.Y && y < cover.Bottom && Bounds.X + GutterWidth + CellOf(end) - _leftCell > cover.X && (start.Line != end.Line || Bounds.X + GutterWidth + CellOf(start) - _leftCell < cover.Right);
     }
 
     int MaxTop => Math.Max(0, Rows.Count - Math.Max(1, TextHeight));

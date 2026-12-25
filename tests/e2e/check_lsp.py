@@ -4,6 +4,8 @@ import json, os, sys, time
 from tui import IS_KITTY
 
 F8, F12, SHIFT_F12, CTRL_SPACE, CTRL_T, SAVE, END = "\x1b[19~", "\x1b[24~", "\x1b[24;2~", "\x00", "\x14", "\x13", "\x1b[1;5F"
+# Ctrl+Shift+O and Ctrl+. arrive only with the kitty protocol.
+SYMBOLS, QUICK_FIX = (("\x1b[111;6u",), ("\x1b[46;5u",)) if IS_KITTY else (("\x0b", "O"), ("\x0b", "."))
 HOVER, BACK, RENAME, SHIFT_ALT_F = ("\x0b", "i"), ("\x0b", "-"), ("\x0b", "n"), "\x1bF"
 # As in VS Code. Without the kitty protocol, Ctrl+- of macOS does not arrive.
 WAY_BACK = ("\x1b[1;3D",) if sys.platform != "darwin" else ("\x1b[45;5u",) if IS_KITTY else BACK
@@ -96,6 +98,51 @@ def check_problems_are_counted_and_follow_the_text(t):
     app.wait("Ln 2, Col 3")
     app.press("x")
     app.wait_gone("エラー 1")
+
+
+def check_a_problem_is_fixed_by_the_server(t):
+    t.write("a.fk", "ok\n👍 bad\n")
+    app = start(t, "a.fk")
+    app.wait("エラー 1")
+    app.press(F8, *QUICK_FIX)
+    app.wait("good に直す")
+    app.press("\r")
+    app.wait("👍 good")
+    app.wait_gone("エラー 1")
+    app.press("\x1a")
+    app.wait("👍 bad")
+
+
+def check_symbols_are_shown_while_choosing(t):
+    t.write("a.fk", "def 始め\n" + "一\n" * 80 + "def 終わり\n")
+    app = start(t, "a.fk")
+    app.wait("(LSP)")
+    app.press(*SYMBOLS)
+    app.wait("関数")
+    app.press("\x1b[B")
+    app.wait("def 終わり")
+    app.press("\x1b")
+    app.wait("def 始め")
+    app.wait("Ln 1, Col 1")
+    app.press("\x10", "@")
+    app.wait("関数")
+    app.type_japanese("the name of a symbol", ("終わり",))
+    app.press("\r")
+    app.wait("Ln 82, Col 5")
+
+
+def check_arguments_are_explained_while_typing(t):
+    t.write("a.fk", "\n" * 6)
+    app = start(t, "a.fk")
+    app.wait("(LSP)")
+    app.press(END, "足す(")
+    app.wait("足す(値, 幅)")
+    app.type_japanese("an argument", ("日本語",))
+    app.press(",")
+    app.wait("足す(日本語,")
+    app.wait("足す(値, 幅)")
+    app.press(")")
+    app.wait_gone("足す(値, 幅)")
 
 
 def check_the_server_ends_with_the_editor(t):

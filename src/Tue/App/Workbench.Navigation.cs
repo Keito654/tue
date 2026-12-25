@@ -33,10 +33,19 @@ sealed partial class Workbench
     }
 
     /// <summary>Opens a place that the user asked for, such as a definition. Going back returns from it even when it is near.</summary>
-    public void JumpTo(string path, Position at)
+    /// <param name="aside">Whether to open it in the group on the right.</param>
+    public void JumpTo(string path, Position at, bool aside = false)
     {
         Visit();
+        if (aside && !TurnToSide()) return;
         if (OpenFile(path, at, preview: true) is not null) Visit(isJump: true);
+    }
+
+    public void JumpTo(EditorView editor, Position at)
+    {
+        Visit();
+        editor.GoTo(at);
+        Visit(isJump: true);
     }
 
     void Navigate(int step)
@@ -63,6 +72,7 @@ sealed partial class Workbench
         App("file.quickOpen", "ファイルを名前で開く…", "ctrl+p|pc:ctrl+e|cmd+p|mac:alt+cmd+tab|ctrl+k ctrl+p", () => quickOpen.Show(""));
         App("command.palette", "コマンドパレット", "ctrl+shift+p|f1|shift+cmd+p", () => quickOpen.Show("> "));
         App("editor.goToLine", "行へ移動…", "ctrl+g", () => quickOpen.Show(":"));
+        App("editor.goToSymbol", "シンボルへ移動…", "ctrl+shift+o|shift+cmd+o|ctrl+k shift+o", () => quickOpen.Show("@"));
         App("editor.navigateBack", "前の場所へ戻る", "pc:alt+left|ctrl+alt+-|mac:ctrl+-|ctrl+k -", () => Navigate(-1));
         App("editor.navigateForward", "次の場所へ進む", "pc:alt+right|ctrl+shift+-|ctrl+k shift+-", () => Navigate(1));
 

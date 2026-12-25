@@ -113,6 +113,9 @@ class Tui:
     def press(self, *keys):
         """Sends raw key bytes one by one, letting the app react to each."""
         for key in keys: self.act(key)
+    def run(self, command):
+        """Runs a command that has no key."""
+        self.press("\x1bOP", command, "\r")
     def click(self, text, button=0):
         """Clicks the last cell of a text on the screen. Button 2 is the right one."""
         x, y = self.wait(text)

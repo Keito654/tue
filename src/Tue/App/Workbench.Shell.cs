@@ -17,6 +17,8 @@ sealed partial class Workbench
     readonly PointerShapes _pointer;
     AppSettings _laidOutFor;
     double _otherPanelSize = PanelWidth;
+    /// <summary>What was open before everything but the text was hidden. Null while it is not.</summary>
+    (bool Sidebar, bool Panel)? _hidden;
 
     TimeSpan SlideTime => Settings.Appearance.Animations ? TimeSpan.FromMilliseconds(Settings.Appearance.AnimationDuration) : default;
 
@@ -24,7 +26,7 @@ sealed partial class Workbench
     void LayOut()
     {
         // A menu bar without a row still knows where its menus are, so the keys open them at the top of the window.
-        _menuBar.MaxHeight = Settings.Editor.MenuBar ? int.MaxValue : 0;
+        _menuBar.MaxHeight = Settings.Editor.MenuBar && !IsZen ? int.MaxValue : 0;
         if (Settings.Sidebar.Width != _laidOutFor.Sidebar.Width) _body.PaneSize = Settings.Sidebar.Width;
         if (Settings.Panel.Position == PanelPosition.Right != _main.IsSideBySide)
         {
@@ -38,6 +40,31 @@ sealed partial class Workbench
     }
 
     public bool IsBottomPanelVisible => _main.IsOpen;
+
+    const string ZenTitle = "Zen モード";
+    bool IsZen => _hidden is not null;
+
+    void ToggleZen()
+    {
+        if (_hidden is var (hadSidebar, hadPanel))
+        {
+            _hidden = null;
+            if (_status.Message.StartsWith(ZenTitle, StringComparison.Ordinal)) Info("");
+            // Both come back without the focus, which stays in the text.
+            if (hadSidebar) ShowSidebar(true);
+            if (hadPanel) _main.Open(true, SlideTime);
+        }
+        else
+        {
+            _hidden = (Sidebar.IsVisible, IsBottomPanelVisible);
+            ShowSidebar(false);
+            ShowBottomPanel(false);
+            Editors.FocusActive();
+            Info($"{ZenTitle}: {(Commands.ShortcutOf("view.toggleZenMode") is { } keys ? $"{keys} か " : "")}Esc を 2 回押すと戻ります");
+        }
+        LayOut();
+        _status.Redraw();
+    }
 
     public void ShowBottomPanel(bool visible)
     {
@@ -83,6 +110,7 @@ sealed partial class Workbench
             if (!ChangeSettings(("editor.menuBar", !Settings.Editor.MenuBar)) || Settings.Editor.MenuBar) return;
             Info($"メニューバーを隠しました。{(Commands.ShortcutOf("menubar.toggle") is { } keys ? $"{keys} で" : "コマンドパレットの「メニューバーの切り替え」で")}戻せます");
         });
+        App("view.toggleZenMode", "Zen モードの切り替え", "ctrl+k z", ToggleZen);
         App("panel.dockRight", "パネルを右に置く", null, () => ChangeSettings(("panel.position", "right")));
         App("panel.dockBottom", "パネルを下に置く", null, () => ChangeSettings(("panel.position", "bottom")));
         App("panel.taller", "パネルを広げる", null, () => ResizePanel(1));

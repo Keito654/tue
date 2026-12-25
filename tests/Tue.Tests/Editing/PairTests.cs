@@ -213,6 +213,6 @@ public class PairTests
     public void Pairs_that_are_not_two_characters_are_refused(string pairs)
     {
         using var app = Opened("^a|", $$"""{ "editor": { "autoSurround": { "extraPairs": {{pairs}} } } }""");
-        app.Find("settings.json を読めません");
+        app.Find("settings.json に使えない値があります: editor.autoSurround.extraPairs ");
     }
 }

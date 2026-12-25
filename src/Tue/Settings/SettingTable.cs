@@ -82,18 +82,18 @@ static class SettingTable
                 Choice("appearance.colorDepth", "色の数", ("auto", "自動"), ("truecolor", "約1677万色"), ("256", "256色")) with { Note = "再起動後" }),
             new("画面",
                 Toggle("editor.menuBar", "メニューバー", "menubar.toggle"),
-                Choice("editor.tabBarStyle", "タブの並び", ("extended", "3行"), ("hidden", "隠す"), ("auto-hide", "必要なときだけ")) with { Command = "options.tabBarStyle" },
-                Choice("editor.borderStyle", "枠の線", ("rounded", "角丸"), ("sharp", "直角"), ("double", "二重線"), ("bold", "太線"), ("ascii", "ASCII"), ("none", "なし"), ("default", "テーマの線")) with { Command = "options.borderStyle" },
+                Choice("editor.tabBarStyle", "タブバーの表示", ("extended", "3行"), ("hidden", "隠す"), ("auto-hide", "必要なときだけ")) with { Command = "options.tabBarStyle" },
+                Choice("editor.borderStyle", "枠線の種類", ("rounded", "角丸"), ("sharp", "直角"), ("double", "二重線"), ("bold", "太線"), ("ascii", "ASCII"), ("none", "なし"), ("default", "テーマの線")) with { Command = "options.borderStyle" },
                 Choice("panel.position", "下のパネルの場所", ("bottom", "下"), ("right", "右")),
                 Toggle("appearance.highlightActiveGroupBorder", "作業中の分割の枠を強調"), Toggle("appearance.highlightDividers", "動かせる境目を強調"),
-                Toggle("appearance.pointerShapes", "マウスポインターの形を変える"), Toggle("appearance.animations", "画面の動き", "options.toggleAnimations"), Number("appearance.animationDuration", "動きにかける時間 (ミリ秒)", 1, 2000)),
+                Toggle("appearance.pointerShapes", "マウスポインターの形を変える"), Toggle("appearance.animations", "アニメーション", "options.toggleAnimations"), Number("appearance.animationDuration", "アニメーションの時間 (ミリ秒)", 1, 2000)),
             new("コード",
                 Toggle("editor.syntaxHighlight", "シンタックスハイライト", "options.toggleSyntaxHighlight"), Toggle("editor.bracketPairColorization", "括弧の色分け", "options.toggleBracketColors"),
                 Choice("editor.cursorStyle", "カーソルの形", ("", "端末の設定"), ("block", "四角"), ("underline", "下線"), ("bar", "縦線")),
                 Choice("editor.selectionStyle", "選択範囲の見せ方", SelectionStyles) with { Command = "options.editorSelectionStyle" }, Toggle("editor.fullLineSelection", "選択を行の右端まで塗る"),
-                Choice("editor.gutterStyle", "行番号の余白", ("minimal", "狭い"), ("compact", "普通"), ("extended", "広い")) with { Command = "options.gutterStyle" },
+                Choice("editor.gutterStyle", "行番号の幅", ("minimal", "狭い"), ("compact", "普通"), ("extended", "広い")) with { Command = "options.gutterStyle" },
                 Toggle("editor.gitGutter", "変更した行の印", "options.toggleGitGutter"), Toggle("editor.scrollbarGitMarks", "スクロールバーの変更の印", "options.toggleScrollbarGitMarks"),
-                Choice("appearance.scrollbarGlyphs", "スクロールバーの印の文字", ("blocks", "ブロック"), ("legacy", "細かい記号")))),
+                Choice("appearance.scrollbarGlyphs", "スクロールバーの印の種類", ("blocks", "ブロック"), ("legacy", "細かい記号")))),
         new("エクスプローラー",
             new("ファイル",
                 Toggle("explorer.showHidden", "隠しファイル", "options.toggleExplorerShowHiddenFiles"), Toggle("explorer.showGitIgnored", "Git が無視するファイル", "options.toggleExplorerShowGitIgnoredFiles"), Toggle("explorer.compactFolders", "1つだけのフォルダをまとめる", "options.toggleExplorerCompactFolders"),
@@ -102,7 +102,7 @@ static class SettingTable
         new("サイドバー",
             new("見た目",
                 Number("sidebar.width", "幅", 1), Choice("sidebar.tabStyle", "見出し", ("label", "名前"), ("label-icon", "名前とアイコン"), ("icon", "アイコン")), File("sidebar.panelOrder", "見出しの順番"),
-                Choice("appearance.icons", "アイコンの文字", ("none", "標準"), ("nerd-font", "Nerd Font")), File("appearance.overrides", "アイコンの差し替え")),
+                Choice("appearance.icons", "アイコンの種類", ("none", "標準"), ("nerd-font", "Nerd Font")), File("appearance.overrides", "アイコンの差し替え")),
             new("変更", Choice("git.fileView", "ファイルの並べ方", ("list", "一覧"), ("tree", "フォルダごと")), Number("git.pollInterval", "更新する間隔 (秒、0 は手動)")),
             new("クイックオープン", Toggle("quickOpen.showHidden", "隠しファイルを含める"), Toggle("quickOpen.showGitIgnored", "Git が無視するファイルを含める")),
             new("検索", Number("search.debounce", "入力してから検索するまで (ミリ秒)"))),
@@ -120,7 +120,7 @@ static class SettingTable
                 Toggle("editor.diffGutterHighlight", "行番号の背景の色", "options.toggleDiffGutterHighlight"), Toggle("editor.diffColorGutterNumbers", "行番号の文字の色", "options.toggleDiffColorGutterNumbers"),
                 Toggle("editor.diffEmphasizeCollapsedRows", "隠した行の見出しを強調", "options.toggleDiffCollapsedEmphasis"), Toggle("editor.diffScrollbarGitMarks", "差分のスクロールバーの印", "options.toggleDiffScrollbarGitMarks"))),
         new("言語サーバー",
-            new SettingSection("言語サーバー", Toggle("lsp.enabled", "言語サーバー", "options.toggleLSP"), File("lsp.servers", "サーバーの追加と変更"))),
+            new SettingSection("言語サーバー", Toggle("lsp.enabled", "言語サーバー", "options.toggleLSP"), Toggle("autocomplete.signatureHelp", "入力中に引数の説明を表示"), File("lsp.servers", "サーバーの追加と変更"))),
     ];
 
     public static IEnumerable<SettingItem> Items => Pages.SelectMany(page => page.Sections).SelectMany(section => section.Items);
@@ -135,7 +135,4 @@ static class SettingTable
         JsonValue value when value.TryGetValue<bool>(out var isOn) => isOn ? "true" : "false",
         var value => value?.ToString() ?? "",
     };
-
-    /// <summary>The value at a key such as "editor.wordWrap".</summary>
-    public static JsonNode? At(this JsonObject settings, string key) => key.Split('.').Aggregate((JsonNode?)settings, (node, name) => (node as JsonObject)?[name]);
 }

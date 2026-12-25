@@ -18,10 +18,10 @@ public class RipgrepTests
         File.WriteAllText(path, text);
     }
 
-    async Task<List<FileMatches>> Search(string text, bool matchCase = false, bool regex = false, string include = "", string exclude = "")
+    async Task<List<FileMatches>> Search(string text, bool matchCase = false, bool regex = false, bool wholeWord = false, string include = "", string exclude = "")
     {
         var found = new List<FileMatches>();
-        await foreach (var file in Ripgrep.SearchAsync(_folder, new(new(text, matchCase, regex), include, exclude), new Dictionary<string, (string, TextEncoding)>(), CancellationToken.None)) found.Add(file);
+        await foreach (var file in Ripgrep.SearchAsync(_folder, new(new(text, matchCase, regex, wholeWord), include, exclude), new Dictionary<string, (string, TextEncoding)>(), CancellationToken.None)) found.Add(file);
         return [.. found.OrderBy(f => f.Path, StringComparer.Ordinal)];
     }
 
@@ -43,6 +43,14 @@ public class RipgrepTests
             Assert.AreEqual(text, line[match.Start..match.End]);
             Assert.AreEqual(text, match.Preview[match.PreviewStart..match.PreviewEnd]);
         }
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(TextQueryTests.WholeWords), typeof(TextQueryTests))]
+    public async Task Whole_words_are_the_same_as_in_the_editor(string pattern, string text, bool isRegex, int[] expected)
+    {
+        Write("a.txt", text);
+        CollectionAssert.AreEqual(expected, (await Search(pattern, regex: isRegex, wholeWord: true)).Single().Matches.Select(match => match.Start).ToArray());
     }
 
     [TestMethod]

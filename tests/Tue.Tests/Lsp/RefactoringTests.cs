@@ -155,6 +155,21 @@ public class RefactoringTests
     }
 
     [TestMethod]
+    public void Only_the_selected_lines_are_formatted()
+    {
+        using var lsp = new LspApp($"\"textDocument/rangeFormatting\": [{Edit(1, 0, 2, " ")}]", files: ("a.fk", "  a\n  𠮟 b\n  c"));
+        lsp.Open("a.fk");
+        lsp.App.Press("down", "shift+down", "ctrl+k ctrl+f");
+        WaitFor(lsp, "整形しました");
+        Assert.AreEqual("  a\n 𠮟 b\n  c", lsp.App.Text);
+        lsp.App.Press("escape", "home", "home", "up", "ctrl+k ctrl+f");
+        lsp.WaitForMessage("textDocument/rangeFormatting", 2);
+        var ranges = lsp.Got("textDocument/rangeFormatting").Select(message => message["params"]!["range"]!.ToJsonString()).ToArray();
+        Assert.AreEqual("""{"start":{"line":1,"character":0},"end":{"line":2,"character":0}}""", ranges[0]);
+        Assert.AreEqual("""{"start":{"line":1,"character":0},"end":{"line":1,"character":5}}""", ranges[1], "Without a selection it is the line of the caret.");
+    }
+
+    [TestMethod]
     public void The_caret_stays_in_its_line_when_the_server_replaces_the_whole_text()
     {
         using var lsp = new LspApp($"\"textDocument/formatting\": [{Edit(0, 0, 0, "new\\na\\n  b = 1\\nc\\n", endLine: 4)}]", files: ("a.fk", "a\nb=1\nc\n\n"));
