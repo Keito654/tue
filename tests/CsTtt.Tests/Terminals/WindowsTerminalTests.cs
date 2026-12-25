@@ -337,7 +337,7 @@ public class WindowsTerminalTests
 
                 await SendUtf8Async(pty, "\x13").ConfigureAwait(false);
                 var saveDeadline = DateTime.UtcNow.AddSeconds(5);
-                while (DateTime.UtcNow < saveDeadline && File.ReadAllText(csPath, Encoding.UTF8) == initial)
+                while (DateTime.UtcNow < saveDeadline && new FileInfo(csPath).Length == initial.Length)
                     await Task.Delay(25).ConfigureAwait(false);
                 await waitQuiet(TimeSpan.FromMilliseconds(150)).ConfigureAwait(false);
 
