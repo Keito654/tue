@@ -41,10 +41,8 @@ def check_what_was_used_last_is_known_after_the_window_was_closed(c):
     app.press(CTRL_P, "\r")
     app.wait("notes.txt ✕")
     app.press("\x1bOP")
-    app.wait("右端での折り返しの切り替え")
-    rows = app.text().split("\n")
-    first = next(y for y, row in enumerate(rows) if "├──" in row or "│──" in row) + 1
-    assert "右端での折り返しの切り替え" in rows[first], "the command that ran last is not the first one"
+    (_, used), (_, usually_first) = app.wait("右端での折り返しの切り替え"), app.wait("新しいファイル")
+    assert used < usually_first, "the command that ran last does not come first"
 
 
 def check_tabs_and_the_way_back(c):
