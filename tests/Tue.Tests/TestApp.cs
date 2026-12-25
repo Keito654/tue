@@ -72,12 +72,21 @@ sealed class TestApp : IDisposable
 
     public void WaitFor(Func<bool> condition, string what)
     {
-        for (var end = DateTime.UtcNow.AddSeconds(15); !condition(); Thread.Sleep(5))
+        IOException? refusal = null;
+        for (var end = DateTime.UtcNow.AddSeconds(15); !IsMet(); Thread.Sleep(5))
         {
-            if (DateTime.UtcNow > end) Assert.Fail($"Timed out waiting for {what}. Focus: {Workbench.Focused?.ToString() ?? "none"}. Screen:\n{Screen}");
+            if (DateTime.UtcNow > end) Assert.Fail($"Timed out waiting for {what}. {refusal?.Message} Focus: {Workbench.Focused?.ToString() ?? "none"}. Screen:\n{Screen}");
             Driver.Tick();
         }
         Tick();
+
+        // Windows does not open a file that another program is still writing.
+        bool IsMet()
+        {
+            refusal = null;
+            try { return condition(); }
+            catch (IOException e) { refusal = e; return false; }
+        }
     }
 
     public void Type(string text)

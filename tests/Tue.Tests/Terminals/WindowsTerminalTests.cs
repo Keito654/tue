@@ -51,8 +51,7 @@ public class WindowsTerminalTests
         _app.WaitFor(() => Screen.Split('\n').SkipWhile(line => !line.Contains("1: pwsh") && !line.Contains("1: powershell")).Skip(1).Any(line => line.Trim().Length > 0), "the shell prompt");
 
         _app.Type("[Console]::OutputEncoding = [Text.Encoding]::UTF8; Write-Output '日本語テスト'; [IO.File]::WriteAllText('done.txt', '日本語')\r");
-        _app.WaitFor(() => Screen.Contains("日本語テスト") && File.Exists(_app.PathOf("done.txt")), "the Japanese output and marker file");
-        Assert.AreEqual("日本語", _app.Read("done.txt"));
+        _app.WaitFor(() => Screen.Contains("日本語テスト") && _app.Read("done.txt") == "日本語", "the Japanese output and marker file");
 
         _app.Type("exit\r");
         _app.WaitFor(() => !_app.Workbench.IsBottomPanelVisible, "the panel to close");

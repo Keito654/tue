@@ -51,7 +51,8 @@ public class PullRequestTests
     {
         Environment.SetEnvironmentVariable("PATH", _path);
         Environment.SetEnvironmentVariable("FAKE_GITHUB", null);
-        if (Directory.Exists(_answers)) FileOperations.Delete(_answers);
+        try { if (Directory.Exists(_answers)) FileOperations.Delete(_answers); }
+        catch (IOException) { } // On Windows, a fake gh that nobody waits for may still be writing its log.
     }
 
     void Answer(string name, string text) => Answer(name, Encoding.UTF8.GetBytes(text));
