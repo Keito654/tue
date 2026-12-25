@@ -102,8 +102,16 @@ public static class FileOperations
             var next = HiddenNameBeside(to);
             made.Add(next);
             File.Copy(from, next);
-            File.Move(next, to, overwrite: true);
+            Replace(to, next);
         }
+    }
+
+    /// <remarks>Windows denies this while another program looks at the old file, as virus scanners do with every new one.</remarks>
+    static void Replace(string path, string next)
+    {
+        for (var tries = 50; ; tries--)
+            try { File.Move(next, path, overwrite: true); return; }
+            catch (Exception e) when (OperatingSystem.IsWindows() && tries > 1 && e is (IOException or UnauthorizedAccessException)) { Thread.Sleep(10); }
     }
 
     static string HiddenNameBeside(string path) => Path.Combine(Path.GetDirectoryName(path)!, $".{Path.GetRandomFileName()}");

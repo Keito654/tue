@@ -247,6 +247,32 @@ public class ExplorerTests
     }
 
     [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void A_copy_is_made_while_another_program_looks_at_the_new_file()
+    {
+        using var app = new TestApp([("a.txt", "a")]);
+        for (var i = 0; i < 20; i++)
+        {
+            var folder = Directory.CreateDirectory(app.PathOf($"to/{i}")).FullName;
+            var target = Path.Combine(folder, "a.txt");
+            using var start = new Barrier(2);
+            // Virus scanners do this with every new file.
+            var other = Task.Run(() =>
+            {
+                start.SignalAndWait();
+                while (true)
+                    try { using var file = new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.ReadWrite); Thread.Sleep(30); return; }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            });
+            start.SignalAndWait();
+            Assert.AreEqual(target, FileOperations.CopyInto(app.PathOf("a.txt"), folder));
+            other.Wait();
+            Assert.AreEqual("a", File.ReadAllText(target));
+            Assert.HasCount(1, Directory.GetFileSystemEntries(folder));
+        }
+    }
+
+    [TestMethod]
     public void A_copy_leaves_a_file_alone_that_another_program_makes_at_the_same_time()
     {
         using var app = new TestApp([("a.txt", "a"), ("to/x.txt", "")]);
