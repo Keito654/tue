@@ -4,6 +4,7 @@ import pyte
 COLS, ROWS = 120, 40
 STRIP = re.compile(rb"\x1b\[[<>=?][0-9;]*[umpqn]|\x1bP.*?\x1b\\|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;]* q|\x1b\[\?[0-9;]*\$p|\x1b_.*?\x1b\\", re.S)
 SYNC_END = b"\x1b[?2026l"
+ASKED = re.compile(rb"\x1b\[(?:6n|\?u|0?c|>1u)")
 
 # Terminals such as kitty and Ghostty report keys in another form to programs that ask for it. KEYS=kitty runs the checks as if in one of them.
 IS_KITTY = os.environ.get("KEYS") == "kitty"
@@ -35,7 +36,7 @@ class Tui:
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLS, 0, 0))
         self.t0 = time.perf_counter() + 0.05
         self.screen = pyte.Screen(COLS, ROWS); self.stream = pyte.ByteStream(self.screen)
-        self.tail = b""; self.frames = []; self.visible = True; self.bytes = 0; self.alive = True; self.reports_keys = False
+        self.tail = b""; self.frames = []; self.visible = True; self.bytes = 0; self.alive = True; self.reports_keys = False; self.carry = b""
     def _feed(self, data):
         arrived = time.perf_counter()  # before the slow Python screen model runs
         self.bytes += len(data); self.tail += data
@@ -56,11 +57,15 @@ class Tui:
             try: d = os.read(self.fd, 1 << 16)
             except OSError: self.alive = False; return None
             if not d: self.alive = False; return None
-            if b"\x1b[6n" in d: os.write(self.fd, b"\x1b[%d;%dR" % (self.screen.cursor.y + 1, self.screen.cursor.x + 1))
+            # A sequence can arrive split between two reads.
+            both = self.carry + d
+            asked = {m.group() for m in ASKED.finditer(both) if m.end() > len(self.carry)}
+            self.carry = both[-4:]
+            if b"\x1b[6n" in asked: os.write(self.fd, b"\x1b[%d;%dR" % (self.screen.cursor.y + 1, self.screen.cursor.x + 1))
             # The answer about keys has to come before the one about the kind of terminal, which every terminal gives.
-            if IS_KITTY and b"\x1b[?u" in d: os.write(self.fd, b"\x1b[?0u")
-            if re.search(rb"\x1b\[0?c", d): os.write(self.fd, b"\x1b[?62;22c")
-            if b"\x1b[>1u" in d: self.reports_keys = True
+            if IS_KITTY and b"\x1b[?u" in asked: os.write(self.fd, b"\x1b[?0u")
+            if asked & {b"\x1b[c", b"\x1b[0c"}: os.write(self.fd, b"\x1b[?62;22c")
+            if b"\x1b[>1u" in asked: self.reports_keys = True
             self._feed(d)
             if until and until(self): return self.frames[-1][0] if self.frames else time.perf_counter()
         return None

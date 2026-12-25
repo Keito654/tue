@@ -44,6 +44,7 @@ class Context:
         app = Tui([self.binary, *args], self.base + "/home", cwd=self.root, env=env)
         self.apps.append(app)
         app.wait(wait_for)
+        if IS_KITTY and not app.reports_keys: app.pump(5, until=lambda a: a.reports_keys)
         assert app.reports_keys == IS_KITTY, "the editor did not ask for the other form of keys"
         return app
 

@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux x64
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tests/e2e/linux.sh
+
+  windows:
+    name: Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: choco install ripgrep --yes --no-progress
+      - run: dotnet test tests/CsTtt.Tests
+
+  macos:
+    name: macOS arm64
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: brew install ripgrep
+      - run: dotnet build tests/CsTtt.Tests
+      # The runner image keeps .NET in ~/.dotnet, where a built program does not look for it.
+      - run: DOTNET_ROOT=~/.dotnet tests/unit.sh
+      - run: dotnet publish src/CsTtt -c Release -o artifacts/macos
+      - run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -r tests/e2e/requirements.txt
+      - run: .venv/bin/python tests/e2e/run.py artifacts/macos/cs-ttt
+        env:
+          KEYS: xterm
+      - run: .venv/bin/python tests/e2e/run.py artifacts/macos/cs-ttt
+        env:
+          KEYS: kitty
