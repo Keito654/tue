@@ -71,6 +71,9 @@ public class CommentsTests
     [DataRow("a /|* b *^/ c", "a |b^ c")]
     [DataRow("a/* |*/b", "a|b")]
     [DataRow("/*/| a */", "/| a")]
+    [DataRow("/* a| b| */", "a| b|")]
+    [DataRow("/* ^a| */ /* ^b| */ /* ^c| */", "^a| ^b| ^c|")]
+    [DataRow("^one| ^two| /* ^three| */", "/* ^one| */ /* ^two| */ ^three|")]
     public void The_block_toggle_removes_the_comment_around_the_selection(string before, string after) => CheckToggle(before, after, Css);
 
     [TestMethod]
@@ -119,5 +122,7 @@ public class CommentsTests
     [DataRow("^a\n/* b */|", "^a\nb|")]
     [DataRow("^ \na|", "/* ^ \na| */")]
     [DataRow("/*/|", "/* /*/| */")]
+    [DataRow("a|\n/* b */|\nc", "/* a| */\nb|\nc")]
+    [DataRow("a|b|", "/* a|b| */")]
     public void Whole_lines_toggle_the_comment_they_have(string before, string after) => CheckLines(before, after, Css, CommentChange.Toggle);
 }

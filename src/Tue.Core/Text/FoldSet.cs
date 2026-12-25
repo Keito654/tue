@@ -47,44 +47,99 @@ public sealed class FoldSet
         return false;
     }
 
-    /// <summary>Folds or unfolds the region at <paramref name="line"/>, or the innermost one around it.</summary>
-    /// <returns>The first line of the region, or null when there is none.</returns>
-    public int? Toggle(IReadOnlyList<string> lines, int line)
+    /// <summary>The regions that <paramref name="line"/> starts or is in, from the innermost one outwards.</summary>
+    static IEnumerable<(int Start, int End)> Around(IReadOnlyList<string> lines, int line)
     {
-        if (IsCollapsed(line)) { _collapsed.RemoveAt(IndexOf(line)); return line; }
-        var start = line;
-        if (!CanFold(lines, line))
+        if (RegionEnd(lines, line) is { } own) yield return (line, own);
+        var level = Indentation.Level(lines[line]);
+        for (var start = line - 1; start >= 0; start--)
         {
-            var level = Indentation.Level(lines[line]);
-            for (start = line - 1; start >= 0; start--)
-                if (Indentation.Level(lines[start]) is >= 0 and var above && (level < 0 || above < level) && RegionEnd(lines, start) >= line) break;
+            if (Indentation.Level(lines[start]) is not (>= 0 and var above) || level >= 0 && above >= level) continue;
+            level = above;
+            if (RegionEnd(lines, start) is { } end && end >= line) yield return (start, end);
         }
-        if (start < 0 || RegionEnd(lines, start) is not { } end) return null;
-        _collapsed.Insert(IndexOf(start), (start, end));
-        return start;
     }
 
-    public void CollapseAll(IReadOnlyList<string> lines)
+    /// <summary>Every region that starts between two lines, and how many are around each of them, counting itself.</summary>
+    static List<(int Start, int End, int Depth)> Regions(IReadOnlyList<string> lines, int first, int last)
     {
-        _collapsed.Clear();
+        var regions = new List<(int Start, int End, int Depth)>();
         var open = new Stack<(int Line, int Level)>();
-        var last = -1;
-        for (var i = 0; i < lines.Count; i++)
+        var filled = -1;
+        for (var i = first; i <= last; i++)
         {
             var level = Indentation.Level(lines[i]);
             if (level < 0) continue;
             Close(level);
             open.Push((i, level));
-            last = i;
+            filled = i;
         }
         Close(-1);
-        _collapsed.Sort();
+        regions.Sort();
+        return regions;
 
         void Close(int level)
         {
             while (open.TryPeek(out var top) && top.Level >= level && open.TryPop(out _))
-                if (last > top.Line) _collapsed.Add((top.Line, last));
+                if (filled > top.Line) regions.Add((top.Line, filled, open.Count + 1));
         }
+    }
+
+    void Set((int Start, int End) region, bool isCollapsed)
+    {
+        var at = IndexOf(region.Start);
+        var was = at < _collapsed.Count && _collapsed[at].Start == region.Start;
+        if (isCollapsed && !was) _collapsed.Insert(at, region);
+        else if (!isCollapsed && was) _collapsed.RemoveAt(at);
+    }
+
+    void SetWithin(IReadOnlyList<string> lines, (int Start, int End) region, bool isCollapsed)
+    {
+        _collapsed.RemoveAll(r => r.Start >= region.Start && r.Start <= region.End);
+        if (isCollapsed) _collapsed.InsertRange(IndexOf(region.Start), Regions(lines, region.Start, region.End).Select(r => (r.Start, r.End)));
+    }
+
+    /// <summary>Folds or unfolds the region at <paramref name="line"/>, or the innermost one around it.</summary>
+    /// <param name="withInner">Whether the regions in it change with it.</param>
+    /// <returns>The first line of the region, or null when there is none.</returns>
+    public int? Toggle(IReadOnlyList<string> lines, int line, bool withInner = false)
+    {
+        foreach (var region in Around(lines, line))
+        {
+            if (withInner) SetWithin(lines, region, !IsCollapsed(region.Start)); else Set(region, !IsCollapsed(region.Start));
+            return region.Start;
+        }
+        return null;
+    }
+
+    /// <summary>Folds the innermost region at <paramref name="line"/> that is not folded yet.</summary>
+    public void Collapse(IReadOnlyList<string> lines, int line)
+    {
+        foreach (var region in Around(lines, line).Where(r => !IsCollapsed(r.Start)).Take(1)) Set(region, true);
+    }
+
+    public void Expand(IReadOnlyList<string> lines, int line)
+    {
+        foreach (var region in Around(lines, line).Take(1)) Set(region, false);
+    }
+
+    /// <summary>Folds or unfolds the innermost region at <paramref name="line"/> and all regions in it.</summary>
+    public void SetWithInner(IReadOnlyList<string> lines, int line, bool isCollapsed)
+    {
+        foreach (var region in Around(lines, line).Take(1)) SetWithin(lines, region, isCollapsed);
+    }
+
+    /// <summary>Folds the regions that are at one depth, counted from 1, but none that has one of the lines in <paramref name="open"/>.</summary>
+    public void CollapseDepth(IReadOnlyList<string> lines, int depth, IReadOnlyList<int> open)
+    {
+        foreach (var (start, end, own) in Regions(lines, 0, lines.Count - 1))
+            if (own == depth && !open.Any(line => line >= start && line <= end)) Set((start, end), true);
+    }
+
+    public void CollapseAll(IReadOnlyList<string> lines)
+    {
+        _collapsed.Clear();
+        _collapsed.AddRange(Regions(lines, 0, lines.Count - 1).Select(r => (r.Start, r.End)));
     }
 
     public void ExpandAll() => _collapsed.Clear();

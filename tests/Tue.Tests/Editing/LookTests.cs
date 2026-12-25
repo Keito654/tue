@@ -120,7 +120,7 @@ public class LookTests
         Assert.AreEqual((Color?)Palette.IndentGuide, Foreground(app, 5, 1));
         app.Press("ctrl+a");
         Assert.AreEqual((Color?)Palette.Selection, Background(app, 5, 1), "A selection shows behind the guides.");
-        Assert.AreEqual(text, app.Editor.TextToCopy);
+        Assert.AreEqual(text, app.Editor.Copied.Text);
     }
 
     [TestMethod]

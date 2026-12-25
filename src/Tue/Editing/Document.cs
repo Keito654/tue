@@ -105,12 +105,7 @@ sealed class Document
     public void Save(EditorSettings settings, string? newPath = null, TextEncoding? encoding = null)
     {
         var path = newPath ?? Path ?? throw new InvalidOperationException("The document has no path.");
-        if (settings.TrimTrailingWhitespace && Storage is null)
-            Buffer.Edit(Buffer.End, () =>
-            {
-                for (var i = 0; i < Buffer.LineCount; i++)
-                    if (Buffer[i].TrimEnd(' ', '\t').Length is var kept && kept < Buffer[i].Length) Buffer.Replace(new TextSpan(new(i, kept), new(i, Buffer[i].Length)), "");
-            });
+        if (settings.TrimTrailingWhitespace && Storage is null) LineEdits.TrimTrailingWhitespace(Buffer, Selection.At(Buffer.End));
         if (settings.InsertFinalNewline && Storage is null && Buffer[Buffer.LineCount - 1].Length > 0) Buffer.Replace(TextSpan.At(Buffer.End), "\n");
         var format = Format with { Encoding = encoding ?? Format.Encoding };
         (Stamp, Format) = (TextFile.Save(path, FileLines, format), format);

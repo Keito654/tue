@@ -22,8 +22,8 @@ sealed partial class Workbench
 
         Editor("editor.undo", "元に戻す", "ctrl+z|cmd+z", e => e.Undo());
         Editor("editor.redo", "やり直し", "ctrl+y|ctrl+shift+z|shift+cmd+z", e => e.Redo());
-        Editor("editor.cut", "切り取り", "ctrl+x|shift+delete|cmd+x", e => { Copy(e.TextToCopy); if (!e.Document.IsReadOnly) e.DeleteCopied(); });
-        Editor("editor.copy", "コピー", "ctrl+c|ctrl+insert|cmd+c", e => Copy(e.TextToCopy));
+        Editor("editor.cut", "切り取り", "ctrl+x|shift+delete|cmd+x", e => { Copy(e.Copied); e.Edit(LineEdits.Cut); });
+        Editor("editor.copy", "コピー", "ctrl+c|ctrl+insert|cmd+c", e => Copy(e.Copied));
         Editor("editor.paste", "貼り付け", "ctrl+v|shift+insert|cmd+v", e => e.Paste(Copied));
         InEditor("search.find", "検索", "ctrl+f|cmd+f", _ => Editors.Active.Find.Open(replace: false));
         InEditor("search.replace", "置換", "ctrl+h|alt+cmd+f|ctrl+r", _ => Editors.Active.Find.Open(replace: true));
@@ -43,14 +43,12 @@ sealed partial class Workbench
         Editor("editor.moveLineUp", "行を上へ移動", "alt+up", e => e.Edit((b, s) => LineEdits.Move(b, s, -1)));
         Editor("editor.moveLineDown", "行を下へ移動", "alt+down", e => e.Edit((b, s) => LineEdits.Move(b, s, 1)));
         Editor("editor.deleteLine", "行を削除", "ctrl+shift+k|shift+cmd+k|ctrl+k k", e => e.Edit(LineEdits.Delete));
-        Editor("editor.insertLineBelow", "下に行を挿入", "ctrl+enter|cmd+enter", e => e.Edit(LineEdits.InsertBelow));
+        Editor("editor.insertLineBelow", "下に行を挿入", "ctrl+enter|cmd+enter", e => e.Edit((b, s) => LineEdits.InsertBelow(b, s, e.Document.Indentation, Settings.Editor.AutoIndent)));
         Editor("editor.joinLines", "行を結合", "ctrl+k j", e => e.Edit(LineEdits.Join));
         Editor("editor.sortLinesAsc", "行を並べ替え", "ctrl+k o", e => e.Edit(LineEdits.Sort));
-        Editor("editor.goToMatchingBracket", "対応する括弧へ移動", "ctrl+shift+\\|shift+cmd+\\|ctrl+k m", e => { if (LineEdits.MatchBracket(e.Document.Buffer, e.Caret) is var (_, other)) e.GoTo(other); });
+        Editor("editor.goToMatchingBracket", "対応する括弧へ移動", "ctrl+shift+\\|shift+cmd+\\|ctrl+k m", e => e.GoToBrackets());
 
-        Editor("fold.toggle", "折りたたみの切り替え", "ctrl+k ctrl+l|ctrl+k [", e => e.ToggleFold(e.Caret.Line));
-        Editor("fold.collapseAll", "すべて折りたたむ", "ctrl+k ctrl+0|ctrl+k 0", e => e.FoldAll());
-        Editor("fold.expandAll", "すべて展開", "ctrl+k ctrl+j|ctrl+k 9", e => e.UnfoldAll());
+        RegisterEditorCommands();
         Editor("view.scrollUp", "上へスクロール", null, e => e.ScrollBy(-1));
         Editor("view.scrollDown", "下へスクロール", null, e => e.ScrollBy(1));
         App("options.toggleWordWrap", "右端での折り返しの切り替え", "alt+z", () =>
@@ -86,7 +84,7 @@ sealed partial class Workbench
         AddStatus(new(() => ActiveEditor?.Document.Format is { } f ? f.NewLineName : ""), left: false);
         AddStatus(new(() => ActiveEditor?.Document.Format.EncodingName ?? "", ChangeEncoding), left: false);
         AddStatus(new(() => ActiveEditor?.Document.Indentation is { } i ? i.UseTabs ? $"Tab Size: {i.Size}" : $"Spaces: {i.Size}" : ""), left: false);
-        AddStatus(new(() => ActiveEditor is { } e ? $"Ln {e.Caret.Line + 1}, Col {CharacterOf(e) + 1}" : "", () => Commands["editor.goToLine"].Run()), left: false);
+        AddStatus(new(() => ActiveEditor is { } e ? $"Ln {e.Caret.Line + 1}, Col {CharacterOf(e) + 1}{(e.Selections.Count > 1 ? $" ({e.Selections.Count} カーソル)" : "")}" : "", () => Commands["editor.goToLine"].Run()), left: false);
     }
 
     static int CharacterOf(EditorView editor)
@@ -105,6 +103,6 @@ sealed partial class Workbench
         Editors.FocusActive();
     }
 
-    public void Copy(string text) => Clipboard.Copy(_app, text);
+    public void Copy(CopiedText text) => Clipboard.Copy(_app, text);
     public string Copied => Clipboard.Text(_app);
 }
