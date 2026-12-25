@@ -63,6 +63,12 @@ public class VsCodeKeyTests
         ("workbench.action.focusAboveGroup", "focus.editorUp"),
         ("workbench.action.focusBelowGroup", "focus.editorDown"),
         ("workbench.view.explorer", "sidebar.explorer"),
+        ("explorer.openToSide", "explorer.openToSide"),
+        ("renameFile", "explorer.rename"),
+        ("deleteFile", "explorer.delete"),
+        ("revealFileInOS", "explorer.reveal"),
+        ("copyFilePath", "explorer.copyAbsolutePath"),
+        ("copyRelativeFilePath", "explorer.copyRelativePath"),
         ("workbench.view.search", "sidebar.search"),
         ("workbench.action.replaceInFiles", "sidebar.searchReplace"),
         ("toggleSearchCaseSensitive", "sidebar.searchToggleCase"),
@@ -104,6 +110,9 @@ public class VsCodeKeyTests
     [
         ("editor.goToDefinition", "ctrl+f12", "ブラウザー版だけのキー。デスクトップ版では実装へ移動する"),
         ("editor.joinLines", "ctrl+j", "macOS だけのキー。Windows の下のパネルの切り替えと重なる"),
+        ("explorer.rename", "enter", "macOS だけのキー。どの OS でも Enter はファイルを開く"),
+        ("explorer.delete", "shift+delete", "ゴミ箱を使わない削除のキー。使うかどうかは explorer.useTrash で決める"),
+        ("explorer.delete", "alt+cmd+backspace", "Shift+Delete と同じ"),
         ("search.findNext", "enter", "検索欄が自分で受け取る"),
         ("search.findPrev", "shift+enter", "検索欄が自分で受け取る"),
         ("search.replaceOne", "enter", "置換欄が自分で受け取る"),
@@ -116,6 +125,8 @@ public class VsCodeKeyTests
         ("command.palette", "ctrl+p", "クイックオープンができるまでの間、パレットを開く"),
         ("search.replace", "ctrl+r", "最近使ったフォルダの一覧がない。Ctrl+H が届かない端末で使う ttt のキー"),
         ("terminal.toggle", "ctrl+t", "シンボルの検索がない。Ctrl+` が届かない端末で使う ttt のキー"),
+        ("explorer.rename", "f2", "macOS の VS Code では Enter。ほかの OS と同じキーにした"),
+        ("explorer.delete", "delete", "macOS の VS Code では Cmd+Backspace だけ。ほかの OS と同じキーでも消せる"),
         ("menu.c", "alt+c", "検索欄では VS Code と同じ。ほかの場所ではメニューの文字"),
         ("diff.nextHunk", "f7", "VS Code も差分の中では F7 で次の変更へ移る。ほかの場所では語の強調がない"),
         ("diff.prevHunk", "shift+f7", "F7 と同じ"),
@@ -137,6 +148,10 @@ public class VsCodeKeyTests
     /// <summary>Commands whose keys do not all arrive, and that have no other key for that terminal.</summary>
     static readonly (string Tue, KeyEncoding Terminal, string Why)[] OutOfReach =
     [
+        ("explorer.openToSide", KeyEncoding.Vt, "エクスプローラーのメニューにある"),
+        ("explorer.rename", KeyEncoding.Kitty, "ライブラリが F2 を捨てる。エクスプローラーのメニューにある"),
+        ("explorer.copyRelativePath", KeyEncoding.Vt, "エクスプローラーのメニューにある"),
+        ("explorer.copyRelativePath", KeyEncoding.Windows, "エクスプローラーのメニューにある"),
         ("editor.insertLineBelow", KeyEncoding.Vt, "VS Code のキーだけ。End と Enter で同じことができる"),
         ("search.replaceOne", KeyEncoding.Vt, "置換欄の Enter と同じ"),
         ("search.replaceOne", KeyEncoding.Windows, "置換欄の Enter と同じ"),
