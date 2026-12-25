@@ -307,6 +307,7 @@ sealed partial class Workbench
         path = Path.GetFullPath(FileNames.ExpandHome(path), Root);
         if (!Directory.Exists(path)) { Error($"フォルダがありません: {path}"); return; }
         Root = FileNames.Real(path);
+        OpenedFolders = [Root, .. OpenedFolders.Where(folder => folder != Root)];
         RootChanged?.Invoke();
         FilesChanged?.Invoke();
         Info(path);

@@ -40,11 +40,11 @@ public class WorkbenchTests
     }
 
     [TestMethod]
-    [DataRow("z", "zone")]
+    [DataRow("z", "one")]
     [DataRow("あ", "あone")]
     [DataRow("\e[C", "one")]
     [DataRow("\e", "one")]
-    public void Another_key_ends_a_shortcut_and_does_its_own_work(string key, string expected)
+    public void Another_key_ends_a_shortcut_and_only_text_is_typed(string key, string expected)
     {
         using var app = new TestApp(("a.txt", "one"));
         app.Open("a.txt");

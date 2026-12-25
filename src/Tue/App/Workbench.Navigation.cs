@@ -67,7 +67,7 @@ sealed partial class Workbench
         App("editor.navigateForward", "次の場所へ進む", "pc:alt+right|ctrl+shift+-|ctrl+k shift+-", () => Navigate(1));
 
         App("file.open", "ファイルを開く…", null, () => Prompt("ファイルを開く", "", OpenPath));
-        App("workspace.openFolder", "フォルダを開く…", "ctrl+k ctrl+o|ctrl+o|cmd+o", () => Prompt("フォルダを開く (ファイルも開けます)", Root, OpenPath));
+        App("workspace.openFolder", "フォルダを開く…", "ctrl+k ctrl+o|ctrl+o|cmd+o", () => FolderPicker.Show(this));
         App("file.saveAll", "すべて保存", "ctrl+k s|alt+cmd+s", () =>
         {
             var dirty = Documents.Where(document => document.IsDirty).ToArray();
@@ -88,7 +88,7 @@ sealed partial class Workbench
         Info($"コピーしました: {path}");
     }
 
-    void OpenPath(string path)
+    public void OpenPath(string path)
     {
         path = Path.GetFullPath(FileNames.ExpandHome(path), Root);
         if (Directory.Exists(path)) OpenFolder(path);

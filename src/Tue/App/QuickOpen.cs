@@ -30,7 +30,7 @@ sealed partial class QuickOpen
 
     string RecentPath => RecentFile.PathBeside(_workbench.SettingsPath);
 
-    void Save() => RecentFile.Add(RecentPath, _commands, _files);
+    void Save() => RecentFile.Add(RecentPath, _commands, _files, _workbench.OpenedFolders);
 
     static string[] Latest(string item, string[] list) => [item, .. list.Where(other => other != item)];
 
