@@ -50,9 +50,7 @@ public class ReferenceTests
     [TestMethod]
     public void Lists_every_setting_with_its_default()
     {
-        using var app = new TestApp();
-        app.Workbench.OpenSettings();
-        using var defaults = JsonDocument.Parse(app.Text);
+        using var defaults = JsonDocument.Parse(Tue.Settings.SettingsFile.ToJson(new()).ToString());
         AssertHas(RowsOf(defaults.RootElement, ""));
     }
 

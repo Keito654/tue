@@ -251,6 +251,8 @@ public static class SettingsFile
         catch (Exception e) when (IsExpected(e)) { return (null, $"settings.json を読めません: {e.Message}"); }
     }
 
+    static byte[] Empty => [.. "{}"u8, .. Encoding.UTF8.GetBytes(Environment.NewLine)];
+
     /// <summary>Half of a character in a text makes the JSON reader throw an InvalidOperationException.</summary>
     static bool IsExpected(Exception e) => e is JsonException or InvalidOperationException or IOException or UnauthorizedAccessException;
 
@@ -299,7 +301,7 @@ public static class SettingsFile
     {
         try
         {
-            var file = File.Exists(path) ? File.ReadAllBytes(path) : [.. "{}"u8, .. Encoding.UTF8.GetBytes(Environment.NewLine)];
+            var file = File.Exists(path) ? File.ReadAllBytes(path) : Empty;
             var mark = file.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? Encoding.UTF8.Preamble.Length : 0;
             var json = file[mark..];
             var defaults = ToJson(new());
@@ -337,8 +339,7 @@ public static class SettingsFile
 
     public static void EnsureExists(string path)
     {
-        if (File.Exists(path)) return;
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        File.WriteAllText(path, JsonSerializer.Serialize(new AppSettings(), SettingsJson.Default.AppSettings) + Environment.NewLine);
+        // Without the defaults, as in ttt. Written out they would stay when a later version has better ones.
+        if (!File.Exists(path)) Replace(path, Empty);
     }
 }
