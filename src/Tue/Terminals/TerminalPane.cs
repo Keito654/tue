@@ -16,7 +16,7 @@ using XTerm.Selection;
 
 namespace Tue.Terminals;
 
-sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
+sealed class TerminalPane : Visual, ICursorProvider, IHasScope, ITakesText
 {
     static readonly Color[] Ansi = [.. ((uint[])[0x000000, 0xCD3131, 0x0DBC79, 0xE5E510, 0x2472C8, 0xBC3FBC, 0x11A8CD, 0xE5E5E5, 0x666666, 0xF14C4C, 0x23D18B, 0xF5F543, 0x3B8EEA, 0xD670D6, 0x29B8DB, 0xFFFFFF]).Select(Rgb)];
 
@@ -41,6 +41,7 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
     }
 
     public TextGate Gate { get; }
+    public Scope Scope => Scope.Terminal;
     public string Title => _session.Title;
     public Action? Retitled { get; set; }
     public Action? Ended { get; set; }
@@ -76,8 +77,7 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
             case (TerminalKey.PageUp, _) when shift && !Screen.IsAlternateBufferActive: Scroll(-Screen.Rows / 2); break;
             case (TerminalKey.PageDown, _) when shift && !Screen.IsAlternateBufferActive: Scroll(Screen.Rows / 2); break;
             case (_, TerminalChar.CtrlC) when Screen.Selection.HasSelection: CopySelection(); break;
-            case (_, TerminalChar.CtrlC) when shift: break;
-            case (_, TerminalChar.CtrlV) when shift || _workbench.Settings.Terminal.CtrlVPastes: Paste(_workbench.Copied); break;
+            case (_, TerminalChar.CtrlV) when _workbench.Settings.Terminal.CtrlVPastes: Paste(); break;
             default:
                 if (TerminalKeys.Encode(e, Screen) is { } keys) Type(keys);
                 else e.Handled = false;
@@ -90,6 +90,8 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
         ShowInput();
         _session.Type(text);
     }
+
+    public void Paste() => Paste(_workbench.Copied);
 
     void Paste(string text)
     {
@@ -111,7 +113,7 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
         Redraw();
     }
 
-    void CopySelection()
+    public void CopySelection()
     {
         if (!Screen.Selection.HasSelection) return;
         _workbench.Copy(string.Join('\n', Screen.Selection.GetSelectionText().Split('\n').Select(line => line.TrimEnd())));
@@ -146,7 +148,7 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
         e.Handled = true;
         if (e.Button == TerminalMouseButton.Right)
         {
-            ContextMenu.Show(this, [new MenuItem("コピー", CopySelection), new MenuItem("貼り付け", () => Paste(_workbench.Copied)), MenuItem.Separator(), .. OwnerMenu()], e.UiX, e.UiY);
+            ContextMenu.Show(this, [new MenuItem("コピー", CopySelection), new MenuItem("貼り付け", Paste), MenuItem.Separator(), .. OwnerMenu()], e.UiX, e.UiY);
             return;
         }
         if (e.Button != TerminalMouseButton.Left) return;

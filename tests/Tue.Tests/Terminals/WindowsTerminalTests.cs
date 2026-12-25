@@ -127,7 +127,7 @@ public class WindowsTerminalTests
             _app.Press("ctrl+t");
             _app.WaitFor(() => File.Exists(_app.PathOf("pid.txt")) && int.TryParse(_app.Read("pid.txt").Trim(), out pid) && pid > 0 && IsProcessAlive(pid), "the child shell PID");
 
-            _app.Workbench.Commands["terminal.close"].Execute(_app.Workbench.View);
+            _app.Workbench.Commands["terminal.close"].Run();
             _app.Tick();
 
             _app.WaitFor(() => !_app.Workbench.IsBottomPanelVisible, "the panel to close");

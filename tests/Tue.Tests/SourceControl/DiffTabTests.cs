@@ -151,11 +151,11 @@ public class DiffTabTests
         app.Press("f7");
         Assert.AreEqual("line 31", app.Text.Split('\n')[Line() - 1]);
         StringAssert.Contains(app.Screen, "変更 2/3");
-        app.Press("f7");
+        app.Press("alt+f5");
         Assert.AreEqual(39, Line());
         app.Press("f7");
         StringAssert.Contains(app.Screen, "これより下に変更はありません");
-        app.Press("shift+f7", "shift+f7");
+        app.Press("shift+f7", "shift+alt+f5");
         Assert.AreEqual(20, Line());
     }
 

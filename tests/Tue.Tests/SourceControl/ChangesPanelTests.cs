@@ -263,7 +263,7 @@ public class ChangesPanelTests
         app.WaitForText("main");
         void Run(string id, string done)
         {
-            app.Workbench.Commands[id].Execute(app.Workbench.View);
+            app.Workbench.Commands[id].Run();
             app.WaitForText(done);
         }
         app.Write("a.txt", "2\n");
@@ -292,7 +292,7 @@ public class ChangesPanelTests
         using var app = TestGit.AppWithCommit(("a.txt", "1\n"));
         app.Git("remote", "add", "origin", app.PathOf("無い場所"));
         app.WaitForText("main");
-        app.Workbench.Commands["git.push"].Execute(app.Workbench.View);
+        app.Workbench.Commands["git.push"].Run();
         app.WaitForText("push");
         StringAssert.Contains(app.Screen, "無い場所");
     }
@@ -302,7 +302,7 @@ public class ChangesPanelTests
     {
         using var app = TestGit.AppWithCommit(("a.txt", "1\n"));
         app.WaitForText("main");
-        app.Workbench.Commands["git.newBranch"].Execute(app.Workbench.View);
+        app.Workbench.Commands["git.newBranch"].Run();
         app.Tick();
         app.Type("機能/日本語");
         app.Press("enter");

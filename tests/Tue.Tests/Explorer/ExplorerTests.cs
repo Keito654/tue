@@ -328,7 +328,7 @@ public class ExplorerTests
     {
         using var app = new TestApp([.. Files, ("か\u3099/i.md", "")]);
         app.Open("か\u3099/i.md");
-        app.Workbench.Commands["explorer.revealActiveFile"].Execute(app.Workbench.View);
+        app.Workbench.Commands["explorer.revealActiveFile"].Run();
         app.Tick();
         app.Find("i.md ");
         Assert.IsTrue(Shows(app, "i.md"));

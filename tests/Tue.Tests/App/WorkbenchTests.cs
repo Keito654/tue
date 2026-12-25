@@ -119,10 +119,10 @@ public class WorkbenchTests
         app.Open("a.txt");
         app.Type("X");
         app.Write("a.txt", "somebody else's work\n");
-        if (way == "the same name") app.Press("ctrl+k", "s", "enter");
+        if (way == "the same name") app.Press("ctrl+k", "shift+s", "enter");
         else
         {
-            app.Workbench.Commands["file.encoding"].Execute(app.Workbench.View);
+            app.Workbench.Commands["file.encoding"].Run();
             app.Tick();
             app.Press("enter", "enter");
         }
@@ -447,7 +447,7 @@ public class WorkbenchTests
         using var app = new TestApp(("ReadMe.txt", "one\n"));
         app.Open("ReadMe.txt");
         app.Type("X");
-        app.Press("ctrl+k s", "ctrl+a");
+        app.Press("ctrl+k shift+s", "ctrl+a");
         app.Type("readme.TXT");
         app.Press("enter");
         Assert.DoesNotContain("上書きしますか", app.Screen);

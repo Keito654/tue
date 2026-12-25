@@ -16,12 +16,12 @@ sealed class CaretCommands
     public CaretCommands(Workbench workbench, LanguageServers servers)
     {
         (_workbench, _servers) = (workbench, servers);
-        Add("editor.hover", "型と説明を表示", "ctrl+k i", Hover);
+        Add("editor.hover", "型と説明を表示", "ctrl+k ctrl+i|ctrl+k i", Hover);
         Add("editor.goToDefinition", "定義へ移動", "f12", editor => Find(editor, "definition", "定義"));
-        Add("editor.goToImplementation", "実装へ移動", "shift+f12|ctrl+l i", editor => Find(editor, "implementation", "実装"));
-        Add("editor.goToTypeDefinition", "型の定義へ移動", "ctrl+l t", editor => Find(editor, "typeDefinition", "型の定義"));
-        Add("editor.findReferences", "参照を検索", "ctrl+l r", editor => Find(editor, "references", "参照"));
-        Add("editor.navigateBack", "前の場所へ戻る", "ctrl+l b", _ => GoBack());
+        Add("editor.goToImplementation", "実装へ移動", "ctrl+f12", editor => Find(editor, "implementation", "実装"));
+        Add("editor.goToTypeDefinition", "型の定義へ移動", "ctrl+k shift+d", editor => Find(editor, "typeDefinition", "型の定義"));
+        Add("editor.findReferences", "参照を検索", "shift+f12|shift+alt+f12", editor => Find(editor, "references", "参照"));
+        Add("editor.navigateBack", "前の場所へ戻る", "pc:alt+left|ctrl+alt+-|mac:ctrl+-|ctrl+k -", _ => GoBack());
         workbench.CaretMoved += () => { if (_box is { } box && workbench.ActiveEditor is { } editor && editor.Popup == box) editor.ClosePopup(); };
 
         void Add(string id, string title, string keys, Action<EditorView> run) => workbench.Commands.Add(id, title, keys, Scope.Editor, () => run(workbench.ActiveEditor!));

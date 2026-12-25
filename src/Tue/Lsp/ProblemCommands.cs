@@ -7,9 +7,9 @@ static class ProblemCommands
 {
     public static void Register(Workbench workbench, LanguageServers servers)
     {
-        workbench.Commands.Add("problems.show", "問題の一覧", "ctrl+l p", Scope.App, Show);
-        workbench.Commands.Add("problems.next", "次の問題へ移動", "f8", Scope.Editor, () => Step(1));
-        workbench.Commands.Add("problems.prev", "前の問題へ移動", "shift+f8", Scope.Editor, () => Step(-1));
+        workbench.Commands.Add("problems.show", "問題の一覧", "ctrl+shift+m|shift+cmd+m|ctrl+k shift+m", Scope.App, Show);
+        workbench.Commands.Add("problems.next", "次の問題へ移動", "f8|alt+f8", Scope.Editor, () => Step(1));
+        workbench.Commands.Add("problems.prev", "前の問題へ移動", "shift+f8|shift+alt+f8", Scope.Editor, () => Step(-1));
         workbench.AddStatus(new(Count, Show), left: true);
 
         string Count()

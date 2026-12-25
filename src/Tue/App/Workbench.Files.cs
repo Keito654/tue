@@ -173,6 +173,7 @@ sealed partial class Workbench
         }
         Info($"{document.Title} を保存しました");
         if (document.Path is { } saved && FileNames.IsSame(saved, SettingsPath)) ReloadSettings();
+        if (document.Path is { } keys && FileNames.IsSame(keys, KeybindingsPath)) ReloadKeybindings();
         FilesChanged?.Invoke();
         then?.Invoke();
     }
@@ -258,6 +259,7 @@ sealed partial class Workbench
                 continue;
             }
             if (document.Path is { } reloaded && FileNames.IsSame(reloaded, SettingsPath)) ReloadSettings();
+            if (document.Path is { } keys && FileNames.IsSame(keys, KeybindingsPath)) ReloadKeybindings();
         }
     }
 

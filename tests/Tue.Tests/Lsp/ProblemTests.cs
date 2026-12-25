@@ -68,7 +68,7 @@ public class ProblemTests
         lsp.App.WaitFor(() => lsp.App.Screen.Contains("エラー 1"), "the problem");
         lsp.App.Press("f8");
         Assert.Contains("このファイルに問題はありません", lsp.App.Screen);
-        lsp.App.Press("ctrl+l p", "enter");
+        lsp.App.Press("ctrl+k shift+m", "enter");
         Assert.AreEqual("x\nyz", lsp.App.Text);
         Assert.AreEqual(new Position(1, 1), lsp.App.Editor.Caret);
         Assert.IsTrue(IsMarked(StyleOf(lsp.App, "yz", 1), Palette.Danger));
