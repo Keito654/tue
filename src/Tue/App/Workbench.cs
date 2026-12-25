@@ -190,10 +190,12 @@ sealed partial class Workbench
 
     void OnFocusChanged()
     {
+        var isInEditors = false;
         for (var visual = Focused; visual is not null; visual = visual.Parent)
         {
             if (visual is EditorGroup group) Editors.Active = group;
-            if (visual == _frame) _lastFocus = Focused;
+            isInEditors |= visual == Editors;
+            if (visual == _frame) (_lastFocus, Editors.HadFocus) = (Focused, isInEditors);
         }
         if (Focused != _lastFocus) Commands.EndShortcut();
         _status.Redraw();

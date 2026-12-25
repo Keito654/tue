@@ -195,7 +195,18 @@ sealed partial class EditorArea : Visual, IFramed
     public required Func<bool> MarksActive { get; init; }
     public CommandTable CommandTable { get; }
     /// <summary>Whether the frame shows which group is active. With a single one there is nothing to tell apart.</summary>
-    public bool IsActiveMarked => _root is SplitPane && MarksActive();
+    public bool IsActiveMarked => _root is SplitPane && HadFocus && MarksActive();
+    /// <summary>Whether the focus is here, or will come back here from a dialog or a menu.</summary>
+    public bool HadFocus
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            Active.Redraw();
+        }
+    } = true;
     public event Action? ActiveChanged;
 
     public event Action? TabChanged;

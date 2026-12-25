@@ -337,7 +337,7 @@ public class ShellTests
     }
 
     [TestMethod]
-    public void The_active_one_of_several_groups_is_marked()
+    public void The_active_one_of_several_groups_is_marked_unless_a_panel_has_the_focus()
     {
         using var app = Start();
         Run(app, "sidebar.toggle");
@@ -348,6 +348,17 @@ public class ShellTests
         Assert.AreEqual(plain, left);
         Assert.AreNotEqual(plain, right);
         Run(app, "focus.editorLeft");
+        Assert.AreEqual(right, ColorAt(app, 1, 1));
+        Run(app, "command.palette");
+        Assert.AreEqual(right, ColorAt(app, 1, 1));
+        app.Press("esc");
+        Run(app, "panel.problems");
+        Assert.AreEqual(plain, ColorAt(app, 1, 1));
+        Run(app, "command.palette");
+        Assert.AreEqual(plain, ColorAt(app, 1, 1));
+        app.Press("esc");
+        app.Workbench.Editors.FocusActive();
+        app.Tick();
         Assert.AreEqual(right, ColorAt(app, 1, 1));
         app.Workbench.ChangeSettings(("appearance.highlightActiveGroupBorder", false));
         app.Tick();
