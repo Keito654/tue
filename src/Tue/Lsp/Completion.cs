@@ -55,7 +55,7 @@ sealed class Completion
     {
         (_workbench, _servers) = (workbench, servers);
         // Many terminals send a zero for Ctrl+Space.
-        workbench.Commands.Add("editor.autocomplete", "補完候補を表示", "ctrl+space|ctrl+u|ctrl+@", Scope.Editor, () => Ask(workbench.ActiveEditor!, null, isCommand: true));
+        workbench.Commands.Add("editor.autocomplete", "補完候補を表示", "ctrl+space|ctrl+i|cmd+i|mac:alt+escape|ctrl+k space", Scope.Editor, () => Ask(workbench.ActiveEditor!, null, isCommand: true));
         workbench.Typed += OnTyped;
         workbench.CaretMoved += OnMoved;
     }

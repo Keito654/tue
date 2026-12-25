@@ -14,8 +14,8 @@ sealed class FindBar
 
     readonly Func<EditorView?> _editor;
     readonly Action<Visual> _focus;
-    readonly InputBox _find = new("検索");
-    readonly InputBox _replace = new("置換");
+    readonly InputBox _find = new("検索") { Scope = Scope.Find };
+    readonly InputBox _replace = new("置換") { Scope = Scope.Find };
     readonly State<string> _status = new("");
     readonly Visual _replaceRow;
     bool _matchCase;
@@ -30,8 +30,8 @@ sealed class FindBar
         _replace.Intercept = e => OnKey(e.Key, e.Modifiers, ReplaceOne, _find);
         var findRow = new DockRow(_find,
             new TextBlock(() => _status.Value),
-            new Chip("Aa", () => { _matchCase = !_matchCase; Search(fromCaret: true); }, () => _matchCase),
-            new Chip(".*", () => { _isRegex = !_isRegex; Search(fromCaret: true); }, () => _isRegex),
+            new Chip("Aa", ToggleCase, () => _matchCase),
+            new Chip(".*", ToggleRegex, () => _isRegex),
             new Chip("▲", () => Step(-1)), new Chip("▼", () => Step(1)), new Chip("✕", Close));
         _replaceRow = new DockRow(_replace, new Chip("置換", ReplaceOne), new Chip("すべて置換", ReplaceAll));
         View = new VStack(findRow, _replaceRow) { HorizontalAlignment = Align.Stretch, IsVisible = false };
@@ -50,6 +50,9 @@ sealed class FindBar
             default: return false;
         }
     }
+
+    public void ToggleCase() { _matchCase = !_matchCase; Search(fromCaret: true); }
+    public void ToggleRegex() { _isRegex = !_isRegex; Search(fromCaret: true); }
 
     public void Open(bool replace)
     {
@@ -121,7 +124,7 @@ sealed class FindBar
         _status.Value = $"{index + 1}/{editor.Matches.Count}";
     }
 
-    void ReplaceOne()
+    public void ReplaceOne()
     {
         if (_editor() is not { } editor || editor.Document.IsReadOnly || Query.Compile(editor.Document.Format.Encoding).Matcher is not { } matcher || !Scan(editor)) return;
         var span = editor.Selection.Span;
@@ -141,7 +144,7 @@ sealed class FindBar
         }
     }
 
-    void ReplaceAll()
+    public void ReplaceAll()
     {
         if (_editor() is not { } editor || editor.Document.IsReadOnly || Query.Compile(editor.Document.Format.Encoding).Matcher is not { } matcher) return;
         var count = matcher.ReplaceAll(editor.Document.Buffer, _replace.Value);

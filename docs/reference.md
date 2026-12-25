@@ -2,84 +2,151 @@
 
 ## キー操作
 
-メニューは Alt+F のように、Alt と表示されている文字のキーで開きます。
+キーは VS Code の Windows 版と Linux 版に合わせています。macOS の VS Code のキーは「Cmd を使うキー」の列にあります。
+1つの操作に複数のキーがあるときは、どれでも使えます。メニューとコマンドパレットには、使っている端末から届く最初のキーが出ます。
+
 `Ctrl+K E` は、Ctrl+K を押して離してから E を押す操作です。
-Ctrl+K か Ctrl+L を押すと、画面の下に「次のキーを待っています」と出ます。待つ時間に制限はありません。Esc で取り消せます。
+Ctrl+K を押すと、画面の下に「次のキーを待っています」と出ます。待つ時間に制限はありません。Esc で取り消せます。
+Ctrl+K で始まるキーは、Ctrl の代わりに Cmd でも押せます。
+
+メニューは Alt+E のように、Alt と表示されている文字のキーで開きます。
+macOS の多くの端末は、Option+Left と Option+Right を Alt+B、Alt+F と同じ符号で送ります。そのため、macOS では Alt+F を単語の移動に使います。「ファイル」メニューはマウスか、Alt+E のあとに Left で開いてください。
+
+### 端末から届くキー
+
+Ctrl+Shift+E のように、端末によっては届かないキーがあります。よく使う操作には、どの端末でも届く Ctrl+K で始まるキーを付けました。
+Ctrl+Shift+文字の代わりは、Ctrl+K のあとに Shift+文字か、ttt と同じ文字のキーです。
+
+| 端末 | 届かないキー |
+|---|---|
+| kitty、Ghostty など、kitty keyboard protocol に対応する端末 | F3 と、修飾キーのない F1、F2、F4。代わりは Ctrl+K G、Ctrl+Shift+P、Ctrl+K N など |
+| Windows Terminal など、Windows の端末 | Ctrl+Shift+文字、Ctrl+数字、Ctrl+H、Ctrl+I、Ctrl+J、Ctrl+`、Ctrl+Alt+文字など、Ctrl と記号の多く |
+| macOS のターミナルなど、ほかの端末 | 上の Windows の端末と同じ (Ctrl+J は届く)。Alt+. のような Alt と一部の記号、Ctrl+Enter も届かない |
+
+次のキーは同じ符号で届くので、左側の働きになります。kitty keyboard protocol に対応する端末では区別できます。
+
+- Tab と Ctrl+I、Enter と Ctrl+M、Backspace と Ctrl+H、Esc と Ctrl+[
+- Windows の Ctrl+Enter と Ctrl+J
+- Ctrl+文字と Ctrl+Shift+文字
+
+Ctrl+/ はキー入力が文字を送る環境や ConPTY で動きます。Windows の一部のキーボード配列 (`VK_OEM_2` が文字を送らない環境) では、Ctrl+K Ctrl+C と Ctrl+K Ctrl+U を使ってください。
+
+端末が自分の操作に使うキーも届きません。使うには、端末の設定で割り当てを外してください。
+
+| 端末 | 既定で自分の操作に使うキー |
+|---|---|
+| Windows Terminal | Alt+矢印、Alt+Shift+矢印、Ctrl+Alt+Left、Ctrl+0、Ctrl+-、Ctrl+,、Ctrl+Insert、Shift+Insert、Ctrl+Alt+数字、Ctrl+Tab、Ctrl+V (貼り付け。結果は同じ)。Ctrl+Shift と A、C、D、F、K、M、N、P、T、V、W、数字の組み合わせ |
+| macOS の Ghostty | Cmd と A、C、D、E、F、G、J、K、N、Q、T、V、W、Z、数字、Enter、`,`、`[`、`]` の組み合わせ。Shift+Cmd と F、G、J、P、V、Z、`[`、`]` の組み合わせ |
+
+Cmd を使うキーは、kitty keyboard protocol に対応する端末が自分で使わずに渡したときだけ動きます。端末が使うキーでは Ctrl を使ってください。
+Mac で Alt を使うキーには、Option を Alt として送るように端末を設定します。
+
+### キーの変更
+
+Ctrl+K Ctrl+S で keybindings.json が開きます。settings.json と同じフォルダにあり、保存するとすぐに反映されます。
+`tue --config <ファイル>` で起動したときは、そのファイルと同じフォルダの keybindings.json を使います。
+
+```json
+{
+  "file.saveAs": "ctrl+alt+s",
+  "tab.close": ["ctrl+w", "ctrl+k q"],
+  "terminal.toggle": ""
+}
+```
+
+- 左にコマンドの ID、右にキーを書きます。ID はコマンドパレットで名前の横に出ます。
+- 書いたコマンドでは、既定のキーがすべて置き換わります。`""` にすると、キーがなくなります。
+- 修飾キーは `ctrl`、`shift`、`alt`、`cmd` です。2つ続けて押すキーは空白で区切ります。
+- キーの名前は、文字と記号のほかに `f1`～`f12`、`enter`、`escape`、`tab`、`space`、`backspace`、`delete`、`insert`、`home`、`end`、`pageup`、`pagedown`、`up`、`down`、`left`、`right` です。
+- ほかのコマンドの既定のキーを書くと、書いたほうが優先されます。
+- ttt と同じ形式です。ttt の古い形式 (`key` と `command` の一覧) も読めます。
+
+読めない内容のときは、ステータスバーに理由を表示し、それまでのキーのまま動きます。
 
 ### ファイルとタブ
 
-| キー | 操作 |
-|---|---|
-| Ctrl+N | 新しいファイル |
-| Ctrl+O | フォルダを開く |
-| Ctrl+S | 保存 |
-| Ctrl+K S | 名前を付けて保存 |
-| Ctrl+W | タブを閉じる |
-| Alt+. | 次のタブ |
-| Alt+, | 前のタブ |
-| Ctrl+K Enter | タブを固定 |
-| Ctrl+K , | 設定 |
-| Ctrl+P | コマンドパレット |
-| Ctrl+Q | 終了 |
-
-タブの移動には Ctrl+PageDown と Ctrl+PageUp も使えます。
-Alt+. と Alt+, は、macOS・Linux では kitty や Ghostty のような kitty keyboard protocol 対応端末で動き、Windows でもそのまま動きます。
+| キー | Cmd を使うキー | 操作 |
+|---|---|---|
+| Ctrl+N | Cmd+N | 新しいファイル |
+| Ctrl+K Ctrl+O、Ctrl+O | Cmd+O | フォルダを開く |
+| Ctrl+S | Cmd+S | 保存 |
+| Ctrl+Shift+S、Ctrl+K Shift+S | Shift+Cmd+S | 名前を付けて保存 |
+| Ctrl+W、Ctrl+F4 | Cmd+W | タブを閉じる |
+| Ctrl+PageDown、Alt+. | Shift+Cmd+] | 次のタブ |
+| Ctrl+PageUp、Alt+, | Shift+Cmd+[ | 前のタブ |
+| Ctrl+K Enter | | タブを固定 |
+| Ctrl+,、Ctrl+K , | Cmd+, | 設定 |
+| Ctrl+K Ctrl+S、Ctrl+K Y | | キーの設定 |
+| Ctrl+Shift+P、F1、Ctrl+P | Shift+Cmd+P | コマンドパレット |
+| Ctrl+Q | Cmd+Q | 終了 |
 
 一覧で選んだだけのファイルは仮のタブで開き、次に選んだファイルと入れ替わります。
 編集するか、ダブルクリックするか、固定すると残ります。
 
 ### 編集
 
-| キー | 操作 |
-|---|---|
-| Ctrl+Z | 元に戻す |
-| Ctrl+Y | やり直し |
-| Ctrl+X | 切り取り |
-| Ctrl+C | コピー |
-| Ctrl+V | 貼り付け |
-| Ctrl+A | すべて選択 |
-| Ctrl+/ | 行コメントの切り替え |
-| Shift+Alt+A | ブロックコメントの切り替え |
-| Ctrl+K Ctrl+C | 行コメントの追加 |
-| Ctrl+K Ctrl+U | 行コメントの削除 |
-| Alt+Up | 行を上へ移動 |
-| Alt+Down | 行を下へ移動 |
-| Ctrl+Enter | 下に行を挿入 |
-| Alt+Delete | 単語の終わりまで削除 |
-| Alt+Backspace | 単語の始まりまで削除 |
-| Ctrl+K K | 行を削除 |
-| Ctrl+K J | 行を結合 |
-| Ctrl+K O | 行を並べ替え |
-| Ctrl+F | 検索 |
-| Ctrl+R | 置換 |
-| F3 | 次を検索 |
-| Shift+F3 | 前を検索 |
-| Ctrl+G | 行へ移動 |
-| Ctrl+K M | 対応する括弧へ移動 |
-| Ctrl+K [ | 折りたたみの切り替え |
-| Ctrl+K 0 | すべて折りたたむ |
-| Ctrl+K 9 | すべて展開 |
-| Alt+Z | 右端での折り返しの切り替え |
+| キー | Cmd を使うキー | 操作 |
+|---|---|---|
+| Ctrl+Z | Cmd+Z | 元に戻す |
+| Ctrl+Y、Ctrl+Shift+Z | Shift+Cmd+Z | やり直し |
+| Ctrl+X、Shift+Delete | Cmd+X | 切り取り |
+| Ctrl+C、Ctrl+Insert | Cmd+C | コピー |
+| Ctrl+V、Shift+Insert | Cmd+V | 貼り付け |
+| Ctrl+A | Cmd+A | すべて選択 |
+| Ctrl+/、Ctrl+Shift+/ | Cmd+/ | 行コメントの切り替え |
+| Shift+Alt+A、Ctrl+Shift+A | | ブロックコメントの切り替え |
+| Ctrl+K Ctrl+C | | 行コメントの追加 |
+| Ctrl+K Ctrl+U | | 行コメントの削除 |
+| Alt+Up | | 行を上へ移動 |
+| Alt+Down | | 行を下へ移動 |
+| Ctrl+Enter | Cmd+Enter | 下に行を挿入 |
+| Alt+Delete | | 単語の終わりまで削除 |
+| Alt+Backspace | | 単語の始まりまで削除 |
+| Ctrl+Shift+K、Ctrl+K K | Shift+Cmd+K | 行を削除 |
+| Ctrl+K J | | 行を結合 |
+| Ctrl+K O | | 行を並べ替え |
+| Ctrl+G | | 行へ移動 |
+| Ctrl+Shift+\、Ctrl+K M | Shift+Cmd+\ | 対応する括弧へ移動 |
+| Ctrl+K Ctrl+L、Ctrl+K [ | | 折りたたみの切り替え |
+| Ctrl+K Ctrl+0、Ctrl+K 0 | | すべて折りたたむ |
+| Ctrl+K Ctrl+J、Ctrl+K 9 | | すべて展開 |
+| Alt+Z | | 右端での折り返しの切り替え |
 
 選択範囲がないときの切り取りとコピーは、行全体が対象です。
 右端での折り返しは、Alt+Z か「表示」メニューで、開いているすべてのファイルについて一時的に切り替えられます。settings.json は書き換えません。次に起動したときか settings.json を保存したときに、`editor.wordWrap` の値に戻ります。
 Alt を押しながらホイールを回すと、横にスクロールします。Shift でも同じですが、Windows Terminal や VS Code のターミナルのように、Shift を押している間のホイールをアプリに渡さない端末では動きません。
 Alt+Backspace (Mac では Option+Delete) は、macOS・Linux では kitty keyboard protocol 対応端末で動き、Windows でもそのまま動きます。単語削除には Ctrl+Backspace も使えます。ほかの端末では Alt+Shift+Left や Ctrl+Shift+Left で単語を選択してから削除します。
-Ctrl+/ はキー入力が文字を送る環境や ConPTY で動きます。Windows の一部キーボード配列 (`VK_OEM_2` が文字を送らない環境) では、「編集」メニューの「行コメントの切り替え」を使ってください。
-macOS では、⌘/ をアプリに渡す kitty keyboard protocol 対応端末なら、⌘/ でも切り替えられます。
 CSS、HTML、XML、Markdown のように行コメントがない種類のファイルでは、行コメントの各キーは、対象の行全体を1つのブロックコメントで囲みます。
-ブロックコメントは、kitty keyboard protocol 対応端末なら Ctrl+Shift+A でも切り替えられます。
-Mac で Shift+Alt+A (Shift+Option+A) を使うには、Option を Alt として送るように端末を設定します。設定できない端末では、「編集」メニューの「ブロックコメントの切り替え」を使ってください。
+
+### 検索と置換
+
+| キー | Cmd を使うキー | 操作 |
+|---|---|---|
+| Ctrl+F | Cmd+F | 検索 |
+| Ctrl+H、Ctrl+R | Alt+Cmd+F | 置換 |
+| F3、Ctrl+K G | Cmd+G | 次を検索 |
+| Shift+F3、Ctrl+K Shift+G | Shift+Cmd+G | 前を検索 |
+
+検索欄と置換欄にいるときは、次のキーも使えます。
+
+| キー | Cmd を使うキー | 操作 |
+|---|---|---|
+| Enter、Shift+Enter | | 次、前へ移動。置換欄の Enter は1件を置換する |
+| Alt+C | Alt+Cmd+C | 大文字と小文字を区別する |
+| Alt+R | Alt+Cmd+R | 正規表現を使う |
+| Ctrl+Shift+1 | Shift+Cmd+1 | 1件を置換 |
+| Ctrl+Alt+Enter、Alt+A | Cmd+Enter、Alt+Cmd+Enter | すべて置換 |
 
 ### Markdown プレビュー
 
-| キー | 操作 |
-|---|---|
-| Ctrl+K V | Markdown プレビュー |
+| キー | Cmd を使うキー | 操作 |
+|---|---|---|
+| Ctrl+Shift+V、Ctrl+K Shift+V | Shift+Cmd+V | Markdown プレビュー |
+| Ctrl+K V | | Markdown プレビューを右に分割して開く |
 
 `.md` と `.markdown` のファイル、まだ名前のないファイルを、整形した見た目で表示します。
 カーソルのある場所から表示し、もう一度押すと元のテキストに戻ります。
-「表示」メニューの「Markdown プレビューを右に分割して開く」を使うと、書きながら右側で確かめられます。
+右に分割して開くと、書きながら確かめられます。
 
 保存していない内容も表示し、編集すると少し遅れて追いつきます。
 プレビューの中でも、選択、コピー、検索、保存ができます。書き換えはできません。
@@ -90,28 +157,22 @@ Mac で Shift+Alt+A (Shift+Option+A) を使うには、Option を Alt として�
 
 言語サーバーを入れておくと、対応するファイルを開いたときに自動で起動します。
 
-| キー | 操作 |
-|---|---|
-| Ctrl+Space | 補完候補を表示 |
-| Ctrl+K I | 型と説明を表示 |
-| F12 | 定義へ移動 |
-| Shift+F12 | 実装へ移動 |
-| Ctrl+L T | 型の定義へ移動 |
-| Ctrl+L R | 参照を検索 |
-| Ctrl+L B | 前の場所へ戻る |
-| F2 | 名前を変更 |
-| Ctrl+L E | ドキュメントの整形 |
-| Ctrl+L P | 問題の一覧 |
-| F8 | 次の問題へ移動 |
-| Shift+F8 | 前の問題へ移動 |
+| キー | Cmd を使うキー | 操作 |
+|---|---|---|
+| Ctrl+Space、Ctrl+I、Ctrl+K Space、Alt+Escape (macOS) | Cmd+I | 補完候補を表示 |
+| Ctrl+K Ctrl+I、Ctrl+K I | | 型と説明を表示 |
+| F12 | | 定義へ移動 |
+| Ctrl+F12 | | 実装へ移動 |
+| Ctrl+K Shift+D | | 型の定義へ移動 |
+| Shift+F12、Shift+Alt+F12 | | 参照を検索 |
+| Alt+Left (macOS 以外)、Ctrl+Alt+-、Ctrl+K -、Ctrl+- (macOS) | | 前の場所へ戻る |
+| F2、Ctrl+K N | | 名前を変更 |
+| Shift+Alt+F、Ctrl+Shift+I | | ドキュメントの整形 |
+| Ctrl+Shift+M、Ctrl+K Shift+M | Shift+Cmd+M | 問題の一覧 |
+| F8、Alt+F8 | | 次の問題へ移動 |
+| Shift+F8、Shift+Alt+F8 | | 前の問題へ移動 |
 
-次の操作には、もう1つキーがあります。Ctrl+Space を日本語入力の切り替えに使っているときなどに使ってください。
-
-| キー | 操作 |
-|---|---|
-| Ctrl+U | 補完候補を表示 |
-| Ctrl+L I | 実装へ移動 |
-| Ctrl+L N | 名前を変更。kitty や Ghostty では F2 が届かないため、こちらを使う |
+Ctrl+Space を日本語入力の切り替えに使っているときは、Ctrl+K Space で補完候補を出してください。
 
 サーバーの再起動は「コード」メニューにあります。
 
@@ -158,22 +219,23 @@ HTML、CSS、JSON のサーバーは、問題の表示と整形などに使え�
 
 ### 画面の移動
 
-| キー | 操作 |
-|---|---|
-| Ctrl+B | サイドバーの切り替え |
-| Ctrl+0 | サイドバーへ移動 |
-| Ctrl+K E | エクスプローラー |
-| Ctrl+K F | 複数ファイルを検索 |
-| Ctrl+K R | 複数ファイルを置換 |
-| Ctrl+K C | 変更 |
-| F6 | 次の領域へ移動 |
-| Shift+F6 | 前の領域へ移動 |
-| Ctrl+K Left | 左のペインへ移動 |
-| Ctrl+K Right | 右のペインへ移動 |
-| Ctrl+K Up | 上のペインへ移動 |
-| Ctrl+K Down | 下のペインへ移動 |
-
-ペインは「表示」メニューかタブの ⋮ から、右または下に分割します。
+| キー | Cmd を使うキー | 操作 |
+|---|---|---|
+| Ctrl+B | Cmd+B | サイドバーの切り替え |
+| Ctrl+0 | Cmd+0 | サイドバーへ移動 |
+| Ctrl+Shift+E、Ctrl+K E | Shift+Cmd+E | エクスプローラー |
+| Ctrl+Shift+F、Ctrl+K F | Shift+Cmd+F | 複数ファイルを検索 |
+| Ctrl+Shift+H、Ctrl+K R | Shift+Cmd+H | 複数ファイルを置換 |
+| Ctrl+Shift+G、Ctrl+K C | | 変更 |
+| Ctrl+J、Ctrl+K B | Cmd+J | 下のパネルの切り替え |
+| F6 | | 次の領域へ移動 |
+| Shift+F6 | | 前の領域へ移動 |
+| Ctrl+\ | Cmd+\ | 右に分割 |
+| Ctrl+K Ctrl+\ | | 下に分割 |
+| Ctrl+K Ctrl+Left、Ctrl+K Left | | 左のペインへ移動 |
+| Ctrl+K Ctrl+Right、Ctrl+K Right | | 右のペインへ移動 |
+| Ctrl+K Ctrl+Up、Ctrl+K Up | | 上のペインへ移動 |
+| Ctrl+K Ctrl+Down、Ctrl+K Down | | 下のペインへ移動 |
 
 ### エクスプローラー
 
@@ -191,13 +253,17 @@ HTML、CSS、JSON のサーバーは、問題の表示と整形などに使え�
 
 ### 複数ファイルの検索
 
-| キー | 操作 |
-|---|---|
-| Alt+C | 大文字と小文字を区別する |
-| Alt+R | 正規表現を使う |
-| Alt+A | すべて置換 |
-| Enter | 選んだ結果を開く。置換欄では選んだ1件を置換する |
-| Tab | 次の欄へ移動 |
+| キー | Cmd を使うキー | 操作 |
+|---|---|---|
+| Alt+C | Alt+Cmd+C | 大文字と小文字を区別する |
+| Alt+R | Alt+Cmd+R | 正規表現を使う |
+| Ctrl+Alt+Enter、Alt+A | Alt+Cmd+Enter | すべて置換 |
+| F4 | | 次の検索結果へ移動 |
+| Shift+F4 | | 前の検索結果へ移動 |
+| Enter | | 選んだ結果を開く。置換欄では選んだ1件を置換する |
+| Tab | | 次の欄へ移動 |
+
+F4 と Shift+F4 は、エディタにいるときも使えます。
 
 「含める」と「除外」には `*.cs, src/**` のように、コンマで区切って書きます。
 正規表現で置換するときは、`$1` や `${名前}` で一致した部分の一部を使えます。
@@ -205,13 +271,11 @@ HTML、CSS、JSON のサーバーは、問題の表示と整形などに使え�
 
 ### Git
 
-| キー | 操作 |
-|---|---|
-| Ctrl+K D | このファイルの差分を開く |
-| F7 | 差分の次の変更・競合へ |
-| Shift+F7 | 差分の前の変更・競合へ |
-| Alt+F5 | 次の変更へ移動 |
-| Shift+Alt+F5 | 前の変更へ移動 |
+| キー | Cmd を使うキー | 操作 |
+|---|---|---|
+| Ctrl+K D | | このファイルの差分を開く |
+| Alt+F5 | | 次の変更へ移動 |
+| Shift+Alt+F5 | | 前の変更へ移動 |
 
 「変更」パネルの一覧では、次のキーも使えます。
 
@@ -234,13 +298,18 @@ HTML、CSS、JSON のサーバーは、問題の表示と整形などに使え�
 「⋯」の行で Enter を押すと、隠れている行が開きます。
 「上下」と「全体」で、並べ方と表示する範囲を切り替えます。
 
+| キー | Cmd を使うキー | 操作 |
+|---|---|---|
+| Alt+F5、F7 | | 差分の次の変更・競合へ |
+| Shift+Alt+F5、Shift+F7 | | 差分の前の変更・競合へ |
+
 ### 競合の解決
 
 上に両方のブランチの内容、下に結果が並びます。
 
 | キー | 操作 |
 |---|---|
-| F7、Shift+F7 | 次、前の競合へ移動 |
+| Alt+F5、Shift+Alt+F5、F7、Shift+F7 | 次、前の競合へ移動 |
 | F6 | Incoming、Current、結果の順に移動 |
 | Space、Enter | Incoming か Current にいるとき、その側の採用を切り替える |
 
@@ -257,37 +326,34 @@ HTML、CSS、JSON のサーバーは、問題の表示と整形などに使え�
 
 ### ターミナル
 
-| キー | 操作 |
-|---|---|
-| Ctrl+T | ターミナルの切り替え |
-| Alt+T | ターミナルの最大化 |
-| Ctrl+K T | 新しいターミナル |
-| Alt+PageDown | 次のターミナル |
-| Alt+PageUp | 前のターミナル |
-| Shift+PageUp、Shift+PageDown | 過去の出力へスクロール |
-| Ctrl+C | 選択中はコピー、それ以外はプログラムへ送る |
+| キー | Cmd を使うキー | 操作 |
+|---|---|---|
+| Ctrl+`、Ctrl+T | | ターミナルの切り替え |
+| Alt+T | | ターミナルの最大化 |
+| Ctrl+Shift+`、Ctrl+K T | | 新しいターミナル |
+| Ctrl+PageDown、Alt+PageDown | Shift+Cmd+] | 次のターミナル |
+| Ctrl+PageUp、Alt+PageUp | Shift+Cmd+[ | 前のターミナル |
+| Ctrl+Shift+C | Cmd+C | 選択した範囲をコピー |
+| Ctrl+Shift+V | Cmd+V | 貼り付け |
+| Shift+PageUp、Shift+PageDown | | 過去の出力へスクロール |
+| Ctrl+C | | 選択中はコピー、それ以外はプログラムへ送る |
 
-ターミナルの中では、Ctrl+T、Alt+T、Alt+PageUp、Alt+PageDown、Ctrl+B、Ctrl+Q、F6、Shift+F6 だけがエディタの操作になります。
-ほかのキーはシェルに届きます。
+ターミナルの中では、ほかのキーはシェルに届きます。次のキーはエディタの操作になります。
+
+- 上の表のキー (Ctrl+Shift+` の代わりの Ctrl+K T を除く)
+- Ctrl+B、Ctrl+J、Ctrl+Q、F6、Shift+F6
+- Ctrl+Shift+E や Ctrl+0 のように、シェルがほかのキーと区別できないキー
+
+シェルやプログラムに送りたいキーは、[keybindings.json](#キーの変更) で外してください。たとえば `"panel.toggle": ""` と書くと、Ctrl+J がプログラムに届きます。
+
 「表示」メニューの「ターミナルをタブで開く」と「ターミナルを右に分割して開く」で、コードの横のタブでも使えます。
-ただし Alt+. のような Alt と一部の記号の組み合わせは、kitty keyboard protocol 対応端末で届きます。タブの移動は Ctrl+PageDown、Ctrl+PageUp であればどの端末でも使えます。
+エディタのタブで開いたターミナルでは、Ctrl+PageDown と Ctrl+PageUp でタブを移動します。
 
 Linux でターミナルを使うには、カーネル 5.3 以降が必要です。
 
-### Windows Terminal でのキー割り当て
-
-Windows Terminal の既定のキー割り当ては、Alt+Up、Alt+Down、Alt+Left、Alt+Right、Alt+Shift+Left、Ctrl+0、ターミナルの Ctrl+V と衝突します。
-これらを使う場合は、必要に応じて Windows Terminal 側のキー割り当てを解除してください。
-
-代替キーとして次も使えます。
-
-- 単語の削除・選択: Ctrl+Backspace、Ctrl+Shift+Left
-- タブの移動: Ctrl+PageDown、Ctrl+PageUp
-- サイドバーの切り替え・領域の移動: Ctrl+B、F6、Shift+F6
-
 ## 設定
 
-`Ctrl+K ,` で settings.json が開きます。保存するとすぐに反映されます。
+Ctrl+K , で settings.json が開きます。保存するとすぐに反映されます。
 
 | OS | 場所 |
 |---|---|

@@ -49,8 +49,8 @@ public class ChangeMarksTests
         app.Write("a.txt", "1\nx\ny\n3\n4\n6\n");
         app.Open("a.txt");
         WaitForMarks(app, ".~~..^.");
-        int Next() { app.Workbench.Commands["changes.nextHunk"].Execute(app.Workbench.View); return app.Editor.Caret.Line; }
-        int Previous() { app.Workbench.Commands["changes.prevHunk"].Execute(app.Workbench.View); return app.Editor.Caret.Line; }
+        int Next() { app.Workbench.Commands["changes.nextHunk"].Run(); return app.Editor.Caret.Line; }
+        int Previous() { app.Workbench.Commands["changes.prevHunk"].Run(); return app.Editor.Caret.Line; }
         CollectionAssert.AreEqual(new[] { 1, 5, 5 }, new[] { Next(), Next(), Next() });
         app.Tick();
         StringAssert.Contains(app.Screen, "これより下に変更はありません");

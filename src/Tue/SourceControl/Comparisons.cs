@@ -13,8 +13,9 @@ static class Comparisons
         void Add(string id, string title, string? keys, Action run) => workbench.Commands.Add(id, title, keys, Scope.App, run);
 
         Add("diff.open", "このファイルの差分を開く", "ctrl+k d", () => OpenActive(workbench));
-        Add("diff.nextHunk", "差分の次の変更・競合へ", "f7", () => Step(workbench, workbench.ActiveTab, 1));
-        Add("diff.prevHunk", "差分の前の変更・競合へ", "shift+f7", () => Step(workbench, workbench.ActiveTab, -1));
+        void AddStep(string id, string title, string keys, int direction) => workbench.Commands.Add(id, title, keys, Scope.App, () => Step(workbench, workbench.ActiveTab, direction), when: () => workbench.ActiveTab is IHasChanges);
+        AddStep("diff.nextHunk", "差分の次の変更・競合へ", "alt+f5|f7", 1);
+        AddStep("diff.prevHunk", "差分の前の変更・競合へ", "shift+alt+f5|shift+f7", -1);
         Add("diff.toggleUnified", "左右に並べる / 上下に重ねる", null, () => (workbench.ActiveTab as DiffTab)?.ToggleUnified());
         Add("diff.toggleContext", "変更箇所のみ / ファイル全体", null, () => (workbench.ActiveTab as DiffTab)?.ToggleContext());
         MergeTab.Register(workbench);

@@ -54,7 +54,7 @@ public class CompletionTests
 
     [TestMethod]
     [DataRow("ctrl+space")]
-    [DataRow("ctrl+u")]
+    [DataRow("ctrl+k space")]
     public void The_command_opens_the_list_anywhere(string key)
     {
         using var lsp = Start(text: "𠮟👍 ");
@@ -65,17 +65,6 @@ public class CompletionTests
         Assert.AreEqual("𠮟👍 print", lsp.App.Text);
         lsp.App.Press("enter");
         Assert.AreEqual("𠮟👍 print\n", lsp.App.Text);
-    }
-
-    [TestMethod]
-    public void The_command_does_not_run_as_the_end_of_another_shortcut()
-    {
-        using var lsp = Start(text: "// pri");
-        lsp.App.Press("end", "ctrl+k ctrl+u");
-        Assert.AreEqual("pri", lsp.App.Text);
-        lsp.App.Press("ctrl+u");
-        WaitForList(lsp, "print");
-        Assert.HasCount(1, lsp.Got("textDocument/completion"));
     }
 
     [TestMethod]

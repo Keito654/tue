@@ -273,7 +273,7 @@ public static class SettingsFile
     }
 
     // A crash or a full disk in the middle of writing must not cost the user the old settings.
-    static void Replace(string path, byte[] content)
+    internal static void Replace(string path, byte[] content)
     {
         if (File.Exists(path)) path = File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName ?? path;
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

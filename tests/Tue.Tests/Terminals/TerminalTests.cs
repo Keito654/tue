@@ -116,7 +116,7 @@ public class TerminalTests
         WaitFor("ready>");
         _app.Type("x");
         WaitFor("ready>x");
-        _app.Workbench.Commands["terminal.close"].Execute(_app.Workbench.View);
+        _app.Workbench.Commands["terminal.close"].Run();
         _app.Tick();
         _app.Driver.SendRaw("\u000bt"); // Both strokes in one read.
         WaitFor("ready>");
@@ -128,7 +128,7 @@ public class TerminalTests
     public void A_shell_starts_in_a_pane_of_80_by_24()
     {
         _app = new TestApp(113, 27, (".settings/settings.json", """{ "terminal": { "shell": "/bin/sh", "args": ["-c", "stty size; exec cat"] } }"""));
-        _app.Workbench.Commands["terminal.newInEditor"].Execute(_app.Workbench.View);
+        _app.Workbench.Commands["terminal.newInEditor"].Run();
         WaitFor("24 80");
     }
 
@@ -137,7 +137,7 @@ public class TerminalTests
     {
         _app = new TestApp((".settings/settings.json", """{ "terminal": { "shell": "/bin/sh", "args": ["-c", "touch started; exec cat"] } }"""));
         _app.Workbench.ShowBottomPanel(true);
-        _app.Workbench.Commands["terminal.close"].Execute(_app.Workbench.View);
+        _app.Workbench.Commands["terminal.close"].Run();
         _app.Tick();
         Thread.Sleep(300);
         Assert.IsFalse(File.Exists(_app.PathOf("started")));
@@ -204,7 +204,7 @@ public class TerminalTests
     {
         _app = new TestApp((".settings/settings.json", """{ "terminal": { "shell": "/bin/sh" } }"""), ("a.txt", "code\n"));
         _app.Open("a.txt");
-        _app.Workbench.Post(() => _app.Workbench.Commands["terminal.splitInEditor"].Execute(_app.Workbench.View));
+        _app.Workbench.Post(() => _app.Workbench.Commands["terminal.splitInEditor"].Run());
         WaitFor("sh ✕");
         Assert.HasCount(2, _app.Workbench.Editors.Groups);
         Assert.IsTrue(Screen.Contains("code"));
@@ -247,7 +247,6 @@ public class TerminalTests
     [DataRow("\x12\x13\x15\x17\x18\x19\x1a\x1c\x1d\x1e", "^R^S^U^W^X^Y^Z^\\^]^^")]
     [DataRow("\0", "^@")]
     [DataRow("\x1f", "^_")]
-    [DataRow("\n", "$")]
     [DataRow("\e[13;2u", "^[^M")]
     [DataRow("\x7f", "^?")]
     [DataRow("\e[127;3u", "^[^?")]
@@ -258,7 +257,7 @@ public class TerminalTests
     [DataRow("\t\e[Z", "^I^[[Z")]
     [DataRow("\e[A\e[1;5C\e[1;4D", "^[[A^[[1;5C^[[1;4D")]
     [DataRow("\e[H\e[1;5F", "^[[H^[[1;5F")]
-    [DataRow("\e[3~\e[5~\e[6;5~", "^[[3~^[[5~^[[6;5~")]
+    [DataRow("\e[3~\e[5~\e[3;5~", "^[[3~^[[5~^[[3;5~")]
     [DataRow("\eOP\e[15~\e[24~\e[24;2~", "^[OP^[[15~^[[24~^[[24;2~")]
     public void Programs_receive_the_keys_of_an_xterm(string typed, string received)
     {

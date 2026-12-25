@@ -144,7 +144,7 @@ public class RefactoringTests
     {
         using var lsp = new LspApp($"\"textDocument/formatting\": [{Edit(0, 1, 3, " ")}, {Edit(1, 0, 0, "    ")}, {Edit(3, 0, 0, "")}]", files: ("a.fk", "a   b\r\n𠮟👍 c\r\nd\r\n"));
         lsp.Open("a.fk");
-        lsp.App.Press("down", "end", "ctrl+l e");
+        lsp.App.Press("down", "end", "shift+alt+f");
         WaitFor(lsp, "整形しました");
         Assert.AreEqual("a  b\n    𠮟👍 c\nd\n", lsp.App.Text);
         Assert.AreEqual(new Position(1, 10), lsp.App.Editor.Caret);
@@ -159,7 +159,7 @@ public class RefactoringTests
     {
         using var lsp = new LspApp($"\"textDocument/formatting\": [{Edit(0, 0, 0, "new\\na\\n  b = 1\\nc\\n", endLine: 4)}]", files: ("a.fk", "a\nb=1\nc\n\n"));
         lsp.Open("a.fk");
-        lsp.App.Press("down", "right", "ctrl+l e");
+        lsp.App.Press("down", "right", "shift+alt+f");
         WaitFor(lsp, "整形しました");
         Assert.AreEqual("new\na\n  b = 1\nc\n", lsp.App.Text);
         Assert.AreEqual(new Position(2, 1), lsp.App.Editor.Caret);
@@ -172,7 +172,7 @@ public class RefactoringTests
     {
         using var lsp = new LspApp($"\"textDocument/formatting\": {{ \"#wait\": \"go\", \"then\": [{Edit(0, 0, 3, "bar")}] }}", files: ("a.fk", "foo"));
         lsp.Open("a.fk");
-        lsp.App.Press("ctrl+l e");
+        lsp.App.Press("shift+alt+f");
         lsp.App.Type("1");
         lsp.App.Write(".server/go", "");
         WaitFor(lsp, "整形しませんでした");

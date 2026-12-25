@@ -37,6 +37,27 @@ public class SearchPanelTests
     }
 
     [TestMethod]
+    public void F4_goes_from_result_to_result_without_leaving_the_editor()
+    {
+        using var app = Start(("a.txt", "x foo"), ("b.txt", "foo"));
+        app.Press("f4");
+        Assert.Contains("検索結果がありません", app.Screen);
+        Search(app, "foo", "2 個のファイルに 2 件");
+        app.Press("f4");
+        Assert.AreEqual("a.txt", app.Workbench.ActiveTab!.Title);
+        Assert.AreSame(app.Editor, app.Workbench.Focused);
+        Assert.AreEqual("foo", app.Editor.SelectedWord);
+        app.Press("f4");
+        Assert.AreEqual("b.txt", app.Workbench.ActiveTab!.Title);
+        app.Press("f4");
+        Assert.Contains("最後の検索結果です", app.Screen);
+        app.Press("shift+f4");
+        Assert.AreEqual("a.txt", app.Workbench.ActiveTab!.Title);
+        app.Press("shift+f4");
+        Assert.Contains("最初の検索結果です", app.Screen);
+    }
+
+    [TestMethod]
     public void The_selected_text_becomes_the_search_text()
     {
         using var app = Start(("a.txt", "猫 犬"), ("b.txt", "猫"));

@@ -51,15 +51,15 @@ public class ThemeTests
             case "code": app.Open("a.cs"); break;
             case "markdown":
                 app.Open("a.md");
-                app.Workbench.Commands["markdown.preview"].Execute(app.Workbench.View);
+                app.Workbench.Commands["markdown.preview"].Run();
                 app.WaitFor(() => app.Screen.Contains("link (https://example.com)"), "the preview");
                 break;
             case "diff":
                 app.Write("a.cs", Code.Replace("int x", "long y"));
                 app.Unstaged("a.cs");
                 break;
-            case "palette": app.Workbench.Commands["command.palette"].Execute(app.Workbench.View); break;
-            case "menu": app.Workbench.Commands["menu.f"].Execute(app.Workbench.View); break;
+            case "palette": app.Workbench.Commands["command.palette"].Run(); break;
+            case "menu": app.Workbench.Commands["menu.f"].Run(); break;
             case "dialog": app.Workbench.Choose("本当に?", ("はい", () => { })); break;
         }
         app.Tick();
@@ -205,7 +205,7 @@ public class ThemeTests
         app.Press("shift+down", "up");
         Assert.IsNull(ColorsOf(app, "二行目").Background, "Nothing stays of a color that was there before.");
 
-        app.Workbench.Commands["command.palette"].Execute(app.Workbench.View);
+        app.Workbench.Commands["command.palette"].Run();
         app.Tick();
         Assert.AreEqual(Hex("#1f1f1f"), ColorsOf(app, "コマンドパレット").Background);
 
@@ -219,7 +219,7 @@ public class ThemeTests
     {
         using var app = new TestApp((Settings, """{ "theme": "default-light" }"""), ("a.txt", "文字\nこの文字\n"));
         app.Open("a.txt");
-        app.Workbench.Commands["search.find"].Execute(app.Workbench.View);
+        app.Workbench.Commands["search.find"].Run();
         app.Type("文字");
         app.WaitFor(() => app.Screen.Contains("1/2"), "the matches");
         var (x, y) = app.Find("この文字");
