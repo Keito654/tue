@@ -18,7 +18,7 @@ sealed partial class Workbench
     public Document GetDocument(string path)
     {
         path = FileNames.Canonical(path);
-        return FindDocument(path) ?? Document.Open(path, Settings, Post);
+        return FindDocument(path) ?? Followed(Document.Open(path, Settings, Post));
     }
 
     public EditorView? OpenFile(string path, Position? at = null, Position? selectTo = null, bool preview = false, bool focus = true)
@@ -266,6 +266,7 @@ sealed partial class Workbench
     public void OnPathRenamed(string from, string to)
     {
         foreach (var document in Documents) if (document.Path is { } open && NewPathOf(open) is var path && path != open) document.Rename(path);
+        _history.Rename(NewPathOf);
         for (var i = 0; i < _closed.Count; i++) _closed[i] = _closed[i] with { Path = NewPathOf(_closed[i].Path) };
         FilesChanged?.Invoke();
 

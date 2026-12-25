@@ -23,14 +23,13 @@ sealed partial class Workbench
         void Editor(string id, string title, string? keys, Action<EditorView> run) => Commands.Add(id, title, keys, Scope.Editor, () => { if (ActiveEditor is { } editor) run(editor); });
         void InEditor(string id, string title, string? keys, Action<EditorView> run) => Commands.Add(id, title, keys, Scope.App, () => { if (ActiveEditor is { } editor) run(editor); });
 
-        App("file.new", "新しいファイル", "ctrl+n|cmd+n", () => OpenTab(new FileTab(Document.Untitled(Settings, Post), () => Settings.Editor)));
+        App("file.new", "新しいファイル", "ctrl+n|cmd+n", () => OpenTab(new FileTab(Followed(Document.Untitled(Settings, Post)), () => Settings.Editor)));
         App("file.save", "保存", "ctrl+s|cmd+s", () => { if (ActiveTab?.Document is { } document) Save(document); });
         App("file.saveAs", "名前を付けて保存…", "ctrl+shift+s|shift+cmd+s|ctrl+k shift+s", () => { if (ActiveTab?.Document is { IsReadOnly: false } document) SaveAs(document); });
         App("file.encoding", "文字コード…", null, ChangeEncoding);
         App("settings.open", "設定", "ctrl+,|cmd+,|ctrl+k ,", OpenSettings);
         App("view.keybindings", "キーの設定", "ctrl+k ctrl+s|ctrl+k y", OpenKeybindings);
         Global("editor.quit", "終了", "ctrl+q|cmd+q", Quit);
-        App("workspace.openFolder", "フォルダを開く…", "ctrl+k ctrl+o|ctrl+o|cmd+o", () => Prompt("フォルダを開く", Root, OpenFolder));
         RegisterNavigation();
 
         Editor("editor.undo", "元に戻す", "ctrl+z|cmd+z", e => e.Undo());

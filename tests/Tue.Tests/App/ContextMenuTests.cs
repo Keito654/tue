@@ -76,8 +76,9 @@ public class ContextMenuTests
         using var app = new TestApp(("a.txt", "one"), ("b.txt", "two"), ("c.txt", "three"));
         foreach (var file in (string[])["a.txt", "b.txt", "c.txt"]) app.Open(file);
         RightClick(app, "b.txt ✕");
-        foreach (var title in (string[])["タブを閉じる", "ほかのタブを閉じる", "すべてのタブを閉じる", "保存済みのタブを閉じる", "タブを固定", "タブを左へ移動", "タブを右へ移動", "アクティブなファイルを表示", "横に開く"]) app.Find($"│ {title}");
-        app.Press("escape");
+        foreach (var title in (string[])["タブを閉じる", "ほかのタブを閉じる", "すべてのタブを閉じる", "保存済みのタブを閉じる", "タブを固定", "タブを左へ移動", "タブを右へ移動", "相対パスをコピー", "アクティブなファイルを表示", "横に開く"]) app.Find($"│ {title}");
+        app.ClickOn("絶対パスをコピー");
+        Assert.AreEqual(app.PathOf("b.txt"), app.Workbench.Copied);
         RightClick(app, "a.txt ✕");
         Assert.DoesNotContain("タブを左へ移動", app.Screen);
         app.ClickOn("ほかのタブを閉じる");

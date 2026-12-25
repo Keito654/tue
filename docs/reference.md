@@ -73,7 +73,12 @@ Ctrl+K Ctrl+S で keybindings.json が開きます。settings.json と同じフ�
 | Ctrl+K Ctrl+O、Ctrl+O | Cmd+O | フォルダを開く |
 | Ctrl+S | Cmd+S | 保存 |
 | Ctrl+Shift+S、Ctrl+K Shift+S | Shift+Cmd+S | 名前を付けて保存 |
+| Ctrl+K S | Alt+Cmd+S | すべて保存 |
+| Ctrl+K P、Shift+Alt+C、Ctrl+Alt+C (macOS 以外)、Ctrl+K Ctrl+Alt+C | Alt+Cmd+C | 絶対パスをコピー |
+| Ctrl+K Ctrl+Shift+C、Ctrl+Shift+Alt+C (macOS 以外)、Ctrl+K Ctrl+Shift+Alt+C | Shift+Alt+Cmd+C | 相対パスをコピー |
+| Shift+Alt+R、Ctrl+Alt+R (macOS 以外) | Alt+Cmd+R | ファイルマネージャーで表示 |
 | Alt+Left (macOS 以外)、Ctrl+Alt+-、Ctrl+K -、Ctrl+- (macOS) | | 前の場所へ戻る |
+| Alt+Right (macOS 以外)、Ctrl+Shift+-、Ctrl+K Shift+- | | 次の場所へ進む |
 | Ctrl+,、Ctrl+K , | Cmd+, | 設定 |
 | Ctrl+K Ctrl+S、Ctrl+K Y | | キーの設定 |
 | Shift+F10 | | メニューを表示 |
@@ -90,6 +95,10 @@ Ctrl+Enter で決めると、右のグループに開きます。Ctrl+Enter が�
 | `>` | コマンドを探す (Ctrl+Shift+P と同じ)。最近使ったものから並ぶ |
 
 一覧に出すファイルは [`quickOpen`](#設定) で変えられます。最近開いたファイルと使ったコマンドは、終了するときに settings.json と同じフォルダの state.json に残します。
+
+Ctrl+O の欄には、フォルダのほかにファイルのパスも書けます。
+
+「前の場所へ戻る」は、ほかのファイルへ移ったとき、定義などへ移動したとき、10 行以上離れた所へ移ったときの元の場所へ戻ります。
 
 右クリックか Shift+F10 で、その場所で使えるメニューが開きます。
 

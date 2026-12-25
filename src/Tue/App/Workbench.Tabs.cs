@@ -178,7 +178,8 @@ sealed partial class Workbench
             var reopen = Commands.Entry("tab.reopenClosed");
             reopen.IsEnabled = _closed.Count > 0;
             return [reopen, .. Entries(null, "tab.closeAll", "tab.closeAllSaved", null, "tab.splitRight", "tab.splitDown"),
-                .. Editors.Groups.Count > 1 ? Entries("editor.closeSplit", "editor.equalizeGroups", "editor.maximizeGroup") : []];
+                .. Editors.Groups.Count > 1 ? Entries("editor.closeSplit", "editor.equalizeGroups", "editor.maximizeGroup") : [],
+                .. ActiveTab?.Document?.Path is null ? [] : Entries(null, "file.copyAbsolutePath", "file.copyRelativePath")];
         }
         var isFile = tab.Document?.Path is not null;
         return
@@ -186,7 +187,7 @@ sealed partial class Workbench
             .. Entries("tab.close", "tab.closeOthers", "tab.closeAll", "tab.closeAllSaved", null, "tab.pin"),
             .. group.Selected > 0 ? Entries("tab.moveLeft") : [],
             .. group.Selected < group.Tabs.Count - 1 ? Entries("tab.moveRight") : [],
-            .. isFile ? Entries(null, "explorer.revealActiveFile") : [],
+            .. isFile ? Entries(null, "file.copyAbsolutePath", "file.copyRelativePath", "file.revealInFileManager", "explorer.revealActiveFile") : [],
             .. Entries(null, "editor.openToSide", "tab.splitRight", "tab.splitDown"),
         ];
     }
