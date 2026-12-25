@@ -545,6 +545,44 @@ F4 と Shift+F4 は、エディタにいるときも使えます。
 
 Linux でターミナルを使うには、カーネル 5.3 以降が必要です。
 
+### VS Code にあって tue にないキー
+
+次のキーは、VS Code と同じ働きをしません。
+
+| VS Code のキー | VS Code での働き | tue では |
+|---|---|---|
+| Ctrl+T | ワークスペース全体のシンボルを探す | Ctrl+Shift+O で今のファイルから探す |
+| Alt+F12、Ctrl+Shift+F12 | 定義や実装を本文の中の小さな窓で見る | Ctrl+K F12 で定義を横に開く |
+| Shift+Alt+H | 呼び出しや型の階層を見る | Shift+F12 で参照を探す |
+| Ctrl+Shift+R、Shift+Alt+O、Shift+Alt+. | リファクタリング、import の整理、自動の修正 | Ctrl+. の一覧から選ぶ。言語サーバーが一覧に入れないものは使えない |
+| Ctrl+Shift+F2 | 対になるタグを一緒に変える | F2 で名前を変える |
+| F7、Shift+F7 | 強調された同じ語へ移る | Ctrl+F3 で選んだ語を探す |
+| Ctrl+Shift+.、Ctrl+Shift+, | 数や true などを次の値に替える | 代わりはない |
+| Ctrl+Alt+Backspace | 囲んでいる括弧を消す | 代わりはない |
+| Insert | 上書き入力に切り替える | 代わりはない |
+| Ctrl+M | Tab で次の欄へ移るようにする | F6 で次の領域へ移る |
+| Alt+L、Alt+P | 選択範囲だけの検索、大文字と小文字を保った置換 | 代わりはない |
+| Ctrl+K Ctrl+/、Ctrl+K Ctrl+8、Ctrl+K Ctrl+9 | コメントや #region だけを折りたたむ | 字下げの段ごとに折りたたむ |
+| Ctrl+K Ctrl+,、Ctrl+K Ctrl+.、Ctrl+K Ctrl+-、Ctrl+K Ctrl+= | 選択範囲を折りたたむ、選んだ所以外を折りたたむ | 字下げの段ごとに折りたたむ |
+| Ctrl+K Ctrl+R、Ctrl+K Ctrl+Alt+S、Ctrl+K Ctrl+N | 選択範囲の変更だけを戻す、ステージする | ファイルごとに「変更」パネルで行う |
+| Alt+F3、Shift+Alt+F3 | 変更を本文の中の小さな窓で見る | Alt+F5 で次の変更へ移る |
+| Ctrl+K C | クリップボードと比較する | Ctrl+K D で保存した内容と比較する |
+| Ctrl+K M | 言語を変える | ファイルの名前で決まる |
+| Ctrl+R | 最近使ったフォルダを開く | Ctrl+O でパスを打つ |
+| Ctrl+K F、Ctrl+Shift+N、Ctrl+K O | フォルダを閉じる、新しいウィンドウを開く | 端末の別のタブで tue を開く |
+| Ctrl+K E、Ctrl+K Ctrl+P | 開いているエディタの一覧 | Ctrl+P に最近開いた順に並ぶ |
+| Ctrl+K Shift+Enter | タブを左端にピン留めする | 代わりはない |
+| Ctrl+K Ctrl+Shift+\、Shift+Alt+0 | 1つのタブの中を分割する、分割の縦と横を入れ替える | Ctrl+\ と Ctrl+K Ctrl+\ で分割する |
+| Ctrl+K Left | グループを並べ替える | Ctrl+Alt+Right などでタブを移す |
+| Ctrl+C、Ctrl+X、Ctrl+V | エクスプローラーでファイルをコピーする、移す | エクスプローラーのメニューにある |
+| Shift+Alt+F | エクスプローラーで選んだフォルダの中を検索する | 検索する条件にフォルダを書く |
+| Delete、Ctrl+C、Ctrl+Enter | 検索結果から外す、コピーする、横に開く | Enter で開く |
+| Ctrl+Shift+L、Alt+Enter | 検索結果をまとめて編集する | パネルの置換を使う |
+| Ctrl+Shift+5 | ターミナルを分割する | 「ターミナルを右に分割して開く」でタブに分ける |
+| Ctrl+F | ターミナルの出力を検索する | 代わりはない。シェルに送る |
+| Ctrl+Shift+B、Ctrl+Shift+U、Ctrl+Alt+B | ビルドのタスク、出力のパネル、右のサイドバー | ターミナルでビルドする |
+| Ctrl+=、Ctrl+-、F11 | 文字の大きさ、全画面 | 端末の機能を使う |
+
 ## 設定
 
 Ctrl+K , で設定の画面が開きます。上の見出しで分類を選び、項目を変えてから「適用」を押すと settings.json に保存します。変えた項目だけを書き、ほかの行とコメントは残します。

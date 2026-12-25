@@ -17,7 +17,7 @@ public class ReferenceTests
         }
     }
 
-    static void AssertHas(IEnumerable<string> rows)
+    internal static void AssertHas(IEnumerable<string> rows)
     {
         var reference = File.ReadAllText(Path.Combine(Repository, "docs", "reference.md"));
         var missing = rows.Where(row => !reference.Contains(row, StringComparison.OrdinalIgnoreCase)).ToArray();
