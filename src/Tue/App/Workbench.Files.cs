@@ -195,6 +195,8 @@ sealed partial class Workbench
     /// <summary>Saves settings such as ("editor.wordWrap", true) and applies them at once. On failure it shows why and changes nothing.</summary>
     public bool ChangeSettings(params ReadOnlySpan<(string Key, JsonNode? Value)> changes)
     {
+        foreach (var (key, value) in changes)
+            if (key == "theme" && ThemeFile.Load(ThemeFolder, (string)value!).Error is { } unreadable) { Error(unreadable); return false; }
         if (SettingsFile.Write(SettingsPath, changes) is { } error) { Error(error); return false; }
         foreach (var (key, _) in changes) if (key == "editor.wordWrap") _wordWrap = null;
         ReloadSettings();

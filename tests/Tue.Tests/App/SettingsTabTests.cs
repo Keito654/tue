@@ -215,6 +215,19 @@ public class SettingsTabTests
     }
 
     [TestMethod]
+    public void A_theme_that_cannot_be_read_is_not_chosen()
+    {
+        using var app = new TestApp((Settings, """{ "theme": "nord" }"""), (".settings/themes/broken.json", "{"));
+        var before = Palette.Source;
+        app.Press("ctrl+k ctrl+t");
+        app.Type("broken");
+        app.Press("enter");
+        Assert.Contains("テーマ「broken」を読めません", app.Screen);
+        Assert.AreSame(before, Palette.Source);
+        Assert.AreEqual("""{ "theme": "nord" }""", app.Read(Settings));
+    }
+
+    [TestMethod]
     public void Choosing_a_theme_shows_each_one_and_escape_brings_the_old_one_back()
     {
         using var app = new TestApp((Settings, "{ }"));
