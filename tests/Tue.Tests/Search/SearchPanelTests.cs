@@ -297,7 +297,7 @@ public class SearchPanelTests
     {
         using var app = Start(("とても長い名前のフォルダ/その中のフォルダ/結果.txt", "foo\n\t\tfoo bar"));
         Search(app, "foo", "2 件 / 1 ファイル");
-        Assert.Contains("/結果.txt (2)", app.Screen);
+        Assert.Contains($"{Path.DirectorySeparatorChar}結果.txt (2)", app.Screen);
         Assert.Contains("⌄ …", app.Screen);
         Assert.Contains("  2: foo bar", app.Screen);
     }

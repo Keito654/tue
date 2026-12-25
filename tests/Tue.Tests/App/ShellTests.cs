@@ -28,9 +28,14 @@ public class ShellTests
         app.Tick();
     }
 
-    static string[] Rows(TestApp app) => [.. app.Screen.Split('\n').Select(row => row.Replace(Path.GetFileName(app.Root), "root      ").TrimEnd())];
+    static string[] Rows(TestApp app)
+    {
+        var name = Path.GetFileName(app.Root);
+        return [.. app.Screen.Split('\n').Select(row => row.Replace(name, "root".PadRight(name.Length)).TrimEnd())];
+    }
 
-    static void AssertRows(TestApp app, int from, string expected) => Assert.AreEqual(expected, string.Join('\n', Rows(app)[from..(from + expected.Split('\n').Length)]), app.Screen);
+    static void AssertRows(TestApp app, int from, string expected)
+        => Assert.AreEqual(expected.ReplaceLineEndings("\n"), string.Join('\n', Rows(app)[from..(from + expected.Split('\n').Length)]), app.Screen);
 
     static Color? ColorAt(TestApp app, int x, int y) => app.Driver.Screen[x, y].Style.TryGetForeground(out var color) ? color : null;
 
@@ -108,9 +113,9 @@ public class ShellTests
     }
 
     [TestMethod]
-    public void The_frame_stays_whole_without_the_sidebar_and_with_a_maximized_panel()
+    public void The_frame_stays_whole_without_the_sidebar()
     {
-        using var app = Start("""{ "terminal": { "shell": "/bin/sh", "args": ["-c", "printf ready; exec cat"] } }""");
+        using var app = Start();
         Open(app, "a.txt");
         Run(app, "sidebar.toggle");
         AssertRows(app, 1, """
@@ -119,7 +124,15 @@ public class ShellTests
             ╭╯         ╰───────────────────────────────────────────────╮
             │  1  日本語                                               │
             """);
-        Run(app, "terminal.fullscreen");
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void The_frame_stays_whole_with_a_maximized_panel()
+    {
+        using var app = Start("""{ "terminal": { "shell": "/bin/sh", "args": ["-c", "printf ready; exec cat"] } }""");
+        Open(app, "a.txt");
+        Run(app, "sidebar.toggle", "terminal.fullscreen");
         app.WaitFor(() => app.Screen.Contains("ready"), "the terminal");
         AssertRows(app, 1, """
             ╭──────────────────────────────────────────────────────────╮

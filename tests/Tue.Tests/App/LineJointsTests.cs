@@ -34,7 +34,7 @@ public class LineJointsTests
         │   ├───┼───┤
         │   │   │   │
         ╰───┴───┴───╯
-        """, Draw(Frame(), LineGlyphs.Rounded));
+        """.ReplaceLineEndings("\n"), Draw(Frame(), LineGlyphs.Rounded));
 
     [TestMethod]
     public void The_glyphs_come_from_the_given_set() => Assert.AreEqual("""
@@ -45,7 +45,7 @@ public class LineJointsTests
         ║   ╠═══╬═══╣
         ║   ║   ║   ║
         ╚═══╩═══╩═══╝
-        """, Draw(Frame(), LineGlyphs.Double));
+        """.ReplaceLineEndings("\n"), Draw(Frame(), LineGlyphs.Double));
 
     [TestMethod]
     public void Boxes_that_share_an_edge_become_one_frame()
@@ -60,7 +60,7 @@ public class LineJointsTests
             ├──┴──┤
             │     │
             └─────┘
-            """, Draw(joints, LineGlyphs.Single));
+            """.ReplaceLineEndings("\n"), Draw(joints, LineGlyphs.Single));
     }
 
     [TestMethod]
