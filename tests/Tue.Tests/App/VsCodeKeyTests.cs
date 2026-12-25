@@ -55,6 +55,7 @@ public class VsCodeKeyTests
         ("workbench.action.closeActiveEditor", "tab.close"),
         ("workbench.action.splitEditor", "tab.splitRight"),
         ("workbench.action.splitEditorDown", "tab.splitDown"),
+        ("workbench.action.quickOpen", "file.quickOpen"),
         ("workbench.action.reopenClosedEditor", "tab.reopenClosed"),
         ("workbench.action.quickOpenPreviousRecentlyUsedEditorInGroup", "tab.nextRecent"),
         ("workbench.action.quickOpenLeastRecentlyUsedEditorInGroup", "tab.prevRecent"),
@@ -152,7 +153,6 @@ public class VsCodeKeyTests
     /// <summary>Keys that do something else in VS Code.</summary>
     static readonly (string Tue, string Key, string Why)[] Different =
     [
-        ("command.palette", "ctrl+p", "クイックオープンができるまでの間、パレットを開く"),
         ("search.replace", "ctrl+r", "最近使ったフォルダの一覧がない。Ctrl+H が届かない端末で使う ttt のキー"),
         ("terminal.toggle", "ctrl+t", "シンボルの検索がない。Ctrl+` が届かない端末で使う ttt のキー"),
         ("explorer.rename", "f2", "macOS の VS Code では Enter。ほかの OS と同じキーにした"),

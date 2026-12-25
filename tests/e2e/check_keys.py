@@ -8,7 +8,7 @@ def check_the_screen_shows_keys_that_arrive(c):
     app = c.start(".")
     app.wait("Ctrl+Shift+P  コマンドパレット" if IS_KITTY else "F1        コマンドパレット")
     app.press(CTRL_SHIFT_P if IS_KITTY else F1)
-    app.wait("名前、ID、キーで絞り込み")
+    app.wait("新しいファイル  file.new")
     app.press("\x1b", "\x02")
     app.wait_gone("エクスプローラー  検索")
     app.press(*([CTRL_SHIFT_E] if IS_KITTY else ["\x0b", "e"]))

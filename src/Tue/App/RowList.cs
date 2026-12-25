@@ -206,6 +206,8 @@ sealed record ListRow(params (string Text, Tone Color)[] Left)
     /// <summary>Goes to the right too, but gives way to the left side and loses its start first. For paths.</summary>
     public string Detail { get; init; } = "";
     public Action? Open { get; init; }
+    /// <summary>Opens it beside the active editor. Null when there is no difference.</summary>
+    public Action? OpenAside { get; init; }
 
     public int Width => Left.Concat(Right).Sum(part => CellText.Width(part.Text, 4));
 

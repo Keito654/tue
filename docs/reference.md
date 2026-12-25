@@ -67,7 +67,8 @@ Ctrl+K Ctrl+S で keybindings.json が開きます。settings.json と同じフ�
 
 | キー | Cmd を使うキー | 操作 |
 |---|---|---|
-| Ctrl+Shift+P、F1、Ctrl+P | Shift+Cmd+P | コマンドパレット |
+| Ctrl+P、Ctrl+E | Cmd+P | ファイルを名前で開く |
+| Ctrl+Shift+P、F1 | Shift+Cmd+P | コマンドパレット |
 | Ctrl+N | Cmd+N | 新しいファイル |
 | Ctrl+K Ctrl+O、Ctrl+O | Cmd+O | フォルダを開く |
 | Ctrl+S | Cmd+S | 保存 |
@@ -77,6 +78,18 @@ Ctrl+K Ctrl+S で keybindings.json が開きます。settings.json と同じフ�
 | Ctrl+K Ctrl+S、Ctrl+K Y | | キーの設定 |
 | Shift+F10 | | メニューを表示 |
 | Ctrl+Q | Cmd+Q | 終了 |
+
+Ctrl+P の欄では、フォルダにあるファイルを名前で探します。`appcs` のように文字を飛ばして打っても、フォルダの名前を空白で区切って足しても見つかります。
+何も打たないときは、最近開いた順に並びます。もう一度 Ctrl+P を押すと次の行へ移るので、Ctrl+P と Enter だけで直前のファイルに戻れます。
+Ctrl+Enter で決めると、右のグループに開きます。Ctrl+Enter が届かない端末では Ctrl+\ を使ってください。
+
+| 打つもの | 働き |
+|---|---|
+| `Program.cs:10:5` | ファイルを開いて、10 行目の 5 文字目へ移動する |
+| `:10` | 今のファイルの 10 行目へ移動する (Ctrl+G と同じ) |
+| `>` | コマンドを探す (Ctrl+Shift+P と同じ)。最近使ったものから並ぶ |
+
+一覧に出すファイルは [`quickOpen`](#設定) で変えられます。最近開いたファイルと使ったコマンドは、終了するときに settings.json と同じフォルダの state.json に残します。
 
 右クリックか Shift+F10 で、その場所で使えるメニューが開きます。
 

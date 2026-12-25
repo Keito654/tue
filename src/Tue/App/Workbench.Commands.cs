@@ -31,7 +31,7 @@ sealed partial class Workbench
         App("view.keybindings", "キーの設定", "ctrl+k ctrl+s|ctrl+k y", OpenKeybindings);
         Global("editor.quit", "終了", "ctrl+q|cmd+q", Quit);
         App("workspace.openFolder", "フォルダを開く…", "ctrl+k ctrl+o|ctrl+o|cmd+o", () => Prompt("フォルダを開く", Root, OpenFolder));
-        App("command.palette", "コマンドパレット", "ctrl+shift+p|f1|shift+cmd+p|ctrl+p", ShowCommandPalette);
+        RegisterNavigation();
 
         Editor("editor.undo", "元に戻す", "ctrl+z|cmd+z", e => e.Undo());
         Editor("editor.redo", "やり直し", "ctrl+y|ctrl+shift+z|shift+cmd+z", e => e.Redo());
@@ -47,12 +47,6 @@ sealed partial class Workbench
         InFind("search.toggleRegex", "正規表現を使う", "alt+r|alt+cmd+r", find => find.ToggleRegex());
         InFind("search.replaceOne", "1件を置換", "ctrl+shift+1|shift+cmd+1", find => find.ReplaceOne());
         InFind("search.replaceAll", "すべて置換", "ctrl+alt+enter|cmd+enter|alt+cmd+enter|alt+a", find => find.ReplaceAll());
-        InEditor("editor.goToLine", "行へ移動…", "ctrl+g", e => Prompt("行へ移動 (行[:列])", "", text =>
-        {
-            var parts = text.Split(':');
-            if (int.TryParse(parts[0], out var line)) e.GoToCharacter(line - 1, parts.Length > 1 && int.TryParse(parts[1], out var column) ? column - 1 : 0);
-            else Error("行番号を入力してください");
-        }));
 
         Editor("editor.selectAll", "すべて選択", "ctrl+a|cmd+a", e => e.SelectAll());
         Editor("editor.toggleComment", "行コメントの切り替え", "ctrl+/|cmd+/|ctrl+shift+/", e => e.Comment(CommentChange.Toggle));
@@ -109,15 +103,6 @@ sealed partial class Workbench
         AddStatus(new(() => ActiveEditor?.Document.Indentation is { } i ? i.UseTabs ? "Tabs" : $"Spaces: {i.Size}" : ""), left: false);
         AddStatus(new(() => ActiveEditor is { } e ? $"Ln {e.Caret.Line + 1}, Col {CharacterOf(e) + 1}" : "", () => Commands["editor.goToLine"].Run()), left: false);
     }
-
-    void ShowCommandPalette() => new Picker(this, Picker.Among(
-        [.. from command in Commands.Available
-            where command.Id != "command.palette" && !command.Id.StartsWith("menu.", StringComparison.Ordinal)
-            select new ListRow((command.Title, Palette.Text), ($"  {command.Id}", Palette.Muted))
-            {
-                Right = [(Commands.ShortcutOf(command.Id) ?? "", Palette.Muted)],
-                Open = command.Run,
-            }], start: ">")) { Text = "> ", Placeholder = "名前、ID、キーで絞り込み" }.Show();
 
     static int CharacterOf(EditorView editor)
     {
