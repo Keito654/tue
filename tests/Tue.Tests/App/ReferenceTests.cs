@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Tue.App;
 using Tue.Settings;
 
 namespace Tue.Tests.App;
@@ -40,6 +41,9 @@ public class ReferenceTests
         using var defaults = JsonDocument.Parse(app.Text);
         AssertHas(RowsOf(defaults.RootElement, ""));
     }
+
+    [TestMethod]
+    public void Lists_every_icon() => AssertHas(Icon.Names.Select(name => $"`{name}`"));
 
     static IEnumerable<string> RowsOf(JsonElement section, string prefix)
         => section.EnumerateObject().SelectMany(setting => setting.Value is { ValueKind: JsonValueKind.Object } inner && inner.EnumerateObject().Any()
