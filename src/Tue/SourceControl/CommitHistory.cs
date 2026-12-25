@@ -69,7 +69,7 @@ sealed class CommitHistory(Workbench workbench, FileRows fileRows, Action change
     }
 
     void ShowPatch(GitRepository repository, Commit commit, Change? file, bool focus)
-        => workbench.Start(() => repository.PatchAsync(commit, file), patch => workbench.OpenTab(PatchTab.Create(workbench, commit, file, patch), focus));
+        => workbench.Start(() => repository.PatchAsync(commit, file), found => workbench.OpenTab(PatchTab.Create(workbench, commit, file, found.Message, found.Patch), focus));
 }
 
 /// <summary>What stands above the commits: a title and the branch.</summary>
