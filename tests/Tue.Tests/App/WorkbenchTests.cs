@@ -99,7 +99,7 @@ public class WorkbenchTests
 
     [TestMethod]
     [DataRow("\e[200~P\e[201~", "Pkone\ntwo")]
-    [DataRow("\e[<0;60;5M\e[<0;60;5m", "one\ntwok")]
+    [DataRow("\e[<0;60;6M\e[<0;60;6m", "one\ntwok")]
     public void A_paste_or_a_click_ends_a_shortcut(string input, string expected)
     {
         using var app = new TestApp(("a.txt", "one\ntwo"));
@@ -265,6 +265,7 @@ public class WorkbenchTests
         app.Press("escape");
         app.Type("日");
         Assert.AreEqual("日本文", app.Text);
+        app.ClickOn("a.txt");
         var (x, y) = app.Find("a.txt ✕");
         app.Driver.Click(x, y, XenoAtom.Terminal.TerminalMouseButton.Right);
         app.Tick();
@@ -413,6 +414,7 @@ public class WorkbenchTests
             app.Open(file);
             app.Workbench.ActiveTab!.IsPreview = false;
         }
+        app.ClickOn("a.txt");
         var (x, y) = app.Find("a.txt ✕");
         for (var left = 2; left >= 0; left--)
         {

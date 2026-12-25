@@ -10,10 +10,13 @@ namespace Tue.Tests.Editing;
 [TestClass]
 public class LookTests
 {
-    /// <summary>One file without the sidebar, so that the text starts at the left edge of the screen.</summary>
-    static TestApp Opened(string editor, string text, string path = "a.txt", int columns = 40, int rows = 14)
+    /// <summary>Where the editor starts on the screen without the sidebar: inside of the frame and below the tabs.</summary>
+    const int Left = 1, Top = 4;
+
+    /// <summary>One file in an editor with this many columns and 11 rows.</summary>
+    static TestApp Opened(string editor, string text, string path = "a.txt", int columns = 40)
     {
-        var app = new TestApp(columns, rows, (".settings/settings.json", Settings(editor)), (path, text));
+        var app = new TestApp(columns + 2, 17, (".settings/settings.json", Settings(editor)), (path, text));
         app.Workbench.ShowSidebar(false);
         app.Open(path);
         return app;
@@ -28,11 +31,12 @@ public class LookTests
         app.Tick();
     }
 
-    static Color? Foreground(TestApp app, int x, int y) => app.Driver.Screen[x, y].Style.TryGetForeground(out var color) ? color : null;
-    static Color? Background(TestApp app, int x, int y) => app.Driver.Screen[x, y].Style.TryGetBackground(out var color) ? color : null;
+    static Style StyleAt(TestApp app, int column, int row) => app.Driver.Screen[Left + column, Top + row].Style;
+    static Color? Foreground(TestApp app, int column, int row) => StyleAt(app, column, row).TryGetForeground(out var color) ? color : null;
+    static Color? Background(TestApp app, int column, int row) => StyleAt(app, column, row).TryGetBackground(out var color) ? color : null;
 
-    /// <summary>The cells of a row that show as selected.</summary>
-    static string Selected(TestApp app, int y) => string.Join(' ', Enumerable.Range(0, app.Driver.Screen.Width).Where(x => Background(app, x, y) == Palette.Selection));
+    /// <summary>The columns of a row that show as selected.</summary>
+    static string Selected(TestApp app, int row) => string.Join(' ', Enumerable.Range(0, app.Editor.Bounds.Width).Where(column => Background(app, column, row) == Palette.Selection));
 
     [TestMethod]
     [DataRow("minimal", " 1 one", " 1⌄one", " 1›one")]
@@ -42,12 +46,12 @@ public class LookTests
     {
         using var app = Opened($"\"gutterStyle\": \"{style}\"", "one\n  two\nthree");
         Assert.AreEqual(idle, app.Rows()[0]);
-        app.Point(0, 5);
+        app.Point(Left, Top + 3);
         Assert.AreEqual(pointed, app.Rows()[0], "Open folds show while the pointer is over the gutter.");
-        app.Point(20, 5);
+        app.Point(Left + 20, Top + 3);
         Assert.AreEqual(idle, app.Rows()[0]);
-        app.Driver.Click(pointed.IndexOf('⌄'), 2);
-        app.Point(20, 5);
+        app.Driver.Click(Left + pointed.IndexOf('⌄'), Top);
+        app.Point(Left + 20, Top + 3);
         Assert.StartsWith(folded, app.Rows()[0]);
         Assert.Contains("three", app.Rows()[1]);
     }
@@ -60,30 +64,30 @@ public class LookTests
     {
         using var app = Opened($"\"gutterStyle\": \"{style}\", \"lineNumbers\": false", "one\n  two");
         Assert.AreEqual(row, app.Rows()[0]);
-        Assert.AreEqual((row.Length - 3, 2), app.Cursor);
+        Assert.AreEqual((Left + row.Length - 3, Top), app.Cursor);
     }
 
     [TestMethod]
     public void Changes_are_marked_in_the_gutter_and_in_the_scroll_bar_unless_turned_off()
     {
-        using var app = TestGit.AppWithCommit(("a.txt", string.Concat(Enumerable.Range(1, 200).Select(i => $"line {i}\n"))));
+        using var app = TestGit.AppWithCommit(("a.txt", string.Concat(Enumerable.Range(1, 150).Select(i => $"line {i}\n"))));
         app.Workbench.ShowSidebar(false);
         app.Open("a.txt");
         app.Press("ctrl+k k", "down", "end");
         app.Type("!");
         app.WaitFor(() => app.Editor.Document.Marks.Contains(LineMark.Modified), "the marks");
-        var (last, height) = (app.Driver.Screen.Width - 1, app.Driver.Screen.Height - 3);
+        var last = app.Editor.Bounds.Width - 1;
         app.Editor.ScrollTo(100, 0);
         app.Tick();
-        bool IsMarked() => Foreground(app, last, 2) == Palette.ModifiedMark || Background(app, last, 2) == Palette.ModifiedMark;
+        bool IsMarked() => Foreground(app, last, 0) == Palette.ModifiedMark || Background(app, last, 0) == Palette.ModifiedMark;
         Assert.IsTrue(IsMarked());
-        app.Driver.Click(last, 2);
+        app.Driver.Click(Left + last, Top);
         app.Tick();
         Assert.AreEqual(0, app.Editor.TopRow, "A click on a mark goes to it.");
         Assert.StartsWith("⌄  1", app.Rows()[0]);
-        Assert.AreEqual((Color?)Palette.RemovedMark, Foreground(app, 0, 2));
+        Assert.AreEqual((Color?)Palette.RemovedMark, Foreground(app, 0, 0));
         Assert.StartsWith("▎  2", app.Rows()[1]);
-        Assert.AreEqual((Color?)Palette.ModifiedMark, Foreground(app, 0, 3));
+        Assert.AreEqual((Color?)Palette.ModifiedMark, Foreground(app, 0, 1));
 
         Change(app, "\"scrollbarGitMarks\": false");
         app.Editor.ScrollTo(100, 0);
@@ -102,20 +106,20 @@ public class LookTests
     {
         const string text = "if a\n    if b\n        c\n\n        d\ne";
         using var app = Opened("", text);
-        Assert.DoesNotContain("│", app.Screen);
+        Assert.DoesNotContain("│", string.Concat(app.Rows()));
         Change(app, "\"indentGuides\": true");
         CollectionAssert.AreEqual(new[] { "  1  if a", "  2  │   if b", "  3  │   │   c", "  4  │   │", "  5  │   │   d", "  6  e" }, app.Rows()[..6]);
         app.Editor.GoTo(new(2, 0));
         app.Tick();
-        Assert.AreEqual((Color?)Palette.IndentGuide, Foreground(app, 5, 4));
-        foreach (var y in new[] { 4, 5, 6 }) Assert.AreEqual((Color?)Palette.IndentGuideActive, Foreground(app, 9, y));
+        Assert.AreEqual((Color?)Palette.IndentGuide, Foreground(app, 5, 2));
+        foreach (var row in new[] { 2, 3, 4 }) Assert.AreEqual((Color?)Palette.IndentGuideActive, Foreground(app, 9, row));
         app.Editor.GoTo(new(1, 0));
         app.Tick();
-        foreach (var y in new[] { 3, 4, 5, 6 }) Assert.AreEqual((Color?)Palette.IndentGuideActive, Foreground(app, 5, y));
+        foreach (var row in new[] { 1, 2, 3, 4 }) Assert.AreEqual((Color?)Palette.IndentGuideActive, Foreground(app, 5, row));
         Change(app, "\"indentGuides\": true, \"highlightFirstIndentGuide\": false");
-        Assert.AreEqual((Color?)Palette.IndentGuide, Foreground(app, 5, 3));
+        Assert.AreEqual((Color?)Palette.IndentGuide, Foreground(app, 5, 1));
         app.Press("ctrl+a");
-        Assert.AreEqual((Color?)Palette.Selection, Background(app, 5, 3), "A selection shows behind the guides.");
+        Assert.AreEqual((Color?)Palette.Selection, Background(app, 5, 1), "A selection shows behind the guides.");
         Assert.AreEqual(text, app.Editor.Copied.Text);
     }
 
@@ -127,16 +131,16 @@ public class LookTests
         Assert.IsGreaterThan(2, colors.Count);
         var row = app.Rows()[0];
         foreach (var (bracket, depth) in new[] { ('(', 0), ('[', 1), ('{', 2), ('}', 2), (']', 1), (')', 0) })
-            Assert.AreEqual(colors[depth], Foreground(app, row.IndexOf(bracket), 2), bracket.ToString());
-        Assert.AreEqual((Color?)Palette.Text, Foreground(app, row.IndexOf('"') + 1, 2), "Not in a string.");
-        Assert.AreEqual((Color?)Palette.Text, Foreground(app, row.LastIndexOf(')'), 2), "Not in a comment.");
+            Assert.AreEqual(colors[depth], Foreground(app, row.IndexOf(bracket), 0), bracket.ToString());
+        Assert.AreEqual((Color?)Palette.Text, Foreground(app, row.IndexOf('"') + 1, 0), "Not in a string.");
+        Assert.AreEqual((Color?)Palette.Text, Foreground(app, row.LastIndexOf(')'), 0), "Not in a comment.");
         app.Editor.GoTo(new(1, 1));
         app.Press("backspace");
         app.Editor.GoTo(new(0, 0));
         app.Tick();
-        Assert.AreEqual(colors[0], Foreground(app, 7, 3), "A bracket that nothing opened is at the outermost level.");
+        Assert.AreEqual(colors[0], Foreground(app, 7, 1), "A bracket that nothing opened is at the outermost level.");
         Change(app, "\"syntaxHighlight\": false");
-        Assert.AreEqual((Color?)Palette.Text, Foreground(app, row.IndexOf('('), 2));
+        Assert.AreEqual((Color?)Palette.Text, Foreground(app, row.IndexOf('('), 0));
     }
 
     [TestMethod]
@@ -145,13 +149,13 @@ public class LookTests
         using var app = Opened("", "one\n\n日本\nend");
         app.Editor.GoTo(new(0, 1), new(2, 1));
         app.Tick();
-        Assert.AreEqual("6 7 8", Selected(app, 2));
-        Assert.AreEqual("5", Selected(app, 3));
-        Assert.AreEqual("5 6", Selected(app, 4));
+        Assert.AreEqual("6 7 8", Selected(app, 0));
+        Assert.AreEqual("5", Selected(app, 1));
+        Assert.AreEqual("5 6", Selected(app, 2));
         Change(app, "\"fullLineSelection\": true");
-        Assert.AreEqual(string.Join(' ', Enumerable.Range(6, 33)), Selected(app, 2));
-        Assert.AreEqual(string.Join(' ', Enumerable.Range(5, 34)), Selected(app, 3));
-        Assert.AreEqual("5 6", Selected(app, 4));
+        Assert.AreEqual(string.Join(' ', Enumerable.Range(6, 33)), Selected(app, 0));
+        Assert.AreEqual(string.Join(' ', Enumerable.Range(5, 34)), Selected(app, 1));
+        Assert.AreEqual("5 6", Selected(app, 2));
     }
 
     [TestMethod]
@@ -160,8 +164,8 @@ public class LookTests
         using var app = Opened("\"selectionStyle\": \"invert\"", "one");
         app.Editor.GoTo(new(0, 0), new(0, 2));
         app.Tick();
-        Assert.AreEqual("", Selected(app, 2));
-        Assert.AreEqual("110", string.Concat(Enumerable.Range(5, 3).Select(x => app.Driver.Screen[x, 2].Style.TextStyle.HasFlag(TextStyle.Invert) ? 1 : 0)));
+        Assert.AreEqual("", Selected(app, 0));
+        Assert.AreEqual("110", string.Concat(Enumerable.Range(5, 3).Select(x => StyleAt(app, x, 0).TextStyle.HasFlag(TextStyle.Invert) ? 1 : 0)));
     }
 
     [TestMethod]
@@ -193,7 +197,7 @@ public class LookTests
         app.Press("ctrl+z", "ctrl+z");
         Assert.AreEqual("one\ntwo\n", app.Text);
         app.Press("ctrl+y");
-        Assert.AreEqual((new Position(2, 0), (5, 4)), (app.Editor.Caret, app.Cursor));
+        Assert.AreEqual((new Position(2, 0), (Left + 5, Top + 2)), (app.Editor.Caret, app.Cursor));
         app.Press("up");
         CollectionAssert.AreEqual(new[] { "  1  one", "  2  two", "  3" }, app.Rows()[..3], "The line that was added is followed by another.");
         app.Press("ctrl+z", "ctrl+s");
@@ -206,11 +210,11 @@ public class LookTests
     public void Highlighting_can_be_turned_off_and_on()
     {
         using var app = Opened("\"syntaxHighlight\": false", "return 1", "a.py");
-        Assert.AreEqual((Color?)Palette.Text, Foreground(app, 5, 2));
+        Assert.AreEqual((Color?)Palette.Text, Foreground(app, 5, 0));
         Change(app, "\"syntaxHighlight\": true");
-        app.WaitFor(() => Foreground(app, 5, 2) != Palette.Text, "the colors");
+        app.WaitFor(() => Foreground(app, 5, 0) != Palette.Text, "the colors");
         Change(app, "\"syntaxHighlight\": false");
-        Assert.AreEqual((Color?)Palette.Text, Foreground(app, 5, 2));
+        Assert.AreEqual((Color?)Palette.Text, Foreground(app, 5, 0));
     }
 
     [TestMethod]
@@ -235,7 +239,7 @@ public class LookTests
         CollectionAssert.AreEqual(new[] { "  1  The quick br", "     own fox", "" }, app.Rows()[..3]);
         Change(app, "\"wordWrap\": true, \"wordWrapColumn\": 200");
         CollectionAssert.AreEqual(new[] { "  1  The quick brown fox", "" }, app.Rows()[..2]);
-        app.Resize(20, 14);
+        app.Resize(22, 17);
         CollectionAssert.AreEqual(new[] { "  1  The quick", "     brown fox", "" }, app.Rows()[..3], "The edge still ends a row.");
     }
 
@@ -292,7 +296,7 @@ public class LookTests
         app.Tick();
         var (left, y) = app.Find("one");
         var right = app.Screen.Split('\n')[y].LastIndexOf("one");
-        (Color?, Color?) Shown() => (Background(app, left, y), Background(app, right, y));
+        (Color?, Color?) Shown() => (Background(app, left - Left, y - Top), Background(app, right - Left, y - Top));
         Assert.AreEqual((Palette.Background, Palette.CurrentLine), Shown());
         app.Press("ctrl+f");
         app.Type("zzz");

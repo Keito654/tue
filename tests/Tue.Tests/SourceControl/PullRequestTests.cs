@@ -213,7 +213,7 @@ public class PullRequestTests
         Answer("logged-out", "");
         using (var app = Open())
         {
-            StringAssert.Contains(app.Screen, "gh auth login");
+            StringAssert.Contains(string.Concat(app.RowsOf(app.Workbench.Sidebar)), "gh auth login");
             File.Delete(Path.Combine(_answers, "logged-out"));
             app.Press("enter");
             app.WaitFor(() => app.Screen.Contains("日本語の題名"), "the second attempt");

@@ -8,9 +8,10 @@ namespace Tue.Tests.Editing;
 [TestClass]
 public class FindBarTests
 {
-    static TestApp Opened(string text, int columns = 60, int rows = 16, params (string Path, string Text)[] files)
+    /// <summary>One file without the sidebar, in an editor with this many columns.</summary>
+    static TestApp Opened(string text, int columns = 60, params (string Path, string Text)[] files)
     {
-        var app = new TestApp(columns, rows, [("a.txt", text), .. files]);
+        var app = new TestApp(columns + 2, 19, [("a.txt", text), .. files]);
         app.Workbench.ShowSidebar(false);
         app.Open("a.txt");
         return app;
@@ -42,7 +43,7 @@ public class FindBarTests
         var (x, y) = app.Find("0/0 ✕");
         app.Driver.Click(x + 4, y);
         app.Tick();
-        Assert.DoesNotContain("╭", app.Screen);
+        Assert.DoesNotContain("╭", string.Concat(app.Rows()));
         Assert.AreEqual("  1  main main", app.Rows()[0]);
         app.Type("!");
         Assert.Contains("!", app.Text);
@@ -137,13 +138,13 @@ public class FindBarTests
     [TestMethod]
     public void Every_group_has_its_own_box()
     {
-        using var app = Opened("one\ntwo", 100, 16, ("b.txt", "two"));
+        using var app = Opened("one\ntwo", 100, ("b.txt", "two"));
         app.Press("ctrl+\\");
         app.Press("ctrl+f");
         app.Type("two");
         var group = app.Workbench.Editors.Active.Bounds;
         var (x, y) = app.Find("› two");
-        Assert.AreEqual((group.Right - 1 - 40 + 2, group.Y + 2), (x, y));
+        Assert.AreEqual((group.Right - 1 - 40 + 2, group.Y + TabStrip.Rows + 1), (x, y));
         app.ClickOn("one");
         app.Press("ctrl+f");
         app.Type("one");

@@ -39,6 +39,14 @@ sealed class LanguageServers
         => _open.Values.SelectMany(open => open.Document.Problems.Select(problem => (open.Path, (Document?)open.Document, problem)))
             .Concat(_elsewhere.SelectMany(file => file.Value.Problems.Select(problem => (file.Key, (Document?)null, problem))));
 
+    public event Action? ProblemsChanged;
+
+    void OnProblemsChanged()
+    {
+        _workbench.RedrawStatus();
+        ProblemsChanged?.Invoke();
+    }
+
     void Configure()
     {
         (_definitions, var error) = ServerCatalog.Merge(_workbench.Settings.Lsp);
@@ -61,7 +69,7 @@ sealed class LanguageServers
     {
         foreach (var known in _open.Values.Where(known => known.Server == server).ToArray()) Close(known);
         foreach (var (path, _) in _elsewhere.Where(file => file.Value.Server == server).ToArray()) _elsewhere.Remove(path);
-        _workbench.RedrawStatus();
+        OnProblemsChanged();
     }
 
     void Close(OpenDocument known)
@@ -95,7 +103,7 @@ sealed class LanguageServers
         foreach (var (document, server) in wanted)
         {
             if (_open.TryGetValue(document, out var known)) { known.SendSave(); continue; }
-            _open[document] = known = new OpenDocument(_workbench, server, document);
+            _open[document] = known = new OpenDocument(_workbench, server, document, OnProblemsChanged);
             document.Buffer.Changed += SendSoon;
             if (_elsewhere.Remove(known.Path, out var found)) known.Accept(found.Problems, known.SentVersion, isPulled: false);
             known.Diagnose();
@@ -132,17 +140,17 @@ sealed class LanguageServers
         {
             if (server.State == ServerState.Failed) Forget(server);
             Sync();
-            _workbench.RedrawStatus();
+            OnProblemsChanged();
         };
         server.Reported += (path, version, problems) =>
         {
             if (_open.Values.FirstOrDefault(known => FileNames.IsSame(known.Path, path)) is { } known) known.Accept(problems, version ?? known.SentVersion, isPulled: false);
             else if (problems.Count > 0) _elsewhere[path] = (server, problems);
             else _elsewhere.Remove(path);
-            _workbench.RedrawStatus();
+            OnProblemsChanged();
         };
         server.DiagnosesOutdated += () => { foreach (var known in _open.Values.Where(known => known.Server == server)) known.Diagnose(); };
-        _workbench.RedrawStatus();
+        OnProblemsChanged();
     }
 
     void SendSoon(Text.TextChange _) => _pause.Run(() =>

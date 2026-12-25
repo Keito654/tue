@@ -29,7 +29,7 @@ static class Checks
 }
 
 /// <summary>The titles of the menus in the first row of the window.</summary>
-sealed class MenuBar : Visual
+sealed class MenuBar : Visual, IHasPointerShape
 {
     readonly List<(string Title, char Letter, Func<IReadOnlyList<MenuItem>> Items)> _menus = [];
     readonly State<int> _version = new(0);
@@ -69,6 +69,7 @@ sealed class MenuBar : Visual
     }
 
     public int MenuAt(int x) => Places.Where(place => x >= place.Start && x < place.End).Select(place => place.Menu).FirstOrDefault(-1);
+    public string? ShapeAt(int x, int y) => MenuAt(x) >= 0 ? "pointer" : null;
     public int StartOf(int menu) => Places.ElementAt(menu).Start;
 
     public void Draw(CellBuffer buffer, int y, int width, int active)

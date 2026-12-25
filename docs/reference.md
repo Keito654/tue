@@ -381,6 +381,7 @@ HTML、CSS、JSON のサーバーは、問題の表示と整形などに使え�
 | Ctrl+Shift+H、Ctrl+K R | Shift+Cmd+H | 複数ファイルを置換 |
 | Ctrl+Shift+G、Ctrl+K C | | 変更 |
 | Ctrl+J、Ctrl+K B | Cmd+J | 下のパネルの切り替え |
+| Shift+Alt+M | | メニューバーの切り替え |
 | F10 | | メニューバーへ移動 |
 | F6 | | 次の領域へ移動 |
 | Shift+F6 | | 前の領域へ移動 |
@@ -614,8 +615,8 @@ Ctrl+K , で設定の画面が開きます。上の見出しで分類を選び�
 | `explorer.useTrash` | `true` | 削除したファイルをゴミ箱に移す。`false` は完全に削除する |
 | `sidebar.width` | `30` | サイドバーの幅 |
 | `sidebar.tabStyle` | `"label"` | サイドバーの見出し。`"label"` は名前、`"label-icon"` は名前とアイコン、`"icon"` はアイコン |
-| `sidebar.panelOrder` | `[]` | サイドバーの見出しを並べる順。書かなかった見出しは後ろに続く |
-| `panel.position` | `"bottom"` | ターミナルと問題のパネルの場所。`"right"` は右 |
+| `sidebar.panelOrder` | `[]` | サイドバーの見出しを並べる順。`"explorer"`、`"search"`、`"changes"`、`"pullRequest"` で書く。書かなかった見出しは後ろに続く |
+| `panel.position` | `"bottom"` | ターミナル、問題、参照を出すパネルの場所。`"right"` は右 |
 | `quickOpen.showHidden` | `false` | ファイル名の検索に `.` で始まるファイルを含める |
 | `quickOpen.showGitIgnored` | `false` | ファイル名の検索に Git が無視するファイルを含める |
 | `search.debounce` | `350` | 入力してから検索を始めるまでのミリ秒 |

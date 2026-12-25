@@ -61,7 +61,7 @@ public class ContextMenuTests
         using var app = new TestApp(("a.txt", "one\ntwo"), ("b.txt", "b"));
         app.Open("a.txt");
         app.Press("down", "right", "shift+f10");
-        Assert.AreEqual(app.Find("two").Y + 1, app.Find("╭").Y);
+        Assert.Contains("╭", app.Screen.Split('\n')[app.Find("two").Y + 1]);
         app.Press("escape", "ctrl+k e", "down", "down", "shift+f10");
         app.ClickOn("横に開く");
         Assert.AreEqual("b", app.Text);
@@ -75,11 +75,11 @@ public class ContextMenuTests
     {
         using var app = new TestApp(("a.txt", "one"), ("b.txt", "two"), ("c.txt", "three"));
         foreach (var file in (string[])["a.txt", "b.txt", "c.txt"]) app.Open(file);
-        RightClick(app, "b.txt ✕");
+        RightClick(app, "b.txt");
         foreach (var title in (string[])["タブを閉じる", "ほかのタブを閉じる", "すべてのタブを閉じる", "保存済みのタブを閉じる", "タブを固定", "タブを左へ移動", "タブを右へ移動", "相対パスをコピー", "アクティブなファイルを表示", "横に開く"]) app.Find($"│ {title}");
         app.ClickOn("絶対パスをコピー");
         Assert.AreEqual(app.PathOf("b.txt"), app.Workbench.Copied);
-        RightClick(app, "a.txt ✕");
+        RightClick(app, "a.txt");
         Assert.DoesNotContain("タブを左へ移動", app.Screen);
         app.ClickOn("ほかのタブを閉じる");
         Assert.AreEqual("a.txt", app.Workbench.Editors.Tabs.Single().Title);

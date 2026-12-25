@@ -49,7 +49,10 @@ public class ThemeTests
     {
         switch (what)
         {
-            case "code": app.Open("a.cs"); break;
+            case "code":
+                app.Open("a.cs");
+                app.WaitFor(() => app.Screen.Split('\n')[^1].Contains(", init"), "the last commit of the line");
+                break;
             case "markdown":
                 app.Open("a.md");
                 app.Workbench.Commands["markdown.preview"].Run();
@@ -277,7 +280,8 @@ public class ThemeTests
     [TestMethod]
     public void Nothing_is_framed_when_borders_are_off()
     {
-        using var app = new TestApp((Settings, """{ "editor": { "borderStyle": "none" } }"""));
+        using var app = new TestApp((Settings, """{ "editor": { "borderStyle": "none" } }"""), ("a.txt", ""));
+        app.Open("a.txt");
         app.Workbench.Choose("本当に?");
         app.Tick();
         Assert.Contains("本当に?", app.Screen);

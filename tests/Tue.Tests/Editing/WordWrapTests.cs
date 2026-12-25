@@ -15,7 +15,7 @@ public class WordWrapTests
     /// <summary>An editor with 20 cells for text.</summary>
     static TestApp Opened(string text, string path = "a.txt", string settings = On)
     {
-        var app = new TestApp(28, 14, (".settings/settings.json", settings), (path, text));
+        var app = new TestApp(30, 17, (".settings/settings.json", settings), (path, text));
         app.Workbench.ShowSidebar(false);
         app.Open(path);
         return app;
@@ -30,8 +30,8 @@ public class WordWrapTests
         app.Open("a.txt");
     }
 
-    static void AssertRows(TestApp app, params string[] rows) => CollectionAssert.AreEqual(rows, app.Rows()[..rows.Length], app.Screen);
-    static (Position Caret, int X, int Y) Place(TestApp app) => app.Cursor is var (x, y) ? (app.Editor.Caret, x - 5, y - 2) : throw new AssertFailedException($"No cursor:\n{app.Screen}");
+    static void AssertRows(TestApp app, params string[] rows) => CollectionAssert.AreEqual(rows, app.RowsOf(app.Editor)[..rows.Length], app.Screen);
+    static (Position Caret, int X, int Y) Place(TestApp app) => app.Cursor is var (x, y) ? (app.Editor.Caret, x - app.Editor.Bounds.X - 5, y - app.Editor.Bounds.Y) : throw new AssertFailedException($"No cursor:\n{app.Screen}");
 
     [TestMethod]
     [DataRow(Fox, "The quick brown foxy", "jumps over the lazy", "dog")]
@@ -104,10 +104,10 @@ public class WordWrapTests
         using var app = Opened("one 01234567890123456789 two\nnext");
         app.ClickOn("two");
         Assert.AreEqual((new Position(0, 25), 0, 2), Place(app));
-        app.Driver.Click(20, 2);
+        app.Driver.Click(21, 4);
         app.Tick();
         Assert.AreEqual((new Position(0, 3), 3, 0), Place(app));
-        app.Driver.Click(20, 4);
+        app.Driver.Click(21, 6);
         app.Tick();
         Assert.AreEqual((new Position(0, 28), 3, 2), Place(app));
     }
@@ -118,13 +118,13 @@ public class WordWrapTests
         using var app = Opened("def quick_brown_fox(jumps, over):\n    a\n    b\nend", "a.py");
         string[] open = ["  1  def", "     quick_brown_fox(jump", "     s, over):", "  2      a", "  3      b", "  4  end"];
         AssertRows(app, open);
-        app.Point(3, 3);
+        app.Point(4, 5);
         AssertRows(app, ["  1⌄ def", .. open[1..]]);
-        app.Driver.Click(3, 3);
+        app.Driver.Click(4, 5);
         app.Tick();
         Assert.AreEqual(new Selection(new(0, 0), new(1, 0)), app.Editor.Selection);
 
-        app.Driver.Click(3, 2);
+        app.Driver.Click(4, 4);
         app.Tick();
         AssertRows(app, "  1› def", "     quick_brown_fox(jump", "     s, over): ⋯ 2 行", "  4  end", "");
         app.Editor.GoTo(new(0, 33));
@@ -153,7 +153,7 @@ public class WordWrapTests
         var (caret, _, y) = Place(app);
         foreach (var columns in new[] { 60, 20, 28 })
         {
-            app.Resize(columns, 14);
+            app.Resize(columns + 2, 17);
             Assert.AreEqual((caret, y), (Place(app).Caret, Place(app).Y), $"{columns} columns");
         }
     }
@@ -165,7 +165,7 @@ public class WordWrapTests
         app.Editor.ScrollTo(100, 0);
         app.Tick();
         AssertRows(app, "     500 501 502 503 504");
-        app.Resize(48, 14);
+        app.Resize(50, 17);
         AssertRows(app, "     500 501 502 503 504 505 506 507 508 509");
     }
 
@@ -210,10 +210,10 @@ public class WordWrapTests
     public void The_view_menu_toggles_it()
     {
         using var app = Opened(Fox + "\nnext", settings: Off);
-        app.Resize(60, 30);
+        app.Resize(62, 33);
         app.Press("alt+v");
         app.ClickOn("右端での折り返しの切り替え");
-        app.Resize(28, 14);
+        app.Resize(30, 17);
         AssertRows(app, "  1  The quick brown foxy", "     jumps over the lazy", "     dog", "  2  next");
     }
 
@@ -290,9 +290,9 @@ public class WordWrapTests
         app.Editor.GoTo(new(0, 26));
         app.Editor.ShowPopup(new RowList { IsPopup = true, Count = () => 1, Draw = (buffer, _, area, style) => CellText.Write(buffer, area.X + 1, area.Y, "popup", style) }, new(0, 26), 8);
         app.Tick();
-        Assert.AreEqual((5 + 5, 2 + 3), app.Find("popup"));
-        app.Resize(48, 14);
-        Assert.AreEqual((5 + 26, 2 + 2), app.Find("popup"));
+        Assert.AreEqual((app.Editor.Bounds.X + 5 + 5, app.Editor.Bounds.Y + 3), app.Find("popup"));
+        app.Resize(50, 17);
+        Assert.AreEqual((app.Editor.Bounds.X + 5 + 26, app.Editor.Bounds.Y + 2), app.Find("popup"));
     }
 
     [TestMethod]

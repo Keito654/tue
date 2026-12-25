@@ -135,7 +135,7 @@ public class PreviewTests
         Preview(app, "第60段落");
         Assert.AreEqual(80, app.Editor.Document.Buffer.Lines.Max(line => CellText.Width(line, 4)));
         app.Editor.ScrollTo(app.Editor.Document.Buffer.Lines.ToList().FindIndex(line => line.StartsWith("第30段落")), 0);
-        foreach (var (columns, widest) in new[] { (40, 36), (12, 8), (160, 80) })
+        foreach (var (columns, widest) in new[] { (42, 36), (14, 8), (160, 80) })
         {
             app.Resize(columns, 30);
             app.WaitFor(() => app.Editor.Document.Buffer.Lines.Max(line => CellText.Width(line, 4)) == widest, $"rows of {widest} cells");
@@ -146,7 +146,7 @@ public class PreviewTests
     [TestMethod]
     public void Rows_are_as_wide_as_set_when_there_is_room()
     {
-        using var app = Opened(string.Concat(Enumerable.Repeat("あいうえお", 40)), 160);
+        using var app = Opened(string.Concat(Enumerable.Repeat("あいうえお", 40)), 162);
         app.Workbench.ShowSidebar(false);
         Preview(app, "あ");
         foreach (var (set, widest) in new[] { (40, 40), (120, 120), (1000, 156) })

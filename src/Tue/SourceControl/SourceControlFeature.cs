@@ -15,8 +15,9 @@ static class SourceControlFeature
         workbench.Sidebar.Add(panel);
         workbench.AddStatus(new(() => model.Ready?.Status is { } status ? DescribeBranch(status) : "", () => workbench.ShowPanel(panel)), left: true);
         workbench.AddStatus(new(() => model.Progress), left: true);
-        workbench.AddStatus(new(() => blame.Text, IsFlexible: true), left: false);
+        workbench.AddStatus(new(() => blame.Text, IsFlexible: true), left: true);
         model.Changed += workbench.RedrawStatus;
+        model.Changed += workbench.Sidebar.Redraw;
 
         void Add(string id, string title, string? keys, Action run) => workbench.Commands.Add(id, title, keys, Scope.App, run);
         void AddRemote(string name, Func<GitRepository, Task> work, string done) => Add($"git.{name}", name, null, () =>

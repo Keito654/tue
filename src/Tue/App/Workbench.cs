@@ -14,8 +14,6 @@ sealed partial class Workbench
 {
     static readonly TimeSpan TickInterval = TimeSpan.FromSeconds(2);
 
-    readonly SplitPane _body;
-    readonly SplitPane _main;
     readonly StatusBar _status = new();
     readonly MenuBar _menuBar = new();
     readonly List<Action> _beforeAttach = [];
@@ -28,24 +26,37 @@ sealed partial class Workbench
         KeybindingsPath = KeybindingsFile.PathBeside(SettingsPath);
         (Settings, var error) = SettingsFile.Load(SettingsPath);
         Commands = new CommandTable(() => Focused, () => Stroke.EncodingOf(_app), Post, isMac ?? OperatingSystem.IsMacOS());
-        Editors = new EditorArea(Focus) { RequestClose = Close, TabMenu = TabMenu, ShortcutOf = Commands.ShortcutOf };
+        Editors = new EditorArea(Commands, Focus)
+        {
+            RequestClose = Close, TabMenu = TabMenu,
+            TabBarStyle = () => Settings.Editor.TabBarStyle, MarksActive = () => Settings.Appearance.HighlightActiveGroupBorder,
+        };
         Editors.ActiveChanged += () => { ActiveEditorChanged?.Invoke(); _status.Redraw(); };
         Editors.TabChanged += _status.Redraw;
-        Sidebar = new Sidebar(Focus);
-        _main = new SplitPane(sideBySide: false, SplitPane.Sizing.Second, 12) { First = Editors };
-        _body = new SplitPane(sideBySide: true, SplitPane.Sizing.First, 32) { First = Sidebar, Second = _main };
-        _body.Used += Commands.EndShortcut;
+        Sidebar = new PanelDock(Focus) { TabStyle = () => Settings.Sidebar.TabStyle, Order = () => Settings.Sidebar.PanelOrder, CommonMenu = () => MenuOf("sidebar.movePanelLeft", "sidebar.movePanelRight") };
+        BottomPanels = new PanelDock(Focus) { CommonMenu = () => MenuOf(Settings.Panel.Position == PanelPosition.Right ? "panel.dockBottom" : "panel.dockRight", "panel.toggle") };
+        _main = new SplitPane(sideBySide: false, SplitPane.Sizing.Second, PanelHeight) { IsFramed = true, First = Editors, Second = BottomPanels };
+        _main.Open(false);
+        _body = new SplitPane(sideBySide: true, SplitPane.Sizing.First, Settings.Sidebar.Width) { IsFramed = true, First = Sidebar, Second = _main };
+        _frame = new Frame(_body) { Look = () => Settings.Appearance };
+        _frame.Used += Commands.EndShortcut;
         _status.Hint = () => Commands.IsShortcutOpen ? "次のキーを待っています (Esc で取り消し)" : "";
-        View = new CommandRoot(Commands, new DockLayout(_menuBar, _body, _status));
+        View = new CommandRoot(Commands, _pointer = new PointerShapes(new DockLayout(_menuBar, _frame, _status), () => Settings.Appearance.PointerShapes));
         var (badTheme, badIcons) = (UseTheme(Settings.Theme), Icons.Use(Settings.Appearance));
         if ((error ?? badTheme ?? badIcons) is { } problem) _status.Show(problem, true, Post);
+        _laidOutFor = Settings;
+        LayOut();
+        SettingsChanged += LayOut;
         RegisterCommands();
+        RegisterShellCommands();
     }
 
     public Visual View { get; }
     public CommandTable Commands { get; }
     public EditorArea Editors { get; }
-    public Sidebar Sidebar { get; }
+    public PanelDock Sidebar { get; }
+    /// <summary>The terminals and lists below the editors, or to the right of them.</summary>
+    public PanelDock BottomPanels { get; }
     public AppSettings Settings { get; private set; }
     public string SettingsPath { get; }
     public string KeybindingsPath { get; }
@@ -163,25 +174,28 @@ sealed partial class Workbench
 
     void FocusMain()
     {
-        if (!Editors.IsVisible && IsBottomPanelVisible) Focus(_bottom!.FocusTarget);
+        if (!Editors.IsVisible && IsBottomPanelVisible) Focus(BottomPanels.Current!.FocusTarget);
         else Editors.FocusActive();
     }
 
     // XenoAtom.Terminal.UI draws again only the rectangle around what changed, and loses the wide characters that its left
-    // and right edges cut in two. Only a dialog, a menu, or a list or field over the text has any there. The body is as wide as the window.
+    // and right edges cut in two. Only a dialog, a menu, a list or field over the text, or a group that another one hides has any there.
+    // The frame is as wide as the window.
     void KeepWideCharactersWhole()
     {
-        if (Focused != _lastFocus || Focused is EditorView { Popup: not null } || Editors.Groups.Any(group => group.Find.View.IsVisible)) _body.Redraw();
+        if (Focused != _lastFocus || Focused is EditorView { Popup: not null } || Editors.HidesGroups || Editors.Groups.Any(group => group.Find.View.IsVisible)) _frame.Redraw();
     }
 
     Visual? _lastFocus;
 
     void OnFocusChanged()
     {
+        var isInEditors = false;
         for (var visual = Focused; visual is not null; visual = visual.Parent)
         {
             if (visual is EditorGroup group) Editors.Active = group;
-            if (visual == _body) _lastFocus = Focused;
+            isInEditors |= visual == Editors;
+            if (visual == _frame) (_lastFocus, Editors.HadFocus) = (Focused, isInEditors);
         }
         if (Focused != _lastFocus) Commands.EndShortcut();
         _status.Redraw();
@@ -198,65 +212,19 @@ sealed partial class Workbench
     public Func<Document, string> DescribeLanguage { get; set; } = document => document.Highlighter.LanguageName;
     public event Action? LanguageClicked;
 
-    IPanel? _bottom;
-
-    public IPanel? BottomPanel
-    {
-        get => _bottom;
-        set
-        {
-            _bottom = value;
-            if (value is not null) value.View.IsVisible = false;
-            _main.Second = value?.View;
-        }
-    }
-
-    public bool IsBottomPanelVisible => _bottom?.View.IsVisible == true;
-
-    public void ShowBottomPanel(bool visible)
-    {
-        if (_bottom is null) return;
-        var hadFocus = _bottom.View.HasFocusWithin;
-        if (!visible) Editors.IsVisible = true;
-        _bottom.View.IsVisible = visible;
-        if (visible) { _bottom.OnShown(); Focus(_bottom.FocusTarget); }
-        else if (hadFocus) Editors.FocusActive();
-    }
-
-    public void MaximizeBottomPanel()
-    {
-        if (!IsBottomPanelVisible) ShowBottomPanel(true);
-        Editors.IsVisible = !Editors.IsVisible;
-        Focus(_bottom!.FocusTarget);
-    }
-
-    public void ShowSidebar(bool visible)
-    {
-        var hadFocus = Sidebar.HasFocusWithin;
-        Sidebar.IsVisible = visible;
-        if (!visible && hadFocus) FocusMain();
-    }
-
-    public void ShowPanel(IPanel panel)
-    {
-        Sidebar.IsVisible = true;
-        Sidebar.Show(panel);
-        Focus(panel.FocusTarget);
-    }
-
     void FocusNextArea(int step)
     {
         var areas = new List<(Visual Area, Visual Pane, Action Enter)>();
         if (Sidebar is { IsVisible: true, Current: { } panel }) areas.Add((Sidebar, Sidebar, () => Focus(panel.FocusTarget)));
         if (Editors.IsVisible)
             foreach (var group in Editors.Groups)
-                foreach (var pane in group.Current?.Panes ?? [Editors]) areas.Add((group, pane, () =>
+                foreach (var pane in group.Current?.Panes ?? [group.FocusTarget]) areas.Add((group, pane, () =>
                 {
                     Editors.Active = group;
                     Focus(pane);
                     if (pane is EditorView view) view.Select(view.Selections, onGap: true);
                 }));
-        if (IsBottomPanelVisible) areas.Add((_bottom!.View, _bottom.View, () => Focus(_bottom.FocusTarget)));
+        if (IsBottomPanelVisible) areas.Add((BottomPanels, BottomPanels, () => Focus(BottomPanels.Current!.FocusTarget)));
         if (areas.Count == 0) return;
         var at = areas.FindIndex(a => a.Pane.HasFocus || a.Pane.HasFocusWithin);
         if (at < 0) at = areas.FindIndex(a => a.Area.HasFocusWithin);

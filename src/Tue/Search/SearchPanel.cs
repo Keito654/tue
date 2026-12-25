@@ -73,7 +73,9 @@ sealed class SearchPanel : IPanel
         workbench.Closing += () => _run.Cancel();
     }
 
+    public string Id => "search";
     public string Title => "検索";
+    public Icon? Icon => Icons.PanelSearch;
     public Visual View { get; }
     public Visual FocusTarget => _find;
     public IEnumerable<MenuItem> Menu =>

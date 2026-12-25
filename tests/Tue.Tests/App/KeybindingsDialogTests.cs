@@ -16,7 +16,7 @@ public class KeybindingsDialogTests
         return app;
     }
 
-    static string RowOf(TestApp app, string title) => app.Screen.Split('\n').First(line => line.Contains($"│ {title}")).Split('│')[1].Trim();
+    static string RowOf(TestApp app, string title) => app.Screen.Split('\n').First(line => line.Contains($"│ {title}")).Split($"│ {title}")[1].Split('│')[0].Insert(0, title).Trim();
 
     [TestMethod]
     public void Lists_every_command_with_its_keys_and_marks_the_changed_ones()

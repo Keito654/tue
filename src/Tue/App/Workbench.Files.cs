@@ -121,6 +121,7 @@ sealed partial class Workbench
     {
         foreach (var tab in Editors.Tabs.ToArray()) tab.OnClosed();
         Closing?.Invoke();
+        _pointer.Reset();
         _app?.Stop();
     }
 

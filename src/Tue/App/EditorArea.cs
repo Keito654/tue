@@ -1,5 +1,5 @@
-using System.Text;
 using Tue.Editing;
+using Tue.Settings;
 using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Controls;
 using XenoAtom.Terminal.UI.Geometry;
@@ -9,39 +9,53 @@ using XenoAtom.Terminal.UI.Rendering;
 
 namespace Tue.App;
 
-sealed partial class EditorGroup : Visual, IHasMenu
+sealed partial class EditorGroup : Visual, IFramed, IHasMenu
 {
+    /// <summary>With fewer rows than this, the text needs those that the tabs would take.</summary>
+    const int LeastRowsWithTabs = 6;
+
     readonly EditorArea _area;
     readonly TabStrip _strip;
     readonly Chip _menu;
+    readonly Welcome _welcome;
     readonly List<Tab> _tabs = [];
     readonly State<int> _version = new(0);
-    Visual? _content;
+    /// <summary>Whether tabs that hide by themselves are out, and whether they soon should be.</summary>
+    readonly State<bool> _hasTabsOut = new(false);
+    bool _wantsTabsOut;
+    Visual _content;
 
     public EditorGroup(EditorArea area)
     {
         _area = area;
         Find = new FindBar(() => Current?.Editor, area.Focus);
-        _strip = new TabStrip(() => ([.. _tabs.Select(t => new TabLabel(t.Title, t.IsDirty, t.IsPreview))], Selected, area.Active == this))
+        _strip = new TabStrip(() => _tabs.Count == 0 ? ([new TabLabel("ようこそ", CanClose: false)], 0) : ([.. _tabs.Select(LabelOf)], Selected))
         {
-            Select = i => { Select(i); area.Focus(Current!.FocusTarget); },
+            Select = i => { if (_tabs.Count > 0) Select(i); area.Focus(FocusTarget); },
             Close = i => area.RequestClose(this, _tabs[i]),
-            Pin = i => { _tabs[i].IsPreview = false; Redraw(); },
+            Pin = i => { if (_tabs.Count == 0) return; _tabs[i].IsPreview = false; Redraw(); },
             Move = Move,
-            Menu = i => { Select(i); return area.TabMenu(this, _tabs[i]); },
+            Menu = i => { if (_tabs.Count > 0) Select(i); return area.TabMenu(this, _tabs.ElementAtOrDefault(i)); },
+            IsHighlighted = () => area.IsActiveMarked && area.Active == this,
         };
-        _menu = new Chip("⋮", OpenMenu);
+        _menu = new Chip(() => Icons.More, OpenMenu);
+        _content = _welcome = new Welcome(area.CommandTable);
         HorizontalAlignment = Align.Stretch;
         VerticalAlignment = Align.Stretch;
         AttachChild(_strip);
         AttachChild(_menu);
         AttachChild(Find.View);
+        AttachChild(_welcome);
+        AddHandler(PointerMovedEvent, (_, e) => WatchTopEdge(e.UiX, e.UiY), handledEventsToo: true);
     }
+
+    static TabLabel LabelOf(Tab tab) => new(tab.Title, tab.Document?.Path is { } path ? Icons.OfFile(Path.GetFileName(path)) : null, tab.IsDirty, tab.IsPreview);
 
     public FindBar Find { get; }
     public IReadOnlyList<Tab> Tabs => _tabs;
     public int Selected { get; private set; } = -1;
     public Tab? Current => Selected >= 0 ? _tabs[Selected] : null;
+    public Visual FocusTarget => Current?.FocusTarget ?? _welcome;
 
     public void Redraw()
     {
@@ -76,25 +90,25 @@ sealed partial class EditorGroup : Visual, IHasMenu
     void Release(Tab tab, bool close = true)
     {
         tab.Changed -= OnTabChanged;
-        if (ReferenceEquals(_content, tab.View)) SetContent(null);
+        if (ReferenceEquals(_content, tab.View)) SetContent(_welcome);
         if (close) tab.OnClosed();
     }
 
     public void Select(int index)
     {
         Selected = _tabs.Count == 0 ? -1 : Math.Clamp(index, 0, _tabs.Count - 1);
-        SetContent(Current?.View);
+        SetContent(Current?.View ?? _welcome);
         Find.OnEditorChanged();
         Redraw();
         _area.OnSelectionChanged(this);
     }
 
-    void SetContent(Visual? view)
+    void SetContent(Visual view)
     {
         if (ReferenceEquals(_content, view)) return;
-        if (_content is not null) DetachChild(_content);
+        DetachChild(_content);
         _content = view;
-        if (view is not null) AttachChild(view);
+        AttachChild(view);
     }
 
     void OnTabChanged()
@@ -104,8 +118,8 @@ sealed partial class EditorGroup : Visual, IHasMenu
         _area.OnTabChanged();
     }
 
-    protected override int ChildrenCount => _content is null ? 3 : 4;
-    protected override Visual GetChild(int index) => index switch { 0 => _strip, 1 => _menu, 2 when _content is not null => _content, _ => Find.View };
+    protected override int ChildrenCount => 4;
+    protected override Visual GetChild(int index) => index switch { 0 => _strip, 1 => _menu, 2 => _content, _ => Find.View };
 
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
     {
@@ -116,30 +130,47 @@ sealed partial class EditorGroup : Visual, IHasMenu
 
     protected override void ArrangeCore(in Rectangle r)
     {
-        var menu = Math.Min(3, r.Width);
-        _strip.Arrange(new Rectangle(r.X, r.Y, r.Width - menu, Math.Min(1, r.Height)));
-        _menu.Arrange(new Rectangle(r.Right - menu, r.Y, menu, Math.Min(1, r.Height)));
-        var content = new Rectangle(r.X, r.Y + 1, r.Width, Math.Max(0, r.Height - 1));
-        _content?.Arrange(content);
+        var hasTabs = r.Height >= LeastRowsWithTabs && _area.TabBarStyle() switch { TabBarStyle.Hidden => false, TabBarStyle.AutoHide => _hasTabsOut.Value, _ => true };
+        var top = Math.Min(r.Height, hasTabs ? TabStrip.Rows : 1);
+        var menu = hasTabs ? Math.Min(3, r.Width) : 0;
+        _strip.Arrange(r with { Height = top });
+        _menu.Arrange(new Rectangle(r.Right - menu, r.Y + 1, menu, Math.Min(menu, 1)));
+        var content = new Rectangle(r.X, r.Y + top, r.Width, r.Height - top);
+        _content.Arrange(content);
         Find.View.Arrange(Find.PlaceOn(content));
     }
 
-    protected override void RenderOverride(CellBuffer buffer)
+    public int OpenRows(bool atLeft) => _strip.Bounds.Height == TabStrip.Rows ? TabStrip.Rows - 1 : 0;
+
+    public void AddLines(FrameLines lines)
     {
-        if (_content is not null) return;
-        for (var y = 1; y < Bounds.Height; y++)
-            for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y + y, new Rune(' '), Palette.Base);
-        (string Id, string Title)[] commands = [("command.palette", "コマンドパレット"), ("file.new", "新しいファイル"), ("sidebar.explorer", "エクスプローラー"), ("sidebar.search", "複数ファイルを検索"), ("sidebar.changes", "Git の変更"), ("terminal.toggle", "ターミナル")];
-        var hints = commands.Select(command => (Keys: _area.ShortcutOf(command.Id), command.Title)).Where(hint => hint.Keys is not null).ToArray();
-        var width = hints.Max(hint => (int?)hint.Keys!.Length) ?? 0;
-        for (var i = 0; i < hints.Length && i + 3 < Bounds.Height; i++)
-            buffer.Write(Bounds.X + 4, Bounds.Y + 3 + i, CellText.Fit($"{hints[i].Keys!.PadRight(width)}  {hints[i].Title}", Math.Max(0, Bounds.Width - 5)), Palette.Base.WithForeground(Palette.Muted));
+        lines.Add(_strip, Bounds);
+        lines.Add(_content, Bounds);
+    }
+
+    void WatchTopEdge(int x, int y)
+    {
+        // Once the tabs are out, a pointer that slips off by one cell keeps them.
+        var reach = _hasTabsOut.Value ? TabStrip.Rows + 1 : 1;
+        WantTabsOut(_strip.IsPressed || y >= Bounds.Y && y < Bounds.Y + reach && x >= Bounds.X && x < Bounds.Right);
+    }
+
+    protected override void OnHoveredChanged(bool value)
+    {
+        if (!value) WantTabsOut(false);
+    }
+
+    void WantTabsOut(bool isOut)
+    {
+        if (_wantsTabsOut == isOut || _area.TabBarStyle() != TabBarStyle.AutoHide || App is not { } app) return;
+        _wantsTabsOut = isOut;
+        _ = Task.Delay(isOut ? 50 : 100).ContinueWith(_ => app.Post(() => { if (_wantsTabsOut == isOut) _hasTabsOut.Value = isOut; }), TaskScheduler.Default);
     }
 
     protected override void OnPointerPressed(PointerEventArgs e) => _area.Active = this;
 }
 
-sealed partial class EditorArea : Visual, IHasMenu
+sealed partial class EditorArea : Visual, IFramed
 {
     const int MaxGroups = 16;
 
@@ -148,9 +179,9 @@ sealed partial class EditorArea : Visual, IHasMenu
     Visual _root;
     EditorGroup _active;
 
-    public EditorArea(Action<Visual> focus)
+    public EditorArea(CommandTable commands, Action<Visual> focus)
     {
-        _focus = focus;
+        (_focus, CommandTable) = (focus, commands);
         _root = _active = new EditorGroup(this);
         HorizontalAlignment = Align.Stretch;
         VerticalAlignment = Align.Stretch;
@@ -160,7 +191,22 @@ sealed partial class EditorArea : Visual, IHasMenu
     public required Action<EditorGroup, Tab> RequestClose { get; init; }
     /// <summary>What a tab offers, or without one the whole group.</summary>
     public required Func<EditorGroup, Tab?, IEnumerable<MenuItem>> TabMenu { get; init; }
-    public required Func<string, string?> ShortcutOf { get; init; }
+    public required Func<TabBarStyle> TabBarStyle { get; init; }
+    public required Func<bool> MarksActive { get; init; }
+    public CommandTable CommandTable { get; }
+    /// <summary>Whether the frame shows which group is active. With a single one there is nothing to tell apart.</summary>
+    public bool IsActiveMarked => _root is SplitPane && HadFocus && MarksActive();
+    /// <summary>Whether the focus is here, or will come back here from a dialog or a menu.</summary>
+    public bool HadFocus
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            Active.Redraw();
+        }
+    } = true;
     public event Action? ActiveChanged;
 
     public event Action? TabChanged;
@@ -194,7 +240,7 @@ sealed partial class EditorArea : Visual, IHasMenu
 
     public IEnumerable<Tab> Tabs => Groups.SelectMany(g => g.Tabs);
     public void Focus(Visual visual) => _focus(visual);
-    public void FocusActive() => _focus(Active.Current?.FocusTarget ?? (Visual)this);
+    public void FocusActive() => _focus(Active.FocusTarget);
 
     public void OnSelectionChanged(EditorGroup group)
     {
@@ -207,7 +253,7 @@ sealed partial class EditorArea : Visual, IHasMenu
         if (Groups.Count >= MaxGroups) return null;
         ShowAll();
         var (group, added) = (Active, new EditorGroup(this));
-        var split = new SplitPane(sideBySide, SplitPane.Sizing.Ratio, 0.5);
+        var split = new SplitPane(sideBySide, SplitPane.Sizing.Ratio, 0.5) { IsFramed = true };
         Swap(group, split);
         split.First = group;
         split.Second = added;
@@ -263,4 +309,7 @@ sealed partial class EditorArea : Visual, IHasMenu
         _ = _version.Value;
         _root.Arrange(r);
     }
+
+    public int OpenRows(bool atLeft) => ((IFramed)_root).OpenRows(atLeft);
+    public void AddLines(FrameLines lines) => lines.Add(_root, Bounds);
 }
