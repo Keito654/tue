@@ -28,6 +28,15 @@ public static class LineEdits
         return NewLine(buffer, TextSpan.At(new(line, buffer[line].Length)), indent, autoIndent);
     });
 
+    /// <summary>Adds an empty line above the line of each caret, with the indentation of the line before it, and puts the caret there.</summary>
+    public static Selections InsertAbove(TextBuffer buffer, Selections selections, Indentation indent, bool autoIndent) => buffer.EditEach(selections, selection =>
+    {
+        var above = selection.Caret.Line - 1;
+        if (above >= 0) return NewLine(buffer, TextSpan.At(new(above, buffer[above].Length)), indent, autoIndent);
+        buffer.Replace(TextSpan.At(default), "\n");
+        return Selection.At(default);
+    });
+
     /// <summary>Inserts typed text. A closing bracket typed on a blank line moves out one level.</summary>
     public static Selections Type(TextBuffer buffer, Selections selections, string text, Indentation indent, bool autoDedent) => buffer.EditEach(selections, selection =>
     {
@@ -98,6 +107,31 @@ public static class LineEdits
             return selections.Map(s => IndexOf(blocks, s.Lines.First) is var at && at >= 0 && s.Lines.First <= blocks[at].Last ? new(By(s.Anchor), By(s.Caret)) : s);
         });
         Position By(Position p) => buffer.Clamp(p with { Line = p.Line + direction });
+    }
+
+    /// <summary>Copies the touched lines. The selections go to the upper copy (-1) or to the lower one (+1).</summary>
+    public static Selections Copy(TextBuffer buffer, Selections selections, int direction)
+    {
+        var blocks = Blocks(selections);
+        return buffer.Edit(selections, () =>
+        {
+            for (var i = blocks.Count - 1; i >= 0; i--)
+            {
+                var (first, last) = blocks[i];
+                var (start, end) = (new Position(first, 0), new Position(last, buffer[last].Length));
+                var lines = buffer.GetText(new(start, end));
+                // The text that the selections stay on is not the new one, so that its folds and marks stay as well.
+                if (direction < 0) buffer.Replace(TextSpan.At(end), "\n" + lines);
+                else buffer.Replace(TextSpan.At(start), lines + "\n");
+            }
+            var above = LinesAbove(blocks, block => block.Last - block.First + 1);
+            return selections.Map(s =>
+            {
+                var at = IndexOf(blocks, s.Lines.First);
+                var down = above[at] + (direction < 0 ? 0 : blocks[at].Last - blocks[at].First + 1);
+                return new(s.Anchor with { Line = s.Anchor.Line + down }, s.Caret with { Line = s.Caret.Line + down });
+            });
+        });
     }
 
     public static Selections Delete(TextBuffer buffer, Selections selections)

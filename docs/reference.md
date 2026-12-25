@@ -99,7 +99,14 @@ Ctrl+K Ctrl+S で keybindings.json が開きます。settings.json と同じフ�
 | Ctrl+K Ctrl+U | | 行コメントの削除 |
 | Alt+Up | | 行を上へ移動 |
 | Alt+Down | | 行を下へ移動 |
+| Shift+Alt+Up | | 行を上へコピー |
+| Shift+Alt+Down | | 行を下へコピー |
 | Ctrl+Enter | Cmd+Enter | 下に行を挿入 |
+| Ctrl+Shift+Enter | Shift+Cmd+Enter | 上に行を挿入 |
+| Ctrl+L | Cmd+L | 行を選択 |
+| Ctrl+] | Cmd+] | 行の字下げを増やす |
+| Ctrl+[ | Cmd+[ | 行の字下げを減らす |
+| Ctrl+K Ctrl+X | | 行末の空白を削除 |
 | Alt+Delete | | 単語の終わりまで削除 |
 | Alt+Backspace | | 単語の始まりまで削除 |
 | Ctrl+Shift+K、Ctrl+K K | Shift+Cmd+K | 行を削除 |

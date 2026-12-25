@@ -146,6 +146,23 @@ public class LineEditsTests
     public void Lines_of_every_selection_are_joined(string before, string after) => Check(before, after, LineEdits.Join);
 
     [TestMethod]
+    [DataRow("a|b\nc", "ab\na|b\nc", "a|b\nab\nc")]
+    [DataRow("a\n^b\n|c", "a\nb\n^b\n|c", "a\n^b\n|b\nc")]
+    [DataRow("a^\nb|", "a\nb\na^\nb|", "a^\nb|\na\nb")]
+    [DataRow("a|\nb|\nc|c|", "a\na|\nb\nb|\ncc\nc|c|", "a|\na\nb|\nb\nc|c|\ncc")]
+    public void Lines_are_copied(string before, string down, string up)
+    {
+        Check(before, down, (b, s) => LineEdits.Copy(b, s, 1));
+        Check(before, up, (b, s) => LineEdits.Copy(b, s, -1));
+    }
+
+    [TestMethod]
+    [DataRow("|a", "|\na")]
+    [DataRow("  a\nb|", "  a\n  |\nb")]
+    [DataRow("a {\n    b|\n}|", "a {\n    |\n    b\n    |\n}")]
+    public void Lines_are_inserted_above(string before, string after) => Check(before, after, (b, s) => LineEdits.InsertAbove(b, s, Four, true));
+
+    [TestMethod]
     public void Line_edits_work_at_every_selection()
     {
         Check("^c\nb|\nx\n^z\ny|", "^b\nc|\nx\n^y\nz|", LineEdits.Sort);

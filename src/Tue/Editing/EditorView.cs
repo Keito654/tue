@@ -342,6 +342,9 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     }
     public void SelectAll() => Select(new Selection(default, Buffer.End), reveal: false);
 
+    /// <summary>Selects the lines of every selection, and one more line each time after that.</summary>
+    public void SelectLines() => Select(_selections.Map(s => new(s.Span.Start with { Column = 0 }, LineSpan(s.Span.End.Line).End)));
+
     public void Comment(CommentChange change)
     {
         var syntax = CommentSyntax.Of(Document.Path);
