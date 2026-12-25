@@ -270,7 +270,6 @@ public class KeyTests
     {
         using var app = new TestApp((KeyEncoding)encoding);
         Assert.Contains($"{palette} ", app.Screen);
-        Assert.Contains($"{explorer} ", app.Screen);
         app.Press("alt+f");
         Assert.Contains(saveAs, app.Screen);
         app.Press("escape", "f1", "ctrl+p");

@@ -7,12 +7,16 @@ static class TerminalFeature
     public static void Register(Workbench workbench)
     {
         var panel = new TerminalPanel(workbench);
-        workbench.BottomPanel = panel;
+        workbench.BottomPanels.Add(panel);
         void App(string id, string title, string? keys, Action run) => workbench.Commands.Add(id, title, keys, Scope.App, run);
         void Global(string id, string title, string keys, Action run) => workbench.Commands.Add(id, title, keys, Scope.Global, run);
 
-        Global("terminal.toggle", "ターミナルの切り替え", "ctrl+`|ctrl+t", () => workbench.ShowBottomPanel(!workbench.IsBottomPanelVisible));
-        Global("terminal.fullscreen", "ターミナルの最大化", "alt+t", workbench.MaximizeBottomPanel);
+        Global("terminal.toggle", "ターミナルの切り替え", "ctrl+`|ctrl+t", () =>
+        {
+            if (workbench.IsBottomPanelVisible && workbench.BottomPanels.Current == panel) workbench.ShowBottomPanel(false);
+            else workbench.ShowPanel(panel);
+        });
+        Global("terminal.fullscreen", "ターミナルの最大化", "alt+t", () => workbench.MaximizeBottomPanel(panel));
         InTerminal("terminal.next", "次のターミナル", "ctrl+pagedown|shift+cmd+]|alt+pagedown", _ => Step(1));
         InTerminal("terminal.prev", "前のターミナル", "ctrl+pageup|shift+cmd+[|alt+pageup", _ => Step(-1));
         InTerminal("terminal.copy", "選択した範囲をコピー", "ctrl+shift+c|cmd+c", pane => pane.CopySelection());
@@ -50,13 +54,13 @@ static class TerminalFeature
 
         void ShowInPanel(TerminalPane pane)
         {
-            panel.Add(pane);
-            workbench.ShowBottomPanel(true);
+            panel.Open(pane);
+            workbench.ShowPanel(panel);
         }
 
         void ShowInEditor(TerminalPane pane)
         {
-            if (!workbench.Editors.IsVisible) workbench.MaximizeBottomPanel();
+            workbench.Editors.IsVisible = true;
             workbench.OpenTab(new TerminalTab(workbench, pane));
         }
     }

@@ -228,6 +228,7 @@ HTML、CSS、JSON のサーバーは、問題の表示と整形などに使え�
 | Ctrl+Shift+H、Ctrl+K R | Shift+Cmd+H | 複数ファイルを置換 |
 | Ctrl+Shift+G、Ctrl+K C | | 変更 |
 | Ctrl+J、Ctrl+K B | Cmd+J | 下のパネルの切り替え |
+| Shift+Alt+M | | メニューバーの切り替え |
 | F6 | | 次の領域へ移動 |
 | Shift+F6 | | 前の領域へ移動 |
 | Ctrl+\ | Cmd+\ | 右に分割 |

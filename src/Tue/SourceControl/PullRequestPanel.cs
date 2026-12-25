@@ -31,7 +31,9 @@ sealed partial class PullRequestPanel : IPanel
         _list = new App.RowList { Count = () => Rows.Count, Draw = (buffer, row, area, style) => Rows[row].Draw(buffer, area, style), Pressed = (row, e) => { if (e.Button == TerminalMouseButton.Left) Open(row); }, Key = OnKey };
     }
 
+    public string Id => "pullRequest";
     public string Title => "PR";
+    public Icon? Icon => Icons.PanelPullRequest;
     public Visual View => _list;
     public Visual FocusTarget => _list;
     public IEnumerable<MenuItem> Menu => [_workbench.Commands.Entry("pr.refresh"), _workbench.Commands.Entry("pr.close")];

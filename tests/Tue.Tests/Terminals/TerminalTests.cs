@@ -31,7 +31,7 @@ public class TerminalTests
         _app.Dispose();
     }
 
-    string Screen => string.Concat(_app.Screen.Split('\n').Select(line => line.TrimEnd() + "\n"));
+    string Screen => string.Concat(_app.Screen.Split('\n').Select(line => line.TrimEnd(' ', '│') + "\n"));
 
     void WaitFor(string text) => _app.WaitFor(() => Screen.Contains(text), $"\"{text}\"");
 
@@ -54,7 +54,7 @@ public class TerminalTests
         Assert.IsTrue(_app.Workbench.IsBottomPanelVisible);
         _app.Type("exit\r");
         _app.WaitFor(() => !_app.Workbench.IsBottomPanelVisible, "the panel to close");
-        Assert.AreSame(_app.Workbench.Editors, _app.Workbench.Focused);
+        Assert.IsInstanceOfType<Tue.App.Welcome>(_app.Workbench.Focused);
     }
 
     [TestMethod]
@@ -127,7 +127,7 @@ public class TerminalTests
     [TestMethod]
     public void A_shell_starts_in_a_pane_of_80_by_24()
     {
-        _app = new TestApp(113, 27, (".settings/settings.json", """{ "terminal": { "shell": "/bin/sh", "args": ["-c", "stty size; exec cat"] } }"""));
+        _app = new TestApp(113, 30, (".settings/settings.json", """{ "terminal": { "shell": "/bin/sh", "args": ["-c", "stty size; exec cat"] } }"""));
         _app.Workbench.Commands["terminal.newInEditor"].Run();
         WaitFor("24 80");
     }
@@ -219,8 +219,10 @@ public class TerminalTests
         Start();
         Run("sleep 1000 & echo $! > pid; fg");
         _app.WaitFor(() => IsRunning(_app.PathOf("pid")), "the program to start");
-        _app.ClickOn("✕");
-        _app.WaitFor(() => Screen.Contains("1: bash ✕") is false, "the tab to close");
+        var (x, y) = _app.Find("+  ⋮");
+        _app.Driver.Click(x + 3, y);
+        _app.Tick();
+        _app.ClickOn("ターミナルを閉じる");
         _app.WaitFor(() => !IsRunning(_app.PathOf("pid")), "the program to end");
     }
 
@@ -429,7 +431,7 @@ public class TerminalTests
     public void The_program_learns_the_new_size()
     {
         Start("trap 'stty size' WINCH; stty size; while :; do sleep 0.05; done");
-        WaitFor("11 67");
+        WaitFor("12 67");
         _app.Driver.Resize(70, 24);
         _app.Tick();
         WaitFor(" 37\n");
@@ -477,7 +479,7 @@ public class TerminalTests
     {
         Start(@"printf '\033[2147483647t\033[2147483647I\033[2147483647*|\033[?40h\033[?3h\033[2147483647$xまだ'; printf '動く\n'; stty size; sleep 100");
         WaitFor("動く");
-        WaitFor("11 67");
+        WaitFor("12 67");
     }
 
     [TestMethod]

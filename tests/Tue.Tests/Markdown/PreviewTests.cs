@@ -135,7 +135,7 @@ public class PreviewTests
         Preview(app, "第60段落");
         Assert.AreEqual(80, app.Editor.Document.Buffer.Lines.Max(line => CellText.Width(line, 4)));
         app.Editor.ScrollTo(app.Editor.Document.Buffer.Lines.ToList().FindIndex(line => line.StartsWith("第30段落")), 0);
-        foreach (var (columns, widest) in new[] { (40, 35), (12, 7), (160, 80) })
+        foreach (var (columns, widest) in new[] { (42, 35), (14, 7), (160, 80) })
         {
             app.Resize(columns, 30);
             app.WaitFor(() => app.Editor.Document.Buffer.Lines.Max(line => CellText.Width(line, 4)) == widest, $"rows of {widest} cells");

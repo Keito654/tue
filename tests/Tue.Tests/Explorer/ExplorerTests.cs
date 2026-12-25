@@ -40,7 +40,7 @@ public class ExplorerTests
     static bool Shows(TestApp app, string name) => Panel(app).Contains(name);
 
     static string[] Panel(TestApp app)
-        => [.. app.Screen.Split('\n').Skip(2).Select(l => l.Split('│')[0].Trim(' ', '›', '⌄')).TakeWhile(l => l.Length > 0)];
+        => [.. app.RowsOf(app.Workbench.Sidebar.Current!.View).Select(l => l.Trim(' ', '›', '⌄')).TakeWhile(l => l.Length > 0)];
 
     [TestMethod]
     public void Lists_folders_first_and_opens_them_by_key()

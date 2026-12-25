@@ -27,7 +27,7 @@ public class KeybindingsTests
     public void Own_keys_replace_the_default_ones(string json)
     {
         var app = With(json);
-        Assert.Contains("複数ファイルを検索", app.Screen);
+        Assert.AreEqual(app.Workbench.Commands["sidebar.search"].Keys[0].Shown, app.Workbench.Commands.ShortcutOf("sidebar.search"));
         // The default key of another command, and of this one.
         app.Press("ctrl+t");
         Assert.IsInstanceOfType<Tue.Search.SearchPanel>(app.Workbench.Sidebar.Current);

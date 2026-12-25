@@ -104,7 +104,7 @@ sealed partial class Workbench
         AddStatus(new(() => ActiveEditor is { } e ? DescribeLanguage(e.Document) : "", () => LanguageClicked?.Invoke()), left: false);
         AddStatus(new(() => ActiveEditor?.Document.Format is { } f ? f.NewLineName : ""), left: false);
         AddStatus(new(() => ActiveEditor?.Document.Format.EncodingName ?? "", ChangeEncoding), left: false);
-        AddStatus(new(() => ActiveEditor?.Document.Indentation is { } i ? i.UseTabs ? "Tabs" : $"Spaces: {i.Size}" : ""), left: false);
+        AddStatus(new(() => ActiveEditor?.Document.Indentation is { } i ? i.UseTabs ? $"Tab Size: {i.Size}" : $"Spaces: {i.Size}" : ""), left: false);
         AddStatus(new(() => ActiveEditor is { } e ? $"Ln {e.Caret.Line + 1}, Col {CharacterOf(e) + 1}" : "", () => Commands["editor.goToLine"].Run()), left: false);
     }
 

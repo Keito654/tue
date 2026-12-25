@@ -9,9 +9,10 @@ using XenoAtom.Terminal.UI.Rendering;
 
 namespace Tue.App;
 
+/// <param name="IsFlexible">Gets the space that the other items on its side leave, and gives it to messages.</param>
 sealed record StatusItem(Func<string> Text, Action? Click = null, bool IsFlexible = false);
 
-sealed class StatusBar : Visual
+sealed class StatusBar : Visual, IHasPointerShape
 {
     readonly State<int> _version = new(0);
     readonly List<(int Start, int End, Action Click)> _hits = [];
@@ -50,21 +51,23 @@ sealed class StatusBar : Visual
         _hits.Clear();
         var style = Palette.StatusBar;
         for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y, new Rune(' '), style);
+        const int leftGap = 2, rightGap = 3;
         var left = Bounds.X + 1;
+        foreach (var item in Left.Where(item => !item.IsFlexible)) left = Draw(item.Text(), item.Click, left, Bounds.Right);
         var (message, isError) = Hint() is { Length: > 0 } hint ? (hint, false) : _message;
-        foreach (var item in Left) left = Draw(item.Text(), item.Click, left, Bounds.Right);
-        var right = Bounds.Right;
+        var right = Bounds.Right + rightGap - 1;
         foreach (var item in Enumerable.Reverse(Right))
         {
             var text = item.Text();
-            if (item.IsFlexible) text = message.Length > 0 ? "" : CellText.Fit(text, right - left - 2);
             var width = CellText.Width(text, 4);
-            if (width == 0 || right - width - 2 < left) continue;
-            right -= width + 2;
+            if (width == 0) continue;
+            // A message soon goes away again, and nobody can scroll to what did not fit.
+            if (right - rightGap - width < left + (message.Length > 0 ? CellText.Width(message, 4) + leftGap : 0)) break;
+            right -= rightGap + width;
             Draw(text, item.Click, right, Bounds.Right);
         }
-        if (message.Length > 0 && right - left > 1)
-            buffer.Write(left, Bounds.Y, CellText.Fit(message, right - left - 1), isError ? style.WithForeground(Palette.Danger) : style);
+        if (message.Length > 0) buffer.Write(left, Bounds.Y, CellText.Fit(message, Math.Max(0, right - left - leftGap)), isError ? style.WithForeground(Palette.Danger) : style);
+        else foreach (var item in Left.Where(item => item.IsFlexible)) left = Draw(item.Text(), item.Click, left, right - leftGap);
 
         int Draw(string text, Action? onClick, int x, int limit)
         {
@@ -73,105 +76,16 @@ sealed class StatusBar : Visual
             buffer.Write(x, Bounds.Y, text, style);
             var end = x + CellText.Width(text, 4);
             if (onClick is { } click) _hits.Add((x, end, click));
-            return end + 2;
+            return end + leftGap;
         }
     }
+
+    public string? ShapeAt(int x, int y) => _hits.Exists(hit => x >= hit.Start && x < hit.End) ? "pointer" : null;
 
     protected override void OnPointerPressed(PointerEventArgs e)
     {
         if (e.Button != TerminalMouseButton.Left || _hits.FirstOrDefault(h => e.UiX >= h.Start && e.UiX < h.End).Click is not { } click) return;
         e.Handled = true;
         if (!e.IsSecondReport()) click();
-    }
-}
-
-interface IPanel
-{
-    string Title { get; }
-    Visual View { get; }
-    Visual FocusTarget { get; }
-    void OnShown() { }
-    IEnumerable<XenoAtom.Terminal.UI.Controls.MenuItem> Menu => [];
-}
-
-sealed class Sidebar : Visual
-{
-    readonly TabStrip _strip;
-    readonly Chip _menu;
-    readonly List<IPanel> _panels = [];
-    readonly State<int> _version = new(0);
-    IPanel? _current;
-
-    public Sidebar(Action<Visual> focus)
-    {
-        _strip = new TabStrip(() => ([.. _panels.Select(p => new TabLabel(p.Title, CanClose: false))], _current is null ? -1 : _panels.IndexOf(_current), HasFocusWithin))
-        {
-            Select = i => { Show(_panels[i]); focus(_panels[i].FocusTarget); },
-        };
-        _menu = new Chip("⋮", () => { if (_current?.Menu.ToArray() is { Length: > 0 } items) ContextMenu.Show(this, items, Bounds.Right - 2, Bounds.Y + 1); });
-        HorizontalAlignment = Align.Stretch;
-        VerticalAlignment = Align.Stretch;
-        AttachChild(_strip);
-        AttachChild(_menu);
-    }
-
-    public IPanel? Current => _current;
-    public IReadOnlyList<IPanel> Panels => _panels;
-
-    public void Add(IPanel panel)
-    {
-        _panels.Add(panel);
-        if (_current is null) Show(panel);
-        _strip.Redraw();
-    }
-
-    public void Remove(IPanel panel)
-    {
-        _panels.Remove(panel);
-        if (_current == panel)
-        {
-            DetachChild(panel.View);
-            _current = null;
-            if (_panels.Count > 0) Show(_panels[0]);
-        }
-        _version.Value++;
-        _strip.Redraw();
-    }
-
-    public void Show(IPanel panel)
-    {
-        if (_current != panel)
-        {
-            if (_current is not null) DetachChild(_current.View);
-            _current = panel;
-            AttachChild(panel.View);
-            _version.Value++;
-            _strip.Redraw();
-        }
-        panel.OnShown();
-    }
-
-    protected override int ChildrenCount => _current is null ? 2 : 3;
-    protected override Visual GetChild(int index) => index switch { 0 => _strip, 1 => _menu, _ => _current!.View };
-
-    protected override SizeHints MeasureCore(in LayoutConstraints constraints)
-    {
-        _ = _version.Value;
-        for (var i = 0; i < ChildrenCount; i++) GetChild(i).Measure(constraints);
-        return SizeHints.Flex(Size.Zero, Size.Zero, new Size(int.MaxValue, int.MaxValue), 1, 1, 1, 1);
-    }
-
-    protected override void ArrangeCore(in Rectangle r)
-    {
-        var menu = Math.Min(3, r.Width);
-        _strip.Arrange(new Rectangle(r.X, r.Y, r.Width - menu, Math.Min(1, r.Height)));
-        _menu.Arrange(new Rectangle(r.Right - menu, r.Y, menu, Math.Min(1, r.Height)));
-        _current?.View.Arrange(new Rectangle(r.X, r.Y + 1, r.Width, Math.Max(0, r.Height - 1)));
-    }
-
-    protected override void RenderOverride(CellBuffer buffer)
-    {
-        for (var y = 0; y < Bounds.Height; y++)
-            for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y + y, new Rune(' '), Palette.PanelBase);
     }
 }

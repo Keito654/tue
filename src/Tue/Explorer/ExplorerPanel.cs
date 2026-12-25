@@ -45,7 +45,9 @@ sealed class ExplorerPanel : IPanel
         workbench.Tick += OnTick;
     }
 
+    public string Id => "explorer";
     public string Title => "エクスプローラー";
+    public Icon? Icon => Icons.PanelExplorer;
     public Visual View { get; }
     public Visual FocusTarget => _filterRow.IsVisible ? _filter : _list;
     public IEnumerable<MenuItem> Menu => MenuOf(Current ?? _tree.Root);

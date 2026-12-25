@@ -130,6 +130,13 @@ sealed class TestApp : IDisposable
         throw new AssertFailedException($"\"{text}\" is not on the screen:\n{Screen}");
     }
 
+    /// <summary>The text that a part of the window shows, row by row.</summary>
+    public string[] RowsOf(Visual visual)
+    {
+        var (area, screen) = (visual.Bounds, Driver.Screen);
+        return [.. Enumerable.Range(area.Y, area.Height).Select(y => string.Concat(Enumerable.Range(area.X, area.Width).Where(x => !screen[x, y].IsWideContinuation).Select(x => screen[x, y].Text)).TrimEnd())];
+    }
+
     public void ClickOn(string text)
     {
         var (x, y) = Find(text);
