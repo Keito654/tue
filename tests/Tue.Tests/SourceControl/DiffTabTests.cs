@@ -354,6 +354,36 @@ public class DiffTabTests
     }
 
     [TestMethod]
+    public void The_text_is_compared_with_what_was_saved()
+    {
+        using var app = new TestApp(100, 30, ("メモ.txt", "一\n二\n三\n"));
+        app.Workbench.ShowSidebar(false);
+        app.Open("メモ.txt");
+        app.Press("down");
+        app.Type("新しい");
+        app.Press("ctrl+k d");
+        app.WaitForText("変更 1/1");
+        Assert.Contains("メモ.txt (保存した内容と比較)", app.Screen);
+        Assert.Contains("保存した内容 → 編集中の内容", app.Screen);
+        StringAssert.Matches(app.Screen, new("二 .*新しい二"));
+        Assert.AreEqual("一\n二\n三\n", app.Read("メモ.txt"));
+
+        app.Type("もっと");
+        app.WaitForText("もっと新しい二");
+        app.Press("ctrl+s");
+        app.WaitForText("違いはありません");
+        Assert.AreEqual("一\nもっと新しい二\n三\n", app.Read("メモ.txt"));
+    }
+
+    [TestMethod]
+    public void A_file_that_was_never_saved_has_nothing_to_be_compared_with()
+    {
+        using var app = new TestApp();
+        app.Press("ctrl+n", "ctrl+k d");
+        Assert.Contains("まだ保存していないファイル", app.Screen);
+    }
+
+    [TestMethod]
     [DataRow("0:x.txt", "x.txt")]
     [DataRow(@"a\x.txt", "a/x.txt")]
     public void A_name_that_looks_like_another_file_is_compared_with_itself(string name, string other)
@@ -362,7 +392,7 @@ public class DiffTabTests
         using var app = Repo.Create((name, "日本\n"), (other, "different\n"));
         app.Write(name, "日本語\n");
         app.Open(name);
-        app.Press("ctrl+k d");
+        app.Workbench.Commands["diff.open"].Run();
         app.WaitForText("変更 1/1");
         Assert.DoesNotContain("different", app.Screen);
         StringAssert.Matches(app.Screen, new("日本 .*日本語"));

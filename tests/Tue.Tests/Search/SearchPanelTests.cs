@@ -58,6 +58,21 @@ public class SearchPanelTests
     }
 
     [TestMethod]
+    public void Whole_words_are_searched_and_replaced()
+    {
+        using var app = Start(("a.txt", "cat concat"), ("b.txt", "cat_1"));
+        Search(app, "cat", "3 件 / 2 ファイル");
+        app.Press("alt+w");
+        app.WaitFor(() => app.Screen.Contains("1 件 / 1 ファイル"), "the whole words");
+        app.ClickOn("ab");
+        app.WaitFor(() => app.Screen.Contains("3 件 / 2 ファイル"), "every match");
+        app.Press("alt+w");
+        app.WaitFor(() => app.Screen.Contains("1 件 / 1 ファイル"), "the whole words again");
+        ReplaceAll(app, "dog", "1 件を置換しました");
+        Assert.AreEqual(("dog concat", "cat_1"), (app.Read("a.txt"), app.Read("b.txt")));
+    }
+
+    [TestMethod]
     public void The_selected_text_becomes_the_search_text()
     {
         using var app = Start(("a.txt", "猫 犬"), ("b.txt", "猫"));

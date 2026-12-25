@@ -4,7 +4,8 @@ using System.Text;
 
 namespace Tue.Git;
 
-public sealed record CliResult(int ExitCode, byte[] Output, string Error)
+/// <param name="IsCut">True when the program had more to say than it was asked for.</param>
+public sealed record CliResult(int ExitCode, byte[] Output, string Error, bool IsCut = false)
 {
     public bool Ok => ExitCode == 0;
     public string Text => Encoding.UTF8.GetString(Output);
@@ -21,8 +22,9 @@ public static class Cli
     public static Task<CliResult> RunAsync(string program, string folder, IEnumerable<string> args, string? input = null, CancellationToken cancel = default)
         => RunAsync(program, folder, args, Encoding.UTF8.GetBytes(input ?? ""), cancel);
 
+    /// <param name="mostNames">Stops the program when it writes more names than this. A 0 ends each of them.</param>
     /// <exception cref="IOException">The program is not installed.</exception>
-    public static async Task<CliResult> RunAsync(string program, string folder, IEnumerable<string> args, byte[] input, CancellationToken cancel = default)
+    public static async Task<CliResult> RunAsync(string program, string folder, IEnumerable<string> args, byte[] input, CancellationToken cancel = default, int mostNames = int.MaxValue)
     {
         var start = new ProcessStartInfo(program, args)
         {
@@ -40,31 +42,47 @@ public static class Cli
         try
         {
             var (output, error) = (new Chunks(), new Chunks());
-            var reading = Task.WhenAll(CollectAsync(process.StandardOutput.BaseStream, output), CollectAsync(process.StandardError.BaseStream, error));
+            var listing = CollectAsync(process.StandardOutput.BaseStream, output, mostNames);
+            var reading = Task.WhenAll(listing, CollectAsync(process.StandardError.BaseStream, error));
             try
             {
                 await using var stdin = process.StandardInput.BaseStream;
                 await stdin.WriteAsync(input, cancel).ConfigureAwait(false);
             }
             catch (IOException) { /* The program ended before it read everything. Its exit code tells why. */ }
-            await process.WaitForExitAsync(cancel).ConfigureAwait(false);
+            var exit = process.WaitForExitAsync(cancel);
+            if (await Task.WhenAny(listing, exit).ConfigureAwait(false) == listing && await listing.ConfigureAwait(false)) Kill(process);
+            await exit.ConfigureAwait(false);
             await Task.WhenAny(reading, Task.Delay(LongestDrain, cancel)).ConfigureAwait(false);
-            return new(process.ExitCode, output.ToArray(), Encoding.UTF8.GetString(error.ToArray()));
+            return new(process.ExitCode, output.ToArray(), Encoding.UTF8.GetString(error.ToArray()), listing.IsCompleted && await listing.ConfigureAwait(false));
         }
         catch (OperationCanceledException)
         {
-            try { process.Kill(entireProcessTree: true); } catch (Exception e) when (e is InvalidOperationException or Win32Exception) { }
+            Kill(process);
             throw;
         }
     }
 
-    static async Task CollectAsync(Stream from, Chunks to)
+    static void Kill(Process process)
+    {
+        try { process.Kill(entireProcessTree: true); } catch (Exception e) when (e is InvalidOperationException or Win32Exception) { }
+    }
+
+    /// <returns>Whether there were more names than wanted.</returns>
+    static async Task<bool> CollectAsync(Stream from, Chunks to, int mostNames = int.MaxValue)
     {
         try
         {
-            while (await from.ReadAsync(to.Free).ConfigureAwait(false) is > 0 and var read) to.Fill(read);
+            while (await from.ReadAsync(to.Free).ConfigureAwait(false) is > 0 and var read)
+            {
+                // Other output, such as a file in UTF-16, can hold any number of zeros.
+                if (mostNames < int.MaxValue) mostNames -= to.Free.Span[..read].Count((byte)0);
+                to.Fill(read);
+                if (mostNames < 0) return true;
+            }
         }
         catch (Exception e) when (e is IOException or ObjectDisposedException) { /* The pipe was closed because nobody waits for the rest. */ }
+        return false;
     }
 
     /// <summary>Bytes of a length that is not known before the end. A MemoryStream would copy a large file over and over as it grows.</summary>

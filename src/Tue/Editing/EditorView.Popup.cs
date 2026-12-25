@@ -71,6 +71,34 @@ sealed partial class EditorView
         popup.Arrange(new(_popupBox.X + frame, _popupBox.Y + frame, width - 2 * frame, height - 2 * frame));
     }
 
+    /// <summary>One text about what the user types at the caret, with a part of it marked. Unlike a <see cref="Popup"/> it takes no keys but Escape, and both can be there.</summary>
+    public (string Text, (int Start, int End) Marked)? CallHint { get; set { if (field != value) { field = value; Redraw(); } } }
+
+    void RenderCallHint(CellBuffer buffer)
+    {
+        if (CallHint is not var (text, marked) || !HasFocus) return;
+        const int widest = 76;
+        var y = Bounds.Y + Rows.RowOf(Caret) - _topRow;
+        var cells = Math.Min(widest, Bounds.Width - 3);
+        if (y < Bounds.Y || y >= Bounds.Bottom || cells <= 0) return;
+        var rows = TextWrap.Rows(text, cells).ToArray();
+        var (width, height) = (rows.Max(row => CellText.Width(text.AsSpan(row.Start..row.End), 4)) + 2, rows.Length + 2);
+        var x = Math.Clamp(Bounds.X + GutterWidth + CaretCell - _leftCell, Bounds.X, Bounds.Right - 1 - width);
+        if ((Fitting(y - height) ?? Fitting(y + 1)) is not { } box) return;
+        buffer.DrawBox(box, Palette.PopupBase);
+        foreach (var (i, (start, end)) in rows.Index())
+        {
+            var (from, to) = (Math.Max(marked.Start, start), Math.Min(marked.End, end));
+            buffer.Write(x + 1, box.Y + 1 + i, text[start..end], Palette.PopupBase, from < to ? [new StyledSpan(from - start, to - start, Palette.PopupSelectedRow)] : []);
+        }
+
+        Rectangle? Fitting(int top)
+        {
+            var isFree = Popup is null || top + height <= _popupBox.Y || top >= _popupBox.Bottom;
+            return top >= Bounds.Y && top + height <= Bounds.Bottom && isFree ? new(x, top, width, height) : null;
+        }
+    }
+
     void RenderPopupBox(CellBuffer buffer)
     {
         if (Popup is not null && _popupBox.Height > 2) buffer.DrawBox(_popupBox, Palette.PopupBase);

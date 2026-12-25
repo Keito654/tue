@@ -113,6 +113,9 @@ class Tui:
     def press(self, *keys):
         """Sends raw key bytes one by one, letting the app react to each."""
         for key in keys: self.act(key)
+    def run(self, command):
+        """Runs a command that has no key."""
+        self.press("\x1bOP", command, "\r")
     def click(self, text, button=0):
         """Clicks the last cell of a text on the screen. Button 2 is the right one."""
         x, y = self.wait(text)
@@ -129,7 +132,16 @@ class Tui:
         t = subprocess.run(["ps", "-o", "time=", "-p", str(self.pid)], capture_output=True, text=True).stdout.strip()
         p = [float(x) for x in t.replace("-", ":").split(":")]; return sum(v * 60 ** i for i, v in enumerate(reversed(p)))
     def rss_mb(self): return int(subprocess.run(["ps", "-o", "rss=", "-p", str(self.pid)], capture_output=True, text=True).stdout or 0) // 1024
+    def close_window(self):
+        """Takes the terminal away from the app and waits until the app is gone."""
+        os.close(self.fd); self.fd = None
+        end = time.perf_counter() + 5
+        while os.waitpid(self.pid, os.WNOHANG)[0] == 0:
+            assert time.perf_counter() < end, "the app goes on without a terminal"
+            time.sleep(0.005)
+        self.pid = None
     def close(self):
-        try: os.kill(self.pid, signal.SIGKILL); os.waitpid(self.pid, 0)
+        try:
+            if self.pid: os.kill(self.pid, signal.SIGKILL); os.waitpid(self.pid, 0)
         except (ProcessLookupError, ChildProcessError): pass
-        os.close(self.fd)
+        if self.fd: os.close(self.fd)

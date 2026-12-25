@@ -51,7 +51,9 @@ public class PullRequestTests
     {
         Environment.SetEnvironmentVariable("PATH", _path);
         Environment.SetEnvironmentVariable("FAKE_GITHUB", null);
-        if (Directory.Exists(_answers)) FileOperations.Delete(_answers);
+        // A "gh" that nobody waits for any more may still write its log there.
+        try { if (Directory.Exists(_answers)) FileOperations.Delete(_answers); }
+        catch (IOException) { }
     }
 
     void Answer(string name, string text) => Answer(name, Encoding.UTF8.GetBytes(text));
@@ -116,7 +118,8 @@ public class PullRequestTests
         StringAssert.Contains(app.Row("// 後"), "// 前");
         app.Type("x");
         Assert.AreEqual("// 後\nclass A;\n", app.Text);
-        app.Press("ctrl+k d");
+        app.Workbench.Commands["diff.open"].Run();
+        app.Tick();
         Assert.IsInstanceOfType<DiffTab>(app.Workbench.ActiveTab);
     }
 

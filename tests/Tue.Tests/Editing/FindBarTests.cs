@@ -26,13 +26,13 @@ public class FindBarTests
         CollectionAssert.AreEqual(new[]
         {
             "  1  main main     ╭──────────────────────────────────────╮",
-            "  2  main          │ › main              Aa .*  1/4 ▲ ▼ ✕ │",
+            "  2  main          │ › main           Aa ab .*  1/4 ▲ ▼ ✕ │",
             "  3  main          ╰──────────────────────────────────────╯",
         }, app.Rows()[..3]);
         app.Press("enter");
         Assert.Contains("2/4 ▲ ▼ ✕", app.Screen);
         app.Type("x");
-        Assert.Contains("Aa .*  0/0 ✕", app.Screen);
+        Assert.Contains("Aa ab .*  0/0 ✕", app.Screen);
         app.Press("backspace");
         app.ClickOn("▲");
         Assert.Contains("1/4", app.Screen);
@@ -50,6 +50,49 @@ public class FindBarTests
     }
 
     [TestMethod]
+    [DataRow("ctrl+f")]
+    [DataRow("ctrl+r")]
+    public void The_word_at_the_caret_goes_into_the_field(string key)
+    {
+        using var app = Opened("one two\n+ two\ntwo");
+        app.Editor.GoTo(new(1, 4));
+        app.Press(key);
+        Assert.MatchesRegex("[›⌄] two .* 2/3 ▲", app.Screen);
+        app.Press("escape");
+        Assert.AreEqual(Selection.At(new(1, 4)), app.Editor.Selection, "The caret stays where it was.");
+        app.Press(key, "enter");
+        Assert.AreEqual(new Position(2, 0), app.Editor.Selection.Span.Start);
+        app.Press("escape");
+        app.Editor.GoTo(new(0, 4));
+        app.Press(key);
+        Assert.Contains("1/3", app.Screen);
+        app.Press("enter");
+        Assert.Contains("2/3", app.Screen);
+        app.Press("escape");
+        app.Editor.GoTo(new(0, 1));
+        app.Press(key);
+        Assert.MatchesRegex("[›⌄] one .* 1/1 ▲", app.Screen);
+        app.Press("escape");
+        app.Editor.GoTo(new(1, 0));
+        app.Press(key);
+        Assert.MatchesRegex("[›⌄] one .* 1 件 ▲", app.Screen, "There is no word here.");
+        app.Type("two");
+        Assert.MatchesRegex("[›⌄] two .* 2/3 ▲", app.Screen);
+    }
+
+    [TestMethod]
+    public void What_is_selected_is_no_pattern()
+    {
+        using var app = Opened("axb a.b");
+        app.Press("ctrl+f");
+        app.ClickOn(".*");
+        app.Press("escape");
+        app.Editor.GoTo(new(0, 4), new(0, 7));
+        app.Press("ctrl+f");
+        Assert.Contains("1/1", app.Screen);
+    }
+
+    [TestMethod]
     public void The_arrow_opens_the_row_to_replace()
     {
         using var app = Opened("one one\none");
@@ -59,7 +102,7 @@ public class FindBarTests
         CollectionAssert.AreEqual(new[]
         {
             "╭──────────────────────────────────────╮",
-            "│ ⌄ one               Aa .*  1/3 ▲ ▼ ✕ │",
+            "│ ⌄ one            Aa ab .*  1/3 ▲ ▼ ✕ │",
             "│   置換               ⟳ 置換 ⟳ すべて │",
             "╰──────────────────────────────────────╯",
         }, app.Rows()[..4].Select(row => row[row.IndexOfAny(['╭', '│', '╰'])..]).ToArray());
@@ -74,6 +117,26 @@ public class FindBarTests
         app.Type("x");
         Assert.Contains("› onex", app.Screen);
         Assert.AreEqual("二 二\n二", app.Text);
+    }
+
+    [TestMethod]
+    public void Whole_words_are_found_and_replaced()
+    {
+        using var app = Opened("cat concat cat_1\nCat 猫cat");
+        app.Press("ctrl+f");
+        app.Type("cat");
+        Assert.Contains("1/5", app.Screen);
+        app.Press("alt+w");
+        Assert.Contains("1/2", app.Screen);
+        app.ClickOn("Aa");
+        Assert.Contains("1/1", app.Screen);
+        app.ClickOn("ab");
+        Assert.Contains("1/4", app.Screen);
+        app.Press("alt+c", "alt+w");
+        app.ClickOn("› cat");
+        app.Type("dog");
+        app.ClickOn("⟳ すべて");
+        Assert.AreEqual("dog concat cat_1\ndog 猫cat", app.Text);
     }
 
     [TestMethod]
@@ -123,7 +186,7 @@ public class FindBarTests
     }
 
     [TestMethod]
-    [DataRow(30, "│ › main   Aa .*  1/4 ▲ ▼ ✕ │")]
+    [DataRow(33, "│ › main   Aa ab .*  1/4 ▲ ▼ ✕ │")]
     [DataRow(22, "│ › ain   1/4 ▲ ▼ ✕ │")]
     [DataRow(18, "│ › ain   ▲ ▼ ✕ │")]
     [DataRow(13, "│ › in   ✕ │")]

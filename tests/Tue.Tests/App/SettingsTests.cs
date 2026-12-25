@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Tue.Settings;
 
 namespace Tue.Tests.App;
 
@@ -57,6 +58,8 @@ public class SettingsTests
     [DataRow("{ \"editor\": {}, /* , */ }", "{ \"editor\": {}, \"theme\": \"nord\", /* , */ }")]
     [DataRow("{\n  \"editor\": {}\n  ,\n}", "{\n  \"editor\": {}\n  ,\n  \"theme\": \"nord\",\n}")]
     [DataRow("\uFEFF{ \"theme\": \"a\", \"theme\": \"b\" }", "{ \"theme\": \"a\", \"theme\": \"nord\" }")]
+    [DataRow("/* {\"theme\": \"x\"} */ {}", "/* {\"theme\": \"x\"} */ {\n  \"theme\": \"nord\"\n}")]
+    [DataRow("// see {docs}\n{\n}\n", "// see {docs}\n{\n  \"theme\": \"nord\"\n}\n")]
     public void A_new_setting_follows_the_layout_of_the_file(string before, string after) => AssertBecomes(before, after, ("theme", "nord"));
 
     [TestMethod]
@@ -94,22 +97,82 @@ public class SettingsTests
     }
 
     [TestMethod]
-    [DataRow("{ \"editor\": { ", "settings.json に書けません")]
-    [DataRow("{ \"editor\": { \"tabSize\": \"4\" } }", "settings.json に書けません")]
-    public void A_broken_file_is_not_written(string broken, string message)
+    [DataRow("")]
+    [DataRow(" \t\r\n")]
+    [DataRow("\uFEFF\n")]
+    public void An_empty_file_is_one_without_settings(string empty)
+    {
+        using var app = With(empty);
+        Assert.DoesNotContain("settings.json", app.Screen);
+        Assert.IsTrue(app.Workbench.ChangeSettings(("theme", "nord")), app.Screen);
+        Assert.AreEqual("nord", app.Workbench.Settings.Theme);
+        Assert.AreEqual("nord", (string?)JsonNode.Parse(app.Read(Settings))!["theme"]);
+    }
+
+    [TestMethod]
+    [DataRow("{ \"editor\": { ")]
+    [DataRow("[]")]
+    [DataRow("null")]
+    [DataRow("""{ "terminal": { "shell": "\ud800" } }""")]
+    [DataRow("""{ "\ud800": 1, "editor": { "tabSize": "2" } }""")]
+    public void A_broken_file_is_not_written(string broken)
     {
         using var app = With(broken);
         Assert.IsFalse(app.Workbench.ChangeSettings(("theme", "nord")));
         app.Tick();
 
         Assert.AreEqual(broken, app.Read(Settings));
-        Assert.Contains(message, app.Screen);
+        Assert.Contains("settings.json に書けません", app.Screen);
+    }
+
+    [TestMethod]
+    [DataRow("""{ "editor": { "tabBarStyle": "wide", "tabSize": 2 }, "theme": "nord" }""", "editor.tabBarStyle \"wide\"")]
+    [DataRow("""{ "editor": { "gutterStyle": 0, "tabSize": 2 }, "theme": "nord" } // 0 is not a name""", "editor.gutterStyle 0")]
+    [DataRow("""{ "editor": { "wordWrap": "はい", "tabSize": 2 }, "theme": "nord" }""", "editor.wordWrap \"はい\"")]
+    [DataRow("""{ "editor": { "tabSize": 2, "autoClosing": null }, "theme": "nord" }""", "editor.autoClosing null")]
+    [DataRow("""{ "editor": { "tabSize": 2, "encoding": "utf-9" }, "theme": "nord" }""", "editor.encoding \"utf-9\"")]
+    [DataRow("""{ "editor": { "tabSize": 2 }, "theme": "nord", "terminal": 5 }""", "terminal 5")]
+    [DataRow("""{ "editor": { "tabSize": 2 }, "theme": "nord", "appearance": { "overrides": { "close": null, "more": "M" } } }""", "appearance.overrides.close null")]
+    [DataRow("""{ "editor": { "tabSize": 2 }, "theme": "nord", "terminal": { "args": "-l" } }""", "terminal.args \"-l\"")]
+    [DataRow("""{ "editor": { "tabSize": 2 }, "theme": "nord", "lsp": { "servers": { "good": { "command": ["x"], "languages": { ".x": "x" } }, "bad": { "command": "x" } } } }""", "lsp.servers.bad {\"command\":\"x\"}")]
+    [DataRow("""{ "editor": { "tabSize": "2", "tabSize": 2 }, "theme": 3, "theme": "nord", "sidebar": { "width": 1.5 } }""", "editor.tabSize \"2\"、theme 3、sidebar.width 1.5")]
+    public void A_value_that_cannot_be_used_leaves_the_others_alone_and_is_named(string settings, string named)
+    {
+        using var app = With(settings);
+        Assert.Contains($"settings.json に使えない値があります: {named}", app.Screen);
+        var used = app.Workbench.Settings;
+        var standard = new AppSettings();
+        Assert.AreEqual((2, "nord"), (used.Editor.TabSize, used.Theme));
+        Assert.AreEqual(standard.Editor with { TabSize = 2 }, used.Editor);
+        Assert.AreEqual((standard.Sidebar.Width, standard.Terminal.Scrollback), (used.Sidebar.Width, used.Terminal.Scrollback));
+        Assert.HasCount(settings.Contains("good") ? 1 : 0, used.Lsp.Servers);
+
+        Assert.IsTrue(app.Workbench.ChangeSettings(("editor.lineNumbers", false)), app.Screen);
+        Assert.IsFalse(app.Workbench.Settings.Editor.LineNumbers);
+        Assert.AreEqual(2, app.Workbench.Settings.Editor.TabSize);
+        Assert.Contains(named.Split(' ')[^1], app.Read(Settings).Replace(" ", ""), "What the user wrote stays.");
+        app.Tick();
+        Assert.Contains(named, app.Screen);
+    }
+
+    [TestMethod]
+    public void A_value_that_cannot_be_used_can_be_replaced()
+        => AssertBecomes("{ \"editor\": { \"gutterStyle\": \"wide\" }, \"terminal\": 5 }", "{ \"editor\": { \"gutterStyle\": \"minimal\" }, \"terminal\": { \"scrollback\": 7 } }", ("editor.gutterStyle", "minimal"), ("terminal.scrollback", 7));
+
+    [TestMethod]
+    public void Settings_of_ttt_that_mean_the_default_say_nothing()
+    {
+        using var app = With("""{ "theme": "", "appearance": { "overrides": { "pinned": "x", "submenu": "›", "reload": "ab" } }, "plugins": {} }""");
+        Assert.AreEqual(new AppSettings().Theme, app.Workbench.Settings.Theme);
+        foreach (var name in (string[])["テーマ", "overrides", "settings.json"]) Assert.DoesNotContain(name, app.Screen.Split('\n')[^1]);
     }
 
     [TestMethod]
     [DataRow("editor.borderStyle", "\"wavy\"")]
     [DataRow("editor.borderStyle", "2")]
     [DataRow("editor.tabSize", "\"4\"")]
+    [DataRow("editor.mouseScrollLines", "100")]
+    [DataRow("editor.noSuchThing", "true")]
     public void A_value_that_the_setting_does_not_take_is_refused(string key, string value)
     {
         using var app = With("{}");

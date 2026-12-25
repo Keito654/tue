@@ -51,10 +51,9 @@ public class IconTests
     [DataRow("close", "日")]
     [DataRow("close", "")]
     [DataRow("close", "\n")]
-    [DataRow("closed", "x")]
     public void An_override_that_would_break_the_layout_is_named_and_not_used(string name, string glyph)
     {
-        StringAssert.Contains(Icons.Use(new() { Overrides = new() { [name] = glyph } }), name);
+        StringAssert.Contains(Icons.Use(new() { Overrides = new() { ["no-such-icon"] = "x", [name] = glyph } }), $": {name} ");
         Assert.AreEqual("✕", Icons.Close);
     }
 
