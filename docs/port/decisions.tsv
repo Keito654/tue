@@ -80,3 +80,5 @@ ts	phase	decision	why	evidence	result
 2026-12-25T18:47:01Z	settings	適用していない変更は、タブを閉じると確認なしで捨てる。残っている件数を画面に出す	確認なしで捨てるのは ttt と同じ。件数は tue だけの表示で、気づかずに捨てるのを防ぐ	ttt v2.0.0 の実物の動き、SettingsTabTests	ttt との違いは件数の表示だけ
 2026-12-25T18:47:01Z	menu	メニューの部品を自前にする	フレームワークのメニューには、右寄せのキーと ✓ の場所がない	src/Tue/App/Menus.cs、MenuTests	機能側はコマンドを登録するだけで、並びは Workbench.Menus.cs が決める
 2026-12-25T18:47:01Z	input	キー設定の画面では、重なったキーを相手から消さず、知らせるだけにする	ttt は相手のキーを消すが、気づかないうちに別のコマンドのキーがなくなる	KeybindingsDialogTests	自分で決めたキーが既定のキーより優先される
+2026-12-25T19:02:03Z	panels	変更と検索の行はパスで出し、長いときは頭を … で削る	ttt の並びに合わせる。ttt の検索結果は終わりを切るが、それではファイル名が消える	ttt の実画面、SearchPanelTests、ChangesPanelTests	名前の変更は緑、消えたファイルを含むフォルダは赤 (ttt と同じ)
+2026-12-25T19:02:04Z	panels	ファイルの種類のアイコンの表は nvim-web-devicons (MIT) から作る	ttt と同じ見た目の Nerd Font アイコンにするため	src/Tue/App/file-icons.txt	ライセンスの表示を配布物の ttt-LICENSE.txt に足した
