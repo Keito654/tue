@@ -80,25 +80,99 @@ Ctrl+K Ctrl+S で、すべてのコマンドとキーの一覧が開きます。
 
 読めない内容のときは、ステータスバーに理由を表示し、それまでのキーのまま動きます。
 
-### ファイルとタブ
+### ファイル
 
 | キー | Cmd を使うキー | 操作 |
 |---|---|---|
+| Ctrl+P、Ctrl+E | Cmd+P | ファイルを名前で開く |
+| Ctrl+Shift+P、F1 | Shift+Cmd+P | コマンドパレット |
 | Ctrl+N | Cmd+N | 新しいファイル |
 | Ctrl+K Ctrl+O、Ctrl+O | Cmd+O | フォルダを開く |
 | Ctrl+S | Cmd+S | 保存 |
 | Ctrl+Shift+S、Ctrl+K Shift+S | Shift+Cmd+S | 名前を付けて保存 |
-| Ctrl+W、Ctrl+F4 | Cmd+W | タブを閉じる |
-| Ctrl+PageDown、Alt+. | Shift+Cmd+] | 次のタブ |
-| Ctrl+PageUp、Alt+, | Shift+Cmd+[ | 前のタブ |
-| Ctrl+K Enter | | タブを固定 |
+| Ctrl+K S | Alt+Cmd+S | すべて保存 |
+| Ctrl+K P、Shift+Alt+C、Ctrl+Alt+C (macOS 以外)、Ctrl+K Ctrl+Alt+C | Alt+Cmd+C | 絶対パスをコピー |
+| Ctrl+K Ctrl+Shift+C、Ctrl+Shift+Alt+C (macOS 以外)、Ctrl+K Ctrl+Shift+Alt+C | Shift+Alt+Cmd+C | 相対パスをコピー |
+| Shift+Alt+R、Ctrl+Alt+R (macOS 以外) | Alt+Cmd+R | ファイルマネージャーで表示 |
+| Alt+Left (macOS 以外)、Ctrl+Alt+-、Ctrl+K -、Ctrl+- (macOS) | | 前の場所へ戻る |
+| Alt+Right (macOS 以外)、Ctrl+Shift+-、Ctrl+K Shift+- | | 次の場所へ進む |
 | Ctrl+,、Ctrl+K , | Cmd+, | 設定 |
 | Ctrl+K Ctrl+T | | テーマの選択 |
 | Ctrl+K Ctrl+S、Ctrl+K Y | | キーの設定 |
-| Ctrl+Shift+P、F1、Ctrl+P | Shift+Cmd+P | コマンドパレット |
+| Shift+F10 | | メニューを表示 |
 | Ctrl+Q | Cmd+Q | 終了 |
 
-一覧で選んだだけのファイルは仮のタブで開き、次に選んだファイルと入れ替わります。
+Ctrl+P の欄では、フォルダにあるファイルを名前で探します。`appcs` のように文字を飛ばして打っても、フォルダの名前を空白で区切って足しても見つかります。
+何も打たないときは、最近開いた順に並びます。もう一度 Ctrl+P を押すと次の行へ移るので、Ctrl+P と Enter だけで直前のファイルに戻れます。
+Ctrl+Enter で決めると、右のグループに開きます。Ctrl+Enter が届かない端末では Ctrl+\ を使ってください。
+
+| 打つもの | 働き |
+|---|---|
+| `Program.cs:10:5` | ファイルを開いて、10 行目の 5 文字目へ移動する |
+| `:10` | 今のファイルの 10 行目へ移動する (Ctrl+G と同じ) |
+| `>` | コマンドを探す (Ctrl+Shift+P と同じ)。最近使ったものから並ぶ |
+
+一覧に出すファイルは [`quickOpen`](#設定) で変えられます。最近開いたファイルと使ったコマンドは、終了するときに settings.json と同じフォルダの state.json に残します。
+
+Ctrl+O の欄には、フォルダのほかにファイルのパスも書けます。
+
+「前の場所へ戻る」は、ほかのファイルへ移ったとき、定義などへ移動したとき、10 行以上離れた所へ移ったときの元の場所へ戻ります。
+
+右クリックか Shift+F10 で、その場所で使えるメニューが開きます。
+
+### タブとグループ
+
+| キー | Cmd を使うキー | 操作 |
+|---|---|---|
+| Ctrl+W、Ctrl+F4 | Cmd+W | タブを閉じる |
+| Ctrl+Shift+T、Ctrl+K Shift+T | Shift+Cmd+T | 閉じたタブを開く |
+|  | Alt+Cmd+T | ほかのタブを閉じる |
+| Ctrl+K U | | 保存済みのタブを閉じる |
+| Ctrl+K W | | グループのタブをすべて閉じる |
+| Ctrl+K Ctrl+W、Ctrl+K Ctrl+Shift+W | | すべてのタブを閉じる |
+| Ctrl+K Enter | | タブを固定 |
+| Ctrl+PageDown、Alt+. | Shift+Cmd+] | 次のタブ |
+| Ctrl+PageUp、Alt+, | Shift+Cmd+[ | 前のタブ |
+| Ctrl+Tab、Ctrl+K L | | 前に使ったタブへ移動 |
+| Ctrl+Shift+Tab、Ctrl+K Shift+L | | いちばん前に使ったタブへ移動 |
+| Alt+1、Ctrl+1 (macOS) | | 1 番目のタブへ移動 |
+| Alt+2、Ctrl+2 (macOS) | | 2 番目のタブへ移動 |
+| Alt+3、Ctrl+3 (macOS) | | 3 番目のタブへ移動 |
+| Alt+4、Ctrl+4 (macOS) | | 4 番目のタブへ移動 |
+| Alt+5、Ctrl+5 (macOS) | | 5 番目のタブへ移動 |
+| Alt+6、Ctrl+6 (macOS) | | 6 番目のタブへ移動 |
+| Alt+7、Ctrl+7 (macOS) | | 7 番目のタブへ移動 |
+| Alt+8、Ctrl+8 (macOS) | | 8 番目のタブへ移動 |
+| Alt+9、Ctrl+9 (macOS) | | 9 番目のタブへ移動 |
+| Alt+0、Ctrl+9 (macOS 以外)、Ctrl+0 (macOS) | Cmd+9 | 最後のタブへ移動 |
+| Ctrl+Shift+PageUp | | タブを左へ移動 |
+| Ctrl+Shift+PageDown | | タブを右へ移動 |
+| Ctrl+Alt+Right | Ctrl+Cmd+Right | タブを次のグループへ移す |
+| Ctrl+Alt+Left | Ctrl+Cmd+Left | タブを前のグループへ移す |
+| Shift+Alt+1 | Ctrl+Cmd+1 | タブを最初のグループへ移す |
+| Shift+Alt+9 | Ctrl+Cmd+9 | タブを最後のグループへ移す |
+| Ctrl+\ | Cmd+\ | 右に分割 |
+| Ctrl+K Ctrl+\ | | 下に分割 |
+| Ctrl+K = | | 分割の幅をそろえる |
+| Ctrl+K Ctrl+M、Ctrl+K X | | グループの最大化の切り替え |
+| Ctrl+K Ctrl+Left、Ctrl+K Left | | 左のペインへ移動 |
+| Ctrl+K Ctrl+Right、Ctrl+K Right | | 右のペインへ移動 |
+| Ctrl+K Ctrl+Up、Ctrl+K Up | | 上のペインへ移動 |
+| Ctrl+K Ctrl+Down、Ctrl+K Down | | 下のペインへ移動 |
+| Ctrl+1 (macOS 以外) | Cmd+1 | 1 番目のグループへ移動 |
+| Ctrl+2 (macOS 以外) | Cmd+2 | 2 番目のグループへ移動 |
+| Ctrl+3 (macOS 以外) | Cmd+3 | 3 番目のグループへ移動 |
+| Ctrl+4 (macOS 以外) | Cmd+4 | 4 番目のグループへ移動 |
+| Ctrl+5 (macOS 以外) | Cmd+5 | 5 番目のグループへ移動 |
+| Ctrl+6 (macOS 以外) | Cmd+6 | 6 番目のグループへ移動 |
+| Ctrl+7 (macOS 以外) | Cmd+7 | 7 番目のグループへ移動 |
+| Ctrl+8 (macOS 以外) | Cmd+8 | 8 番目のグループへ移動 |
+
+Ctrl+Tab は押すとすぐ前のタブへ移り、続けて押すとさらに前へたどります。1 秒あけるか文字を打つと、そこで決まります。Ctrl を離したことは端末からわからないためです。
+最後のグループの次の番号を押すと、右に新しいグループができます。最後のグループでタブを次へ移したときも同じです。
+分割を閉じても、中のタブは隣のグループに残ります。
+
+一覧で選んだだけのファイルは仮のタブで開き、次に選んだファイルと入れ替わります (`editor.previewTabs`)。
 編集するか、ダブルクリックするか、固定すると残ります。
 
 ### 編集
@@ -183,7 +257,6 @@ CSS、HTML、XML、Markdown のように行コメントがない種類のファ�
 | Ctrl+F12 | | 実装へ移動 |
 | Ctrl+K Shift+D | | 型の定義へ移動 |
 | Shift+F12、Shift+Alt+F12 | | 参照を検索 |
-| Alt+Left (macOS 以外)、Ctrl+Alt+-、Ctrl+K -、Ctrl+- (macOS) | | 前の場所へ戻る |
 | F2、Ctrl+K N | | 名前を変更 |
 | Shift+Alt+F、Ctrl+Shift+I | | ドキュメントの整形 |
 | Ctrl+Shift+M、Ctrl+K Shift+M | Shift+Cmd+M | 問題の一覧 |
@@ -240,7 +313,7 @@ HTML、CSS、JSON のサーバーは、問題の表示と整形などに使え�
 | キー | Cmd を使うキー | 操作 |
 |---|---|---|
 | Ctrl+B | Cmd+B | サイドバーの切り替え |
-| Ctrl+0 | Cmd+0 | サイドバーへ移動 |
+| Ctrl+0 (macOS 以外) | Cmd+0 | サイドバーへ移動 |
 | Ctrl+Shift+E、Ctrl+K E | Shift+Cmd+E | エクスプローラー |
 | Ctrl+Shift+F、Ctrl+K F | Shift+Cmd+F | 複数ファイルを検索 |
 | Ctrl+Shift+H、Ctrl+K R | Shift+Cmd+H | 複数ファイルを置換 |
@@ -250,12 +323,8 @@ HTML、CSS、JSON のサーバーは、問題の表示と整形などに使え�
 | F10 | | メニューバーへ移動 |
 | F6 | | 次の領域へ移動 |
 | Shift+F6 | | 前の領域へ移動 |
-| Ctrl+\ | Cmd+\ | 右に分割 |
-| Ctrl+K Ctrl+\ | | 下に分割 |
-| Ctrl+K Ctrl+Left、Ctrl+K Left | | 左のペインへ移動 |
-| Ctrl+K Ctrl+Right、Ctrl+K Right | | 右のペインへ移動 |
-| Ctrl+K Ctrl+Up、Ctrl+K Up | | 上のペインへ移動 |
-| Ctrl+K Ctrl+Down、Ctrl+K Down | | 下のペインへ移動 |
+
+エクスプローラー、変更、ターミナルのキーは、そこにいるときにもう一度押すとエディタへ戻ります。ターミナルは閉じます。
 
 ### エクスプローラー
 

@@ -47,7 +47,7 @@ sealed partial class Workbench
         [
             "command.palette", "file.quickOpen", "-",
             "sidebar.explorer", "sidebar.search", "sidebar.searchReplace", "sidebar.changes", "problems.show", "-",
-            "sidebar.toggle", "panel.toggle", new("下のパネル", "panel.problems", "panel.references", "-", "panel.taller", "panel.shorter", "panel.dockRight", "panel.dockBottom"), "terminal.toggle", "terminal.new", "terminal.newInEditor", "terminal.splitInEditor", "terminal.fullscreen", "-",
+            "sidebar.toggle", new("下のパネル", "panel.toggle", "-", "panel.problems", "panel.references", "-", "panel.taller", "panel.shorter", "panel.dockRight", "panel.dockBottom"), "terminal.toggle", "terminal.new", "terminal.newInEditor", "terminal.splitInEditor", "terminal.fullscreen", "-",
             new("移動",
                 "editor.navigateBack", "editor.navigateForward", "-",
                 "editor.goToLine", "editor.goToMatchingBracket", "-",

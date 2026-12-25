@@ -60,6 +60,16 @@ public class CaretCommandTests
         CollectionAssert.AreEqual((string[])[" a.fk:1  foo here", " b.fk:2  foo there", " gone.fk:8"], lsp.App.RowsOf(lsp.App.Workbench.BottomPanels.Current!.View)[..3]);
         lsp.App.ClickOn("b.fk:2");
         Assert.AreEqual("x\n  foo there", lsp.App.Text);
+        lsp.App.Press("alt+left");
+        Assert.AreEqual("foo here", lsp.App.Text);
+
+        lsp.App.Press("end");
+        lsp.App.Workbench.Commands["panel.references"].Run();
+        lsp.App.Press("enter");
+        Assert.AreEqual("x\n  foo there", lsp.App.Text);
+        lsp.App.Press("alt+left");
+        Assert.AreEqual("foo here", lsp.App.Text);
+        Assert.AreEqual(new Position(0, 8), lsp.App.Editor.Caret);
     }
 
     [TestMethod]

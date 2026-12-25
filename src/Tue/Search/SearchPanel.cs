@@ -297,9 +297,10 @@ sealed class SearchPanel : IPanel
 
     void OnPressed(int row, PointerEventArgs e)
     {
+        if (e.Button == TerminalMouseButton.Right) ContextMenu.Show(_list, Menu, e.UiX, e.UiY);
         if (row < 0 || e.Button != TerminalMouseButton.Left) return;
         if (IsOnButton(e)) Replace(row);
-        else if (_rows[row].Match >= 0) OpenMatch(row, focus: false);
+        else if (_rows[row].Match >= 0) OpenMatch(row, focus: _workbench.Settings.Editor.FocusOnOpen);
         else Toggle(_rows[row].File);
     }
 

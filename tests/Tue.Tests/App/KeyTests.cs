@@ -250,12 +250,12 @@ public class KeyTests
         using var app = new TestApp(KeyEncoding.Kitty, (".settings/settings.json", """{ "terminal": { "shell": "/bin/sh", "args": ["-c", "stty raw -echo; printf 'ready>'; exec cat -vet"] } }"""));
         app.Press("ctrl+`");
         app.WaitFor(() => app.Screen.Contains("ready>"), "the program");
-        app.Press("ctrl+k", "ctrl+r", "ctrl+h", "ctrl+p", "ctrl+w", "alt+f", "alt+.");
-        app.WaitFor(() => app.Screen.Contains("ready>^K^R^H^P^W^[f^[."), "the keys");
+        app.Press("ctrl+k", "ctrl+r", "ctrl+h", "ctrl+p", "ctrl+w", "ctrl+6", "alt+f", "alt+.");
+        app.WaitFor(() => app.Screen.Contains("ready>^K^R^H^P^W^^^[f^[."), "the keys");
         app.Press("ctrl+shift+f");
         Assert.IsInstanceOfType<SearchPanel>(app.Workbench.Sidebar.Current);
         Assert.IsNotInstanceOfType<TerminalPane>(app.Workbench.Focused);
-        app.Press("ctrl+`", "ctrl+`");
+        app.Press("ctrl+`");
         Assert.IsInstanceOfType<TerminalPane>(app.Workbench.Focused);
         app.Workbench.Copy("clip");
         app.Press("ctrl+shift+v");
@@ -272,7 +272,7 @@ public class KeyTests
         Assert.Contains($"{palette} ", app.Screen);
         app.Press("alt+f");
         Assert.Contains(saveAs, app.Screen);
-        app.Press("escape", "f1", "ctrl+p");
+        app.Press("escape", palette);
         app.Type("sidebar.explorer");
         Assert.Contains(explorer, app.Screen);
     }

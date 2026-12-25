@@ -292,7 +292,12 @@ sealed class MenuSheet : Visual, IModalVisual
         _isArmed = true;
         if (TitleAt(e.UiX, e.UiY) is >= 0 and var menu && (menu != _menu || _levels.Count == 0)) Turn(menu, open: true, byKey: false);
         else if (RowAt(e.UiX, e.UiY) is not var (level, row)) Close();
-        else if (row >= 0 && level.Selected != row) Point(level, row);
+        else if (row >= 0 && level.Selected != row)
+        {
+            Point(level, row);
+            // In a small window the submenu can still open over the pointer.
+            _isArmed = RowAt(e.UiX, e.UiY)?.Level == level;
+        }
     }
 
     /// <summary>Entries run when the button is let go, so a press on the title can go on to an entry. The click that opened the menu does not count.</summary>
@@ -331,6 +336,12 @@ sealed class MenuSheet : Visual, IModalVisual
             var parent = BoxOf(index - 1);
             (x, y) = (parent.Right - 1, parent.Y + level.Row - _levels[index - 1].Top);
             if (x + width > window.Right) x = parent.X - width + 1;
+            if (x < window.X)
+            {
+                // Next to the entry rather than over it, because the pointer is there.
+                x = window.Right - width;
+                y += y + 2 + height <= window.Bottom ? 2 : 1 - height;
+            }
         }
         else
         {

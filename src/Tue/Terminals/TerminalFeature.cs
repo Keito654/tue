@@ -13,7 +13,7 @@ static class TerminalFeature
 
         Global("terminal.toggle", "ターミナルの切り替え", "ctrl+`|ctrl+t", () =>
         {
-            if (workbench.IsBottomPanelVisible && workbench.BottomPanels.Current == panel) workbench.ShowBottomPanel(false);
+            if (workbench.IsBottomPanelVisible && panel.HasFocusWithin) workbench.ShowBottomPanel(false);
             else workbench.ShowPanel(panel);
         });
         Global("terminal.fullscreen", "ターミナルの最大化", "alt+t", () => workbench.MaximizeBottomPanel(panel));

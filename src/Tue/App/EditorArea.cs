@@ -9,7 +9,7 @@ using XenoAtom.Terminal.UI.Rendering;
 
 namespace Tue.App;
 
-sealed class EditorGroup : Visual, IFramed
+sealed partial class EditorGroup : Visual, IFramed, IHasMenu
 {
     /// <summary>With fewer rows than this, the text needs those that the tabs would take.</summary>
     const int LeastRowsWithTabs = 6;
@@ -34,18 +34,11 @@ sealed class EditorGroup : Visual, IFramed
             Select = i => { if (_tabs.Count > 0) Select(i); area.Focus(FocusTarget); },
             Close = i => area.RequestClose(this, _tabs[i]),
             Pin = i => { if (_tabs.Count == 0) return; _tabs[i].IsPreview = false; Redraw(); },
-            Move = (from, to) =>
-            {
-                var tab = _tabs[from];
-                _tabs.RemoveAt(from);
-                _tabs.Insert(to, tab);
-                Selected = to;
-                Redraw();
-            },
-            Menu = i => { if (_tabs.Count > 0) Select(i); return area.TabMenu(this); },
+            Move = Move,
+            Menu = i => { if (_tabs.Count > 0) Select(i); return area.TabMenu(this, _tabs.ElementAtOrDefault(i)); },
             IsHighlighted = () => area.IsActiveMarked && area.Active == this,
         };
-        _menu = new Chip(() => Icons.More, () => ContextMenu.Show(this, area.TabMenu(this), Bounds.Right - 2, Bounds.Y + TabStrip.Rows - 1));
+        _menu = new Chip(() => Icons.More, OpenMenu);
         _content = _welcome = new Welcome(area.CommandTable);
         HorizontalAlignment = Align.Stretch;
         VerticalAlignment = Align.Stretch;
@@ -84,20 +77,21 @@ sealed class EditorGroup : Visual, IFramed
         Select(Selected + 1);
     }
 
-    public void Remove(Tab tab)
+    /// <param name="close">False for a tab that goes on in another group.</param>
+    public void Remove(Tab tab, bool close = true)
     {
         var at = _tabs.IndexOf(tab);
         if (at < 0) return;
         _tabs.RemoveAt(at);
-        Release(tab);
+        Release(tab, close);
         Select(at < Selected ? Selected - 1 : Math.Min(Selected, _tabs.Count - 1));
     }
 
-    void Release(Tab tab)
+    void Release(Tab tab, bool close = true)
     {
         tab.Changed -= OnTabChanged;
         if (ReferenceEquals(_content, tab.View)) SetContent(_welcome);
-        tab.OnClosed();
+        if (close) tab.OnClosed();
     }
 
     public void Select(int index)
@@ -176,7 +170,7 @@ sealed class EditorGroup : Visual, IFramed
     protected override void OnPointerPressed(PointerEventArgs e) => _area.Active = this;
 }
 
-sealed class EditorArea : Visual, IFramed
+sealed partial class EditorArea : Visual, IFramed
 {
     const int MaxGroups = 16;
 
@@ -195,7 +189,8 @@ sealed class EditorArea : Visual, IFramed
     }
 
     public required Action<EditorGroup, Tab> RequestClose { get; init; }
-    public required Func<EditorGroup, IEnumerable<MenuItem>> TabMenu { get; init; }
+    /// <summary>What a tab offers, or without one the whole group.</summary>
+    public required Func<EditorGroup, Tab?, IEnumerable<MenuItem>> TabMenu { get; init; }
     public required Func<TabBarStyle> TabBarStyle { get; init; }
     public required Func<bool> MarksActive { get; init; }
     public CommandTable CommandTable { get; }
@@ -212,6 +207,7 @@ sealed class EditorArea : Visual, IFramed
         set
         {
             if (_active == value) return;
+            ShowAll();
             var old = _active;
             _active = value;
             old.Redraw();
@@ -242,6 +238,7 @@ sealed class EditorArea : Visual, IFramed
     public EditorGroup? Split(bool sideBySide)
     {
         if (Groups.Count >= MaxGroups) return null;
+        ShowAll();
         var (group, added) = (Active, new EditorGroup(this));
         var split = new SplitPane(sideBySide, SplitPane.Sizing.Ratio, 0.5) { IsFramed = true };
         Swap(group, split);
@@ -254,6 +251,7 @@ sealed class EditorArea : Visual, IFramed
     public void Collapse(EditorGroup group)
     {
         if (group.Tabs.Count > 0 || group.Parent is not SplitPane split) return;
+        ShowAll();
         var sibling = split.First == group ? split.Second! : split.First!;
         split.First = split.Second = null;
         Swap(split, sibling);
@@ -275,9 +273,12 @@ sealed class EditorArea : Visual, IFramed
 
     public EditorGroup? Neighbor(int dx, int dy)
     {
-        var from = Active.Bounds;
-        return Groups.Where(g => g != Active && (dx < 0 ? g.Bounds.Right <= from.X : dx > 0 ? g.Bounds.X >= from.Right : dy < 0 ? g.Bounds.Bottom <= from.Y : g.Bounds.Y >= from.Bottom))
-            .MinBy(g => Math.Abs(g.Bounds.X - from.X) + Math.Abs(g.Bounds.Y - from.Y));
+        var here = PlaceOf(Active);
+        return (from g in Groups
+                let place = PlaceOf(g)
+                where g != Active && (dx < 0 ? place.Right <= here.X : dx > 0 ? place.X >= here.Right : dy < 0 ? place.Bottom <= here.Y : place.Y >= here.Bottom)
+                orderby Math.Abs(place.X - here.X) + Math.Abs(place.Y - here.Y)
+                select g).FirstOrDefault();
     }
 
     protected override int ChildrenCount => 1;

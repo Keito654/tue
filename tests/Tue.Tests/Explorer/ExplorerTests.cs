@@ -271,7 +271,7 @@ public class ExplorerTests
         Settings(app, """{ "explorer": { "useTrash": false } }""");
         app.ClickOn("src");
         app.ClickOn("main.cs");
-        app.Press("ctrl+k e", "left", "m");
+        app.Press("left", "m");
         app.ClickOn("削除");
         StringAssert.Contains(app.Screen, "元に戻せません");
         app.Press("escape");

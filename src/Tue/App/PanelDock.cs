@@ -29,7 +29,7 @@ interface IPanel
 }
 
 /// <summary>Panels that share a place: a line, a row with their names, another line, and the one that is chosen. The sidebar is one of these, and so is what lies below the editors.</summary>
-sealed class PanelDock : Visual, IFramed
+sealed class PanelDock : Visual, IFramed, IHasMenu
 {
     const int HeaderRows = 3;
 
