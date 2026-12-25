@@ -46,7 +46,8 @@ sealed class ExplorerPanel : IPanel
     }
 
     public string Id => "explorer";
-    public string Title => "エクスプローラー";
+    /// <remarks>Short, so that the changes have room next to it.</remarks>
+    public string Title => "ファイル";
     public Icon? Icon => Icons.PanelExplorer;
     public Visual View { get; }
     public Visual FocusTarget => _filterRow.IsVisible ? _filter : _list;

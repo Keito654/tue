@@ -11,6 +11,7 @@ sealed class CaretCommands
     readonly Workbench _workbench;
     readonly LanguageServers _servers;
     readonly Stack<(Document Document, int Version, Position At)> _jumps = [];
+    readonly PlacesPanel _references;
     RowList? _box;
 
     public CaretCommands(Workbench workbench, LanguageServers servers)
@@ -22,6 +23,9 @@ sealed class CaretCommands
         Add("editor.goToTypeDefinition", "型の定義へ移動", "ctrl+k shift+d", editor => Find(editor, "typeDefinition", "型の定義"));
         Add("editor.findReferences", "参照を検索", "shift+f12|shift+alt+f12", editor => Find(editor, "references", "参照"));
         Add("editor.navigateBack", "前の場所へ戻る", "pc:alt+left|ctrl+alt+-|mac:ctrl+-|ctrl+k -", _ => GoBack());
+        _references = new PlacesPanel(workbench, "references", "参照", "「参照を検索」で見つかった場所がここに残ります");
+        workbench.BottomPanels.Add(_references);
+        workbench.Commands.Add("panel.references", "参照のパネル", null, Scope.App, () => workbench.ShowPanel(_references));
         workbench.CaretMoved += () => { if (_box is { } box && workbench.ActiveEditor is { } editor && editor.Popup == box) editor.ClosePopup(); };
 
         void Add(string id, string title, string keys, Action<EditorView> run) => workbench.Commands.Add(id, title, keys, Scope.Editor, () => run(workbench.ActiveEditor!));
@@ -73,8 +77,12 @@ sealed class CaretCommands
             if (found.Count == 0) { _workbench.Info($"{name}が見つかりませんでした"); return; }
             if (found.Count == 1 && feature != "references") { Jump(found[0]); return; }
             var texts = found.Select(place => _workbench.FindDocument(place.Path)?.Buffer is { } open ? open[Math.Min(place.Span.Start.Line, open.LineCount - 1)] : null).ToArray();
-            _workbench.Ask(editor, Task.Run(() => Read(found, texts)), lines => Picker.Show(_workbench, $"{name} ({found.Count} 件)", "ファイル名や行の内容で絞り込み",
-                [.. found.Zip(lines, (place, line) => _workbench.RowOf(place, line.Trim(), Palette.Muted, () => Jump(place)))]));
+            _workbench.Ask(editor, Task.Run(() => Read(found, texts)), lines =>
+            {
+                ListRow[] rows = [.. found.Zip(lines, (place, line) => _workbench.RowOf(place, line.Trim(), Palette.Muted, () => Jump(place)))];
+                if (feature == "references") _references.Show(rows);
+                Picker.Show(_workbench, $"{name} ({found.Count} 件)", "ファイル名や行の内容で絞り込み", rows);
+            });
         });
 
         void Jump(Location to)

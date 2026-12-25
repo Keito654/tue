@@ -35,7 +35,7 @@ sealed partial class Workbench
         Editors.ActiveChanged += () => { ActiveEditorChanged?.Invoke(); _status.Redraw(); };
         Editors.TabChanged += _status.Redraw;
         Sidebar = new PanelDock(Focus) { TabStyle = () => Settings.Sidebar.TabStyle, Order = () => Settings.Sidebar.PanelOrder, CommonMenu = () => MenuOf("sidebar.movePanelLeft", "sidebar.movePanelRight") };
-        BottomPanels = new PanelDock(Focus) { CommonMenu = () => MenuOf(Settings.Panel.Position == PanelPosition.Right ? "panel.dockBottom" : "panel.dockRight") };
+        BottomPanels = new PanelDock(Focus) { CommonMenu = () => MenuOf(Settings.Panel.Position == PanelPosition.Right ? "panel.dockBottom" : "panel.dockRight", "panel.toggle") };
         _main = new SplitPane(sideBySide: false, SplitPane.Sizing.Second, PanelHeight) { IsFramed = true, First = Editors, Second = BottomPanels };
         _main.Open(false);
         _body = new SplitPane(sideBySide: true, SplitPane.Sizing.First, Settings.Sidebar.Width) { IsFramed = true, First = Sidebar, Second = _main };

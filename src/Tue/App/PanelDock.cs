@@ -184,6 +184,7 @@ sealed class PanelHeader : Visual, IHasPointerShape
     {
         _ = _version.Value;
         var ((shown, hidden), end) = (Place(), Bounds.X);
+        var limit = Bounds.Right - (hidden.Count > 0 ? MoreCells : 0);
         foreach (var (panel, label, start, next) in shown)
         {
             var (x, style) = (start + 1, panel == _dock.Current ? Palette.ActiveTab : Palette.InactiveTab);
@@ -192,10 +193,10 @@ sealed class PanelHeader : Visual, IHasPointerShape
                 buffer.Write(x, Bounds.Y, Icons.Dirty, style.WithForeground(Palette.Warning));
                 x += 2;
             }
-            buffer.Write(x, Bounds.Y, CellText.Fit(label, Math.Max(0, Bounds.Right - x)), style);
+            buffer.Write(x, Bounds.Y, CellText.Fit(label, Math.Max(0, limit - x)), style);
             end = next;
         }
-        if (hidden.Count > 0) buffer.Write(Bounds.Right - 2, Bounds.Y, "»", Palette.InactiveTab);
+        if (hidden.Count > 0) buffer.Write(Bounds.Right - 2, Bounds.Y, "»", hidden.Exists(panel => panel.HasNews) ? Palette.InactiveTab.WithForeground(Palette.Warning) : Palette.InactiveTab);
         else if (_dock.Current?.Note is { Length: > 0 } note && CellText.Fit(note, Math.Max(0, Bounds.Right - end - 3)) is { Length: > 1 } fitting)
             buffer.Write(Bounds.Right - 1 - CellText.Width(fitting, 4), Bounds.Y, fitting, Palette.InactiveTab);
     }
@@ -208,12 +209,12 @@ sealed class PanelHeader : Visual, IHasPointerShape
         e.Handled = true;
         if (e.IsSecondReport()) return;
         var (shown, hidden) = Place();
-        if (shown.Find(tab => e.UiX >= tab.Start && e.UiX < tab.End).Panel is { } panel)
+        if (hidden.Count > 0 && e.UiX >= Bounds.Right - MoreCells)
+            ContextMenu.Show(this, hidden.Select(other => new MenuItem((other.HasNews ? $"{Icons.Dirty} " : "") + LabelOf(other, _dock.TabStyle() == SidebarTabStyle.Icon ? SidebarTabStyle.LabelIcon : _dock.TabStyle()), () => Select(other))), Bounds.Right - 2, Bounds.Y + 1);
+        else if (shown.Find(tab => e.UiX >= tab.Start && e.UiX < tab.End).Panel is { } panel)
         {
             Select(panel);
             if (e.Button == TerminalMouseButton.Right) ContextMenu.Show(this, _dock.CommonMenu(), e.UiX, e.UiY);
         }
-        else if (hidden.Count > 0 && e.UiX >= Bounds.Right - MoreCells)
-            ContextMenu.Show(this, hidden.Select(other => new MenuItem(LabelOf(other, _dock.TabStyle() == SidebarTabStyle.Icon ? SidebarTabStyle.LabelIcon : _dock.TabStyle()), () => Select(other))), Bounds.Right - 2, Bounds.Y + 1);
     }
 }

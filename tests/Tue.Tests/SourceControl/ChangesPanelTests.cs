@@ -201,6 +201,22 @@ public class ChangesPanelTests
     }
 
     [TestMethod]
+    public void A_dot_in_the_header_tells_of_changes()
+    {
+        using var app = Repo.Create(("a.txt", "1\n"));
+        app.Open("a.txt");
+        app.WaitForText("init");
+        Assert.DoesNotContain("● 変更", app.Screen);
+        app.Type("x");
+        app.Press("ctrl+s");
+        app.WaitForText("● 変更");
+        app.Workbench.ChangeSettings(("sidebar.width", 14));
+        app.WaitFor(() => !app.Screen.Contains("● 変更"), "the short header");
+        app.ClickOn("»");
+        Assert.Contains("● 変更", app.Screen);
+    }
+
+    [TestMethod]
     public void A_folder_outside_of_git_can_become_a_repository()
     {
         using var app = new TestApp(("a.txt", "1\n"));

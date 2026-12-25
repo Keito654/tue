@@ -49,6 +49,24 @@ public class ProblemTests
     }
 
     [TestMethod]
+    public void The_panel_below_follows_the_problems()
+    {
+        using var lsp = new LspApp($"\"#notify\": {Published("$uri", Problem(0, 0, 3, 2, "later"), Problem(1, 1, 3, 1, "bad"))}", files: ("a.fk", "foo\nabc"));
+        lsp.App.Workbench.Commands["panel.problems"].Run();
+        lsp.App.Tick();
+        string[] Rows() => lsp.App.RowsOf(lsp.App.Workbench.BottomPanels.Current!.View);
+        Assert.AreEqual(" 問題はありません", Rows()[0]);
+        lsp.Open("a.fk");
+        lsp.App.WaitFor(() => Rows()[0].Contains("a.fk"), "the problems");
+        CollectionAssert.AreEqual((string[])[" a.fk:2  bad", " a.fk:1  later", ""], Rows()[..3]);
+        Assert.Contains("2 件", lsp.App.Screen);
+        lsp.App.Workbench.Commands["panel.problems"].Run();
+        lsp.App.Press("enter");
+        Assert.AreEqual((lsp.App.Editor, new Position(1, 1)), (lsp.App.Workbench.Focused, lsp.App.Editor.Caret));
+        Assert.IsTrue(lsp.App.Workbench.IsBottomPanelVisible);
+    }
+
+    [TestMethod]
     public void Problems_move_with_the_text_until_the_next_report()
     {
         using var lsp = new LspApp("\"textDocument/diagnostic\": { \"kind\": \"full\", \"items\": [" + Problem(0, 0, 3, 1, "bad") + "] }", LspApp.AllFeatures + ", \"diagnosticProvider\": { \"identifier\": \"x\" }", files: ("a.fk", "foo bar"));

@@ -42,6 +42,7 @@ sealed class ChangesPanel : IPanel
     public string Id => "changes";
     public string Title => "変更";
     public Icon? Icon => Icons.PanelChanges;
+    public bool HasNews => _model.Ready?.Status is { } status && status.Conflicts.Count + status.Staged.Count + status.Unstaged.Count > 0;
     public Visual View { get; }
     public Visual FocusTarget => _list.FocusTarget;
     bool IsCurrent => _workbench.Sidebar.Current == this;

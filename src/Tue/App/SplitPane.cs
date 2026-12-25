@@ -26,6 +26,8 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
     Visual? _first;
     Visual? _second;
     bool _dragging;
+    /// <summary>Whether the user chose the size here. Any other size has to leave a third to the other side.</summary>
+    bool _isChosen;
     bool _isOverGrip;
     int _slide;
 
@@ -43,7 +45,7 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
     public Visual? First { get => _first; set { Replace(ref _first, value); _shown.Value++; } }
     public Visual? Second { get => _second; set { Replace(ref _second, value); _shown.Value++; } }
     public bool IsSideBySide { get => _sideBySide; set { _sideBySide = value; _shown.Value++; } }
-    public double PaneSize { get => _size.Value; set => _size.Value = value; }
+    public double PaneSize { get => _size.Value; set => (_isChosen, _size.Value) = (false, value); }
 
     void Replace(ref Visual? field, Visual? value)
     {
@@ -70,7 +72,8 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
             Sizing.Second => room - (int)_size.Value,
             _ => (int)Math.Round(room * _size.Value),
         };
-        return Math.Clamp(wanted, least, room - least);
+        var rest = _isChosen ? least : Math.Max(least, room / 3);
+        return _sizing == Sizing.First ? Math.Clamp(wanted, least, room - rest) : Math.Clamp(wanted, _sizing == Sizing.Second ? rest : least, room - least);
     }
 
     /// <summary>Where the parts lie. The second one keeps its size while it slides, so that a terminal in it need not follow every step.</summary>
@@ -128,13 +131,13 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
             var open = Math.Min((_first as IFramed)?.OpenRows(atLeft: false) ?? 0, (_second as IFramed)?.OpenRows(atLeft: true) ?? 0);
             lines.AddVertical(first.Right, Bounds.Y + open, Bounds.Height - open);
         }
-        if (_isHot.Value) lines.Color(_sideBySide ? Grip with { Y = Bounds.Y - 1, Height = Bounds.Height + 2 } : Grip with { X = Bounds.X - 1, Width = Bounds.Width + 2 }, Palette.BorderHover);
+        if (IsMarked) lines.Color(_sideBySide ? Grip with { Y = Bounds.Y - 1, Height = Bounds.Height + 2 } : Grip with { X = Bounds.X - 1, Width = Bounds.Width + 2 }, Palette.BorderHover);
     }
 
     protected override void RenderOverride(CellBuffer buffer)
     {
         if (IsFramed || !HasBoth) return;
-        var (style, grip) = (Palette.Base.WithForeground(_isHot.Value ? Palette.BorderHover : Palette.Border), Grip);
+        var (style, grip) = (Palette.Base.WithForeground(IsMarked ? Palette.BorderHover : Palette.Border), Grip);
         for (var y = grip.Y; y < grip.Bottom; y++)
             for (var x = grip.X; x < grip.Right; x++) buffer.SetCell(x, y, _sideBySide ? Palette.Lines.Vertical : Palette.Lines.Horizontal, style);
     }
@@ -153,12 +156,14 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
 
     public string? ShapeAt(int x, int y) => _dragging || Grip.Contains(x, y) ? _sideBySide ? "ew-resize" : "ns-resize" : null;
 
+    bool IsMarked => _isHot.Value && Frame.Around(this)?.Look().HighlightDividers == true;
+
     void Hover(bool isOver)
     {
         if (_isOverGrip == isOver) return;
         _isOverGrip = isOver;
         if (!isOver) { if (!_dragging) _isHot.Value = false; return; }
-        if (Frame.Around(this)?.Look().HighlightDividers != true || App is not { } app) return;
+        if (App is not { } app) return;
         _ = Task.Delay(HoverDelay).ContinueWith(_ => app.Post(() => { if (_isOverGrip) _isHot.Value = true; }), TaskScheduler.Default);
     }
 
@@ -172,7 +177,7 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
         if (e.Button != TerminalMouseButton.Left || !Grip.Contains(e.UiX, e.UiY)) return;
         e.Handled = _dragging = true;
         if (_share.Value < 1) { _slide++; _share.Value = 1; IsOpen = true; }
-        if (Frame.Around(this)?.Look().HighlightDividers == true) _isHot.Value = true;
+        _isHot.Value = true;
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
@@ -182,6 +187,7 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
         var length = _sideBySide ? Bounds.Width : Bounds.Height;
         var at = _sideBySide ? e.UiX - Bounds.X : e.UiY - Bounds.Y - (Grip.Y - Place(Bounds).First.Bottom);
         var room = Math.Max(1, length - Gap);
+        _isChosen = true;
         _size.Value = _sizing switch
         {
             Sizing.First => Math.Clamp(at, 3, Math.Max(3, room - 3)),
@@ -204,7 +210,7 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
         if (!HasBoth) return;
         var (first, second) = Place(Bounds);
         var side = _sizing == Sizing.First ? first : second;
-        _size.Value = Math.Max(3, (_sideBySide ? side.Width : side.Height) + step);
+        (_isChosen, _size.Value) = (true, Math.Max(3, (_sideBySide ? side.Width : side.Height) + step));
     }
 
     Visual? Side => _sizing == Sizing.First ? _first : _second;

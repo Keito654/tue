@@ -21,6 +21,8 @@ sealed class TabStrip : Visual, IFramed, IHasPointerShape
     const int ArrowCells = 3;
     const int MenuCells = 4;
     const int WheelCells = 6;
+    /// <summary>In less room than this, the arrows would leave nothing of the tabs.</summary>
+    const int LeastRoomWithArrows = 14;
 
     readonly record struct Place(int Tab, string Name, int Start, int End);
     /// <summary>Which part of the row the tabs have, and where each of them stands. Those that stick out of it are cut.</summary>
@@ -67,13 +69,13 @@ sealed class TabStrip : Visual, IFramed, IHasPointerShape
             places[i] = new(i, name, total, total += width);
         }
         var room = Math.Max(0, Bounds.Width - MenuCells);
-        var arrows = total > room ? ArrowCells : 0;
+        var arrows = total > room && room >= LeastRoomWithArrows ? ArrowCells : 0;
         room = Math.Max(0, room - 2 * arrows);
         if (_leftBehind != selected) _leftBehind = null;
         if (selected >= 0 && _leftBehind is null && _pressed < 0) _offset = Math.Min(Math.Max(_offset, places[selected].End - room), places[selected].Start);
         _offset = Math.Clamp(_offset, 0, Math.Max(0, total - room));
         var left = Bounds.X + arrows;
-        return new(tabs, selected, [.. places.Select(place => place with { Start = place.Start + left - _offset, End = place.End + left - _offset })], left, left + room, _offset > 0, total - _offset > room);
+        return new(tabs, selected, [.. places.Select(place => place with { Start = place.Start + left - _offset, End = place.End + left - _offset })], left, left + room, arrows > 0 && _offset > 0, arrows > 0 && total - _offset > room);
     }
 
     public void AddLines(FrameLines lines)

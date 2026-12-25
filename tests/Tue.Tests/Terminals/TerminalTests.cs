@@ -90,6 +90,26 @@ public class TerminalTests
     }
 
     [TestMethod]
+    public void Several_terminals_have_numbers_at_the_left()
+    {
+        Start("printf 'ready>'; exec cat");
+        WaitFor("ready>");
+        Assert.DoesNotContain("[>1]", Screen);
+        _app.Workbench.Commands["terminal.new"].Run();
+        WaitFor("[ 1]│ready>");
+        Assert.Contains("[>2]", Screen);
+        Assert.Contains("────┬───", Screen);
+        Assert.Contains("┴────┴───", Screen);
+        _app.ClickOn("[ 1]");
+        Assert.Contains("[>1]", Screen);
+        var (x, y) = _app.Find("[ 2]");
+        _app.Driver.Click(x, y, XenoAtom.Terminal.TerminalMouseButton.Middle);
+        _app.Tick();
+        Assert.DoesNotContain("[>1]", Screen);
+        Assert.IsTrue(_app.Workbench.IsBottomPanelVisible);
+    }
+
+    [TestMethod]
     [DataRow("日本語\u007f\u007f𠮟👍\u007f")]
     [DataRow("\u007f\u007f\u007f")]
     [DataRow("\u007f語")]
