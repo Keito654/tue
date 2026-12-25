@@ -76,3 +76,7 @@ ts	phase	decision	why	evidence	result
 2026-12-25T18:05:14Z	input	Ctrl は macOS でも Windows と同じ意味にし、⌘ のキーは端末が渡すときだけ効かせる	多くの端末は ⌘ を自分で使い、中のプログラムへ渡さない	Ghostty の既定のキー割り当て	VS Code の macOS 版にある Ctrl+文字の移動 (Emacs 風) は入れない
 2026-12-25T18:05:14Z	input	macOS では ESC b と ESC f を Option+Left と Option+Right と読む	Ghostty などがこの符号を送る。以前は Option+Right で「ファイル」メニューが開いた	ghostty +list-keybinds --default	引き換えに macOS では Alt+F で「ファイル」メニューが開かない。F10 で開けるようにする
 2026-12-25T18:05:14Z	input	ターミナルの中でも Ctrl+J と Ctrl+PageUp/PageDown はエディタが取る	VS Code と同じ	VS Code の terminal.integrated.commandsToSkipShell の既定	Ctrl+J を改行に使うプログラムのために、keybindings.json での外し方を文書に書いた
+2026-12-25T18:47:01Z	settings	設定の項目を1つの表に持ち、設定画面とオプションメニューの両方をそこから作る	項目の書き忘れと選択肢のずれを防ぐ	src/Tue/Settings/SettingTable.cs、SettingsTabTests	設定を足して表に足し忘れるとテストが落ちる
+2026-12-25T18:47:01Z	settings	適用していない変更は、タブを閉じると確認なしで捨てる。残っている件数を画面に出す	確認なしで捨てるのは ttt と同じ。件数は tue だけの表示で、気づかずに捨てるのを防ぐ	ttt v2.0.0 の実物の動き、SettingsTabTests	ttt との違いは件数の表示だけ
+2026-12-25T18:47:01Z	menu	メニューの部品を自前にする	フレームワークのメニューには、右寄せのキーと ✓ の場所がない	src/Tue/App/Menus.cs、MenuTests	機能側はコマンドを登録するだけで、並びは Workbench.Menus.cs が決める
+2026-12-25T18:47:01Z	input	キー設定の画面では、重なったキーを相手から消さず、知らせるだけにする	ttt は相手のキーを消すが、気づかないうちに別のコマンドのキーがなくなる	KeybindingsDialogTests	自分で決めたキーが既定のキーより優先される

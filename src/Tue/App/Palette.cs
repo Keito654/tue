@@ -175,8 +175,6 @@ static class Palette
     {
         root.Style(Theme);
         root.Style(DialogStyle.Default with { LabelBackgroundStyle = PopupBase | TextStyle.Bold });
-        root.Style(MenuBarStyle.Default with { BarStyle = MenuItem, ItemStyle = MenuItem, ItemHoverStyle = MenuActive, ItemOpenStyle = MenuActive, ItemSelectedStyle = MenuActive });
-        root.Style(MenuListStyle.Default with { ItemStyle = PopupBase, SelectedStyle = PopupSelectedRow, HoveredStyle = PopupSelectedRow, DisabledStyle = PopupDim, SeparatorStyle = PopupBase.WithForeground(Border) });
         root.Style(ButtonStyle.Default with { Padding = new(1, 0, 1, 0), Normal = Button, Hovered = ButtonFocused, Pressed = ButtonFocused, Focused = ButtonFocused });
     }
 
