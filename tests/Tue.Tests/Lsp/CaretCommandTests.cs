@@ -9,9 +9,8 @@ public class CaretCommandTests
 
     [TestMethod]
     [DataRow("f12", "definition")]
-    [DataRow("shift+f12", "implementation")]
-    [DataRow("ctrl+l i", "implementation")]
-    [DataRow("ctrl+l t", "typeDefinition")]
+    [DataRow("ctrl+f12", "implementation")]
+    [DataRow("ctrl+k shift+d", "typeDefinition")]
     public void A_jump_goes_to_the_place_and_back(string key, string feature)
     {
         using var lsp = new LspApp($"\"textDocument/{feature}\": [{Place("$root/dir%20x/%E6%97%A5.fk", 1, 5, 7)}]", files: [("a.fk", "𠮟👍 call"), ("dir x/日.fk", "one\n𠮟👍 two")]);
@@ -20,10 +19,10 @@ public class CaretCommandTests
         lsp.App.WaitFor(() => lsp.App.Text.StartsWith("one"), "the jump");
         Assert.AreEqual(new Position(1, 5), lsp.App.Editor.Caret);
         Assert.AreEqual(5, (int?)lsp.Got($"textDocument/{feature}").Single()["params"]!["position"]!["character"]);
-        lsp.App.Press("ctrl+l b");
+        lsp.App.Press("alt+left");
         Assert.AreEqual("𠮟👍 call", lsp.App.Text);
         Assert.AreEqual(new Position(0, 5), lsp.App.Editor.Caret);
-        lsp.App.Press("ctrl+l b");
+        lsp.App.Press("alt+left");
         Assert.Contains("戻る場所がありません", lsp.App.Screen);
     }
 
@@ -34,7 +33,7 @@ public class CaretCommandTests
         lsp.Open("a.fk");
         lsp.App.Press("down", "down", "f12");
         lsp.App.WaitFor(() => lsp.App.Editor.Caret.Line == 0, "the jump");
-        lsp.App.Press("enter", "ctrl+l b");
+        lsp.App.Press("enter", "alt+left");
         Assert.AreEqual(new Position(3, 0), lsp.App.Editor.Caret);
     }
 
@@ -43,7 +42,7 @@ public class CaretCommandTests
     {
         using var lsp = new LspApp($"\"textDocument/references\": [{Place("$root/b.fk", 1, 2, 5)}, {Place("$uri", 0, 0, 3)}, {Place("$root/gone.fk", 7, 0, 3)}]", files: [("a.fk", "foo here"), ("b.fk", "x\n  foo there")]);
         lsp.Open("a.fk");
-        lsp.App.Press("ctrl+l r");
+        lsp.App.Press("shift+f12");
         lsp.App.WaitFor(() => lsp.App.Screen.Contains("参照 (3 件)"), "the list");
         Assert.Contains("a.fk:1  foo here", lsp.App.Screen);
         Assert.Contains("b.fk:2  foo there", lsp.App.Screen);
@@ -52,7 +51,7 @@ public class CaretCommandTests
         lsp.App.Press("enter");
         Assert.AreEqual("x\n  foo there", lsp.App.Text);
         Assert.AreEqual(new Position(1, 2), lsp.App.Editor.Caret);
-        lsp.App.Press("ctrl+l b");
+        lsp.App.Press("alt+left");
         Assert.AreEqual("foo here", lsp.App.Text);
     }
 
@@ -63,7 +62,7 @@ public class CaretCommandTests
         lsp.Open("a.fk");
         lsp.App.Press("f12");
         lsp.App.WaitFor(() => lsp.App.Screen.Contains("定義が見つかりませんでした"), "the message");
-        lsp.App.Press("shift+f12");
+        lsp.App.Press("ctrl+f12");
         lsp.App.WaitFor(() => lsp.App.Screen.Contains("no project"), "the error");
     }
 
@@ -78,7 +77,7 @@ public class CaretCommandTests
         lsp.App.Press("f12", key);
         lsp.WaitForMessage("textDocument/definition");
         lsp.App.Write(".server/go", "");
-        lsp.App.Press("ctrl+l", "escape");
+        lsp.App.Press("ctrl+k", "escape");
         for (var i = 0; i < 40; i++) { lsp.App.Tick(); Thread.Sleep(5); }
         Assert.AreEqual(0, lsp.App.Editor.Caret.Line);
     }

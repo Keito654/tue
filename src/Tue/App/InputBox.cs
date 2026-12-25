@@ -11,7 +11,7 @@ using XenoAtom.Terminal.UI.Rendering;
 namespace Tue.App;
 
 /// <remarks>The framework's TextBox measures half-width kana such as ﾊﾞ differently from terminals, which puts the IME one cell off.</remarks>
-sealed class InputBox : Visual, ICursorProvider, ITakesText
+sealed class InputBox : Visual, ICursorProvider, IHasScope, ITakesText
 {
     readonly TextBuffer _buffer;
     readonly State<int> _version = new(0);
@@ -30,6 +30,7 @@ sealed class InputBox : Visual, ICursorProvider, ITakesText
     }
 
     public TextGate Gate { get; }
+    public Scope Scope { get; init; } = Scope.App;
     public string Placeholder { get; }
     public string Value => _buffer[0];
 
@@ -96,7 +97,8 @@ sealed class InputBox : Visual, ICursorProvider, ITakesText
         var left = word ? CellText.Snap(Value, Words.Previous(Value, caret), forward: false) : caret > 0 ? CellText.Previous(Value, caret) : 0;
         var right = word ? CellText.Snap(Value, Words.Next(Value, caret), forward: true) : CellText.Next(Value, caret);
         void MoveTo(int column) => Select(shift ? _selection with { Caret = new(0, column) } : Selection.At(new(0, column)));
-        switch (e.Key, e.Char)
+        // The Command key does what Ctrl does.
+        switch (e.Key, e.Modifiers == TerminalModifiers.Meta && e.Char is { } c ? (char)(c & 0x1f) : e.Char)
         {
             case (TerminalKey.Left, _): MoveTo(_selection.IsEmpty || shift ? left : _selection.Span.Start.Column); break;
             case (TerminalKey.Right, _): MoveTo(_selection.IsEmpty || shift ? right : _selection.Span.End.Column); break;

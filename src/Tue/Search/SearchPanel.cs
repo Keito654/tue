@@ -20,10 +20,10 @@ sealed class SearchPanel : IPanel
 
     readonly Workbench _workbench;
     readonly Replacer _replacer;
-    readonly InputBox _find = new("検索");
-    readonly InputBox _replace = new("置換");
-    readonly InputBox _include = new("含める 例: *.cs, src/**");
-    readonly InputBox _exclude = new("除外 例: *.min.js, dist/**");
+    readonly InputBox _find = new("検索") { Scope = Scope.Search };
+    readonly InputBox _replace = new("置換") { Scope = Scope.Search };
+    readonly InputBox _include = new("含める 例: *.cs, src/**") { Scope = Scope.Search };
+    readonly InputBox _exclude = new("除外 例: *.min.js, dist/**") { Scope = Scope.Search };
     readonly DockRow _replaceRow;
     readonly RowList _list;
     readonly State<string> _summary = new("");
@@ -45,7 +45,7 @@ sealed class SearchPanel : IPanel
     {
         _workbench = workbench;
         _replacer = new Replacer(workbench);
-        _list = new RowList { Count = () => _rows.Count, Draw = Draw, Pressed = OnPressed, DoubleClicked = OnDoubleClicked, Key = OnListKey, Placeholder = () => _error };
+        _list = new RowList { Scope = Scope.Search, Count = () => _rows.Count, Draw = Draw, Pressed = OnPressed, DoubleClicked = OnDoubleClicked, Key = OnListKey, Placeholder = () => _error };
         foreach (var field in (InputBox[])[_find, _replace, _include, _exclude])
         {
             field.Intercept = e => OnFieldKey(field, e);
@@ -57,8 +57,6 @@ sealed class SearchPanel : IPanel
             _replaceRow, new DockRow(_include), new DockRow(_exclude),
             new Note(() => _summary.Value)) { HorizontalAlignment = Align.Stretch };
         View = new DockLayout(top, _list, null);
-        // Alt+C opens a menu elsewhere, and such a command comes before the keys of a field.
-        View.AddCommand(new() { Id = "search.matchCase", LabelMarkup = "大文字と小文字を区別する", Gesture = new KeyGesture('c', TerminalModifiers.Alt), Execute = _ => ToggleCase() });
         workbench.RootChanged += SearchNow;
         workbench.FilesChanged += () => { if (IsShown) SearchAgain(); else _isOutdated = true; };
         workbench.Tick += () => { if (IsShown) OnShown(); };
@@ -71,7 +69,7 @@ sealed class SearchPanel : IPanel
     public IEnumerable<MenuItem> Menu =>
     [
         new MenuItem(_replaceRow.IsVisible ? "置換欄を閉じる" : "置換欄を開く", () => _replaceRow.IsVisible = !_replaceRow.IsVisible),
-        new MenuItem("すべて置換…", ReplaceAll) { Shortcut = "Alt+A" },
+        _workbench.Commands.Entry("sidebar.searchReplaceAll"),
         MenuItem.Separator(),
         new MenuItem("もう一度検索", SearchNow),
     ];
@@ -96,8 +94,8 @@ sealed class SearchPanel : IPanel
         _find.SelectAll();
     }
 
-    void ToggleCase() { _matchCase = !_matchCase; SearchNow(); }
-    void ToggleRegex() { _isRegex = !_isRegex; SearchNow(); }
+    public void ToggleCase() { _matchCase = !_matchCase; SearchNow(); }
+    public void ToggleRegex() { _isRegex = !_isRegex; SearchNow(); }
 
     void SearchNow() => Search(0);
 
@@ -240,17 +238,10 @@ sealed class SearchPanel : IPanel
 
     bool OnKey(Visual from, KeyEventArgs e)
     {
-        var alt = e.Modifiers.HasFlag(TerminalModifiers.Alt);
-        switch (e.Key, e.Char)
-        {
-            case (_, 'r' or 'R') when alt: ToggleRegex(); return true;
-            case (_, 'a' or 'A') when alt: ReplaceAll(); return true;
-            case (TerminalKey.Tab, _):
-                Visual[] stops = [_find, .. _replaceRow.IsVisible ? [_replace] : Array.Empty<Visual>(), _include, _exclude, .. _rows.Count > 0 ? [_list] : Array.Empty<Visual>()];
-                _workbench.Focus(stops[(Array.IndexOf(stops, from) + (e.Modifiers.HasFlag(TerminalModifiers.Shift) ? stops.Length - 1 : 1)) % stops.Length]);
-                return true;
-            default: return false;
-        }
+        if (e.Key != TerminalKey.Tab) return false;
+        Visual[] stops = [_find, .. _replaceRow.IsVisible ? [_replace] : Array.Empty<Visual>(), _include, _exclude, .. _rows.Count > 0 ? [_list] : Array.Empty<Visual>()];
+        _workbench.Focus(stops[(Array.IndexOf(stops, from) + (e.Modifiers.HasFlag(TerminalModifiers.Shift) ? stops.Length - 1 : 1)) % stops.Length]);
+        return true;
     }
 
     bool OnFieldKey(InputBox field, KeyEventArgs e)
@@ -301,6 +292,19 @@ sealed class SearchPanel : IPanel
         if (_rows[row].Match < 0) Toggle(_rows[row].File); else OpenMatch(row, focus: true);
     }
 
+    /// <summary>Opens the next result, wherever the focus is.</summary>
+    public void Step(int step)
+    {
+        for (var row = _list.Selected + step; row >= 0 && row < _rows.Count; row += step)
+        {
+            if (_rows[row].Match < 0) continue;
+            _list.Select(row);
+            OpenMatch(row, focus: true);
+            return;
+        }
+        _workbench.Info(_rows.Count == 0 ? "検索結果がありません" : step > 0 ? "最後の検索結果です" : "最初の検索結果です");
+    }
+
     void OpenMatch(int row, bool focus)
     {
         var file = _files[_rows[row].File];
@@ -314,7 +318,7 @@ sealed class SearchPanel : IPanel
         Replace([_files[file]], match < 0 ? null : _files[file].Matches[match]);
     }
 
-    void ReplaceAll()
+    public void ReplaceAll()
     {
         if (!_replaceRow.IsVisible) { _replaceRow.IsVisible = true; _workbench.Focus(_replace); return; }
         if (!CanReplace() || _files.Count == 0) return;

@@ -10,7 +10,7 @@ using XenoAtom.Terminal.UI.Styling;
 
 namespace Tue.App;
 
-sealed class RowList : Visual, ITakesText
+sealed class RowList : Visual, IHasScope, ITakesText
 {
     readonly State<int> _version = new(0);
     int _top;
@@ -26,6 +26,7 @@ sealed class RowList : Visual, ITakesText
     }
 
     public TextGate Gate { get; }
+    public Scope Scope { get; init; } = Scope.App;
     public required Func<int> Count { get; init; }
     public required Action<CellBuffer, int, Rectangle, Style> Draw { get; init; }
     public Action<int, PointerEventArgs>? Pressed { get; init; }

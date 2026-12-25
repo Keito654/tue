@@ -10,8 +10,6 @@ using XenoAtom.Terminal.UI.Input;
 
 namespace Tue.App;
 
-interface ITakesRawKeys;
-
 sealed partial class Workbench
 {
     static readonly TimeSpan TickInterval = TimeSpan.FromSeconds(2);
@@ -24,12 +22,14 @@ sealed partial class Workbench
     readonly List<Action> _beforeAttach = [];
     TerminalApp? _app;
 
-    public Workbench(string root, string settingsPath)
+    /// <param name="isMac">Which default keys to use. Null means those of this system.</param>
+    public Workbench(string root, string settingsPath, bool? isMac = null)
     {
         (Root, SettingsPath) = (FileNames.Real(Path.GetFullPath(root)), FileNames.Canonical(settingsPath));
+        KeybindingsPath = KeybindingsFile.PathBeside(SettingsPath);
         (Settings, var error) = SettingsFile.Load(SettingsPath);
-        Commands = new CommandTable(() => Focused, Post);
-        Editors = new EditorArea(Focus) { RequestClose = Close, TabMenu = TabMenu };
+        Commands = new CommandTable(() => Focused, () => Stroke.EncodingOf(_app), Post, isMac ?? OperatingSystem.IsMacOS());
+        Editors = new EditorArea(Focus) { RequestClose = Close, TabMenu = TabMenu, ShortcutOf = Commands.ShortcutOf };
         Editors.ActiveChanged += () => { ActiveEditorChanged?.Invoke(); _status.Redraw(); };
         Editors.TabChanged += _status.Redraw;
         Sidebar = new Sidebar(Focus);
@@ -37,7 +37,7 @@ sealed partial class Workbench
         _body = new SplitPane(sideBySide: true, SplitPane.Sizing.First, 32) { First = Sidebar, Second = _main };
         _body.Used += Commands.EndShortcut;
         _status.Hint = () => Commands.IsShortcutOpen ? "次のキーを待っています (Esc で取り消し)" : "";
-        View = new DockLayout(_menuBar, _body, _status);
+        View = new CommandRoot(Commands, new DockLayout(_menuBar, _body, _status));
         var (badTheme, badIcons) = (UseTheme(Settings.Theme), Icons.Use(Settings.Appearance));
         if ((error ?? badTheme ?? badIcons) is { } problem) _status.Show(problem, true, Post);
         RegisterCommands();
@@ -49,6 +49,7 @@ sealed partial class Workbench
     public Sidebar Sidebar { get; }
     public AppSettings Settings { get; private set; }
     public string SettingsPath { get; }
+    public string KeybindingsPath { get; }
 
     public string Root { get; private set; }
 
@@ -82,7 +83,7 @@ sealed partial class Workbench
     public void Attach(TerminalApp app)
     {
         app.RemoveGlobalCommand(TerminalApp.DefaultQuitCommandId);
-        foreach (var command in Commands.All) if (command.Gesture is not null) app.AddGlobalCommand(command);
+        ReloadKeybindings();
         foreach (var (title, _, ids) in _menus) _menuBar.Items.Add(Commands.Menu(title, [.. ids]));
         Action keepWide = KeepWideCharactersWhole;
         BindingManager.Current.ValueChanged += binding =>
@@ -99,12 +100,23 @@ sealed partial class Workbench
             _beforeAttach.Clear();
         }
         _ = TickForever();
+        _ = WaitForKeyEncoding();
+    }
+
+    /// <summary>The terminal tells soon after the start which keys it sends. The slowest ones are left to <see cref="TickForever"/>.</summary>
+    async Task WaitForKeyEncoding()
+    {
+        for (var i = 0; i < 10; i++)
+        {
+            await Task.Delay(100).ConfigureAwait(false);
+            Post(Commands.Refresh);
+        }
     }
 
     async Task TickForever()
     {
         using var timer = new PeriodicTimer(TickInterval);
-        while (await timer.WaitForNextTickAsync().ConfigureAwait(false)) Deliver(() => { ReloadChangedFiles(byOthers: true); Tick?.Invoke(); });
+        while (await timer.WaitForNextTickAsync().ConfigureAwait(false)) Deliver(() => { ReloadChangedFiles(byOthers: true); Commands.Refresh(); Tick?.Invoke(); });
     }
 
     public void Post(Action action)

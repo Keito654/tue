@@ -18,13 +18,13 @@ public class PreviewTests
 
     static void Preview(TestApp app, string shown)
     {
-        app.Press("ctrl+k v");
+        app.Press("ctrl+k shift+v");
         app.WaitFor(() => app.Text.Contains(shown), "the preview");
     }
 
     static EditorView PreviewRight(TestApp app, string shown)
     {
-        app.Workbench.Commands["markdown.previewRight"].Execute(app.Workbench.View);
+        app.Workbench.Commands["markdown.previewRight"].Run();
         var preview = app.Workbench.Editors.Groups[^1].Current!.Editor!;
         app.WaitFor(() => TextOf(preview).Contains(shown), "the preview");
         return preview;
@@ -40,7 +40,7 @@ public class PreviewTests
         app.Type("# 題");
         Preview(app, "題");
         Assert.AreEqual("題", app.Text);
-        app.Press("ctrl+k v");
+        app.Press("ctrl+k shift+v");
         Assert.AreEqual("# 題", app.Text);
         app.Type("名");
         Preview(app, "題名");
@@ -55,10 +55,10 @@ public class PreviewTests
     {
         using var app = new TestApp((file ?? "b", "本文"));
         if (file is not null) app.Open(file);
-        app.Press("ctrl+k v");
+        app.Press("ctrl+k shift+v");
         Assert.AreEqual(isMarkdown, app.Screen.Contains("(プレビュー)"));
         Assert.AreEqual(!isMarkdown, app.Screen.Contains("Markdown のファイル"));
-        app.Workbench.Commands["markdown.previewRight"].Execute(app.Workbench.View);
+        app.Workbench.Commands["markdown.previewRight"].Run();
         Assert.HasCount(isMarkdown ? 2 : 1, app.Workbench.Editors.Groups);
     }
 
@@ -70,7 +70,7 @@ public class PreviewTests
         app.Type("*強調*");
         Preview(app, "強調");
         Assert.AreEqual("強調", app.Text);
-        app.Press("ctrl+k v");
+        app.Press("ctrl+k shift+v");
         Assert.AreEqual("*強調*", app.Text);
         Assert.HasCount(2, Titles(app));
     }
@@ -83,9 +83,9 @@ public class PreviewTests
         app.Type("- ");
         app.WaitFor(() => app.Screen.Contains("◦ 本文"), "the list");
         Assert.AreEqual("- 本文", app.Text);
-        app.Press("ctrl+k v");
+        app.Press("ctrl+k shift+v");
         Assert.AreEqual(preview, app.Workbench.ActiveEditor);
-        app.Press("ctrl+k v");
+        app.Press("ctrl+k shift+v");
         Assert.AreEqual("- 本文", app.Text);
         Assert.HasCount(2, Titles(app));
     }
@@ -98,7 +98,7 @@ public class PreviewTests
         Preview(app, "段落100の本文");
         Assert.Contains(" 段落100の本文", app.Screen);
         Assert.AreEqual("段落100の本文", app.Editor.Document.Buffer[app.Editor.Caret.Line]);
-        app.Press("ctrl+k v", "ctrl+home", "ctrl+k v");
+        app.Press("ctrl+k shift+v", "ctrl+home", "ctrl+k shift+v");
         app.WaitFor(() => app.Screen.Contains(" 段落1の本文"), "the other place");
     }
 
@@ -109,7 +109,7 @@ public class PreviewTests
         var preview = PreviewRight(app, "段落200の本文");
         preview.ScrollTo(300, 0);
         var top = preview.Document.Buffer[300];
-        app.Type("新しい\n\n段落\n\n");
+        app.Type("新しい\r\r段落\r\r");
         app.WaitFor(() => TextOf(preview).Contains("新しい"), "the new text");
         Assert.AreEqual(304, preview.TopRow);
         Assert.AreEqual(top, preview.Document.Buffer[preview.TopRow]);
@@ -170,7 +170,7 @@ public class PreviewTests
         using var app = Opened("本文");
         app.Type("新しい");
         Preview(app, "新しい本文");
-        app.Press("ctrl+k v", "ctrl+w");
+        app.Press("ctrl+k shift+v", "ctrl+w");
         CollectionAssert.AreEqual(new[] { "a.md (プレビュー)" }, Titles(app));
         app.Press("ctrl+w");
         Assert.Contains("変更を保存しますか", app.Screen);
@@ -197,7 +197,7 @@ public class PreviewTests
         app.Type("新しい");
         app.Press("ctrl+end");
         Preview(app, "段落200の本文");
-        app.Press("ctrl+k v", "ctrl+w", "ctrl+k v");
+        app.Press("ctrl+k shift+v", "ctrl+w", "ctrl+k shift+v");
         CollectionAssert.AreEqual(new[] { "a.md (プレビュー)", "a.md" }, Titles(app));
         Assert.StartsWith("新しい## ", app.Text);
         Assert.AreEqual("段落200の本文", app.Editor.Document.Buffer[app.Editor.Caret.Line]);
@@ -210,7 +210,7 @@ public class PreviewTests
     {
         using var app = Opened("古い本文");
         Preview(app, "古い本文");
-        app.Press("ctrl+k v", "ctrl+w");
+        app.Press("ctrl+k shift+v", "ctrl+w");
         app.Write("a.md", "# 新しい題\n");
         app.WaitFor(() => app.Screen.Contains(" 新しい題"), "the text on the disk");
     }
@@ -220,7 +220,7 @@ public class PreviewTests
     {
         using var app = Opened("本文");
         Preview(app, "本文");
-        app.Press("ctrl+k v");
+        app.Press("ctrl+k shift+v");
         app.Type("新しい");
         app.Press("ctrl+pagedown");
         app.WaitFor(() => app.Text == "新しい本文", "the latest text");

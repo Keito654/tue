@@ -1,0 +1,233 @@
+using Tue.App;
+
+namespace Tue.Tests.App;
+
+/// <summary>Compares the default keys with those of VS Code. A new command needs a row in <see cref="Same"/>, and a reason for every key that differs.</summary>
+[TestClass]
+public class VsCodeKeyTests
+{
+    /// <summary>The commands of VS Code, and what does the same here.</summary>
+    static readonly (string VsCode, string Tue)[] Same =
+    [
+        ("workbench.action.files.newUntitledFile", "file.new"),
+        ("workbench.action.files.openFolder", "workspace.openFolder"),
+        ("workbench.action.files.openFileFolder", "workspace.openFolder"),
+        ("workbench.action.files.save", "file.save"),
+        ("workbench.action.files.saveAs", "file.saveAs"),
+        ("workbench.action.openSettings", "settings.open"),
+        ("workbench.action.openGlobalKeybindings", "view.keybindings"),
+        ("workbench.action.quit", "editor.quit"),
+        ("workbench.action.showCommands", "command.palette"),
+        ("undo", "editor.undo"),
+        ("redo", "editor.redo"),
+        ("editor.action.clipboardCutAction", "editor.cut"),
+        ("editor.action.clipboardCopyAction", "editor.copy"),
+        ("editor.action.clipboardPasteAction", "editor.paste"),
+        ("actions.find", "search.find"),
+        ("editor.action.startFindReplaceAction", "search.replace"),
+        ("editor.action.nextMatchFindAction", "search.findNext"),
+        ("editor.action.previousMatchFindAction", "search.findPrev"),
+        ("toggleFindCaseSensitive", "search.toggleCase"),
+        ("toggleFindRegex", "search.toggleRegex"),
+        ("editor.action.replaceOne", "search.replaceOne"),
+        ("editor.action.replaceAll", "search.replaceAll"),
+        ("workbench.action.gotoLine", "editor.goToLine"),
+        ("editor.action.selectAll", "editor.selectAll"),
+        ("editor.action.commentLine", "editor.toggleComment"),
+        ("editor.action.blockComment", "editor.toggleBlockComment"),
+        ("editor.action.addCommentLine", "editor.addLineComment"),
+        ("editor.action.removeCommentLine", "editor.removeLineComment"),
+        ("editor.action.moveLinesUpAction", "editor.moveLineUp"),
+        ("editor.action.moveLinesDownAction", "editor.moveLineDown"),
+        ("editor.action.deleteLines", "editor.deleteLine"),
+        ("editor.action.insertLineAfter", "editor.insertLineBelow"),
+        ("editor.action.joinLines", "editor.joinLines"),
+        ("editor.action.jumpToBracket", "editor.goToMatchingBracket"),
+        ("editor.toggleFold", "fold.toggle"),
+        ("editor.foldAll", "fold.collapseAll"),
+        ("editor.unfoldAll", "fold.expandAll"),
+        ("editor.action.toggleWordWrap", "options.toggleWordWrap"),
+        ("workbench.action.toggleSidebarVisibility", "sidebar.toggle"),
+        ("workbench.action.focusSideBar", "sidebar.focus"),
+        ("workbench.action.nextEditor", "tab.next"),
+        ("workbench.action.previousEditor", "tab.prev"),
+        ("workbench.action.keepEditor", "tab.pin"),
+        ("workbench.action.closeActiveEditor", "tab.close"),
+        ("workbench.action.splitEditor", "tab.splitRight"),
+        ("workbench.action.splitEditorDown", "tab.splitDown"),
+        ("workbench.action.togglePanel", "panel.toggle"),
+        ("workbench.action.focusNextPart", "focus.nextGroup"),
+        ("workbench.action.focusPreviousPart", "focus.prevGroup"),
+        ("workbench.action.focusLeftGroup", "focus.editorLeft"),
+        ("workbench.action.focusRightGroup", "focus.editorRight"),
+        ("workbench.action.focusAboveGroup", "focus.editorUp"),
+        ("workbench.action.focusBelowGroup", "focus.editorDown"),
+        ("workbench.view.explorer", "sidebar.explorer"),
+        ("workbench.view.search", "sidebar.search"),
+        ("workbench.action.replaceInFiles", "sidebar.searchReplace"),
+        ("toggleSearchCaseSensitive", "sidebar.searchToggleCase"),
+        ("toggleSearchRegex", "sidebar.searchToggleRegex"),
+        ("search.action.replaceAll", "sidebar.searchReplaceAll"),
+        ("search.action.focusNextSearchResult", "sidebar.searchNext"),
+        ("search.action.focusPreviousSearchResult", "sidebar.searchPrev"),
+        ("workbench.view.scm", "sidebar.changes"),
+        ("workbench.action.editor.nextChange", "changes.nextHunk"),
+        ("workbench.action.editor.previousChange", "changes.prevHunk"),
+        ("workbench.action.compareEditor.nextChange", "diff.nextHunk"),
+        ("workbench.action.compareEditor.previousChange", "diff.prevHunk"),
+        ("workbench.action.terminal.toggleTerminal", "terminal.toggle"),
+        ("workbench.action.terminal.new", "terminal.new"),
+        ("workbench.action.terminal.focusNext", "terminal.next"),
+        ("workbench.action.terminal.focusPrevious", "terminal.prev"),
+        ("workbench.action.terminal.copySelection", "terminal.copy"),
+        ("workbench.action.terminal.paste", "terminal.paste"),
+        ("markdown.togglePreview", "markdown.preview"),
+        ("markdown.showPreviewToSide", "markdown.previewRight"),
+        ("editor.action.showHover", "editor.hover"),
+        ("editor.action.revealDefinition", "editor.goToDefinition"),
+        ("editor.action.goToImplementation", "editor.goToImplementation"),
+        ("editor.action.goToReferences", "editor.findReferences"),
+        ("references-view.findReferences", "editor.findReferences"),
+        ("workbench.action.navigateBack", "editor.navigateBack"),
+        ("editor.action.rename", "editor.rename"),
+        ("editor.action.formatDocument", "editor.formatDocument"),
+        ("workbench.actions.view.problems", "problems.show"),
+        ("editor.action.marker.nextInFiles", "problems.next"),
+        ("editor.action.marker.next", "problems.next"),
+        ("editor.action.marker.prevInFiles", "problems.prev"),
+        ("editor.action.marker.prev", "problems.prev"),
+        ("editor.action.triggerSuggest", "editor.autocomplete"),
+    ];
+
+    /// <summary>Keys of these commands in VS Code that do not work here.</summary>
+    static readonly (string Tue, string Key, string Why)[] Missing =
+    [
+        ("editor.goToDefinition", "ctrl+f12", "ブラウザー版だけのキー。デスクトップ版では実装へ移動する"),
+        ("editor.joinLines", "ctrl+j", "macOS だけのキー。Windows の下のパネルの切り替えと重なる"),
+        ("search.findNext", "enter", "検索欄が自分で受け取る"),
+        ("search.findPrev", "shift+enter", "検索欄が自分で受け取る"),
+        ("search.replaceOne", "enter", "置換欄が自分で受け取る"),
+        ("terminal.paste", "ctrl+v", "terminal.ctrlVPastes に従って、ターミナルが自分で受け取る"),
+    ];
+
+    /// <summary>Keys that do something else in VS Code.</summary>
+    static readonly (string Tue, string Key, string Why)[] Different =
+    [
+        ("command.palette", "ctrl+p", "クイックオープンができるまでの間、パレットを開く"),
+        ("search.replace", "ctrl+r", "最近使ったフォルダの一覧がない。Ctrl+H が届かない端末で使う ttt のキー"),
+        ("terminal.toggle", "ctrl+t", "シンボルの検索がない。Ctrl+` が届かない端末で使う ttt のキー"),
+        ("menu.c", "alt+c", "検索欄では VS Code と同じ。ほかの場所ではメニューの文字"),
+        ("diff.nextHunk", "f7", "VS Code も差分の中では F7 で次の変更へ移る。ほかの場所では語の強調がない"),
+        ("diff.prevHunk", "shift+f7", "F7 と同じ"),
+        ("terminal.next", "alt+pagedown", "ターミナルの中だけ。VS Code のキーはエディタの中だけ"),
+        ("terminal.prev", "alt+pageup", "Alt+PageDown と同じ"),
+        ("diff.open", "ctrl+k d", "保存した内容との比較がない。ttt のキー"),
+        ("editor.goToMatchingBracket", "ctrl+k m", "言語の変更がない。Ctrl+Shift+\\ が届かない端末で使う ttt のキー"),
+        ("editor.sortLinesAsc", "ctrl+k o", "ウィンドウは1つしかない。ttt のキー"),
+        ("focus.editorLeft", "ctrl+k left", "グループの移動がない。Ctrl+K Ctrl+Left と同じ働きの ttt のキー"),
+        ("focus.editorRight", "ctrl+k right", "Ctrl+K Left と同じ"),
+        ("focus.editorUp", "ctrl+k up", "Ctrl+K Left と同じ"),
+        ("focus.editorDown", "ctrl+k down", "Ctrl+K Left と同じ"),
+        ("sidebar.explorer", "ctrl+k e", "開いているエディタの一覧がない。Ctrl+Shift+E が届かない端末で使う ttt のキー"),
+        ("sidebar.search", "ctrl+k f", "フォルダを閉じる操作がない。Ctrl+Shift+F が届かない端末で使う ttt のキー"),
+        ("sidebar.searchReplace", "ctrl+k r", "Ctrl+Shift+H が届かない端末で使う ttt のキー。ファイルマネージャーはエクスプローラーから開く"),
+        ("sidebar.changes", "ctrl+k c", "クリップボードとの比較がない。Ctrl+Shift+G が届かない端末で使う ttt のキー"),
+    ];
+
+    /// <summary>Commands whose keys do not all arrive, and that have no other key for that terminal.</summary>
+    static readonly (string Tue, KeyEncoding Terminal, string Why)[] OutOfReach =
+    [
+        ("editor.insertLineBelow", KeyEncoding.Vt, "VS Code のキーだけ。End と Enter で同じことができる"),
+        ("search.replaceOne", KeyEncoding.Vt, "置換欄の Enter と同じ"),
+        ("search.replaceOne", KeyEncoding.Windows, "置換欄の Enter と同じ"),
+        ("sidebar.focus", KeyEncoding.Vt, "F6 や Ctrl+K E で移れる"),
+        ("sidebar.focus", KeyEncoding.Windows, "F6 や Ctrl+K E で移れる"),
+        ("sidebar.searchNext", KeyEncoding.Kitty, "結果の一覧で Down と Enter を使う"),
+        ("terminal.copy", KeyEncoding.Vt, "選択中の Ctrl+C と同じ"),
+        ("terminal.copy", KeyEncoding.Windows, "選択中の Ctrl+C と同じ"),
+        ("terminal.paste", KeyEncoding.Vt, "Ctrl+V と同じ"),
+        ("terminal.paste", KeyEncoding.Windows, "Ctrl+V と同じ"),
+    ];
+
+    readonly record struct Key(Shortcut Shortcut, string Systems, string Command);
+
+    static readonly Lazy<Key[]> VsCode = new(() =>
+    [
+        .. from line in File.ReadLines(Path.Combine(ReferenceTests.Repository, "tests", "Tue.Tests", "App", "VsCodeKeys.tsv"))
+           where !line.StartsWith('#')
+           let parts = line.Split('\t')
+           from command in parts[2].Split(' ')
+           select new Key(Shortcut.Parse(parts[0]), parts[1], command),
+    ]);
+
+    static bool IsOn(string systems, bool isMac) => isMac ? systems.Contains('m') : systems.Contains('w') || systems.Contains('l');
+
+    // XenoAtom.Terminal loses the Command key together with arrows and function keys.
+    static bool NeverArrives(Stroke stroke) => stroke is { Cmd: true, Key: not ([_] or "enter" or "tab" or "space" or "escape" or "backspace") };
+
+    static void AssertExactly(IEnumerable<string> expected, IEnumerable<string> found, string what)
+    {
+        var (listed, actual) = (expected.ToHashSet(), found.ToHashSet());
+        Assert.IsTrue(listed.SetEquals(actual), $"{what}\nNot listed:\n{string.Join('\n', actual.Except(listed).Order())}\nListed for nothing:\n{string.Join('\n', listed.Except(actual).Order())}");
+    }
+
+    [TestMethod]
+    public void Every_command_has_the_keys_of_VS_Code()
+    {
+        var missing = new List<string>();
+        foreach (var isMac in (bool[])[false, true])
+        {
+            var commands = ReferenceTests.CommandsOf(isMac);
+            foreach (var (vsCode, tue) in Same)
+            {
+                Assert.IsTrue(VsCode.Value.Any(key => key.Command == vsCode), $"VS Code has no key for {vsCode}.");
+                missing.AddRange(from key in VsCode.Value
+                                 where key.Command == vsCode && IsOn(key.Systems, isMac) && !NeverArrives(key.Shortcut.First)
+                                 where !commands[tue].DefaultKeys.Contains(key.Shortcut)
+                                 select $"{tue}: {key.Shortcut}");
+            }
+        }
+        AssertExactly(Missing.Select(entry => $"{entry.Tue}: {entry.Key}"), missing, "Keys of VS Code that tue does not have");
+    }
+
+    [TestMethod]
+    public void No_key_means_something_else_in_VS_Code_without_a_reason()
+    {
+        var same = Same.ToLookup(entry => entry.Tue, entry => entry.VsCode);
+        var different = new List<string>();
+        foreach (var isMac in (bool[])[false, true])
+            different.AddRange(from command in ReferenceTests.CommandsOf(isMac).All
+                               from keys in command.DefaultKeys
+                               // Ctrl means the same on every system here, but VS Code moves the caret with it on macOS. Two keys are the same there with Command.
+                               where !isMac || (!keys.First.Ctrl && keys.Second is null)
+                               let others = VsCode.Value.Where(key => key.Shortcut == keys && IsOn(key.Systems, isMac)).Select(key => key.Command).ToArray()
+                               where others.Length > 0 && !others.Intersect(same[command.Id]).Any()
+                               select $"{command.Id}: {keys}");
+        AssertExactly(Different.Select(entry => $"{entry.Tue}: {entry.Key}"), different, "Keys that VS Code uses for something else");
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void No_two_commands_want_the_same_key(bool isMac)
+    {
+        var commands = ReferenceTests.CommandsOf(isMac);
+        var clashes = from command in commands.All
+                      from keys in command.DefaultKeys
+                      from rival in commands.RivalsOf(command.Id, keys)
+                      // The smaller place wins, and so does a command that only sometimes wants its key. Two keys in a row can never follow one that runs a command.
+                      where rival.When is null == command.When is null && (rival.Scope == command.Scope || rival.Keys.Any(other => other.First == keys.First && other.Second is null != keys.Second is null))
+                      select $"{keys}: {command.Id}, {rival.Id}";
+        Assert.IsEmpty(clashes.ToArray());
+    }
+
+    [TestMethod]
+    public void Every_command_with_keys_has_one_that_arrives()
+    {
+        var unreachable = from command in ReferenceTests.CommandsOf(isMac: false).All
+                          from terminal in (KeyEncoding[])[KeyEncoding.Vt, KeyEncoding.Kitty, KeyEncoding.Windows]
+                          where command.DefaultKeys.Count > 0 && !command.DefaultKeys.Any(keys => keys.IsSentBy(terminal))
+                          select $"{command.Id}: {terminal}";
+        AssertExactly(OutOfReach.Select(entry => $"{entry.Tue}: {entry.Terminal}"), unreachable, "Commands without a key");
+    }
+}

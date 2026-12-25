@@ -1,3 +1,4 @@
+using Tue.App;
 using XenoAtom.Terminal;
 using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Input;
@@ -73,12 +74,18 @@ sealed class TextGate(Visual field, Action<string> insert, Action<KeyEventArgs> 
 
     public void OnKey(KeyEventArgs e)
     {
+        if (CommandRoot.Press(field, e)) return;
+        if (CommandRoot.TakesOptionArrows(field) && Stroke.OptionArrow(e.RawEvent) is var arrow && arrow != e.RawEvent)
+        {
+            e.Handled = true;
+            e = new KeyEventArgs { RawEvent = arrow };
+        }
         if (e is not { Key: TerminalKey.Unknown, Char: { } c }) { _high = '\0'; _seen.Clear(); press(e); return; }
         if (char.IsControl(c))
         {
             _high = '\0';
             _seen.Clear();
-            var name = Named(c);
+            var name = Named(e);
             if (_waiting.Count == 0 && name is null) { press(e); return; }
             var key = name is null ? e.RawEvent : new TerminalKeyEvent { Key = name.Value, Char = c };
             if (_waiting.Count > 0) Wait(new('\0', key)); else Press(key);
@@ -101,13 +108,18 @@ sealed class TextGate(Visual field, Action<string> insert, Action<KeyEventArgs> 
             _high = '\0';
             press(e);
             if (e.Handled) DropTextOf(c);
-            else if ((e.Modifiers & (TerminalModifiers.Ctrl | TerminalModifiers.Alt)) == 0) { _seen.Add((c, false)); _waiting.Add(new(c)); }
+            else if ((e.Modifiers & (TerminalModifiers.Ctrl | TerminalModifiers.Alt | TerminalModifiers.Meta)) == 0) { _seen.Add((c, false)); _waiting.Add(new(c)); }
         }
     }
 
-    static TerminalKey? Named(char c) => c switch
+    /// <remarks>With the kitty protocol, Ctrl+M, Ctrl+I and Ctrl+H are keys of their own.</remarks>
+    TerminalKey? Named(KeyEventArgs e) => (e.Char, e.Modifiers.HasFlag(TerminalModifiers.Ctrl)) switch
     {
-        '\r' or '\n' => TerminalKey.Enter, '\t' => TerminalKey.Tab, '\b' or '\x7f' => TerminalKey.Backspace, _ => null,
+        ('\r' or '\n', false) => TerminalKey.Enter,
+        ('\t', false) => TerminalKey.Tab,
+        ('\x7f', false) => TerminalKey.Backspace,
+        ('\b', _) when Stroke.EncodingOf(field.App) != KeyEncoding.Kitty => TerminalKey.Backspace,
+        _ => null,
     };
 
     public void OnText(TextInputEventArgs e)

@@ -28,7 +28,7 @@ sealed class TerminalPanel : Visual, IPanel
             Close = i => Close(_panes[i]),
             Menu = i => { Select(i); return Menu; },
         };
-        _add = new Chip("+", () => workbench.Commands["terminal.new"].Execute(this));
+        _add = new Chip("+", () => workbench.Commands["terminal.new"].Run());
         _menu = new Chip("⋮", () => ContextMenu.Show(this, Menu, Bounds.Right - 2, Bounds.Y));
         HorizontalAlignment = Align.Stretch;
         VerticalAlignment = Align.Stretch;

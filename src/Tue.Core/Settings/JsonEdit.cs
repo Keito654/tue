@@ -26,6 +26,28 @@ static class JsonEdit
         }
     }
 
+    /// <summary>Takes a member out of the outermost object, with the line that it had to itself.</summary>
+    public static byte[] Remove(byte[] json, string name)
+    {
+        var reader = new Utf8JsonReader(json, Reading);
+        reader.Read();
+        (int Start, int End)? member = null;
+        while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName && member is null)
+        {
+            var (start, isMatch) = ((int)reader.TokenStartIndex, reader.ValueTextEquals(name));
+            reader.Read();
+            reader.Skip();
+            if (isMatch) member = (start, (int)reader.BytesConsumed);
+        }
+        if (member is not var (from, to)) return json;
+        if (AfterLast(json, to, (int)reader.TokenStartIndex).Comma is >= 0 and var comma) json = Splice(json, comma..(comma + 1), "");
+        var before = json.AsSpan(0, from).TrimEnd(" \t"u8);
+        var lineEnd = json.AsSpan(to).IndexOf((byte)'\n');
+        if (before.EndsWith("\n"u8) && lineEnd >= 0 && json.AsSpan(to, lineEnd).Trim(" \t\r"u8).IsEmpty) (from, to) = (before.Length, to + lineEnd + 1);
+        // It can be there twice.
+        return Remove(Splice(json, from..to, ""), name);
+    }
+
     static (Range? Value, bool IsObject, int? LastEnd, int Close) Find(ReadOnlySpan<byte> json, int open, string name)
     {
         var reader = new Utf8JsonReader(json[open..], Reading);
