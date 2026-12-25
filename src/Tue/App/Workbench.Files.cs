@@ -125,6 +125,8 @@ sealed partial class Workbench
     }
 
     public event Action? Closing;
+    /// <summary>A signal ends tue right after this. It comes on another thread and asks nothing, so only what is quick and safe there belongs here.</summary>
+    public event Action? Killed;
 
     public void Save(Document document, Action? then = null)
     {
