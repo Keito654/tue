@@ -70,7 +70,9 @@ public class TerminalTests
     }
 
     [TestMethod]
-    public void Whatever_changes_next_to_several_terminals_leaves_the_text_around_whole()
+    [DataRow(1)]
+    [DataRow(2)]
+    public void Whatever_changes_next_to_a_terminal_leaves_the_text_around_whole(int count)
     {
         Start("printf 'ready>'; exec cat");
         WaitFor("ready>");
@@ -79,12 +81,13 @@ public class TerminalTests
         _app.Workbench.Commands["tab.splitRight"].Run();
         _app.Press("ctrl+t");
         var (x, y) = _app.Find(" + ");
-        _app.ClickLikeATerminal(x + 1, y);
-        _app.WaitFor(() => Screen.Contains("[>2]") && Screen.Contains("ready>"), "the second terminal");
+        if (count == 2) _app.ClickLikeATerminal(x + 1, y);
+        _app.WaitFor(() => Screen.Contains($"[>{count}]") && Screen.Contains("ready>"), "the terminal");
         var pane = _app.Workbench.Focused!.Bounds;
         string[] Around() => [.. _app.Screen.Split('\n').Where((_, row) => row <= pane.Y - 1)];
         _app.Point(x + 1, y);
         var whole = Around();
+        Assert.Contains("ターミナル", whole[^2]);
         _app.ClickLikeATerminal(pane.X + 20, pane.Y + 1);
         CollectionAssert.AreEqual(whole, Around(), string.Join('\n', Around()));
 

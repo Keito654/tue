@@ -25,6 +25,10 @@ public class WindowSizeTests
         ("problems", app => app.Workbench.Commands["panel.problems"].Run(), []),
         ("problems on the right", app => { app.Workbench.Commands["panel.problems"].Run(); app.Workbench.Commands["panel.dockRight"].Run(); }, []),
         ("question", app => { app.Type("x"); app.Press("ctrl+w"); }, ["right", "left"]),
+        ("folders", app => app.Press("ctrl+o"), ["pagedown", "end", "home"]),
+        ("folders with a path", app => { app.Press("ctrl+o"); app.Type("日本"); app.Press("tab"); }, ["down", "up"]),
+        ("menu by mouse", app => app.ClickOn("表示(V)"), ["end", "home", "up"]),
+        ("context menu", app => app.Type("\e[<2;50;8M\e[<2;50;8m"), ["end", "home"]),
     ];
 
     public static IEnumerable<object[]> Names => States.Select(state => new object[] { state.Name });
@@ -34,7 +38,7 @@ public class WindowSizeTests
     public void Any_window_can_be_drawn(string name)
     {
         var (_, open, keys) = States.Single(state => state.Name == name);
-        using var app = new TestApp(100, 40, (".settings/settings.json", "{ }"), ("a.txt", string.Concat(Enumerable.Repeat("日本語の文章です。\n", 60))));
+        using var app = new TestApp(100, 40, (".settings/settings.json", "{ }"), ("日本語の名前のフォルダ/日本語.md", ""), ("a.txt", string.Concat(Enumerable.Repeat("日本語の文章です。\n", 60))));
         app.Open("a.txt");
         open(app);
         app.Tick();
@@ -53,7 +57,7 @@ public class WindowSizeTests
         app.Resize(100, 40);
         app.Press(keys);
         Assert.Contains("ファイル(F)", app.Screen);
-        // A list closes in a window without a row for it, and the keys moved in the others.
-        if (keys.Length == 0 && name != "popup") Assert.AreEqual(before, app.Screen);
+        // A list closes in a window without a row for it, and the keys moved in most of the others.
+        if (keys.Length == 0 && name != "popup" || name == "question") Assert.AreEqual(before, app.Screen);
     }
 }
