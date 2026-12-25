@@ -26,6 +26,16 @@ public class PaletteTests
     }
 
     [TestMethod]
+    public void Names_that_start_with_the_text_come_first()
+    {
+        using var app = Opened();
+        app.Type("設定");
+        var rows = app.Screen.Split('\n');
+        Assert.Contains("settings.open", rows[Array.FindIndex(rows, row => row.Contains("> 設定")) + 2]);
+        Assert.Contains("選択の起点を設定", app.Screen);
+    }
+
+    [TestMethod]
     public void A_click_runs_a_command()
     {
         using var app = Opened();

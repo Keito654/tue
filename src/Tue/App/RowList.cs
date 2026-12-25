@@ -220,6 +220,9 @@ sealed record ListRow(params (string Text, Tone Color)[] Left)
         return words.All(word => text.Contains(word, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>0 when a part on the left side is the text, 1 when one starts with it, and 2 for all others.</summary>
+    public int RankOf(string text) => Left.Min(part => !part.Text.AsSpan().Trim().StartsWith(text, StringComparison.OrdinalIgnoreCase) ? 2 : part.Text.AsSpan().Trim().Length > text.Length ? 1 : 0);
+
     public void Draw(CellBuffer buffer, Rectangle area, Style style)
     {
         var right = area.Right - 1 - Right.Sum(part => CellText.Width(part.Text, 4));

@@ -39,11 +39,11 @@ sealed class Picker(Workbench workbench, Func<string, IReadOnlyList<ListRow>> fi
     public Func<KeyEventArgs, bool>? Key { get; init; }
     public int Width { get; init; } = 60;
 
-    /// <summary>Rows that hold every word of the text, which may start with something that is not part of the words.</summary>
+    /// <summary>Rows that hold every word of the text, those with a name that starts with it first. The text may start with something that is not part of the words.</summary>
     public static Func<string, IReadOnlyList<ListRow>> Among(IReadOnlyList<ListRow> all, string start = "") => text =>
     {
         var words = (text.StartsWith(start, StringComparison.Ordinal) ? text[start.Length..] : text).Split([' ', '\u3000'], StringSplitOptions.RemoveEmptyEntries);
-        return [.. all.Where(row => row.Contains(words))];
+        return words.Length == 0 ? all : [.. all.Where(row => row.Contains(words)).OrderBy(row => row.RankOf(string.Join(' ', words)))];
     };
 
     public static void Show(Workbench workbench, string title, string placeholder, IReadOnlyList<ListRow> all)
