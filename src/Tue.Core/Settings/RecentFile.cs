@@ -53,7 +53,8 @@ public static class RecentFile
                     SettingsFile.Replace(path, JsonSerializer.SerializeToUtf8Bytes(next, SettingsJson.Default.Recent));
                 return;
             }
-            catch (IOException) { Thread.Sleep(10); }
+            // Windows denies access to a file that another program reads, instead of calling it a sharing violation.
+            catch (Exception e) when (e is IOException || (OperatingSystem.IsWindows() && e is UnauthorizedAccessException)) { Thread.Sleep(10); }
             catch (UnauthorizedAccessException) { return; }
         }
     }
