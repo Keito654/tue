@@ -11,8 +11,9 @@ sys.path.insert(0, HERE)
 class Context:
     """What a check gets: a private folder, and a way to start the editor in it."""
 
-    def __init__(self, binary):
+    def __init__(self, binary, kitty=False):
         self.binary = binary
+        self.kitty = kitty
         self.base = os.path.realpath(tempfile.mkdtemp(prefix="tue-e2e-"))
         self.root = self.base + "/work"
         self.apps = []
@@ -40,12 +41,12 @@ class Context:
         return subprocess.run(["git", *config, *args], cwd=self.root, check=check, capture_output=True).stdout
 
     def start(self, *args, wait_for="ファイル(F)", env=None):
-        from tui import IS_KITTY, Tui
-        app = Tui([self.binary, *args], self.base + "/home", cwd=self.root, env=env)
+        from tui import Tui
+        app = Tui([self.binary, *args], self.base + "/home", cwd=self.root, env=env, kitty=self.kitty)
         self.apps.append(app)
         app.wait(wait_for)
-        if IS_KITTY and not app.reports_keys: app.pump(5, until=lambda a: a.reports_keys)
-        assert app.reports_keys == IS_KITTY, "the editor did not ask for the other form of keys"
+        if self.kitty and not app.reports_keys: app.pump(5, until=lambda a: a.reports_keys)
+        assert app.reports_keys == self.kitty, "the editor did not ask for the other form of keys"
         return app
 
     def close(self):
@@ -68,9 +69,8 @@ SLOW = (
 
 
 def run_one(binary, mode, module, name):
-    context, started = Context(binary), time.time()
+    context, started = Context(binary, kitty=mode == "kitty"), time.time()
     tui = importlib.import_module("tui")
-    tui.IS_KITTY = mode == "kitty"
     tui.COLS, tui.ROWS = 120, 40
     try:
         getattr(importlib.import_module(module), name)(context)

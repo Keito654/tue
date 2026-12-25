@@ -183,7 +183,7 @@ def small_disk(t):
     if sys.platform != "darwin":
         with open("/tmp/tue-small.lock", "w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            try: yield "/small"  # linux.sh provides it.
+            try: yield "/small"
             finally:
                 for name in os.listdir("/small"):
                     path = os.path.join("/small", name)

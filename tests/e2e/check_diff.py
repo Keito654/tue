@@ -70,7 +70,6 @@ def check_diff_fits_a_small_screen(t):
 
 
 def check_the_changes_panel_opens_files_in_their_encoding(t):
-    """From the rows of the panel through diffs and a conflict into the index, compared as bytes."""
     files = {"表.txt": "cp932", "印.txt": "utf-8-sig", "競合.txt": "cp932"}
 
     def write(name, text): t.write_bytes(name, text.replace("\n", "\r\n").encode(files[name]))

@@ -6,8 +6,6 @@ STRIP = re.compile(rb"\x1b\[[<>=?][0-9;]*[umpqn]|\x1bP.*?\x1b\\|\x1b\][^\x07\x1b
 SYNC_START, SYNC_END = b"\x1b[?2026h", b"\x1b[?2026l"
 ASKED = re.compile(rb"\x1b\[(?:6n|\?u|0?c|>1u)")
 
-# Terminals such as kitty and Ghostty report keys in another form to programs that ask for it. KEYS=kitty runs the checks as if in one of them.
-IS_KITTY = os.environ.get("KEYS") == "kitty"
 KEY = re.compile(r"\x1b\[200~.*?\x1b\[201~|\x1b\[[0-9;<?]*[A-Za-z~]|\x1bO[A-Z]|\x1b[^\x1b]|[\x00-\x1f]", re.S)
 KITTY_KEYS = {"\x1b": "\x1b[27u", "\x1b[Z": "\x1b[9;2u", "\x1bOR": "\x1b[13~", "\x1b[1;2R": "\x1b[13;2~", "\x00": "\x1b[32;5u", "\x1f": "\x1b[47;5u", "\r": "\r", "\t": "\t"}
 
@@ -23,8 +21,9 @@ def as_kitty_reports(keys):
 
 
 class Tui:
-    def __init__(self, cmd, home, cwd=None, env=None):
+    def __init__(self, cmd, home, cwd=None, env=None, kitty=False):
         extra = env or {}
+        self.kitty = kitty
         env = {**os.environ, "HOME": home, "TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "en_US.UTF-8"}
         for k, d in dict(XDG_CONFIG_HOME="c", XDG_DATA_HOME="d", XDG_STATE_HOME="s", XDG_CACHE_HOME="k").items(): env[k] = f"{home}/{d}"
         env.update(extra)
@@ -56,13 +55,12 @@ class Tui:
         try: d = os.read(self.fd, 1 << 16)
         except OSError: self.alive = False; return False
         if not d: self.alive = False; return False
-        # A sequence can arrive split between two reads.
         both = self.carry + d
         asked = {m.group() for m in ASKED.finditer(both) if m.end() > len(self.carry)}
         self.carry = both[-4:]
         if b"\x1b[6n" in asked: os.write(self.fd, b"\x1b[%d;%dR" % (self.screen.cursor.y + 1, self.screen.cursor.x + 1))
         # The answer about keys has to come before the one about the kind of terminal, which every terminal gives.
-        if IS_KITTY and b"\x1b[?u" in asked: os.write(self.fd, b"\x1b[?0u")
+        if self.kitty and b"\x1b[?u" in asked: os.write(self.fd, b"\x1b[?0u")
         if asked & {b"\x1b[c", b"\x1b[0c"}: os.write(self.fd, b"\x1b[?62;22c")
         if b"\x1b[>1u" in asked: self.reports_keys = True
         self._feed(d)

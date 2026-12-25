@@ -1,5 +1,4 @@
 #!/bin/sh
-# usage: unit.sh     Build tests/Tue.Tests first.
 cd "$(dirname "$0")/Tue.Tests" || exit 1
 [ -x bin/Debug/net11.0/Tue.Tests ] || { echo "Missing bin/Debug/net11.0/Tue.Tests. Build tests/Tue.Tests first." >&2; exit 1; }
 logs=$(mktemp -d)
