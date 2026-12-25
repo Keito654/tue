@@ -74,7 +74,7 @@ sealed class SignatureHelp
             }
             var isHere = _workbench.Focused == editor && editor.Caret.Line == at.Line && editor.Caret >= at;
             if (!isHere || answer.Signature is null) Close();
-            if (isHere && answer.Signature is { } signature) editor.CallHint = (signature.Label, signature.Parameter);
+            if (isHere && answer.Signature is { } signature) (editor.CallHint, editor.CallHintClosed) = ((signature.Label, signature.Parameter), Close);
             else if (isCommand) _workbench.Info("ここで呼び出す関数の説明はありません");
         });
     }

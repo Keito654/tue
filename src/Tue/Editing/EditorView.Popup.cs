@@ -69,6 +69,8 @@ sealed partial class EditorView
     }
 
     public (string Text, (int Start, int End) Marked)? CallHint { get; set { if (field != value) { field = value; Redraw(); } } }
+    /// <summary>What to do when the user closes the hint.</summary>
+    public Action? CallHintClosed { private get; set; }
 
     void RenderCallHint(CellBuffer buffer)
     {
