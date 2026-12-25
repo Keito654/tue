@@ -1,4 +1,4 @@
-import contextlib, errno, fcntl, json, os, random, shutil, subprocess, sys
+import contextlib, errno, fcntl, json, os, random, shutil, subprocess, sys, time
 
 CTRL_S, CTRL_W, CTRL_Q, CTRL_Z, END = "\x13", "\x17", "\x11", "\x1a", "\x1b[F"
 
@@ -192,9 +192,14 @@ def small_disk(t):
         return
     image, disk = t.base + "/small.dmg", t.base + "/small"
     subprocess.run(["hdiutil", "create", "-quiet", "-size", "1m", "-fs", "HFS+", image], check=True)
-    subprocess.run(["hdiutil", "attach", "-quiet", "-nobrowse", "-mountpoint", disk, image], check=True)
+    subprocess.run(["hdiutil", "attach", "-quiet", "-nobrowse", "-noautoopen", "-mountpoint", disk, image], check=True)
     try: yield disk
-    finally: subprocess.run(["hdiutil", "detach", "-quiet", "-force", disk], check=True)
+    finally:
+        for attempt in range(5):
+            result = subprocess.run(["hdiutil", "detach", "-quiet", "-force", disk])
+            if result.returncode == 0 or not os.path.ismount(disk): break
+            if attempt == 4: result.check_returncode()
+            time.sleep(0.2)
 
 
 def fill(path):

@@ -24,7 +24,7 @@ sealed class TestApp : IDisposable
         Root = new DirectoryInfo(Root).ResolveLinkTarget(true)?.FullName ?? (Root.StartsWith("/var/") ? "/private" + Root : Root);
         foreach (var (path, text) in files) Write(path, text);
         prepare(Root);
-        Workbench = new Workbench(Root, PathOf(".settings/settings.json")) { TickInterval = TimeSpan.FromMilliseconds(50) };
+        Workbench = new Workbench(Root, PathOf(".settings/settings.json")) { TickInterval = TimeSpan.FromMilliseconds(200) };
         Features.Register(Workbench);
         _terminal = new TerminalInstance(new InMemoryTerminalBackend(new TerminalSize(columns, rows)));
         Driver = new TerminalAppDriver(new TerminalApp(Workbench.View, _terminal, Workbench.Options));

@@ -5,7 +5,7 @@ logs=$(mktemp -d)
 export logs
 weight() {
   lines=$(($(cat "$@" | wc -l)))
-  heavy=$(cat "$@" | grep -cE 'AppWithCommit|Repo\.|LspApp|new TestApp|Git\(' || true)
+  heavy=$(cat "$@" | grep -cE 'AppWithCommit|Repo\.|LspApp|new TestApp|Git\(|MergeFile' || true)
   echo $((heavy * 200 + lines))
 }
 for folder in */; do

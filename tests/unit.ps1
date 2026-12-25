@@ -9,7 +9,7 @@ if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
     exit 1
 }
 
-$heavyPattern = 'AppWithCommit|Repo\.|LspApp|new TestApp|Git\('
+$heavyPattern = 'AppWithCommit|Repo\.|LspApp|new TestApp|Git\(|MergeFile'
 function Get-GroupWeight([System.IO.FileInfo[]]$Files) {
     $lines = 0
     $heavy = 0
