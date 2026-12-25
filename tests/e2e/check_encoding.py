@@ -43,7 +43,7 @@ def check_text_is_found_and_replaced(t, name, put, same):
     put("b.txt", "能力と能力\n")
     app = t.start(".", wait_for="a.txt")
     app.press(CTRL_K, "r", "能力")
-    app.wait("2 個のファイルに 3 件")
+    app.wait("3 件 / 2 ファイル")
     app.press("\t", "表現")
     app.settle(0.6)
     app.press("\x1ba")
@@ -122,7 +122,7 @@ def check_untouched_bytes_stay(t, name, put, same):
     app.wait("a.txt を保存しました")
     assert t.read_bytes("a.txt") == before.replace(word, new), t.read_bytes("a.txt")
     app.press(CTRL_K, "r", "能力")
-    app.wait("2 個のファイルに 2 件")
+    app.wait("2 件 / 2 ファイル")
     app.press("\t", "表能力")
     app.settle(0.6)
     app.press("\x1ba")
@@ -142,7 +142,7 @@ def check_a_wave_dash_typed_on_macos_is_found_again(t, name, put, same):
     app.press(CTRL_F, "〜")
     app.wait("1/1")
     app.press(ESC, CTRL_W, CTRL_K, "f", "〜20")
-    app.wait("1 個のファイルに 1 件")
+    app.wait("1 件 / 1 ファイル")
 
 
 @in_every_encoding
@@ -169,4 +169,4 @@ def check_search_finds_every_encoding(t):
     for name, codec in CODECS.items(): t.write_bytes(f"{codec}.txt", "表 検索語 ソ\n".encode(codec))
     app = t.start(".")
     app.press(CTRL_K, "f", "検索語")
-    app.wait("3 個のファイルに 3 件")
+    app.wait("3 件 / 3 ファイル")
