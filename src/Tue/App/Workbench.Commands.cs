@@ -53,7 +53,8 @@ sealed partial class Workbench
         Editor("view.scrollDown", "下へスクロール", null, e => e.ScrollBy(1));
         App("options.toggleWordWrap", "右端での折り返しの切り替え", "alt+z", () =>
         {
-            Settings = Settings with { Editor = Settings.Editor with { WordWrap = !Settings.Editor.WordWrap } };
+            _wordWrap = (_wordWrap?.Saved ?? Settings.Editor.WordWrap, !Settings.Editor.WordWrap);
+            Settings = Settings with { Editor = Settings.Editor with { WordWrap = _wordWrap.Value.Shown } };
             foreach (var tab in Editors.Tabs) tab.Editor?.RefreshRows();
         });
 

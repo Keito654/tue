@@ -184,7 +184,7 @@ public class WordWrapTests
     }
 
     [TestMethod]
-    public void Alt_z_toggles_every_open_file_until_the_settings_are_saved()
+    public void Alt_z_toggles_every_open_file_until_the_setting_itself_changes()
     {
         string[] wrapped = ["  1  The quick brown foxy", "     jumps over the lazy", "     dog", "  2  next"], unwrapped = ["  1  The quick brown foxy j", "  2  next", ""];
         using var app = Opened(Fox + "\nnext", settings: Off);
@@ -202,6 +202,17 @@ public class WordWrapTests
         app.Press("alt+z");
         AssertRows(app, wrapped);
         Assert.AreEqual(Off, app.Read(".settings/settings.json"));
+        ChangeSettings(app, Off);
+        AssertRows(app, wrapped);
+        Assert.IsTrue(app.Workbench.ChangeSettings(("editor.lineNumbers", true)));
+        app.Tick();
+        AssertRows(app, wrapped);
+        Assert.IsTrue(app.Workbench.ChangeSettings(("editor.wordWrap", false)));
+        app.Tick();
+        AssertRows(app, unwrapped);
+        app.Press("alt+z");
+        ChangeSettings(app, Off.Replace("false", "true"));
+        AssertRows(app, wrapped);
         ChangeSettings(app, Off);
         AssertRows(app, unwrapped);
     }
