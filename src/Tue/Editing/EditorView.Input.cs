@@ -92,6 +92,8 @@ sealed partial class EditorView
     {
         // The editor sees what is meant for its popup before the popup does.
         if (e.OriginalSource != this) return;
+        // The UI library sends everything here until the left button is released, and a terminal can lose that report.
+        if (!Bounds.Contains(e.UiX, e.UiY)) { (e.Handled, _drag) = (true, Drag.None); return; }
         if (Popup is not null && _popupBox.Contains(e.UiX, e.UiY)) { e.Handled = true; return; }
         if (e.Button == TerminalMouseButton.Right)
         {
