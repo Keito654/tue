@@ -59,6 +59,7 @@ public class ThemeTests
     static void Open(TestApp app, string what)
     {
         WaitForGit(app, ".settings", Palette.Success);
+        app.WaitFor(() => app.Screen.Contains("● 変更"), "the mark of the changes panel");
         switch (what)
         {
             case "code":

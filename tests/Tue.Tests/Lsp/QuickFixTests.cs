@@ -90,6 +90,7 @@ public class QuickFixTests
         lsp.WaitForMessage("workspace/executeCommand");
         var question = lsp.Got("workspace/executeCommand").Single()["params"]!;
         Assert.AreEqual(("fix", 1), ((string?)question["command"], (int?)question["arguments"]![0]));
+        lsp.App.WaitFor(() => Answers(lsp).Length == 2, "both answers");
         CollectionAssert.AreEqual(new[] { true, true }, Answers(lsp));
         Assert.AreEqual("bar!", lsp.TextAtServer);
         Assert.HasCount(resolved, lsp.Got("codeAction/resolve"), "The protocol has this question for an action, not for a command alone.");

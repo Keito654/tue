@@ -486,7 +486,7 @@ public class ShellTests
         app.Driver.Tick();
         Assert.AreEqual(1, app.Workbench.Editors.Bounds.X);
 
-        app.Workbench.ChangeSettings(("appearance.animations", true), ("appearance.animationDuration", 300));
+        app.Workbench.ChangeSettings(("appearance.animations", true), ("appearance.animationDuration", 1000));
         app.Tick();
         var steps = new List<int>();
         Run(app, "sidebar.toggle");

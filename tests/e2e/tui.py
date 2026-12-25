@@ -86,6 +86,11 @@ class Tui:
         return None
     def text(self): return "\n".join(line.rstrip() for line in self.screen.display)
     def cursor(self): return self.frames[-1][1:3]
+    def is_right_after(self, text):
+        """Whether the cursor is on the cell just after `text`. The same text can be on the screen in other places."""
+        x, y = self.cursor()
+        row = self.screen.buffer[y]
+        return "".join(row[i].data for i in range(x)).endswith(text) and (x == COLS or row[x].data != "")
     def settle(self, quiet=0.25, limit=5):
         """Reads until the app has been silent for a moment."""
         end = time.perf_counter() + limit
@@ -124,9 +129,9 @@ class Tui:
         """Types what an IME commits and checks that the text shows and the cursor stays right after it."""
         for part in parts:
             self.send(part)
-            self.pump(10, until=lambda t: t.cursor() == t.find(part))
-            end = self.wait(part)
-            assert self.cursor() == end, f"{field}: cursor {self.cursor()} is not after {part!r} at {end}"
+            self.pump(10, until=lambda t: t.is_right_after(part))
+            self.settle(0.05)
+            assert self.is_right_after(part), f"{field}: cursor {self.cursor()} is not after {part!r}, last found at {self.find(part)}"
         return "".join(parts)
     def cpu_seconds(self):
         t = subprocess.run(["ps", "-o", "time=", "-p", str(self.pid)], capture_output=True, text=True).stdout.strip()
