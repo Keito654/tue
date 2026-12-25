@@ -70,6 +70,33 @@ public class TerminalTests
     }
 
     [TestMethod]
+    public void Whatever_changes_next_to_several_terminals_leaves_the_text_around_whole()
+    {
+        Start("printf 'ready>'; exec cat");
+        WaitFor("ready>");
+        _app.Write("a.txt", string.Concat(Enumerable.Repeat("日本語日本語日本語日本語日本語日本語日本語日本語日本語\n", 40)));
+        _app.Open("a.txt");
+        _app.Workbench.Commands["tab.splitRight"].Run();
+        _app.Press("ctrl+t");
+        var (x, y) = _app.Find(" + ");
+        _app.ClickLikeATerminal(x + 1, y);
+        _app.WaitFor(() => Screen.Contains("[>2]") && Screen.Contains("ready>"), "the second terminal");
+        var pane = _app.Workbench.Focused!.Bounds;
+        string[] Around() => [.. _app.Screen.Split('\n').Where((_, row) => row <= pane.Y - 1)];
+        _app.Point(x + 1, y);
+        var whole = Around();
+        _app.ClickLikeATerminal(pane.X + 20, pane.Y + 1);
+        CollectionAssert.AreEqual(whole, Around(), string.Join('\n', Around()));
+
+        // The terminal scrolls in the same frame in which the text in the group on the right changes.
+        _app.Workbench.Focus(_app.Workbench.ActiveTab!.View);
+        _app.Tick();
+        whole = Around();
+        _app.Type($"\e[<64;{pane.X + 21};{pane.Y + 2}M" + "\e[B");
+        CollectionAssert.AreEqual(whole, Around(), string.Join('\n', Around()));
+    }
+
+    [TestMethod]
     public void The_panel_holds_several_terminals()
     {
         Start();

@@ -57,6 +57,26 @@ sealed class TestApp : IDisposable
     /// <summary>Everything that went to the terminal so far, with its escape sequences.</summary>
     public string Output => _backend.GetOutText();
 
+    /// <summary>What a terminal shows after all of <see cref="Output"/>, as long as the window kept its size. The library sends only the cells that it thinks have changed, so this can differ from <see cref="Screen"/>.</summary>
+    public string Shown
+    {
+        get
+        {
+            var (columns, rows) = (Driver.Screen.Width, Driver.Screen.Height);
+            var terminal = new XTerm.Terminal(new XTerm.Options.TerminalOptions { Cols = columns, Rows = rows });
+            terminal.Write(Output);
+            var text = new StringBuilder();
+            for (var y = 0; y < rows; y++)
+            {
+                if (y > 0) text.Append('\n');
+                // The emulator does not always mark the second cell of a wide character as such.
+                for (var x = 0; x < columns; x += Math.Max(1, terminal.Buffer.Lines[y]![x].Width))
+                    text.Append(terminal.Buffer.Lines[y]![x].Content is { Length: > 0 } content ? content : " ");
+            }
+            return text.ToString();
+        }
+    }
+
     public string PathOf(string path) => Path.Combine(Root, path);
     public string Read(string path) => File.ReadAllText(PathOf(path));
 

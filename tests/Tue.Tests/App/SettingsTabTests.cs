@@ -203,6 +203,50 @@ public class SettingsTabTests
     }
 
     [TestMethod]
+    public void A_panel_below_leaves_rows_for_the_settings()
+    {
+        using var app = Opened(columns: 80, rows: 24);
+        app.Workbench.Commands["panel.problems"].Run();
+        app.Press("shift+f6");
+        Assert.AreEqual("設定", app.Workbench.ActiveTab!.Title);
+        Assert.Contains("新しいファイルの文字コード"[..8], app.Screen);
+        Assert.Contains(" 適用 ", app.Screen);
+        app.Press("down");
+        Assert.Contains("新しいファイルの文字コード"[..8], app.Screen);
+        app.Press("down");
+        Assert.Contains("ほかで変更されたファイル"[..8], app.Screen);
+        app.Press("space");
+        Assert.Contains("適用していない変更"[..5], app.Screen);
+        app.Press("end", "up", "home");
+        Assert.Contains("新しいファイルの文字コード"[..8], app.Screen);
+    }
+
+    [TestMethod]
+    public void Any_height_can_be_drawn()
+    {
+        using var app = Opened(columns: 80, rows: 40);
+        app.Workbench.Commands["panel.problems"].Run();
+        app.Press("shift+f6");
+        foreach (var rows in Enumerable.Range(2, 38).Reverse())
+        {
+            app.Resize(80, rows);
+            app.Press("home", "end", "down", "home", "pagedown", "pageup");
+        }
+        app.Resize(80, 40);
+        Assert.Contains(" 適用 ", app.Screen);
+    }
+
+    [TestMethod]
+    public void A_click_right_after_the_wheel_goes_to_the_setting_below_the_pointer()
+    {
+        using var app = Opened();
+        var (x, y) = app.Find("[x]");
+        app.Type($"\e[<64;{x + 1};{y + 1}M\e[<64;{x + 1};{y + 1}M\e[<0;{x + 1};{y + 1}M\e[<0;{x + 1};{y + 1}m");
+        Assert.Contains("適用していない変更: 1 件", app.Screen);
+        Assert.AreEqual("[ ]", string.Concat(Enumerable.Range(x, 3).Select(at => app.Driver.Screen[at, y].Text)));
+    }
+
+    [TestMethod]
     public void What_the_form_cannot_show_leads_to_the_file()
     {
         using var app = Opened();

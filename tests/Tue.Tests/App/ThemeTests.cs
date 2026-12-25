@@ -302,6 +302,23 @@ public class ThemeTests
     }
 
     [TestMethod]
+    [DataRow("あ")]
+    [DataRow("😀")]
+    [DataRow("\\u001b")]
+    [DataRow("═║")]
+    [DataRow("\\u0301")]
+    public void A_border_of_a_theme_that_is_not_one_cell_is_replaced(string glyph)
+    {
+        using var app = new TestApp((".settings/themes/mine.json", $$"""{ "borders": { "horizontal": "{{glyph}}", "vertical": "{{glyph}}", "topLeft": "{{glyph}}", "topRight": "#" } }"""),
+            (Settings, """{ "theme": "mine", "editor": { "borderStyle": "theme" } }"""), ("a.txt", ""));
+        app.Open("a.txt");
+        var rows = app.Screen.Split('\n');
+        Assert.StartsWith("┌─────", rows[1]);
+        Assert.Contains("─#", rows[1]);
+        Assert.StartsWith("│ ファイル", rows[2]);
+    }
+
+    [TestMethod]
     public void Nothing_is_framed_when_borders_are_off()
     {
         using var app = new TestApp((Settings, """{ "editor": { "borderStyle": "none" } }"""), ("a.txt", ""));
@@ -326,6 +343,22 @@ public class ThemeTests
         var b = ThemeFile.Load(app.PathOf(".settings/themes"), "b").Theme!;
         Assert.AreEqual(("#ffffff", "#414141", "#626262"), (b["diff.currentMarker.fg"], b["diff.current.bg"], b["diff.currentMarker.bg"]));
         Assert.AreEqual(("#123456", b["terminal.blue"]), (b["diff.incoming.bg"], b["diff.incoming.fg"]));
+    }
+
+    [TestMethod]
+    public void What_a_search_finds_has_the_colors_of_the_theme_for_it()
+    {
+        using var app = new TestApp((Settings, """{ "theme": "dracula" }"""), ("a.txt", "x foo y"));
+        app.Press("ctrl+k f");
+        app.Type("foo");
+        app.WaitFor(() => app.Screen.Contains("1 件"), "the match");
+        var (x, y) = app.Find("1: x foo y");
+        var match = (Hex(Palette.Source["editor.searchMatch.fg"]), Hex(Palette.Source["editor.searchMatch.bg"]));
+        Assert.AreNotEqual<(Color?, Color?)>((Palette.Text, match.Item2), match);
+        Assert.AreEqual<(Color?, Color?)>(match, ColorsOf(app, x + 5, y));
+        Assert.AreEqual<Color?>(Palette.Text, ColorsOf(app, x + 9, y).Text);
+        app.Press("down", "tab");
+        Assert.AreEqual<(Color?, Color?)>(match, ColorsOf(app, x + 5, y));
     }
 
     [TestMethod]

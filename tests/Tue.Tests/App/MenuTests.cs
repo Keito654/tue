@@ -163,6 +163,46 @@ public class MenuTests
         Assert.Contains("コマンドパレット", app.Screen);
     }
 
+    [TestMethod]
+    [DataRow("menu")]
+    [DataRow("context")]
+    [DataRow("choice")]
+    [DataRow("submenu")]
+    public void A_scrolled_menu_fills_a_window_that_grows(string kind)
+    {
+        using var app = new TestApp(80, kind == "submenu" ? 8 : 12, (".settings/settings.json", "{ }"), ("a.txt", ""));
+        var (first, last) = ("コマンドパレット", "設定 ");
+        switch (kind)
+        {
+            case "menu": app.Press("alt+v"); break;
+            case "context": ContextMenu.Show(app.Workbench.Editors, app.Workbench.MenuBar.ItemsOf(app.Workbench.MenuBar.IndexOf('v')), 20, 3); app.Tick(); break;
+            case "choice":
+                (first, last) = ("aurora", "zenith");
+                app.Press("ctrl+k ,");
+                app.ClickOn("外観");
+                app.Press("down", "enter");
+                break;
+            case "submenu":
+                (first, last) = ("行を上へ移動", "行末の空白を削除");
+                app.Press("alt+e", "down", "down", "down", "down", "down", "down", "down", "right");
+                break;
+        }
+        app.Press("end");
+        Assert.Contains(last, app.Screen);
+        Assert.DoesNotContain(first, app.Screen);
+        app.Resize(80, 45);
+        Assert.Contains(first, app.Screen);
+        Assert.Contains(last, app.Screen);
+        // What the pointer is on is what the user sees there.
+        var (x, y) = app.Find(first);
+        app.Point(x, y);
+        Assert.IsTrue(IsSelected(app, first));
+        app.Resize(80, 2);
+        app.Press("down", "up", "end", "home");
+        app.Resize(80, 45);
+        Assert.Contains(first, app.Screen);
+    }
+
     static IEnumerable<string> TitlesOf(IEnumerable<MenuItem> items) => items.SelectMany(item => TitlesOf(item.Items).Append(Checks.TextOf(item.Header)));
 
     [TestMethod]
