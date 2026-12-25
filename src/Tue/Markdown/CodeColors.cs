@@ -4,6 +4,7 @@ using Tue.Text;
 
 namespace Tue.Markdown;
 
+/// <summary>The colors of the code blocks in rendered Markdown. The grammars are shared with the editors, so all of this belongs to the thread of the screen.</summary>
 sealed class CodeColors(Action<Action> post, Action loaded)
 {
     readonly List<(string Language, Highlighter Highlighter, TextBuffer Code)> _blocks = [];
@@ -14,6 +15,7 @@ sealed class CodeColors(Action<Action> post, Action loaded)
         foreach (var block in rows.Where(row => row.Code is not null).GroupBy(row => (row.Code!.Value.Block, row.Code.Value.Language)))
         {
             string[] code = [.. block.Select(row => row.Text[row.Code!.Value.Start..])];
+            // The same block with other text stays, so that its colors do not go for a moment with every letter.
             if (count == _blocks.Count || _blocks[count].Language != block.Key.Language)
             {
                 var buffer = new TextBuffer([.. code]);

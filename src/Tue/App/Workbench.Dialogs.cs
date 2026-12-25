@@ -15,6 +15,7 @@ sealed partial class Workbench
 
     static readonly (string Label, Action Run) Cancel = ("キャンセル(C)", () => { });
 
+    /// <summary>Asks before something that may not be undone, so an Enter too many has to cancel it.</summary>
     public void Choose(string message, params (string Label, Action Run)[] choices) => Ask(message, 0, [Cancel, .. choices]);
 
     public void Choose(string message, (string Label, Action Run)[] choices, Action closed) => Ask(null, new VStack(Paragraphs(message), new Ending(() => Post(closed))), 0, [Cancel, .. choices]);

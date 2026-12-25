@@ -147,12 +147,14 @@ sealed class TabStrip : Visual, IFramed, IHasPointerShape
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
+        // The pressed tab is the selected one, unless it has closed or the user went to another since.
         if (_pressed >= 0 && _pressed != _state().Selected) (_pressed, _isDragging) = (-1, false);
         if (_pressed < 0) return;
         _isDragging = true;
         if (Hit(e.UiX, Bounds.Y + 1) is not (Part.Tab or Part.Close, var over) || over == _pressed) return;
         var places = Lay().Places;
         var width = places[_pressed].End - places[_pressed].Start;
+        // The tab moves only when it lands under the pointer. Next to a wider one it would jump back and forth.
         if (over > _pressed ? e.UiX < places[over].End - width : e.UiX >= places[over].Start + width) return;
         Move(_pressed, over);
         _pressed = over;
@@ -162,6 +164,7 @@ sealed class TabStrip : Visual, IFramed, IHasPointerShape
     {
         if (_pressed < 0) return;
         (_pressed, _isDragging) = (-1, false);
+        // The tabs did not scroll during the drag, so a wide one may stick out until now.
         Scrolled();
     }
 

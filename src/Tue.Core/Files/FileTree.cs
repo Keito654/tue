@@ -130,6 +130,7 @@ public sealed class FileTree
         {
             // A new permission does not change the time of the folder.
             if (at.Children is null || at.Error is not null || StampOf(at) != at.Stamp) Read(at);
+            // All of a row, so that what is open stays so when another file comes between its folders.
             foreach (var each in FoldersOf(at)) each.IsExpanded = true;
         }
         _rows = null;

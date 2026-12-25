@@ -8,7 +8,9 @@ namespace Tue.App;
 
 enum Scope
 {
+    /// <summary>Everywhere. Two keys in a row do not work in a terminal though, so shells keep Ctrl+K.</summary>
     Global,
+    /// <summary>Everywhere but in a terminal. There the keys work that a shell could not tell from others anyway, such as Ctrl+Shift+F.</summary>
     App,
     Editor,
     Explorer,
@@ -52,6 +54,8 @@ sealed class CommandTable(Func<Visual?> focus, Func<KeyEncoding> encoding, Actio
     public void EndShortcut() => _first.Value = null;
     public event Action<Shortcut>? Missed;
 
+    /// Several keys go apart with "|", the most important one first: "ctrl+shift+e|shift+cmd+e|ctrl+k e". "mac:" and "pc:" before
+    /// a key keep it to macOS or to the other systems. What begins with Ctrl+K also works with Command instead of Ctrl.
     public void Add(string id, string title, string? keys, Scope scope, Action run, Func<bool>? when = null)
     {
         _commands.Add(id, new Command(id, title, scope, [.. (keys?.Split('|') ?? []).SelectMany(ForThisSystem)], run, when));

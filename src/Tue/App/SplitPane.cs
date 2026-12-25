@@ -73,6 +73,7 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
         return _sizing == Sizing.First ? Math.Clamp(wanted, least, room - rest) : Math.Clamp(wanted, _sizing == Sizing.Second ? rest : least, room - least);
     }
 
+    /// <summary>Where the parts lie. The second one keeps its size while it slides, so that a terminal in it need not follow every step.</summary>
     (Rectangle First, Rectangle Second) Place(Rectangle r)
     {
         var length = _sideBySide ? r.Width : r.Height;

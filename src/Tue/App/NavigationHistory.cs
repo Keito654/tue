@@ -26,6 +26,7 @@ sealed class NavigationHistory
         _current = _places.Count - 1;
     }
 
+    /// <param name="isAway">Whether the user looks at something that has no place here, such as a terminal. The way back then leads to the current place.</param>
     public bool Step(int step, bool isAway, Func<Place, bool> open)
     {
         for (var at = isAway && step < 0 ? _current : _current + step; at >= 0 && at < _places.Count;)

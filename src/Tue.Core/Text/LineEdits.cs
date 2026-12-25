@@ -55,6 +55,7 @@ public static class LineEdits
     /// <summary>Deletes what is selected, and at a caret the span that <paramref name="doomedAt"/> gives.</summary>
     public static Selections Delete(TextBuffer buffer, Selections selections, Func<Position, TextSpan> doomedAt)
     {
+        // Two carets can reach for the same text, so what goes away is known before the first edit.
         var doomed = selections.Map(s => s.IsEmpty ? doomedAt(s.Caret) is var (start, end) ? new(start, end) : s : s);
         return buffer.Edit(selections, () => buffer.EditEach(doomed, s => Selection.At(buffer.Replace(s.Span, ""))), typing: selections.All(s => s.IsEmpty));
     }
@@ -328,6 +329,7 @@ public static class LineEdits
             Position Moved(Position p)
             {
                 if (!changes.TryGetValue(p.Line, out var change)) return p;
+                // Inserted text pushes a caret. A selection that starts at the start of a line goes on doing so.
                 var isPushed = p == change.Old.Start && change.Old.IsEmpty && (s.IsEmpty || p == s.Span.Start && p.Column > 0);
                 return isPushed ? change.NewEnd : change.Map(p);
             }

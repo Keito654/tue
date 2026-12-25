@@ -14,10 +14,12 @@ sealed partial class EditorView
 
     sealed record Repeat(Occurrences Search, Selection Last);
 
+    /// <summary>The run of moves up and down: the cells that carets go back to after lines that are too short for them.</summary>
     sealed record Cells(Dictionary<Position, int> At, bool AreOfLines);
 
     Dictionary<Position, int>? WantedCells(bool ofLines) => _run is Cells cells && (cells.AreOfLines == ofLines || _wrap.Cells == 0) ? cells.At : null;
 
+    /// <summary>The run of a block selection: where it started and where it is now. The cells can be to the right of the text. The places stand for the rows, which get other numbers when a part of a diff is hidden.</summary>
     sealed record Box(Position From, int FromCell, Position To, int ToCell);
 
     readonly List<(Selections Selections, int TopRow, int LeftCell)> _before = [];
@@ -213,6 +215,7 @@ sealed partial class EditorView
         var (line, start, end) = (Rows[row], Rows.StartOf(row), Rows.EndOf(row));
         var text = Buffer[line];
         var shown = text.AsSpan(start..(end ?? text.Length));
+        // A long line can have thousands of selections beside the screen.
         var (first, last) = (start + CellText.ColumnAt(shown, _leftCell, TabSize), start + CellText.ColumnAt(shown, _leftCell + metrics.TextWidth, TabSize));
         for (var i = _selections.IndexFrom(new(line, first)); i < _selections.Count && _selections[i] is var selection && selection.Span.Start <= new Position(line, last); i++)
         {

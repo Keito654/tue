@@ -372,10 +372,12 @@ public static class SettingsFile
         return JsonEdit.Set(json, path, value, null);
     }
 
+    // A crash or a full disk in the middle of writing must not cost the user the old settings.
     internal static void Replace(string path, byte[] content)
     {
         if (File.Exists(path)) path = File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName ?? path;
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        // Another tue may be writing the same file.
         var next = $"{path}.{Path.GetRandomFileName()}";
         try
         {

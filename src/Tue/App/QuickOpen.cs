@@ -13,6 +13,7 @@ sealed partial class QuickOpen
     const int MostRows = 100;
 
     readonly Workbench _workbench;
+    // This run only, the latest first. They join the file when tue ends. That can be on another thread, so the arrays never change.
     string[] _files = [];
     string[] _commands = [];
     (string Root, QuickOpenSettings Settings)? _listed;
@@ -38,6 +39,7 @@ sealed partial class QuickOpen
         var (root, settings, editor) = (_workbench.Root, _workbench.Settings.QuickOpen, _workbench.ActiveEditor);
         var recent = RecentFile.Load(RecentPath);
         var opened = RecentNames(_files.Concat(recent.RecentFiles.Where(path => FileNames.IsSameOrUnder(path, root))));
+        // Which commands there are depends on what has the focus, and soon the field has it.
         var order = _commands.Concat(recent.RecentCommands).Distinct().Index().ToDictionary(entry => entry.Item, entry => entry.Index);
         var commands = _workbench.Commands.Available.Where(command => command.Id != "command.palette" && !command.Id.StartsWith("menu.", StringComparison.Ordinal))
             .OrderBy(command => order.GetValueOrDefault(command.Id, int.MaxValue)).Select(RowOf).ToArray();

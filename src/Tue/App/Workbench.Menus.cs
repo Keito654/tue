@@ -3,6 +3,7 @@ using XenoAtom.Terminal.UI.Controls;
 
 namespace Tue.App;
 
+/// <summary>A command by its ID, a setting by its key, "-" for a line, or a submenu when it has parts. IDs that no feature registered leave no trace.</summary>
 sealed record MenuPart(string Text, params MenuPart[] Parts)
 {
     public string? Label { get; init; }

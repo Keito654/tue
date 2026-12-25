@@ -17,6 +17,7 @@ public class TabTests
         return app;
     }
 
+    /// <summary>The tabs of all groups. "a [b] | *[c]" has two groups, with c in the active one.</summary>
     static string Tabs(TestApp app) => string.Join(" | ", app.Workbench.Editors.Groups.Select(group => (group == app.Workbench.Editors.Active ? "*" : "") + string.Join(' ', group.Tabs.Select(tab => tab == group.Current ? $"[{tab.Title[0]}]" : $"{tab.Title[0]}"))));
 
     [TestMethod]

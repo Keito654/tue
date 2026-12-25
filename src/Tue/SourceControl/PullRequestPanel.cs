@@ -97,6 +97,7 @@ sealed partial class PullRequestPanel : IPanel
             var before = _rows?.Count;
             (_width, _rows) = (width, Build(width));
             var choices = _choices;
+            // This runs while the list is drawn, so the selection follows a moment later. By then a new request may have chosen its own row.
             if (_rows.Count - before is { } added and not 0) _workbench.Post(() => { if (choices == _choices) _list.Select(_list.Selected + added); });
             return _rows;
         }

@@ -7,6 +7,7 @@ public class LineEditsTests
 {
     static readonly Indentation Four = new(false, 4);
 
+    /// <summary>Reads a text where | marks a caret. With a ^ in the text, every selection has both marks: ^ stands at its other end.</summary>
     static (TextBuffer, Selections) Parse(string text)
     {
         var marks = new List<Position>();

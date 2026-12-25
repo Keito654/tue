@@ -8,6 +8,7 @@ namespace Tue.Tests.Editing;
 [TestClass]
 public class CursorLookTests
 {
+    /// <summary>Compares the rows of the editor. A cell that is selected is written as #, a caret that the terminal does not show as |, and a caret in a selection as @.</summary>
     static void AssertLooks(TestApp app, params string[] rows)
     {
         var (left, top) = app.Find("0:");

@@ -2,6 +2,10 @@ namespace Tue.Search;
 
 public static class PathSearch
 {
+    /// <summary>
+    /// The best places first. As in ttt, characters in a row count more than scattered ones, and those in the name more than
+    /// those in the folders. So "core" finds core/a.cs before completion_resolve.cs.
+    /// </summary>
     readonly record struct Rank(int Tier, int Score, int Recency, string Path) : IComparable<Rank>
     {
         public int CompareTo(Rank other)

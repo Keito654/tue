@@ -146,6 +146,7 @@ static class Palette
     {
         (Source, _isTransparent, ScrollbarGlyphs) = (theme, settings.Editor.TransparentBackground, settings.Appearance.ScrollbarGlyphs);
         Tone.Resolve(ColorOf);
+        // Last, because previews of Markdown read styles on another thread, and one made from old colors must not stay.
         _styles = [];
         Brackets = [.. theme.BracketColors.Select(Parse)];
         Lines = LinesOf(settings.Editor.BorderStyle, theme);
@@ -221,8 +222,10 @@ static class Palette
 
     static LineGlyphs LinesOf(ThemeFile theme)
     {
+        // The frames count on one cell for each of them.
         Rune Glyph(string name, Rune other) => theme["borders." + name] is var line && CellText.IsOneCell(line) ? Rune.GetRuneAt(line, 0) : other;
         var (standard, horizontal, vertical) = (LineGlyphs.Single, Glyph("horizontal", LineGlyphs.Single.Horizontal), Glyph("vertical", LineGlyphs.Single.Vertical));
+        // Themes rarely name the cross. The set that their lines come from has one.
         foreach (var set in (ReadOnlySpan<LineGlyphs>)[LineGlyphs.Double, LineGlyphs.Heavy, LineGlyphs.Ascii, Blank]) if ((set.Horizontal, set.Vertical) == (horizontal, vertical)) standard = set;
         return new(horizontal, vertical, Glyph("topLeft", standard.TopLeft), Glyph("topRight", standard.TopRight), Glyph("bottomLeft", standard.BottomLeft), Glyph("bottomRight", standard.BottomRight),
             Glyph("topTee", standard.TeeTop), Glyph("bottomTee", standard.TeeBottom), Glyph("leftTee", standard.TeeLeft), Glyph("rightTee", standard.TeeRight), Glyph("cross", standard.Cross));

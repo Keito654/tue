@@ -156,9 +156,11 @@ sealed class Languages
         Follow(Palette.Source);
     }
 
+    /// <summary>Takes over a changed theme. What was tokenized before has numbers of the old one.</summary>
     public void Follow(ThemeFile source)
     {
         if (_source == source) return;
+        // Grammars load in the background and are kept in the same registry.
         lock (_registry)
         {
             var rules = new TokenRules(source);
@@ -330,6 +332,7 @@ sealed class Highlighter
         return spans;
     }
 
+    /// <summary>Whether text that is typed at a place becomes part of a string, or null while the lines before it are not read yet.</summary>
     public bool? IsInString(int line, int column)
     {
         if (_grammar is null) return false;

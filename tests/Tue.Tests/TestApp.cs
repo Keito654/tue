@@ -20,6 +20,7 @@ sealed class TestApp : IDisposable
     public TestApp(int columns, int rows, params (string Path, string Text)[] files) : this(columns, rows, _ => { }, files) { }
     public TestApp(int columns, int rows, Action<string> prepare, params (string Path, string Text)[] files) : this(KeyEncoding.Vt, false, columns, rows, prepare, files) { }
 
+    /// <summary>An app in a terminal that sends keys in a certain way. The other constructors take a traditional terminal, and the keys of Windows and Linux on every system.</summary>
     public TestApp(KeyEncoding keys, params (string Path, string Text)[] files) : this(keys, false, 100, 30, _ => { }, files) { }
 
     public TestApp(KeyEncoding keys, bool isMac, int columns, int rows, Action<string> prepare, params (string Path, string Text)[] files)
@@ -132,6 +133,7 @@ sealed class TestApp : IDisposable
         Tick();
     }
 
+    /// <summary>Presses keys as this terminal sends them: "ctrl+k ctrl+c", "f12".</summary>
     public void Press(params string[] keys)
     {
         foreach (var stroke in keys.SelectMany(k => k.Split(' ')))

@@ -12,6 +12,7 @@ sealed partial class Workbench
 
     const int MostClosed = 20;
 
+    // The last one at the end. A split that is closed must not stay in memory with all it had.
     readonly List<(string Path, Position Caret, WeakReference<EditorGroup> Group, int Index)> _closed = [];
     readonly List<Tab> _used = [];
     (Tab[] Tabs, int At, long Since)? _walk;
@@ -136,6 +137,7 @@ sealed partial class Workbench
 
     void CloseTabs(IEnumerable<Tab> tabs)
     {
+        // The ones in front go last, so that nothing behind them comes up in between and "open closed tab" starts with them.
         var closing = tabs.OrderBy(tab => Editors.Groups.Any(group => group.Current == tab)).ToArray();
         var dirty = (from tab in closing where tab.IsDirty && !IsShownElsewhere(tab, closing) select tab.Document!).Distinct().ToArray();
         if (dirty.Length == 0) CloseNow();

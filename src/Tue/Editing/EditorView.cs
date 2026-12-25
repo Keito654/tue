@@ -280,6 +280,10 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         return inside with { Column = CellText.Snap(Buffer[inside.Line], inside.Column, forward: true) };
     }
 
+    /// <summary>
+    /// Whether the empty line after the last line break is hidden. A selection may still end there, so that it has the same text as with the line shown.
+    /// An edit may also leave a caret there, and then the line shows.
+    /// </summary>
     bool HidesEnd => RowSource is null && Buffer.LineCount > 1 && Buffer[Buffer.LineCount - 1].Length == 0 && !Settings().ShowTrailingNewline
         && !(_selections[^1] is { IsEmpty: true } last && last.Caret.Line == Buffer.LineCount - 1);
     public int LastLine => Buffer.LineCount - (HidesEnd ? 2 : 1);
@@ -437,6 +441,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     Position WordLeft(Position p) => p.Column > 0 ? p with { Column = CellText.Snap(Buffer[p.Line], Words.Previous(Buffer[p.Line], p.Column), forward: false) } : PreviousOnScreen(p);
     Position WordRight(Position p) => p.Column < Buffer[p.Line].Length ? p with { Column = CellText.Snap(Buffer[p.Line], Words.Next(Buffer[p.Line], p.Column), forward: true) } : NextOnScreen(p);
 
+    /// <summary>The row that moves up and down start from. The hidden line has the one after the last then, where it would show.</summary>
     int RowToMoveFrom(Position p) => Visible(p) == p ? Rows.RowOf(p) : Rows.Count;
 
     int VisibleLine(Position p, int rows)

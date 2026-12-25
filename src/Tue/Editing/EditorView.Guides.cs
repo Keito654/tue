@@ -9,6 +9,7 @@ namespace Tue.Editing;
 
 sealed partial class EditorView
 {
+    /// <summary>A text of mostly blank lines must not be read as a whole for every one of them.</summary>
     const int FarthestIndent = 512;
 
     readonly record struct Guide(int Cell, int First, int Last);

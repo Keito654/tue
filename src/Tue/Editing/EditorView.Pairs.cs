@@ -37,6 +37,7 @@ sealed partial class EditorView
     void InsertKey(string text)
     {
         var surrounding = _selections.All(s => s.IsEmpty) ? null : SurroundingOf(text);
+        // The lines after the first edit are not read again yet when its neighbors get theirs, so this is known before.
         var closer = CloserOf(text) is { } known && _selections.Count <= MostPairs && Closes(known) ? known : null;
         var closes = closer is null ? null : _selections.Select(s => s.IsEmpty && IsPlaceForPair(s.Caret, text)).ToArray();
         var skips = false;
@@ -101,6 +102,7 @@ sealed partial class EditorView
 
     void MovePairs(TextChange change)
     {
+        // What others do to the text, such as a reload, may only look like a pair.
         if (!_editing) { _pairs.Clear(); return; }
         for (var i = _pairs.Count - 1; i >= 0; i--)
         {

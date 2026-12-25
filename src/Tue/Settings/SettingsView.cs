@@ -29,6 +29,7 @@ sealed class SettingsTab(Workbench workbench) : Tab
 sealed class SettingsView : Visual, IHasScope
 {
     const int LabelWidth = 34, ControlWidth = 34;
+    /// <summary>In less room than this the lines above and below the settings, and the empty row before the first heading, make way for them. ttt keeps those and shows no setting at all.</summary>
     const int LeastRows = 5;
 
     readonly record struct Line(string? Heading = null, SettingItem? Item = null);
@@ -41,6 +42,7 @@ sealed class SettingsView : Visual, IHasScope
     SettingItem[] _items = [];
     JsonObject _saved;
     int _page;
+    // Where the keyboard is: 0 are the titles of the pages, then the settings, then the two buttons.
     int _stop;
     int _top;
     bool _reveal;

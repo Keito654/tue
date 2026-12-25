@@ -166,6 +166,7 @@ sealed class Completion
             var (left, right) = (buffer.GetText(new(span.Start, caret)), buffer.GetText(new(caret, span.End)));
             return buffer.EditEach(selections, s => Selection.At(buffer.Replace(WordAt(s), item.Text)));
 
+            // The other carets take the item as well, but only replace the text that the list was made for.
             TextSpan WordAt(Selection s)
             {
                 var ((line, column), text) = (s.Caret, buffer[s.Caret.Line]);

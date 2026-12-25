@@ -9,6 +9,7 @@ sealed partial class Workbench
     void ReloadKeybindings()
     {
         var (keys, error) = KeybindingsFile.Load(KeybindingsPath);
+        // Whoever breaks the file while editing it keeps the keys to repair it with.
         if (error is not null) { Error(error); return; }
         var problems = Commands.Load(keys);
         if (problems.Count > 0) Error($"keybindings.json: {problems[0]}{(problems.Count > 1 ? $" (ほか {problems.Count - 1} 件)" : "")}");
