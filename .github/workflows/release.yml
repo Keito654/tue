@@ -1,0 +1,77 @@
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - scripts/**
+      - tests/release/**
+      - src/CsTtt/CsTtt.csproj
+      - Directory.Build.props
+      - global.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  draft:
+    name: Draft release
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - run: |
+          if error=$(gh release view "$TAG" 2>&1 >/dev/null); then
+            echo "The release for $TAG already exists."
+            exit
+          fi
+          if [ "$error" != 'release not found' ]; then
+            echo "$error" >&2
+            exit 1
+          fi
+          options=(--draft --verify-tag --generate-notes --title "cs-ttt $TAG")
+          if [[ $TAG == *-* ]]; then
+            options+=(--prerelease)
+          fi
+          gh release create "$TAG" "${options[@]}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+
+  build:
+    name: Build (${{ matrix.os }})
+    needs: draft
+    if: ${{ !cancelled() && (needs.draft.result == 'success' || needs.draft.result == 'skipped') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # A Linux binary needs at least the glibc version of the image that builds it.
+        os: [windows-latest, ubuntu-22.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event_name == 'push' && github.ref_name || 'v0.0.0-ci' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./tests/release/Test-Release.ps1
+        shell: pwsh
+      - run: ./scripts/release.ps1 -Version $env:TAG -LocalOnly -SkipTests
+        shell: pwsh
+      - if: github.event_name == 'push'
+        run: gh release upload "$TAG" "artifacts/release/$TAG"/* --clobber
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
