@@ -30,7 +30,7 @@ sealed partial class Workbench
         Editors = new EditorArea(Commands, Focus)
         {
             RequestClose = Close, TabMenu = TabMenu,
-            TabBarStyle = () => Settings.Editor.TabBarStyle, MarksActive = () => Settings.Appearance.HighlightActiveGroupBorder,
+            TabBarStyle = () => IsZen ? TabBarStyle.Hidden : Settings.Editor.TabBarStyle, MarksActive = () => Settings.Appearance.HighlightActiveGroupBorder,
         };
         Editors.ActiveChanged += () => { ActiveEditorChanged?.Invoke(); _status.Redraw(); };
         Editors.TabChanged += _status.Redraw;
@@ -42,7 +42,8 @@ sealed partial class Workbench
         _frame = new Frame(_body) { Look = () => Settings.Appearance };
         _frame.Used += Commands.EndShortcut;
         _status.Hint = () => Commands.IsShortcutOpen ? "次のキーを待っています (Esc で取り消し)" : "";
-        View = new CommandRoot(Commands, _pointer = new PointerShapes(new DockLayout(_menuBar, _frame, _status), () => Settings.Appearance.PointerShapes));
+        _status.IsHidden = () => IsZen;
+        View = new CommandRoot(Commands, _pointer = new PointerShapes(new DockLayout(_menuBar, _frame, _status), () => Settings.Appearance.PointerShapes)) { EscapedTwice = () => { if (IsZen) ToggleZen(); } };
         var (badTheme, badIcons) = (UseTheme(Settings.Theme), Icons.Use(Settings.Appearance));
         if ((error ?? badTheme ?? badIcons) is { } problem) _status.Show(problem, true, Post);
         _laidOutFor = Settings;

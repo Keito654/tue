@@ -60,7 +60,7 @@ sealed partial class Workbench
             new("折りたたみ", "fold.toggle", "fold.toggleRecursively", "-", "fold.collapseAll", "fold.expandAll", "-", "fold.level1", "fold.level2", "fold.level3"),
             new("差分", "diff.nextHunk", "diff.prevHunk", "-", "diff.toggleUnified", "diff.toggleContext"),
             new("Markdown", "markdown.preview", "markdown.previewRight"),
-            "options.toggleWordWrap", "-",
+            "options.toggleWordWrap", "view.toggleZenMode", "-",
             "view.keybindings", "settings.open",
         ]),
     ];

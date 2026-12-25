@@ -138,6 +138,7 @@ public class VsCodeKeyTests
         ("workbench.action.toggleMaximizeEditorGroup", "editor.maximizeGroup"),
         ("editor.action.showContextMenu", "view.contextMenu"),
         ("workbench.action.togglePanel", "panel.toggle"),
+        ("workbench.action.toggleZenMode", "view.toggleZenMode"),
         ("workbench.action.focusNextPart", "focus.nextGroup"),
         ("workbench.action.focusPreviousPart", "focus.prevGroup"),
         ("workbench.action.focusLeftGroup", "focus.editorLeft"),

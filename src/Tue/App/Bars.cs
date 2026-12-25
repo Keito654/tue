@@ -26,6 +26,8 @@ sealed class StatusBar : Visual, IHasPointerShape
     public string Message => _message.Text;
     /// <summary>Takes the place of the message while it is not empty.</summary>
     public Func<string> Hint { get; set; } = () => "";
+    /// <summary>Whether the row is there only for a message or a hint.</summary>
+    public Func<bool> IsHidden { get; set; } = () => false;
 
     public void Redraw() => _version.Value++;
 
@@ -43,12 +45,17 @@ sealed class StatusBar : Visual, IHasPointerShape
     }
 
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
-        => SizeHints.Flex(new Size(0, 1), new Size(0, 1), new Size(int.MaxValue, 1), 1, 0, 1, 0);
+    {
+        _ = _version.Value;
+        var rows = IsHidden() && Message.Length + Hint().Length == 0 ? 0 : 1;
+        return SizeHints.Flex(new Size(0, rows), new Size(0, rows), new Size(int.MaxValue, rows), 1, 0, 1, 0);
+    }
 
     protected override void RenderOverride(CellBuffer buffer)
     {
         _ = _version.Value;
         _hits.Clear();
+        if (Bounds.Height == 0) return;
         var style = Palette.StatusBar;
         for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y, new Rune(' '), style);
         const int leftGap = 2, rightGap = 3;
