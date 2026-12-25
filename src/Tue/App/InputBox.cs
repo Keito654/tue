@@ -31,7 +31,7 @@ sealed class InputBox : Visual, ICursorProvider, IHasScope, ITakesText
 
     public TextGate Gate { get; }
     public Scope Scope { get; init; } = Scope.App;
-    public string Placeholder { get; }
+    public string Placeholder { get; set { field = value; _version.Value++; } }
     public string Value => _buffer[0];
 
     /// <summary>Whether the field starts with "❯", as fields in panels and dialogs do.</summary>
