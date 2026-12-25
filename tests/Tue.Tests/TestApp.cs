@@ -77,6 +77,17 @@ sealed class TestApp : IDisposable
         }
     }
 
+    /// <summary>The wide characters whose second cell belongs to something else. A terminal shows them over that, often a line of the frame.</summary>
+    public string HalfCharacters
+    {
+        get
+        {
+            var screen = Driver.Screen;
+            return string.Join(' ', from y in Enumerable.Range(0, screen.Height) from x in Enumerable.Range(0, screen.Width)
+                                    where CellText.WidthOf(screen[x, y].Text) > 1 && (x + 1 == screen.Width || !screen[x + 1, y].IsWideContinuation) select $"{screen[x, y].Text}({x},{y})");
+        }
+    }
+
     public string PathOf(string path) => Path.Combine(Root, path);
     public string Read(string path) => File.ReadAllText(PathOf(path));
 

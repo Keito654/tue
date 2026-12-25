@@ -15,6 +15,7 @@ public class WindowSizeTests
         ("popup", app => app.Editor.ShowPopup(new RowList { IsPopup = true, Count = () => 30, Draw = (buffer, row, area, style) => CellText.Write(buffer, area.X, area.Y, CellText.Fit($"日本語の候補{row}", area.Width), style) }, new(3, 2), 24), []),
         ("split", app => { app.Workbench.Commands["tab.splitRight"].Run(); app.Workbench.Commands["tab.splitDown"].Run(); }, ["ctrl+end"]),
         ("menu", app => app.Press("alt+v"), ["end", "home", "up"]),
+        ("settings in a split", app => { app.Press("ctrl+k ,"); app.Workbench.Commands["tab.splitRight"].Run(); }, ["end", "home"]),
         ("submenu", app => app.Press("alt+e", "down", "down", "down", "down", "down", "down", "down", "right"), ["end", "home"]),
         ("palette", app => app.Press("f1"), ["pagedown", "end", "home"]),
         ("keys", app => app.Workbench.Commands["view.keybindings"].Run(), ["pagedown", "end", "home"]),
@@ -40,12 +41,15 @@ public class WindowSizeTests
         var before = app.Screen;
         foreach (var rows in (int[])[40, 24, 12, .. Enumerable.Range(1, 9).Reverse()])
             foreach (var columns in (int[])[100, 80, 40, .. Enumerable.Range(1, 24).Reverse()])
+            {
                 try
                 {
                     app.Resize(columns, rows);
                     app.Press(keys);
                 }
                 catch (Exception e) { throw new AssertFailedException($"{columns}x{rows}", e); }
+                Assert.AreEqual("", app.HalfCharacters, $"{columns}x{rows}\n{app.Screen}");
+            }
         app.Resize(100, 40);
         app.Press(keys);
         Assert.Contains("ファイル(F)", app.Screen);
