@@ -11,7 +11,7 @@ Import-Module $modulePath -Force
 
 $passed = 0
 $failed = 0
-$tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("cs-ttt-release-tests-" + [guid]::NewGuid().ToString('N'))
+$tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("tue-release-tests-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
 
 function Assert-Equal {
@@ -100,7 +100,7 @@ using System.Reflection;
 class Program {
     static int Main(string[] args) {
         if (args.Length == 1 && args[0] == "--version") {
-            Console.WriteLine("cs-ttt " + Assembly.GetExecutingAssembly().GetName().Version.ToString(3));
+            Console.WriteLine("tue " + Assembly.GetExecutingAssembly().GetName().Version.ToString(3));
             return 0;
         }
         return 1;
@@ -114,7 +114,7 @@ class Program {
         }
         Remove-Item -LiteralPath $srcFile -Force -ErrorAction SilentlyContinue
     } else {
-        $shCode = "#!/bin/sh`nif [ `"`$1`" = `"--version`" ]; then echo `"cs-ttt $AssemblyVersion`"; exit 0; fi`nexit 1`n"
+        $shCode = "#!/bin/sh`nif [ `"`$1`" = `"--version`" ]; then echo `"tue $AssemblyVersion`"; exit 0; fi`nexit 1`n"
         [System.IO.File]::WriteAllText($Path, $shCode, [System.Text.UTF8Encoding]::new($false))
         & chmod +x $Path
         if ($LASTEXITCODE -ne 0) {
@@ -156,8 +156,8 @@ function Write-FakePublishDir {
         }
     }
 
-    [System.IO.File]::WriteAllText((Join-Path $PublishDir 'cs-ttt.pdb'), 'debug-symbols')
-    [System.IO.File]::WriteAllText((Join-Path $PublishDir 'cs-ttt.dbg'), 'unix-debug-symbols')
+    [System.IO.File]::WriteAllText((Join-Path $PublishDir 'tue.pdb'), 'debug-symbols')
+    [System.IO.File]::WriteAllText((Join-Path $PublishDir 'tue.dbg'), 'unix-debug-symbols')
     if ($Rid -eq 'win-x64') {
         $wrongArchDir = Join-Path $PublishDir 'arm64'
         New-Item -ItemType Directory -Path $wrongArchDir -Force | Out-Null
@@ -210,7 +210,7 @@ if ($cliArgs.Count -gt 0 -and $cliArgs[0] -eq 'publish') {
     $asmVer = if ($ver -match '^(\d+\.\d+\.\d+)') { $Matches[1] } else { '0.0.0' }
     New-Item -ItemType Directory -Path $outDir -Force | Out-Null
 
-    $exeName = if ($rid -like 'win-*') { 'cs-ttt.exe' } else { 'cs-ttt' }
+    $exeName = if ($rid -like 'win-*') { 'tue.exe' } else { 'tue' }
     $runtimeFiles = switch ($rid) {
         'win-x64'   { @('conpty.dll', 'x64/OpenConsole.exe') }
         'linux-x64' { @('libporta_pty.so') }
@@ -231,7 +231,7 @@ using System.Reflection;
 class Program {
     static int Main(string[] args) {
         if (args.Length == 1 && args[0] == "--version") {
-            Console.WriteLine("cs-ttt " + Assembly.GetExecutingAssembly().GetName().Version.ToString(3));
+            Console.WriteLine("tue " + Assembly.GetExecutingAssembly().GetName().Version.ToString(3));
             return 0;
         }
         return 1;
@@ -243,7 +243,7 @@ class Program {
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             Remove-Item -LiteralPath $csPath -Force
         } else {
-            $shCode = "#!/bin/sh`nif [ `"`$1`" = `"--version`" ]; then echo `"cs-ttt $asmVer`"; exit 0; fi`nexit 1`n"
+            $shCode = "#!/bin/sh`nif [ `"`$1`" = `"--version`" ]; then echo `"tue $asmVer`"; exit 0; fi`nexit 1`n"
             [System.IO.File]::WriteAllText($exePath, $shCode, [System.Text.UTF8Encoding]::new($false))
             & chmod +x $exePath
         }
@@ -260,13 +260,13 @@ class Program {
         [System.IO.File]::WriteAllText($rtPath, "runtime-$rt-$ver")
     }
 
-    [System.IO.File]::WriteAllText((Join-Path $outDir 'cs-ttt.pdb'), 'should-not-be-packaged')
+    [System.IO.File]::WriteAllText((Join-Path $outDir 'tue.pdb'), 'should-not-be-packaged')
     if ($rid -eq 'win-x64') {
         $wrongDir = Join-Path $outDir 'arm64'
         New-Item -ItemType Directory -Path $wrongDir -Force | Out-Null
         [System.IO.File]::WriteAllText((Join-Path $wrongDir 'OpenConsole.exe'), 'wrong-arch')
     }
-    [Console]::Out.WriteLine("  CsTtt -> $outDir")
+    [Console]::Out.WriteLine("  Tue -> $outDir")
 } elseif ($cliArgs.Count -gt 0 -and $cliArgs[0] -eq 'test') {
     [Console]::Out.WriteLine('Test run succeeded.')
 }
@@ -311,7 +311,7 @@ if ($cliArgs.Count -ge 2 -and $cliArgs[0] -eq 'release' -and $cliArgs[1] -eq 'vi
 }
 
 if ($cliArgs.Count -ge 2 -and $cliArgs[0] -eq 'release' -and $cliArgs[1] -eq 'create') {
-    [Console]::Out.WriteLine("https://github.com/octo/cs-ttt/releases/tag/$($cliArgs[2])")
+    [Console]::Out.WriteLine("https://github.com/octo/tue/releases/tag/$($cliArgs[2])")
 }
 
 exit 0
@@ -437,7 +437,7 @@ try {
         Assert-Equal '0.1.0' $spec.Version 'Version'
         Assert-Equal '0.1.0' $spec.AssemblyVersion 'AssemblyVersion'
         Assert-Equal 'v0.1.0' $spec.Tag 'Tag'
-        Assert-Equal 'cs-ttt v0.1.0' $spec.Title 'Title'
+        Assert-Equal 'tue v0.1.0' $spec.Title 'Title'
         Assert-Equal 'Publish' $spec.Mode 'Mode'
         Assert-True (-not $spec.IsPrerelease) 'Expected IsPrerelease=$false'
         Assert-True (-not $spec.IsDraft) 'Expected IsDraft=$false'
@@ -520,14 +520,14 @@ try {
             $zip.Dispose()
         }
 
-        $expectedEntries = @('conpty.dll', 'cs-ttt.exe', 'x64/OpenConsole.exe')
+        $expectedEntries = @('conpty.dll', 'tue.exe', 'x64/OpenConsole.exe')
         Assert-Equal ($expectedEntries -join ',') ($entries -join ',') 'Zip entries must match manifest exactly'
 
         $actualHash = (Get-FileHash -LiteralPath $artifact.ArchivePath -Algorithm SHA256).Hash.ToLowerInvariant()
         Assert-Equal $actualHash $artifact.Sha256 'Returned Sha256'
 
         $checksumRaw = [System.IO.File]::ReadAllText($artifact.ChecksumPath)
-        $expectedChecksum = "$actualHash  cs-ttt-0.1.0-win-x64.zip`n"
+        $expectedChecksum = "$actualHash  tue-0.1.0-win-x64.zip`n"
         Assert-Equal $expectedChecksum $checksumRaw 'Checksum file content'
     }
 
@@ -549,10 +549,10 @@ try {
 
             Assert-True (Test-Path -LiteralPath $artifact.ArchivePath) 'tar.gz archive must exist'
             $tarEntries = @(& tar -tzf $artifact.ArchivePath | ForEach-Object { $_.Trim() -replace '^\./', '' } | Sort-Object)
-            Assert-Equal "cs-ttt,$($ptyLibraries[$rid])" ($tarEntries -join ',') 'tar.gz entries must match manifest exactly'
+            Assert-Equal "$($ptyLibraries[$rid]),tue" ($tarEntries -join ',') 'tar.gz entries must match manifest exactly'
 
             $actualHash = (Get-FileHash -LiteralPath $artifact.ArchivePath -Algorithm SHA256).Hash.ToLowerInvariant()
-            Assert-Equal "$actualHash  cs-ttt-0.1.0-$rid.tar.gz`n" ([System.IO.File]::ReadAllText($artifact.ChecksumPath)) 'tar.gz checksum'
+            Assert-Equal "$actualHash  tue-0.1.0-$rid.tar.gz`n" ([System.IO.File]::ReadAllText($artifact.ChecksumPath)) 'tar.gz checksum'
         }
     }
 
@@ -572,7 +572,7 @@ try {
                 -OutputDir $outputDir
         } 'Required file missing'
 
-        Assert-True (-not (Test-Path -LiteralPath (Join-Path $outputDir 'cs-ttt-0.1.0-win-x64.zip'))) 'No partial archive should exist'
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $outputDir 'tue-0.1.0-win-x64.zip'))) 'No partial archive should exist'
     }
 
     Invoke-TestCase 'New-ReleasePackage fails when host executable reports wrong version' {
@@ -606,7 +606,7 @@ try {
 
         Assert-True ($first.Sha256 -cne $second.Sha256) 'Updated payload should yield updated archive hash'
         $actualHash = (Get-FileHash -LiteralPath $second.ArchivePath -Algorithm SHA256).Hash.ToLowerInvariant()
-        Assert-Equal "$actualHash  cs-ttt-0.2.0-win-x64.zip`n" ([System.IO.File]::ReadAllText($second.ChecksumPath)) 'Checksum should match overwritten archive'
+        Assert-Equal "$actualHash  tue-0.2.0-win-x64.zip`n" ([System.IO.File]::ReadAllText($second.ChecksumPath)) 'Checksum should match overwritten archive'
         $tmpFiles = @(Get-ChildItem -LiteralPath $outputDir -Filter '*.tmp')
         Assert-Equal 0 $tmpFiles.Count 'No leftover .tmp files'
     }
@@ -645,13 +645,13 @@ try {
         Assert-Equal 1 $publishCalls.Count 'Expected one dotnet publish call'
         Assert-True ($publishCalls[0].args -contains '-p:Version=0.4.0') 'dotnet publish must receive -p:Version=0.4.0'
 
-        $archivePath = Join-Path $outDir "cs-ttt-0.4.0-$hostRid.$($target.ArchiveFormat)"
+        $archivePath = Join-Path $outDir "tue-0.4.0-$hostRid.$($target.ArchiveFormat)"
         $checksumPath = "$archivePath.sha256"
         Assert-True (Test-Path -LiteralPath $archivePath) 'Archive must exist'
         Assert-True (Test-Path -LiteralPath $checksumPath) 'Checksum must exist'
 
         $actualHash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
-        Assert-Equal "$actualHash  cs-ttt-0.4.0-$hostRid.$($target.ArchiveFormat)`n" ([System.IO.File]::ReadAllText($checksumPath)) 'Checksum must match archive'
+        Assert-Equal "$actualHash  tue-0.4.0-$hostRid.$($target.ArchiveFormat)`n" ([System.IO.File]::ReadAllText($checksumPath)) 'Checksum must match archive'
     }
 
     Invoke-TestCase 'CLI publish creates GitHub release when release does not exist' {
@@ -666,7 +666,7 @@ try {
             '-OutputDir', $outDir,
             '-NotesFile', $notesFile,
             '-Draft',
-            '-Repo', 'octo/cs-ttt',
+            '-Repo', 'octo/tue',
             '-Target', 'main',
             '-SkipTests'
         ) -EnvVars @{
@@ -680,14 +680,14 @@ try {
         Assert-Equal 1 $createCall.Count 'Expected one gh release create call'
 
         $createArgs = @($createCall[0].args)
-        $archivePath = Join-Path $outDir "cs-ttt-0.5.0-beta.1-$hostRid.$($target.ArchiveFormat)"
+        $archivePath = Join-Path $outDir "tue-0.5.0-beta.1-$hostRid.$($target.ArchiveFormat)"
         $checksumPath = "$archivePath.sha256"
 
         Assert-Equal 'v0.5.0-beta.1' $createArgs[2] 'Release tag'
         Assert-True ($createArgs -contains $archivePath) 'Archive asset path included'
         Assert-True ($createArgs -contains $checksumPath) 'Checksum asset path included'
         Assert-True ($createArgs -contains '--title') '--title passed'
-        Assert-True ($createArgs -contains 'cs-ttt v0.5.0-beta.1') 'Default title passed'
+        Assert-True ($createArgs -contains 'tue v0.5.0-beta.1') 'Default title passed'
         Assert-True ($createArgs -contains '--draft') '--draft passed'
         Assert-True ($createArgs -contains '--prerelease') '--prerelease auto-enabled for beta'
         Assert-True ($createArgs -contains '--notes-file') '--notes-file passed'
@@ -695,7 +695,7 @@ try {
         Assert-True ($createArgs -contains '--target') '--target passed'
         Assert-True ($createArgs -contains 'main') 'Target branch passed'
         Assert-True ($createArgs -contains '--repo') '--repo passed'
-        Assert-True ($createArgs -contains 'octo/cs-ttt') 'Repo value passed'
+        Assert-True ($createArgs -contains 'octo/tue') 'Repo value passed'
     }
 
     Invoke-TestCase 'CLI publish rerun uploads assets with --clobber when release already exists' {
@@ -706,7 +706,7 @@ try {
         $res = Invoke-ReleaseCli -ShimDir $shimDir -Arguments @(
             '-Version', '0.5.0',
             '-OutputDir', $outDir,
-            '-Repo', 'octo/cs-ttt',
+            '-Repo', 'octo/tue',
             '-SkipTests'
         ) -EnvVars @{
             FAKE_GH_VIEW_EXIT   = '0'
@@ -722,7 +722,7 @@ try {
         Assert-Equal 1 $uploadCalls.Count 'Expected one gh release upload call'
 
         $uploadArgs = @($uploadCalls[0].args)
-        $archivePath = Join-Path $outDir "cs-ttt-0.5.0-$hostRid.$($target.ArchiveFormat)"
+        $archivePath = Join-Path $outDir "tue-0.5.0-$hostRid.$($target.ArchiveFormat)"
         $checksumPath = "$archivePath.sha256"
 
         Assert-Equal 'v0.5.0' $uploadArgs[2] 'Upload tag'
@@ -730,7 +730,7 @@ try {
         Assert-True ($uploadArgs -contains $checksumPath) 'Checksum asset path included'
         Assert-True ($uploadArgs -contains '--clobber') '--clobber passed'
         Assert-True ($uploadArgs -contains '--repo') '--repo passed'
-        Assert-True ($uploadArgs -contains 'octo/cs-ttt') 'Repo passed'
+        Assert-True ($uploadArgs -contains 'octo/tue') 'Repo passed'
     }
 
     Invoke-TestCase 'CLI publish aborts on dirty tracked git files unless -AllowDirty is passed' {

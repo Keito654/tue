@@ -32,7 +32,7 @@ jobs:
         with:
           persist-credentials: false
       - run: choco install ripgrep --yes --no-progress
-      - run: dotnet test tests/CsTtt.Tests
+      - run: dotnet test tests/Tue.Tests
 
   macos:
     name: macOS arm64
@@ -43,16 +43,16 @@ jobs:
         with:
           persist-credentials: false
       - run: brew install ripgrep
-      - run: dotnet build tests/CsTtt.Tests
+      - run: dotnet build tests/Tue.Tests
       # The runner image keeps .NET in ~/.dotnet, where a built program does not look for it.
       - run: DOTNET_ROOT=~/.dotnet tests/unit.sh
-      - run: dotnet publish src/CsTtt -c Release -o artifacts/macos
+      - run: dotnet publish src/Tue -c Release -o artifacts/macos
       - run: |
           python3 -m venv .venv
           .venv/bin/pip install -r tests/e2e/requirements.txt
-      - run: .venv/bin/python tests/e2e/run.py artifacts/macos/cs-ttt
+      - run: .venv/bin/python tests/e2e/run.py artifacts/macos/tue
         env:
           KEYS: xterm
-      - run: .venv/bin/python tests/e2e/run.py artifacts/macos/cs-ttt
+      - run: .venv/bin/python tests/e2e/run.py artifacts/macos/tue
         env:
           KEYS: kitty

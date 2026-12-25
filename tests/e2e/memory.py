@@ -1,6 +1,6 @@
-"""Compares the memory of cs-ttt and ttt after the same work, at rest and at its peak.
+"""Compares the memory of tue and ttt after the same work, at rest and at its peak.
 
-    python memory.py <path to cs-ttt> <path to ttt> [repetitions] [scene ...]
+    python memory.py <path to tue> <path to ttt> [repetitions] [scene ...]
 
 macOS reports the footprint that Activity Monitor shows, Linux the resident set size. Medians, in MB.
 """
@@ -38,7 +38,7 @@ def write(path, text):
 def make_material(base):
     project, source = base + "/project", []
     os.makedirs(project)
-    for file in sorted(glob.glob(HERE + "/../../src/CsTtt*/**/*.cs", recursive=True)):
+    for file in sorted(glob.glob(HERE + "/../../src/Tue*/**/*.cs", recursive=True)):
         if re.search(r"/(bin|obj)/", file): continue
         with open(file, encoding="utf-8-sig") as f: source += f.read().splitlines()
         shutil.copy(file, project)
@@ -87,13 +87,13 @@ def main():
     scenes = sys.argv[4:] or list(SCENES)
     for editor in editors:
         if not (os.path.isfile(editor) and os.access(editor, os.X_OK)): sys.exit(f"{editor} is not a program")
-    base = os.path.realpath(tempfile.mkdtemp(prefix="cs-ttt-memory-"))
+    base = os.path.realpath(tempfile.mkdtemp(prefix="tue-memory-"))
     try:
         make_material(base)
         jobs = [(editor, base, scene) for i in range(repetitions) for scene in scenes for editor in editors[::1 if i % 2 == 0 else -1]]
         with concurrent.futures.ProcessPoolExecutor(max_workers=4) as pool: results = list(zip(jobs, pool.map(measure, *zip(*jobs))))
     finally: shutil.rmtree(base, ignore_errors=True)
-    print(f"{'':24}  {'at rest':^30}  {'peak':^30}\n{'':24}" + f"  {'cs-ttt':>9} {'ttt':>9} {'more':>10}" * 2)
+    print(f"{'':24}  {'at rest':^30}  {'peak':^30}\n{'':24}" + f"  {'tue':>9} {'ttt':>9} {'more':>10}" * 2)
     for scene in scenes:
         row = f"{scene:24}"
         for i in (0, 1):

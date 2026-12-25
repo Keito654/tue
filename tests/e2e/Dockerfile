@@ -1,4 +1,4 @@
-# Builds and checks cs-ttt for Linux. Building on Ubuntu 22.04 keeps the binary usable on older distributions.
+# Builds and checks tue for Linux. Building on Ubuntu 22.04 keeps the binary usable on older distributions.
 FROM ubuntu:22.04
 COPY --from=mcr.microsoft.com/dotnet/sdk:11.0 /usr/share/dotnet /usr/share/dotnet
 RUN ln -s /usr/share/dotnet/dotnet /usr/bin/dotnet \

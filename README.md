@@ -1,4 +1,4 @@
-# cs-ttt
+# tue
 
 [ttt](https://github.com/eugenioenko/ttt)を.NETで書き直したTUI Editor
 
@@ -9,23 +9,23 @@
 - macOS (Appleシリコン)
 
 IntelのMacと、ARM64のWindowsとLinuxには対応していません。
-macOSで動作を確認したのはmacOS 26だけです。`cs-ttt` はmacOS 14.0以降、統合ターミナルに使う `libporta_pty.dylib` はmacOS 26.0以降を対象にビルドされています。
+macOSで動作を確認したのはmacOS 26だけです。`tue` はmacOS 14.0以降、統合ターミナルに使う `libporta_pty.dylib` はmacOS 26.0以降を対象にビルドされています。
 
 ## インストール
 
 [リリース](#リリース)から取得したバイナリか、自分でビルドしたバイナリを、任意のパスに配置し実行してください。
 統合ターミナルを使うには、OSに応じて次のファイルを同じフォルダに置いてください。
 
-- Linux: `cs-ttt` と `libporta_pty.so`
-- macOS: `cs-ttt` と `libporta_pty.dylib`
-- Windows: `cs-ttt.exe`、`conpty.dll`、`x64\OpenConsole.exe`。`conpty.dll` と `OpenConsole.exe` を同梱しない場合もWindows標準の `conhost.exe` にフォールバックしますが、同梱するとWindows Terminalと同じConPTYが使われます。
+- Linux: `tue` と `libporta_pty.so`
+- macOS: `tue` と `libporta_pty.dylib`
+- Windows: `tue.exe`、`conpty.dll`、`x64\OpenConsole.exe`。`conpty.dll` と `OpenConsole.exe` を同梱しない場合もWindows標準の `conhost.exe` にフォールバックしますが、同梱するとWindows Terminalと同じConPTYが使われます。
 
 macOS用のバイナリはアドホック署名だけで、公証を受けていないため、`spctl --assess` は拒否します。
 `gh release download` で取得したファイルには `com.apple.quarantine` 属性が付かないので、そのまま起動できます。
 ブラウザでダウンロードすると属性が付くので、展開したフォルダで外してください。
 
 ```sh
-xattr -d com.apple.quarantine cs-ttt libporta_pty.dylib
+xattr -d com.apple.quarantine tue libporta_pty.dylib
 ```
 
 ### 依存ソフト
@@ -46,7 +46,7 @@ Windowsでファイルをゴミ箱に移すのに追加ソフトは不要です�
 .NET SDK 11とC/C++のリンカが必要です。WindowsはVisual Studio Build Toolsの「C++ によるデスクトップ開発」 (MSVCリンカとWindows SDK)、macOSはXcode Command Line Tools、Linuxはclangとzlib1g-devを用意してください。
 
 ```sh
-dotnet publish src/CsTtt -c Release -o out
+dotnet publish src/Tue -c Release -o out
 ```
 
 macOSではMicrosoft公式の.NET SDKを使ってください。
@@ -75,22 +75,22 @@ pwsh -File scripts/release.ps1 -Version 1.4.0 -LocalOnly   # テスト、ビル�
 ### テスト
 
 ```sh
-dotnet test tests/CsTtt.Tests                     # 単体テスト (Windows)
-dotnet build tests/CsTtt.Tests && tests/unit.sh   # 単体テスト (macOS / Linux)
+dotnet test tests/Tue.Tests                     # 単体テスト (Windows)
+dotnet build tests/Tue.Tests && tests/unit.sh   # 単体テスト (macOS / Linux)
 tests/e2e/linux.sh                                # Linuxでの全テスト (Dockerを使用)
 ```
 
 macOSのe2eテストは、`tests/e2e/requirements.txt` を入れたPythonで `tests/e2e/run.py <バイナリ>` を実行します。
-tttとのメモリの比較は、同じPythonで `tests/e2e/memory.py <cs-tttのバイナリ> <tttのバイナリ>` を実行します。
+tttとのメモリの比較は、同じPythonで `tests/e2e/memory.py <tueのバイナリ> <tttのバイナリ>` を実行します。
 
 ## 使い方
 
 ```sh
-cs-ttt                    # 現在のフォルダを開く
-cs-ttt ~/src/app          # フォルダを開く
-cs-ttt main.cs:10:5       # ファイルの10行目、5文字目を開く
-cs-ttt --config team.json # 設定ファイルを指定する
-cs-ttt https://github.com/<所有者>/<リポジトリ>/pull/<番号>  # プルリクエストを開く
+tue                    # 現在のフォルダを開く
+tue ~/src/app          # フォルダを開く
+tue main.cs:10:5       # ファイルの10行目、5文字目を開く
+tue --config team.json # 設定ファイルを指定する
+tue https://github.com/<所有者>/<リポジトリ>/pull/<番号>  # プルリクエストを開く
 ```
 
 キー操作、settings.jsonの項目、文字コードの扱いは [docs/reference.md](docs/reference.md) にあります。

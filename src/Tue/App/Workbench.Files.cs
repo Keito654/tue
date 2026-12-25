@@ -1,0 +1,307 @@
+using Tue.Editing;
+using Tue.Files;
+using Tue.Settings;
+using Tue.Text;
+using XenoAtom.Terminal.UI.Controls;
+
+namespace Tue.App;
+
+sealed partial class Workbench
+{
+    public Tab? ActiveTab => Editors.Active.Current;
+    public EditorView? ActiveEditor => ActiveTab?.Editor;
+
+    IEnumerable<Document> Documents => Editors.Tabs.Select(t => t.Document).OfType<Document>().Distinct();
+
+    public Document? FindDocument(string path) => Documents.FirstOrDefault(d => !d.IsReadOnly && d.Storage is null && d.Path is { } open && FileNames.IsSame(open, path));
+
+    public Document GetDocument(string path)
+    {
+        path = FileNames.Canonical(path);
+        return FindDocument(path) ?? Document.Open(path, Settings, Post);
+    }
+
+    public EditorView? OpenFile(string path, Position? at = null, Position? selectTo = null, bool preview = false, bool focus = true)
+    {
+        try
+        {
+            var document = GetDocument(path);
+            var tab = Editors.Active.Tabs.FirstOrDefault(t => t.Key == FileTab.KeyOf(document.Path!)) ?? new FileTab(document, () => Settings.Editor) { IsPreview = preview };
+            if (!preview) tab.IsPreview = false;
+            OpenTab(tab, focus);
+            if (at is { } position) tab.Editor!.GoTo(position, selectTo);
+            return tab.Editor;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Error(e.Message);
+            return null;
+        }
+    }
+
+    public Tab OpenTab(Tab tab, bool focus = true)
+    {
+        Editors.IsVisible = true;
+        var group = Editors.Active;
+        if (group.Tabs.ToList().FindIndex(t => t.Key == tab.Key) is >= 0 and var at)
+        {
+            if (group.Tabs[at] != tab) tab.OnClosed();
+            group.Select(at);
+        }
+        else
+        {
+            if (tab.Editor is { } editor) Watch(editor);
+            group.Add(tab);
+        }
+        if (focus) Focus(group.Current!.FocusTarget);
+        return group.Current!;
+    }
+
+    public void Watch(EditorView editor)
+    {
+        editor.Typed += (typed, text) => Typed?.Invoke(typed, text);
+        editor.Moved += moved =>
+        {
+            if (moved != ActiveEditor) return;
+            _status.Redraw();
+            CaretMoved?.Invoke();
+        };
+    }
+
+    public void SplitActive(bool sideBySide)
+    {
+        var copy = ActiveTab?.Duplicate();
+        if (Editors.Split(sideBySide) is null) { Error("これ以上は分割できません"); copy?.OnClosed(); return; }
+        if (copy is not null) OpenTab(copy);
+        else Editors.FocusActive();
+    }
+
+    public void Close(EditorGroup group, Tab tab)
+    {
+        var shownElsewhere = tab.Document is { } document && Editors.Tabs.Any(t => t != tab && t.Document == document);
+        if (!tab.IsDirty || shownElsewhere) { CloseNow(group, tab); return; }
+        Choose($"{tab.Title} の変更を保存しますか？",
+            ("保存", () => Save(tab.Document!, () => CloseNow(group, tab))),
+            ("保存しない", () => CloseNow(group, tab)));
+    }
+
+    public void CloseNow(EditorGroup group, Tab tab)
+    {
+        var hadFocus = group.HasFocusWithin || Focused is null;
+        group.Remove(tab);
+        Editors.Collapse(group);
+        if (hadFocus) Editors.FocusActive();
+    }
+
+    public void CloseNow(Tab tab)
+    {
+        if (Editors.Groups.FirstOrDefault(g => g.Tabs.Contains(tab)) is { } group) CloseNow(group, tab);
+    }
+
+    IEnumerable<MenuItem> TabMenu(EditorGroup group)
+    {
+        Editors.Active = group;
+        yield return Commands.Entry("tab.splitRight");
+        yield return Commands.Entry("tab.splitDown");
+        if (group.Current is null) yield break;
+        yield return MenuItem.Separator();
+        yield return Commands.Entry("tab.pin");
+        yield return Commands.Entry("tab.close");
+        yield return new MenuItem("他のタブを閉じる", () => { foreach (var tab in group.Tabs.Where(t => t != group.Current && !t.IsDirty).ToArray()) CloseNow(group, tab); });
+    }
+
+    public void Quit()
+    {
+        var dirty = Documents.Where(d => d.IsDirty).ToArray();
+        if (dirty.Length == 0) { Stop(); return; }
+        Choose($"保存していないファイルがあります: {string.Join(", ", dirty.Select(d => d.Title))}",
+            ("すべて保存して終了", () => SaveAll(dirty, Stop)),
+            ("保存せずに終了", Stop));
+    }
+
+    void SaveAll(IReadOnlyList<Document> documents, Action then)
+    {
+        if (documents.Count == 0) then();
+        else Save(documents[0], () => SaveAll([.. documents.Skip(1)], then));
+    }
+
+    void Stop()
+    {
+        foreach (var tab in Editors.Tabs.ToArray()) tab.OnClosed();
+        Closing?.Invoke();
+        _app?.Stop();
+    }
+
+    public event Action? Closing;
+
+    public void Save(Document document, Action? then = null)
+    {
+        if (document.IsReadOnly) return;
+        if (document.Path is null) SaveAs(document, then);
+        else WriteBack(document, then);
+    }
+
+    void WriteBack(Document document, Action? then = null, TextEncoding? encoding = null)
+    {
+        if (document.ChangedOnDisk) Choose($"{document.Title} はディスク上で変更されています。上書きしますか？", ("上書き", () => Write(document, null, then, encoding)));
+        else Write(document, null, then, encoding);
+    }
+
+    public void SaveAs(Document document, Action? then = null, TextEncoding? encoding = null) => Prompt("名前を付けて保存", document.Path is null ? "" : Path.GetRelativePath(Root, document.Path), name =>
+    {
+        var path = FileNames.Canonical(Path.GetFullPath(FileNames.ExpandHome(name), Root));
+        if (Directory.Exists(path)) Error($"{name} はフォルダです");
+        else if (document.Path is { } open && FileNames.IsSame(path, open)) WriteBack(document, then, encoding);
+        else if (File.Exists(path)) Choose($"{name} は既にあります。上書きしますか？", ("上書き", () => Write(document, path, then, encoding)));
+        else Write(document, path, then, encoding);
+    });
+
+    void Write(Document document, string? newPath, Action? then, TextEncoding? encoding = null)
+    {
+        try { document.Save(Settings.Editor, newPath, encoding); }
+        catch (NotEncodableException e)
+        {
+            Choose($"{e.Message}。このファイルを UTF-8 で保存しますか？", ("UTF-8 で保存", () => Write(document, newPath, then, TextEncoding.Utf8)));
+            return;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Error($"保存できません: {e.Message}");
+            // What a failed attempt left on the disk is no news, and would replace the message.
+            if (document.Path is not null) document.IgnoreDiskChange();
+            return;
+        }
+        Info($"{document.Title} を保存しました");
+        if (document.Path is { } saved && FileNames.IsSame(saved, SettingsPath)) ReloadSettings();
+        FilesChanged?.Invoke();
+        then?.Invoke();
+    }
+
+    void ChangeEncoding()
+    {
+        if (ActiveEditor?.Document is not { IsReadOnly: false } document) return;
+        Choose($"{document.Title} の文字コードは {document.Format.EncodingName} です", [
+            ("別の文字コードで保存", () => Pick(encoding => { if (document.Path is null) SaveAs(document, encoding: encoding); else WriteBack(document, encoding: encoding); })),
+            .. document.Stamp is null || document.Storage is not null ? Array.Empty<(string, Action)>() : [("別の文字コードで開き直す", () => Pick(Reopen))],
+        ]);
+
+        void Pick(Action<TextEncoding> then)
+            => Choose("文字コードを選んでください", [.. Enum.GetValues<TextEncoding>().Where(e => e != document.Format.Encoding).Select(e => (TextFormat.NameOf(e), (Action)(() => then(e))))]);
+
+        void Reopen(TextEncoding encoding)
+        {
+            if (document.IsDirty) { Error($"{document.Title} には保存していない変更があります。先に保存するか、元に戻してください"); return; }
+            try { document.Reload(Settings.Editor, encoding); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error($"{document.Title} は {TextFormat.NameOf(encoding)} として読めません"); }
+        }
+    }
+
+    void ReloadSettings()
+    {
+        var (settings, error) = SettingsFile.Load(SettingsPath);
+        if (error is not null) { Error(error); return; }
+        Settings = settings;
+        SettingsChanged?.Invoke();
+        foreach (var tab in Editors.Tabs) tab.Editor?.RefreshRows();
+    }
+
+    public void OpenSettings()
+    {
+        try { SettingsFile.EnsureExists(SettingsPath); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error(e.Message); return; }
+        OpenFile(SettingsPath);
+    }
+
+    public IEnumerable<string> SaveRecovery()
+    {
+        const int longestTitle = 60;
+        var invalid = Path.GetInvalidFileNameChars();
+        foreach (var (at, document) in Documents.Where(d => d.IsDirty).Index())
+        {
+            var raw = document.Title[^Math.Min(longestTitle, document.Title.Length)..];
+            var title = string.Create(raw.Length, (raw, invalid), static (span, state) =>
+            {
+                for (var i = 0; i < state.raw.Length; i++)
+                    span[i] = Array.IndexOf(state.invalid, state.raw[i]) >= 0 ? '_' : state.raw[i];
+            });
+            var path = Path.Combine(Path.GetTempPath(), $"tue-{DateTime.Now:yyyyMMdd-HHmmss}-{Environment.ProcessId}-{at + 1}-{title}");
+            using (var file = TextFile.CreatePrivate(path)) TextFile.Write(file, document.FileLines, document.Format with { Encoding = TextEncoding.Utf8 });
+            yield return path;
+        }
+    }
+
+    /// <param name="byOthers">True when another program made the change. Open files then follow it only with the setting editor.autoReload.</param>
+    public void NotifyFilesChanged(bool byOthers = false)
+    {
+        ReloadChangedFiles(byOthers);
+        FilesChanged?.Invoke();
+    }
+
+    void ReloadChangedFiles(bool byOthers)
+    {
+        foreach (var document in Documents.Where(d => d.HasNewsOnDisk).ToArray())
+        {
+            if (document.IsDirty)
+            {
+                Error($"{document.Title} はディスク上で変更されました。編集中の内容は残しています");
+                document.IgnoreDiskChange();
+                continue;
+            }
+            if (byOthers && !Settings.Editor.AutoReload) continue;
+            try { document.Reload(Settings.Editor); }
+            catch (NotTextException e) { Error(e.Message); document.IgnoreDiskChange(); continue; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Most often another program still holds the file open.
+                if (!document.ReloadFailed) Error(e.Message);
+                document.ReloadFailed = true;
+                continue;
+            }
+            if (document.Path is { } reloaded && FileNames.IsSame(reloaded, SettingsPath)) ReloadSettings();
+        }
+    }
+
+    public void OnPathRenamed(string from, string to)
+    {
+        foreach (var document in Documents)
+        {
+            if (document.Path is not { } open) continue;
+            if (FileNames.IsSame(open, from)) document.Rename(to);
+            else if (FileNames.IsSameOrUnder(open, from)) document.Rename(Path.Combine(to, RelativePathUnder(open, from)));
+        }
+        FilesChanged?.Invoke();
+    }
+
+    static string RelativePathUnder(string path, string folder)
+    {
+        var f = Path.TrimEndingDirectorySeparator(folder);
+        var sep = Path.EndsInDirectorySeparator(f) ? f : f + Path.DirectorySeparatorChar;
+        if (path.StartsWith(sep, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            return path[sep.Length..];
+        if (OperatingSystem.IsWindows())
+            return Path.GetRelativePath(folder, path);
+        var parts = new Stack<string>();
+        for (var cur = Path.TrimEndingDirectorySeparator(path); cur is not null; cur = Path.GetDirectoryName(cur))
+        {
+            if (FileNames.Fold(cur) == FileNames.Fold(f)) break;
+            parts.Push(Path.GetFileName(cur));
+        }
+        return Path.Combine([.. parts]);
+    }
+
+    public void OnPathDeleted(string path)
+    {
+        foreach (var tab in Editors.Tabs.Where(t => !t.IsDirty && t.Document?.Path is { } p && FileNames.IsSameOrUnder(p, path)).ToArray()) CloseNow(tab);
+        FilesChanged?.Invoke();
+    }
+
+    public void OpenFolder(string path)
+    {
+        path = Path.GetFullPath(FileNames.ExpandHome(path), Root);
+        if (!Directory.Exists(path)) { Error($"フォルダがありません: {path}"); return; }
+        Root = FileNames.Real(path);
+        RootChanged?.Invoke();
+        FilesChanged?.Invoke();
+        Info(path);
+    }
+}

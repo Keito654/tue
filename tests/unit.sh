@@ -1,13 +1,13 @@
 #!/bin/sh
-# usage: unit.sh     Build tests/CsTtt.Tests first.
-cd "$(dirname "$0")/CsTtt.Tests" || exit 1
+# usage: unit.sh     Build tests/Tue.Tests first.
+cd "$(dirname "$0")/Tue.Tests" || exit 1
 logs=$(mktemp -d)
 export logs
 # With more groups at once than processors, tests with a time limit fail on small machines.
 for folder in */; do
   ls "$folder"*Tests.cs >/dev/null 2>&1 && echo "${folder%/}"
 done | xargs -P "$(getconf _NPROCESSORS_ONLN)" -n 1 sh -c '
-  bin/Debug/net11.0/CsTtt.Tests --no-ansi --no-progress --filter "FullyQualifiedName~CsTtt.Tests.$1." >"$logs/$1" 2>&1
+  bin/Debug/net11.0/Tue.Tests --no-ansi --no-progress --filter "FullyQualifiedName~Tue.Tests.$1." >"$logs/$1" 2>&1
   echo $? >"$logs/$1.exit"' sh
 status=0
 for log in "$logs"/*.exit; do

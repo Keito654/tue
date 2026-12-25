@@ -1,6 +1,6 @@
 """Runs every check_*.py against a built binary, each check in its own process, folder and pseudo-terminal.
 
-    [KEYS=kitty] python run.py <path to cs-ttt> [name filter]
+    [KEYS=kitty] python run.py <path to tue> [name filter]
 """
 import concurrent.futures, glob, importlib, os, shutil, subprocess, sys, tempfile, time, traceback
 
@@ -13,7 +13,7 @@ class Context:
 
     def __init__(self, binary):
         self.binary = binary
-        self.base = os.path.realpath(tempfile.mkdtemp(prefix="cs-ttt-e2e-"))
+        self.base = os.path.realpath(tempfile.mkdtemp(prefix="tue-e2e-"))
         self.root = self.base + "/work"
         self.apps = []
         os.makedirs(self.root)
