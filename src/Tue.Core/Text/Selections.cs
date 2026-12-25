@@ -79,6 +79,9 @@ public readonly struct Selections : IReadOnlyList<Selection>, IEquatable<Selecti
     /// <summary>Adds a selection, which joins the ones it touches.</summary>
     public Selections With(Selection added) => Of([.. this, added], _mainIndex);
 
+    /// <summary>Puts another selection in the place of one.</summary>
+    public Selections Replace(int index, Selection selection) => Of([.. this.Select((s, i) => i == index ? selection : s)], _mainIndex);
+
     /// <summary>Takes one away. The first of the others becomes the main one when it was the main one.</summary>
     public Selections Without(int index)
         => Of([.. this.Where((_, i) => i != index)], index == _mainIndex ? 0 : index < _mainIndex ? _mainIndex - 1 : _mainIndex);

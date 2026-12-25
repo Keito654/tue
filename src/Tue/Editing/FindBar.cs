@@ -38,6 +38,7 @@ sealed class FindBar
     }
 
     public Visual View { get; }
+    public bool MatchesCase => _matchCase;
     TextQuery Query => new(_find.Value, _matchCase, _isRegex);
 
     bool OnKey(TerminalKey key, TerminalModifiers modifiers, Action enter, InputBox other)
@@ -82,6 +83,14 @@ sealed class FindBar
             ? editor.Matches.ToList().FindIndex(m => m.Start >= at.End || m.Start > at.Start && at.IsEmpty)
             : editor.Matches.ToList().FindLastIndex(m => m.End <= at.Start);
         Go(editor, next >= 0 ? next : direction > 0 ? 0 : editor.Matches.Count - 1);
+    }
+
+    /// <summary>Selects every match and goes to the editor, to edit all of them.</summary>
+    public void SelectAll()
+    {
+        if (_editor() is not { } editor || !Scan(editor) || editor.Matches.Count == 0) return;
+        editor.SelectMatches();
+        _focus(editor);
     }
 
     void Search(bool fromCaret)

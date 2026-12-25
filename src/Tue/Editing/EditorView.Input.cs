@@ -8,9 +8,12 @@ namespace Tue.Editing;
 
 sealed partial class EditorView
 {
-    enum Drag { None, Text, Words, Lines, ScrollBar }
+    /// <summary><see cref="Removal"/> is a click that took a caret away. A second one selects the word there.</summary>
+    enum Drag { None, Text, Words, Lines, Box, Removal, ScrollBar }
     Drag _drag;
     TextSpan _dragOrigin;
+    /// <summary>The selections that stay while another one is dragged with Alt.</summary>
+    Selections? _kept;
 
     protected override void OnTextInput(TextInputEventArgs e) => Gate.OnText(e);
 
@@ -25,8 +28,6 @@ sealed partial class EditorView
         Paste(e.Text);
         e.Handled = true;
     }
-
-    public void Paste(string text) => Edit((buffer, selections) => buffer.EditEach(selections, s => Selection.At(buffer.Replace(s.Span, text))));
 
     protected override void OnKeyDown(KeyEventArgs e) => Gate.OnKey(e);
 
@@ -80,24 +81,34 @@ sealed partial class EditorView
 
     void Page(int direction, bool extend)
     {
-        var rows = Math.Max(1, TextHeight - 1);
-        _topRow = Math.Clamp(_topRow + direction * rows, 0, MaxTop);
-        MoveByRows(direction * rows, extend);
+        _topRow = Math.Clamp(_topRow + direction * RowsOfPage, 0, MaxTop);
+        MoveByRows(direction * RowsOfPage, extend);
     }
 
-    Position PositionAt(int localX, int localY) => PositionIn(TopRow + localY, -1, Math.Max(0, _leftCell + localX - GutterWidth), nearest: true);
+    int RowsOfPage => Math.Max(1, TextHeight - 1);
+
+    Position PositionAt(int localX, int localY) => PositionIn(TopRow + localY, -1, CellUnder(localX), nearest: true);
+    int CellUnder(int localX) => Math.Max(0, _leftCell + localX - GutterWidth);
 
     protected override void OnPointerPressed(PointerEventArgs e)
     {
         // The editor sees what is meant for its popup before the popup does.
-        if (e.Button != TerminalMouseButton.Left || e.OriginalSource != this) return;
+        if (e.Button is not (TerminalMouseButton.Left or TerminalMouseButton.Middle) || e.OriginalSource != this) return;
         e.Handled = true;
+        var (shift, alt, middle) = (e.Modifiers.HasFlag(TerminalModifiers.Shift), e.Modifiers.HasFlag(TerminalModifiers.Alt), e.Button == TerminalMouseButton.Middle);
         if (e.IsSecondReport())
         {
-            if (_drag == Drag.Text) StartDrag(Drag.Words, WordSpan(PositionAt(e.LocalX, e.LocalY)));
+            if (_drag is Drag.Text or Drag.Removal) StartDrag(Drag.Words, WordSpan(PositionAt(e.LocalX, e.LocalY)));
             return;
         }
         var row = _topRow + e.LocalY;
+        if (middle || shift && alt)
+        {
+            var (toRow, toCell) = (Math.Min(row, Rows.Count - 1), CellUnder(e.LocalX));
+            _drag = Drag.Box;
+            SelectBox(middle ? new(toRow, toCell, toRow, toCell) : (_run as Box ?? new(Rows.RowOf(Selection.Anchor), CellOf(Selection.Anchor), 0, 0)) with { ToRow = toRow, ToCell = toCell });
+            return;
+        }
         if (e.LocalX == Bounds.Width - 1) { _drag = Drag.ScrollBar; DragScrollBar(e.LocalY); return; }
         if (row < Rows.Count && RowMap.GapId(Rows[row]) is { } gap) { Decorations.OpenGap(gap); return; }
         if (e.LocalX < GutterWidth && row < Rows.Count && Rows[row] is >= 0 and var line && Rows.StartOf(row) == 0)
@@ -107,33 +118,48 @@ sealed partial class EditorView
             if (cell == 1 && RowSource is null && FoldSet.CanFold(Buffer.Lines, line)) { ToggleFold(line); return; }
         }
         var at = PositionAt(e.LocalX, e.LocalY);
+        _kept = alt ? _selections : null;
         if (e.LocalX < GutterWidth) StartDrag(Drag.Lines, LineSpan(at.Line));
+        else if (alt && _selections.Count > 1 && _selections.IndexFrom(at) is var here && here < _selections.Count && _selections[here].Span.Start <= at)
+        {
+            _kept = _selections.Without(here);
+            _drag = Drag.Removal;
+            Select(_kept.Value, reveal: false);
+        }
         else
         {
-            StartDrag(Drag.Text, TextSpan.At(e.Modifiers.HasFlag(TerminalModifiers.Shift) ? Selection.Anchor : at));
-            Select(new Selection(_dragOrigin.Start, at), onGap: true);
+            StartDrag(Drag.Text, TextSpan.At(shift ? Selection.Anchor : at));
+            SelectDragged(new(_dragOrigin.Start, at), reveal: !alt);
         }
     }
 
     void StartDrag(Drag kind, TextSpan origin)
     {
         (_drag, _dragOrigin) = (kind, origin);
-        if (kind != Drag.Text) Select(new Selection(origin.Start, origin.End), reveal: false);
+        if (kind != Drag.Text) SelectDragged(new(origin.Start, origin.End));
     }
+
+    void SelectDragged(Selection dragged, bool reveal = false) => Select(_kept is { } kept ? kept.With(dragged) : dragged, reveal, onGap: true);
 
     TextSpan LineSpan(int line) => new(new(line, 0), line + 1 < Buffer.LineCount ? new(line + 1, 0) : new(line, Buffer[line].Length));
     TextSpan WordSpan(Position p) => Words.Around(Buffer[p.Line], p.Column) is var (start, end) ? new(p with { Column = start }, p with { Column = end }) : default;
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
-        if (_drag == Drag.None) return;
+        if (_drag is Drag.None or Drag.Removal) return;
         e.Handled = true;
         if (_drag == Drag.ScrollBar) { DragScrollBar(e.LocalY); return; }
         if (e.LocalY < 0) ScrollTo(_topRow - 1, _leftCell);
         else if (e.LocalY >= TextHeight) ScrollTo(_topRow + 1, _leftCell);
-        var at = PositionAt(e.LocalX, Math.Clamp(e.LocalY, 0, Math.Max(0, TextHeight - 1)));
+        var y = Math.Clamp(e.LocalY, 0, Math.Max(0, TextHeight - 1));
+        if (_drag == Drag.Box)
+        {
+            if (_run is Box box) SelectBox(box with { ToRow = Math.Min(_topRow + y, Rows.Count - 1), ToCell = CellUnder(e.LocalX) });
+            return;
+        }
+        var at = PositionAt(e.LocalX, y);
         var reached = _drag switch { Drag.Words => WordSpan(at), Drag.Lines => LineSpan(at.Line), _ => TextSpan.At(at) };
-        Select(at < _dragOrigin.Start ? new Selection(_dragOrigin.End, reached.Start) : new Selection(_dragOrigin.Start, reached.End < _dragOrigin.End ? _dragOrigin.End : reached.End), reveal: false);
+        SelectDragged(at < _dragOrigin.Start ? new(_dragOrigin.End, reached.Start) : new(_dragOrigin.Start, reached.End < _dragOrigin.End ? _dragOrigin.End : reached.End));
     }
 
     protected override void OnPointerReleased(PointerEventArgs e) => _drag = Drag.None;

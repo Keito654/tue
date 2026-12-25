@@ -52,7 +52,7 @@ public class WordWrapTests
     {
         using var app = Opened(Fox + "\n");
         Assert.IsFalse(app.Editor.Document.IsDirty);
-        Assert.AreEqual(Fox + "\n", app.Editor.TextToCopy);
+        Assert.AreEqual(Fox + "\n", app.Editor.Copied.Text);
         app.Press("end");
         app.Type("!");
         app.Press("ctrl+s");

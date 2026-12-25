@@ -118,6 +118,34 @@ Alt を押しながらホイールを回すと、横にスクロールします�
 Alt+Backspace (Mac では Option+Delete) は、macOS・Linux では kitty keyboard protocol 対応端末で動き、Windows でもそのまま動きます。単語削除には Ctrl+Backspace も使えます。ほかの端末では Alt+Shift+Left や Ctrl+Shift+Left で単語を選択してから削除します。
 CSS、HTML、XML、Markdown のように行コメントがない種類のファイルでは、行コメントの各キーは、対象の行全体を1つのブロックコメントで囲みます。
 
+### 複数のカーソル
+
+| キー | Cmd を使うキー | 操作 |
+|---|---|---|
+| Ctrl+D | Cmd+D | 次の一致を選択に追加 |
+| Ctrl+K Ctrl+D | | 選択を次の一致へ移動 |
+| Ctrl+Shift+L、Ctrl+F2、Ctrl+K L | Shift+Cmd+L | 一致をすべて選択 |
+| Ctrl+Alt+Up、Ctrl+Shift+Up | | カーソルを上に追加 |
+| Ctrl+Alt+Down、Ctrl+Shift+Down | | カーソルを下に追加 |
+| Shift+Alt+I | | 選択した行の終わりにカーソルを追加 |
+| Ctrl+U | Cmd+U | カーソルの操作を元に戻す |
+| Esc | | カーソルを1つに戻す |
+| Ctrl+Shift+Alt+Up | | 矩形選択を上へ広げる |
+| Ctrl+Shift+Alt+Down | | 矩形選択を下へ広げる |
+| Ctrl+Shift+Alt+Left | | 矩形選択を左へ広げる |
+| Ctrl+Shift+Alt+Right | | 矩形選択を右へ広げる |
+| Ctrl+Shift+Alt+PageUp | | 矩形選択を1画面上へ広げる |
+| Ctrl+Shift+Alt+PageDown | | 矩形選択を1画面下へ広げる |
+
+Alt を押しながらクリックすると、その場所にカーソルを追加します。カーソルのある場所をクリックすると、そのカーソルを外します。
+Shift と Alt を押しながらドラッグするか、中ボタンでドラッグすると、矩形に選択します。端末がこれらの操作を自分で使うときは、キーで選択してください。
+
+文字の入力、削除、カーソルの移動、行の操作、コメントは、すべてのカーソルに効きます。元に戻すと、1回で全部戻ります。
+複数の選択範囲をコピーして同じ数のカーソルに貼り付けると、1つずつ入ります。ほかのテキストも、行の数とカーソルの数が同じなら1行ずつ入ります。
+
+何も選択していないときの Ctrl+D は、カーソルのある単語を選択します。そのあとは、大文字と小文字を区別して、同じ単語だけを探します。
+範囲を選択してから Ctrl+D を押したときは、単語の一部にも一致します。大文字と小文字を区別するかどうかは、検索欄の設定に従います。
+
 ### 検索と置換
 
 | キー | Cmd を使うキー | 操作 |
@@ -136,6 +164,7 @@ CSS、HTML、XML、Markdown のように行コメントがない種類のファ�
 | Alt+R | Alt+Cmd+R | 正規表現を使う |
 | Ctrl+Shift+1 | Shift+Cmd+1 | 1件を置換 |
 | Ctrl+Alt+Enter、Alt+A | Cmd+Enter、Alt+Cmd+Enter | すべて置換 |
+| Alt+Enter、Ctrl+K L | | 一致をすべて選択してエディタへ移動 |
 
 ### Markdown プレビュー
 

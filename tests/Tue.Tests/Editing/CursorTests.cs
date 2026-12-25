@@ -1,0 +1,345 @@
+using Tue.Editing;
+using Tue.Text;
+
+namespace Tue.Tests.Editing;
+
+[TestClass]
+public class CursorTests
+{
+    const string Words = "foo Foo food\n日本 foo 日本語\nfoo";
+
+    static TestApp Opened(string text, string? settings = null)
+    {
+        var app = new TestApp(settings is null ? [("a.cs", text)] : [("a.cs", text), (".settings/settings.json", settings)]);
+        app.Open("a.cs");
+        return app;
+    }
+
+    /// <summary>The text with | at every caret and ^ at the other end of every selection.</summary>
+    static string Shown(TestApp app)
+    {
+        var marks = app.Editor.Selections.SelectMany(s => s.IsEmpty ? [(At: s.Caret, Mark: "|")] : ((Position At, string Mark)[])[(s.Anchor, "^"), (s.Caret, "|")]).ToList();
+        return string.Join('\n', app.Editor.Document.Buffer.Lines.Select((line, y) =>
+        {
+            foreach (var (at, mark) in marks.Where(m => m.At.Line == y).OrderByDescending(m => m.At.Column)) line = line.Insert(at.Column, mark);
+            return line;
+        }));
+    }
+
+    static void Select(TestApp app, params Selection[] selections)
+    {
+        app.Editor.Select(Selections.Of(selections, 0));
+        app.Tick();
+    }
+
+    static Selection From(int line, int anchor, int caret) => new(new(line, anchor), new(line, caret));
+    static Selection At(int line, int column) => Selection.At(new(line, column));
+
+    /// <summary>Reports of a mouse in the way that a terminal sends them. The button is 0 for left and 1 for middle, with 4 more for Shift and 8 for Alt.</summary>
+    static void Mouse(TestApp app, int button, (int X, int Y) from, params (int X, int Y)[] to)
+    {
+        app.Type($"\e[<{button};{from.X + 1};{from.Y + 1}M");
+        foreach (var (x, y) in to) app.Type($"\e[<{button + 32};{x + 1};{y + 1}M");
+        var (lastX, lastY) = to.Length == 0 ? from : to[^1];
+        app.Type($"\e[<{button};{lastX + 1};{lastY + 1}m");
+    }
+
+    [TestMethod]
+    public void Ctrl_D_at_a_caret_takes_the_word_and_then_only_the_same_word()
+    {
+        using var app = Opened(Words);
+        app.Press("ctrl+d");
+        Assert.AreEqual("^foo| Foo food\n日本 foo 日本語\nfoo", Shown(app));
+        app.Press("ctrl+d", "ctrl+d", "ctrl+d");
+        Assert.AreEqual("^foo| Foo food\n日本 ^foo| 日本語\n^foo|", Shown(app));
+        app.Type("猫");
+        Assert.AreEqual("猫| Foo food\n日本 猫| 日本語\n猫|", Shown(app));
+        app.Type("x");
+        app.Press("ctrl+z");
+        Assert.AreEqual("^foo| Foo food\n日本 ^foo| 日本語\n^foo|", Shown(app));
+        app.Press("ctrl+y");
+        Assert.AreEqual("猫x| Foo food\n日本 猫x| 日本語\n猫x|", Shown(app));
+    }
+
+    [TestMethod]
+    public void Ctrl_D_with_a_selection_finds_parts_of_words_in_any_case()
+    {
+        using var app = Opened(Words);
+        Select(app, From(0, 0, 3));
+        app.Press("ctrl+d", "ctrl+d");
+        Assert.AreEqual("^foo| ^Foo| ^foo|d\n日本 foo 日本語\nfoo", Shown(app));
+        app.Press("ctrl+k ctrl+d");
+        Assert.AreEqual("^foo| ^Foo| food\n日本 ^foo| 日本語\nfoo", Shown(app));
+        app.Press("escape");
+        app.Press("ctrl+k l");
+        Assert.AreEqual("^foo| ^Foo| ^foo|d\n日本 ^foo| 日本語\n^foo|", Shown(app));
+    }
+
+    [TestMethod]
+    public void Ctrl_D_follows_the_case_setting_of_the_find_bar_and_finds_lines()
+    {
+        using var app = Opened("a\nb\nA\nb\na\nb");
+        app.Press("ctrl+f");
+        app.Press("alt+c");
+        app.Press("escape");
+        app.Editor.Select(new Selection(new(0, 0), new(1, 1)));
+        app.Press("ctrl+d");
+        Assert.AreEqual("^a\nb|\nA\nb\n^a\nb|", Shown(app));
+    }
+
+    [TestMethod]
+    public void Ctrl_D_with_carets_on_different_words_selects_the_words()
+    {
+        using var app = Opened("one two\n  ");
+        Select(app, At(0, 1), At(0, 5), At(1, 1));
+        app.Press("ctrl+d");
+        Assert.AreEqual("^one| ^two|\n | ", Shown(app));
+    }
+
+    [TestMethod]
+    public void Ctrl_U_goes_back_step_by_step_until_the_text_changes()
+    {
+        using var app = Opened("a a a");
+        app.Press("ctrl+d", "ctrl+d", "ctrl+d", "ctrl+u");
+        Assert.AreEqual("^a| ^a| a", Shown(app));
+        app.Press("ctrl+u", "ctrl+u");
+        Assert.AreEqual("|a a a", Shown(app));
+        app.Press("ctrl+u", "end");
+        app.Type("b");
+        app.Press("ctrl+u");
+        Assert.AreEqual("a a ab|", Shown(app));
+    }
+
+    [TestMethod]
+    public void Carets_are_added_above_and_below_at_the_same_cell()
+    {
+        using var app = Opened("日本語の行\nab\n\tcd\nefghij");
+        Select(app, At(0, 3));
+        app.Press("ctrl+alt+down", "ctrl+shift+down", "ctrl+alt+down");
+        Assert.AreEqual("日本語|の行\nab|\n\tcd|\nefghij|", Shown(app));
+        app.Press("escape", "end", "ctrl+alt+up");
+        Assert.AreEqual(1, app.Editor.Selections.Count);
+        app.Press("ctrl+end", "ctrl+alt+up", "ctrl+alt+up");
+        app.Type("-");
+        Assert.AreEqual("日本語の行\nab-|\n\tcd-|\nefghij-|", Shown(app));
+    }
+
+    [TestMethod]
+    public void Carets_move_and_delete_together_and_become_one_where_they_meet()
+    {
+        using var app = Opened("one two\nx\nthree four");
+        Select(app, At(0, 7), At(2, 10));
+        app.Press("ctrl+left", "ctrl+delete");
+        Assert.AreEqual("one |\nx\nthree |", Shown(app));
+        app.Press("home");
+        app.Type("=");
+        Assert.AreEqual("=|one \nx\n=|three ", Shown(app));
+        app.Press("end", "shift+ctrl+left");
+        Assert.AreEqual("=|one ^\nx\n=|three ^", Shown(app));
+        app.Press("up");
+        Assert.AreEqual("|=one \nx|\n=three ", Shown(app));
+        app.Press("up");
+        Assert.AreEqual("|=|one \nx\n=three ", Shown(app));
+        app.Press("up");
+        Assert.AreEqual("|=one \nx\n=three ", Shown(app));
+    }
+
+    [TestMethod]
+    public void Line_keys_work_at_every_caret_as_one_step()
+    {
+        using var app = Opened("one\ntwo\nthree\nfour");
+        Select(app, At(0, 1), At(2, 2));
+        app.Press("ctrl+/");
+        Assert.AreEqual("// o|ne\ntwo\n// th|ree\nfour", Shown(app));
+        app.Press("ctrl+z", "alt+down");
+        Assert.AreEqual("two\no|ne\nfour\nth|ree", Shown(app));
+        app.Press("ctrl+z", "tab");
+        Assert.AreEqual("o   |ne\ntwo\nth  |ree\nfour", Shown(app));
+        app.Press("ctrl+z", "enter");
+        Assert.AreEqual("o\n|ne\ntwo\nth\n|ree\nfour", Shown(app));
+        app.Press("ctrl+z", "ctrl+k k");
+        Assert.AreEqual("t|wo\nfo|ur", Shown(app));
+        app.Press("ctrl+z");
+        Assert.AreEqual("o|ne\ntwo\nth|ree\nfour", Shown(app));
+    }
+
+    [TestMethod]
+    public void Copied_selections_go_to_as_many_carets_again()
+    {
+        using var app = Opened("one two\nthree\n\n");
+        Select(app, From(0, 0, 3), new(new(0, 4), new(1, 5)));
+        app.Press("ctrl+c");
+        Assert.AreEqual("one\ntwo\nthree", app.Workbench.Copied);
+        Select(app, At(2, 0), At(3, 0));
+        app.Press("ctrl+v");
+        Assert.AreEqual("one two\nthree\none|\ntwo\nthree|", Shown(app));
+        app.Press("ctrl+z");
+        Select(app, At(3, 0));
+        app.Press("ctrl+v");
+        Assert.AreEqual("one two\nthree\n\none\ntwo\nthree|", Shown(app));
+    }
+
+    [TestMethod]
+    public void A_text_with_as_many_lines_as_carets_gives_each_caret_a_line()
+    {
+        using var app = Opened("a\nb\nc");
+        Select(app, At(0, 1), At(1, 1), At(2, 1));
+        app.Type("\e[200~1\n2\n3\n\e[201~");
+        Assert.AreEqual("a1|\nb2|\nc3|", Shown(app));
+        app.Type("\e[200~1\n2\e[201~");
+        Assert.AreEqual("a11\n2|\nb21\n2|\nc31\n2|", Shown(app));
+    }
+
+    [TestMethod]
+    public void Lines_without_a_selection_are_copied_and_cut_once_each()
+    {
+        using var app = Opened("one\ntwo\nthree");
+        Select(app, At(0, 1), At(0, 2), At(2, 2));
+        app.Press("ctrl+c");
+        Assert.AreEqual("one\nthree\n", app.Workbench.Copied);
+        app.Press("ctrl+x");
+        Assert.AreEqual("|two|", Shown(app));
+    }
+
+    [TestMethod]
+    public void A_copied_line_is_pasted_above_the_line_of_the_caret()
+    {
+        using var app = Opened("one\ntwo");
+        Select(app, At(0, 1));
+        app.Press("ctrl+c", "down", "ctrl+v");
+        Assert.AreEqual("one\none\nt|wo", Shown(app));
+    }
+
+    [TestMethod]
+    public void Selected_lines_get_a_caret_at_their_ends()
+    {
+        using var app = Opened("one\n日本\n\nfour");
+        app.Editor.Select(new Selection(new(0, 1), new(3, 2)));
+        app.Press("shift+alt+i");
+        Assert.AreEqual("one|\n日本|\n|\nfo|ur", Shown(app));
+    }
+
+    [TestMethod]
+    public void Alt_click_adds_a_caret_and_takes_it_away_again()
+    {
+        using var app = Opened("one two\n日本語");
+        var (x, y) = app.Find("one two");
+        Mouse(app, 8, (x + 4, y + 1));
+        Assert.AreEqual("|one two\n日本|語", Shown(app));
+        Mouse(app, 8, (x + 7, y));
+        Assert.AreEqual("|one two|\n日本|語", Shown(app));
+        Thread.Sleep(600);
+        Mouse(app, 8, (x + 4, y + 1));
+        Assert.AreEqual("|one two|\n日本語", Shown(app));
+        Mouse(app, 0, (x + 1, y));
+        Assert.AreEqual("o|ne two\n日本語", Shown(app));
+    }
+
+    [TestMethod]
+    public void Alt_drag_and_alt_double_click_add_a_selection()
+    {
+        using var app = Opened("one two\nthree four");
+        var (x, y) = app.Find("one two");
+        Mouse(app, 8, (x + 4, y), (x + 6, y), (x + 7, y));
+        Assert.AreEqual("|one ^two|\nthree four", Shown(app));
+        Mouse(app, 8, (x + 7, y + 1));
+        Mouse(app, 8, (x + 7, y + 1));
+        Assert.AreEqual("|one ^two|\nthree ^four|", Shown(app));
+        Mouse(app, 8, (x - 4, y + 1));
+        Assert.AreEqual("|one ^two|\n^three four|", Shown(app));
+    }
+
+    [TestMethod]
+    public void Shift_alt_drag_selects_a_block_and_leaves_out_lines_that_are_too_short()
+    {
+        using var app = Opened("日本語の行です\nab\n0123456789\nxyz123");
+        var (x, y) = app.Find("0123456789");
+        Select(app, At(0, 2));
+        Mouse(app, 12, (x + 6, y + 1));
+        Assert.AreEqual("日本^語|の行です\nab\n0123^45|6789\nxyz1^23|", Shown(app));
+        Mouse(app, 1, (x + 8, y + 1), (x + 20, y), (x + 6, y));
+        Assert.AreEqual("日本語の行です\nab\n012345|67^89\nxyz123|", Shown(app).Replace("^xyz", "xyz"));
+        Mouse(app, 1, (x + 30, y), (x + 40, y + 1));
+        Assert.AreEqual("日本語の行です\nab\n0123456789|\nxyz123|", Shown(app));
+    }
+
+    [TestMethod]
+    public void The_keyboard_selects_a_block_too()
+    {
+        using var app = Opened("abcd\ne\nfghi");
+        Select(app, At(0, 2));
+        app.Press("ctrl+shift+alt+down", "ctrl+shift+alt+down", "ctrl+shift+alt+right");
+        Assert.AreEqual("ab^c|d\ne\nfg^h|i", Shown(app));
+        app.Press("ctrl+shift+alt+left", "ctrl+shift+alt+left", "ctrl+shift+alt+up");
+        Assert.AreEqual("a|b^cd\ne|\nfghi", Shown(app));
+        app.Type("-");
+        Assert.AreEqual("a-|cd\ne-|\nfghi", Shown(app));
+    }
+
+    [TestMethod]
+    public void Escape_leaves_the_first_selection_and_then_its_caret()
+    {
+        using var app = Opened("a a");
+        app.Press("ctrl+d", "ctrl+d", "escape");
+        Assert.AreEqual("^a| a", Shown(app));
+        app.Press("escape");
+        Assert.AreEqual("a| a", Shown(app));
+    }
+
+    [TestMethod]
+    public void Added_carets_go_past_folded_lines()
+    {
+        using var app = Opened("if {\n    x\n}\nend");
+        app.Press("ctrl+k [", "ctrl+alt+down");
+        app.Type("-");
+        Assert.AreEqual("-|if {\n    x\n-|}\nend", Shown(app));
+    }
+
+    [TestMethod]
+    public void Added_carets_keep_their_cell_in_wrapped_lines()
+    {
+        var wide = string.Concat(Enumerable.Repeat("長い行 ", 40));
+        using var app = Opened($"{wide}\nab\n{wide}", """{ "editor": { "wordWrap": true } }""");
+        Select(app, At(0, 120));
+        app.Press("ctrl+alt+down", "ctrl+alt+down");
+        CollectionAssert.AreEqual(new[] { At(0, 120), At(1, 2), At(2, 120) }, app.Editor.Selections.ToArray());
+    }
+
+    [TestMethod]
+    public void Alt_enter_in_the_find_bar_selects_every_match()
+    {
+        using var app = new TestApp(Tue.App.KeyEncoding.Kitty, ("a.cs", "猫と猫\nねこ猫"));
+        app.Open("a.cs");
+        app.Press("ctrl+f");
+        app.Type("猫");
+        app.Press("alt+enter");
+        app.Type("犬");
+        Assert.AreEqual("犬|と犬|\nねこ犬|", Shown(app));
+    }
+
+    [TestMethod]
+    public void The_terminal_shows_the_main_caret_or_one_that_can_be_seen()
+    {
+        using var app = Opened(string.Join('\n', Enumerable.Range(0, 100).Select(i => $"行{i}")));
+        Select(app, At(50, 1), At(2, 1), At(51, 0));
+        app.Editor.ScrollTo(45, 0);
+        app.Tick();
+        var main = app.Find("行50");
+        Assert.AreEqual((main.X + 2, main.Y), app.Cursor);
+        app.Editor.ScrollTo(0, 0);
+        app.Tick();
+        var other = app.Find("行2");
+        Assert.AreEqual((other.X + 2, other.Y), app.Cursor);
+        app.Type("x");
+        Assert.AreEqual(0, app.Editor.TopRow);
+        Assert.AreEqual("行x2", app.Editor.Document.Buffer[2]);
+    }
+
+    [TestMethod]
+    public void The_status_bar_counts_the_carets()
+    {
+        using var app = Opened("a a a");
+        app.Press("ctrl+d", "ctrl+d", "ctrl+d");
+        app.Find("(3 カーソル)");
+    }
+}

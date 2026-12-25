@@ -206,7 +206,11 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     public void Select(Selections selections, bool reveal = true, object? run = null, bool onGap = false)
     {
         selections = selections.Map(Whole);
-        if (selections != _selections && !_editing) Buffer.SealTyping();
+        if (selections != _selections && !_editing)
+        {
+            Buffer.SealTyping();
+            Remember(_selections);
+        }
         (_selections, _run) = (selections, run);
         if (reveal)
         {
@@ -220,11 +224,17 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     public void GoTo(Position position, Position? selectTo = null)
     {
         Select(new Selection(Buffer.Clamp(position), Buffer.Clamp(selectTo ?? position)), reveal: false);
-        ShowLine(Caret.Line);
-        var row = Rows.RowOf(Caret);
+        RevealCentered(Selection);
+    }
+
+    /// <summary>Scrolls a place that is not on the screen to its middle.</summary>
+    void RevealCentered(Selection selection)
+    {
+        ShowLine(selection.Caret.Line);
+        var row = Rows.RowOf(selection.Caret);
         if (TextHeight > 0 && (row < _topRow || row >= _topRow + TextHeight)) _topRow = Math.Clamp(row - TextHeight / 2, 0, MaxTop);
         _revealAfterLayout |= TextHeight == 0;
-        Reveal();
+        Reveal(selection);
         Moved?.Invoke(this);
     }
 
@@ -296,6 +306,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         // An edit in this view says itself what is selected after it.
         if (!_editing) _selections = _selections.Map(s => Whole(s.After(change)));
         Matches = [];
+        _before.Clear();
         _popupAt = change.Map(_popupAt);
     }
 
@@ -331,14 +342,6 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     }
     public void SelectAll() => Select(new Selection(default, Buffer.End), reveal: false);
 
-    public string TextToCopy => Selection.IsEmpty ? Buffer[Caret.Line] + "\n" : Buffer.GetText(Selection.Span);
-
-    public void DeleteCopied()
-    {
-        if (Selection.IsEmpty) Edit(LineEdits.Delete);
-        else DeleteTo(p => p);
-    }
-
     public void Comment(CommentChange change)
     {
         var syntax = CommentSyntax.Of(Document.Path);
@@ -361,7 +364,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
 
     void AfterFold()
     {
-        (_rows, _reusableWrap) = (null, null);
+        (_rows, _reusableWrap, _run) = (null, null, null);
         _selections = _selections.Map(s =>
         {
             while (Folds.Hiding(s.Caret.Line) is { } region) s = Selection.At(Whole(new Position(region.Start, s.Caret.Column)));
@@ -385,11 +388,10 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         return target < 0 || target >= Rows.Count ? p.Line : Rows.NearestLine(target, rows);
     }
 
-    /// <summary>Moves the carets up or down. The run keeps the cells that carets go back to after rows that are too short for them.</summary>
     void MoveByRows(int rows, bool extend)
     {
-        var (wanted, left) = (_run as Dictionary<Position, int>, new Dictionary<Position, int>());
-        Move(s => ByRows(extend || s.IsEmpty ? s.Caret : rows < 0 ? s.Span.Start : s.Span.End), extend, run: left);
+        var (wanted, cells) = (WantedCells(ofLines: false), new Dictionary<Position, int>());
+        Move(s => ByRows(extend || s.IsEmpty ? s.Caret : rows < 0 ? s.Span.Start : s.Span.End), extend, run: new Cells(cells, AreOfLines: false));
 
         Position ByRows(Position p)
         {
@@ -398,7 +400,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
             var to = OutOfGap(row < 0 ? new(Rows.NearestLine(0, 1), 0)
                 : row >= Rows.Count ? Rows.NearestLine(Rows.Count - 1, -1) is var line ? new(line, Buffer[line].Length) : p
                 : PositionIn(row, rows, cell));
-            if (to != p && CellOf(to) != cell) left[to] = cell;
+            if (to != p) cells[to] = cell;
             return to;
         }
     }

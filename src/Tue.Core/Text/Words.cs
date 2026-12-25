@@ -54,6 +54,13 @@ public static class Words
         return (RunStart(line, column + After(line, column).Length), RunEnd(line, column));
     }
 
+    /// <summary>The word that <paramref name="column"/> is in or next to, preferring the one after it. Null at blanks and symbols.</summary>
+    public static (int Start, int End)? At(string line, int column)
+    {
+        if (column < line.Length && After(line, column).Kind is not (Kind.Space or Kind.Symbol)) return Around(line, column);
+        return column > 0 && Before(line, column) is (not (Kind.Space or Kind.Symbol), var length) ? Around(line, column - length) : null;
+    }
+
     /// <summary>The name around <paramref name="column"/> as programming languages see it, where Japanese scripts can mix. Empty when there is none.</summary>
     public static (int Start, int End) Name(string line, int column)
     {

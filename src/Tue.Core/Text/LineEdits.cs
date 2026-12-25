@@ -122,6 +122,15 @@ public static class LineEdits
         });
     }
 
+    /// <summary>Deletes what is selected, and at a caret the whole line.</summary>
+    public static Selections Cut(TextBuffer buffer, Selections selections)
+    {
+        var doomed = selections.Map(s => !s.IsEmpty ? s : s.Caret.Line is var line && line + 1 < buffer.LineCount ? new(new(line, 0), new(line + 1, 0))
+            : line > 0 ? new(new(line - 1, buffer[line - 1].Length), buffer.End)
+            : new(default, buffer.End));
+        return buffer.Edit(selections, () => buffer.EditEach(doomed, s => Selection.At(buffer.Replace(s.Span, ""))));
+    }
+
     public static Selections Join(TextBuffer buffer, Selections selections)
     {
         var blocks = new List<LineBlock>();

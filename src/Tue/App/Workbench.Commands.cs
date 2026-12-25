@@ -35,8 +35,8 @@ sealed partial class Workbench
 
         Editor("editor.undo", "元に戻す", "ctrl+z|cmd+z", e => e.Undo());
         Editor("editor.redo", "やり直し", "ctrl+y|ctrl+shift+z|shift+cmd+z", e => e.Redo());
-        Editor("editor.cut", "切り取り", "ctrl+x|shift+delete|cmd+x", e => { Copy(e.TextToCopy); if (!e.Document.IsReadOnly) e.DeleteCopied(); });
-        Editor("editor.copy", "コピー", "ctrl+c|ctrl+insert|cmd+c", e => Copy(e.TextToCopy));
+        Editor("editor.cut", "切り取り", "ctrl+x|shift+delete|cmd+x", e => { Copy(e.Copied); e.Edit(LineEdits.Cut); });
+        Editor("editor.copy", "コピー", "ctrl+c|ctrl+insert|cmd+c", e => Copy(e.Copied));
         Editor("editor.paste", "貼り付け", "ctrl+v|shift+insert|cmd+v", e => e.Paste(Copied));
         InEditor("search.find", "検索", "ctrl+f|cmd+f", _ => Editors.Active.Find.Open(replace: false));
         InEditor("search.replace", "置換", "ctrl+h|alt+cmd+f|ctrl+r", _ => Editors.Active.Find.Open(replace: true));
@@ -66,6 +66,8 @@ sealed partial class Workbench
         Editor("editor.joinLines", "行を結合", "ctrl+k j", e => e.Edit(LineEdits.Join));
         Editor("editor.sortLinesAsc", "行を並べ替え", "ctrl+k o", e => e.Edit(LineEdits.Sort));
         Editor("editor.goToMatchingBracket", "対応する括弧へ移動", "ctrl+shift+\\|shift+cmd+\\|ctrl+k m", e => { if (LineEdits.MatchBracket(e.Document.Buffer, e.Caret) is var (_, other)) e.GoTo(other); });
+
+        RegisterEditorCommands();
 
         Editor("fold.toggle", "折りたたみの切り替え", "ctrl+k ctrl+l|ctrl+k [", e => e.ToggleFold(e.Caret.Line));
         Editor("fold.collapseAll", "すべて折りたたむ", "ctrl+k ctrl+0|ctrl+k 0", e => e.FoldAll());
@@ -105,7 +107,7 @@ sealed partial class Workbench
         AddStatus(new(() => ActiveEditor?.Document.Format is { } f ? f.NewLineName : ""), left: false);
         AddStatus(new(() => ActiveEditor?.Document.Format.EncodingName ?? "", ChangeEncoding), left: false);
         AddStatus(new(() => ActiveEditor?.Document.Indentation is { } i ? i.UseTabs ? "Tabs" : $"Spaces: {i.Size}" : ""), left: false);
-        AddStatus(new(() => ActiveEditor is { } e ? $"Ln {e.Caret.Line + 1}, Col {CharacterOf(e) + 1}" : "", () => Commands["editor.goToLine"].Run()), left: false);
+        AddStatus(new(() => ActiveEditor is { } e ? $"Ln {e.Caret.Line + 1}, Col {CharacterOf(e) + 1}{(e.Selections.Count > 1 ? $" ({e.Selections.Count} カーソル)" : "")}" : "", () => Commands["editor.goToLine"].Run()), left: false);
     }
 
     void ShowCommandPalette() => Picker.Show(this, "コマンドパレット", "名前、ID、キーで絞り込み",
@@ -133,6 +135,6 @@ sealed partial class Workbench
         Editors.FocusActive();
     }
 
-    public void Copy(string text) => Clipboard.Copy(_app, text);
+    public void Copy(CopiedText text) => Clipboard.Copy(_app, text);
     public string Copied => Clipboard.Text(_app);
 }
