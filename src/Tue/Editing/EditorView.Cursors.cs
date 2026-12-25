@@ -209,6 +209,9 @@ sealed partial class EditorView
         }
     });
 
+    /// <summary>Whether there is a caret on a line that is not the end of a selection.</summary>
+    bool HasCaretOnly(int line) => _selections.IndexFrom(new(line, 0)) is var i && i < _selections.Count && _selections[i] is { IsEmpty: true } caret && caret.Caret.Line == line;
+
     /// <summary>Draws the selections besides the main one, and the carets that the terminal does not show, over a row that is drawn already.</summary>
     /// <param name="terminalCaret">The caret that the terminal shows, or null when no caret is to be seen.</param>
     void RenderOthers(CellBuffer buffer, int y, int row, Position? terminalCaret, in RenderMetrics metrics)

@@ -104,7 +104,7 @@ sealed partial class EditorView
         var text = Buffer[line];
         var shown = text.AsSpan(rowStart..(rowEnd ?? text.Length));
         var tinted = Decorations.LineBackground(line);
-        var background = tinted ?? (isActive && line == Caret.Line && Selection.IsEmpty ? Palette.CurrentLine : Palette.Background);
+        var background = tinted ?? (isActive && HasCaretOnly(line) ? Palette.CurrentLine : Palette.Background);
         var plain = Style.None.WithForeground(Palette.Text).WithBackground(background);
         RenderGutter(buffer, y, Document, Decorations, line, continues: rowStart > 0, plain, metrics);
 

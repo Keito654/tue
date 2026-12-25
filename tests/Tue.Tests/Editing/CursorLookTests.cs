@@ -76,6 +76,15 @@ public class CursorLookTests
     }
 
     [TestMethod]
+    public void Every_line_with_a_caret_is_a_current_line()
+    {
+        using var app = Opened("0:|\na\nb|c|\n^d|\n");
+        var (left, top) = app.Find("0:");
+        CollectionAssert.AreEqual(new[] { true, false, true, false, false }, Enumerable.Range(top, 5)
+            .Select(y => app.Driver.Screen[left + 20, y].Style.TryGetBackground(out var background) && background == Palette.CurrentLine).ToArray());
+    }
+
+    [TestMethod]
     public void A_caret_shows_in_an_inverted_selection()
     {
         using var inverted = Opened("0:|\nabcd\nabcd", """{ "editor": { "selectionStyle": "invert" } }""");
