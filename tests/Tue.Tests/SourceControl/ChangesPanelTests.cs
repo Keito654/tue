@@ -293,7 +293,7 @@ public class ChangesPanelTests
         app.Git("remote", "add", "origin", app.PathOf("無い場所"));
         app.WaitForText("main");
         app.Workbench.Commands["git.push"].Execute(app.Workbench.View);
-        app.WaitForText("push");
+        app.WaitForText("に失敗しました");
         StringAssert.Contains(app.Screen, "無い場所");
     }
 
