@@ -10,8 +10,11 @@ sealed partial class Workbench
     /// <summary>How soon Ctrl+Tab has to come again to go one tab further back. Terminals do not tell when Ctrl is let go.</summary>
     static readonly TimeSpan WalkPause = TimeSpan.FromSeconds(1);
 
-    // The last one at the end.
-    readonly List<(string Path, Position Caret, EditorGroup Group, int Index)> _closed = [];
+    // As many as VS Code and ttt keep.
+    const int MostClosed = 20;
+
+    // The last one at the end. A split that is closed must not stay in memory with all it had.
+    readonly List<(string Path, Position Caret, WeakReference<EditorGroup> Group, int Index)> _closed = [];
     // The last one first.
     readonly List<Tab> _used = [];
     (Tab[] Tabs, int At, long Since)? _walk;
@@ -153,7 +156,10 @@ sealed partial class Workbench
 
     void RememberClosed(EditorGroup group, Tab tab)
     {
-        if (tab is FileTab { Editor: { Document.Path: { } path } editor }) _closed.Add((path, editor.Caret, group, group.Tabs.ToList().IndexOf(tab)));
+        if (tab is not FileTab { Editor: { Document.Path: { } path } editor }) return;
+        _closed.RemoveAll(closed => closed.Path == path);
+        _closed.Add((path, editor.Caret, new(group), group.Tabs.ToList().IndexOf(tab)));
+        if (_closed.Count > MostClosed) _closed.RemoveAt(0);
     }
 
     void ReopenClosedTab()
@@ -161,7 +167,7 @@ sealed partial class Workbench
         while (_closed is [.., var closed])
         {
             _closed.RemoveAt(_closed.Count - 1);
-            var group = Editors.Groups.FirstOrDefault(group => group == closed.Group) ?? Editors.Active;
+            var group = Editors.Groups.FirstOrDefault(group => closed.Group.TryGetTarget(out var before) && group == before) ?? Editors.Active;
             if (!File.Exists(closed.Path) || group.Tabs.Any(tab => tab.Key == FileTab.KeyOf(closed.Path))) continue;
             Editors.Active = group;
             if (OpenFile(closed.Path, closed.Caret) is not null) group.Move(group.Selected, Math.Min(closed.Index, group.Tabs.Count - 1));

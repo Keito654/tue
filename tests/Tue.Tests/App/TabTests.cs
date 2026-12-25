@@ -36,6 +36,20 @@ public class TabTests
     }
 
     [TestMethod]
+    public void Only_the_last_twenty_closed_files_open_again()
+    {
+        using var app = new TestApp(KeyEncoding.Kitty, [.. Enumerable.Range(0, 22).Select(i => ($"{i}.txt", $"{i}"))]);
+        for (var i = 0; i < 22; i++) app.Open($"{i}.txt");
+        for (var i = 0; i < 22; i++) app.Press("ctrl+w");
+        // The one that closes again and again takes one place.
+        for (var i = 0; i < 3; i++) app.Press("ctrl+shift+t", "ctrl+w");
+        for (var i = 0; i < 20; i++) app.Press("ctrl+shift+t");
+        Assert.AreEqual("0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19", string.Join(' ', app.Workbench.Editors.Tabs.Select(tab => Path.GetFileNameWithoutExtension(tab.Title)).OrderBy(int.Parse)));
+        app.Press("ctrl+shift+t");
+        Assert.Contains("閉じたタブはありません", app.Screen);
+    }
+
+    [TestMethod]
     public void Closed_files_are_found_after_a_move_and_left_out_once_deleted()
     {
         using var app = Start("a", "b", "c");
