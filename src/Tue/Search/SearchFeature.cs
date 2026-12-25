@@ -16,7 +16,6 @@ static class SearchFeature
         InPanel("sidebar.searchToggleRegex", "正規表現を使う", "alt+r|alt+cmd+r", panel.ToggleRegex);
         InPanel("sidebar.searchToggleFilters", "検索するファイルの条件", "ctrl+shift+j|shift+cmd+j", panel.ToggleFilters);
         InPanel("sidebar.searchReplaceAll", "すべて置換…", "ctrl+alt+enter|alt+cmd+enter|alt+a", panel.ReplaceAll);
-        workbench.AddMenu("表示(V)", "v", "sidebar.search", "sidebar.searchReplace");
         workbench.Sidebar.Add(panel);
     }
 }

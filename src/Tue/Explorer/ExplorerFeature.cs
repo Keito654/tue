@@ -22,7 +22,6 @@ static class ExplorerFeature
         workbench.Commands.Add("explorer.find", "絞り込み", null, Scope.Explorer, panel.OpenFilter);
         workbench.Commands.Add("explorer.refresh", "最新の状態に更新", null, Scope.Explorer, panel.Reload);
         workbench.Commands.Add("explorer.collapseAll", "すべてのフォルダを閉じる", null, Scope.Explorer, panel.CollapseAll);
-        workbench.AddMenu("表示(V)", "v", "sidebar.explorer", "explorer.revealActiveFile");
         workbench.Sidebar.Add(panel);
 
         void Add(string id, string title, string? keys, Action<FileNode> run) => workbench.Commands.Add("explorer." + id, title, keys, Scope.Explorer, panel.OnCurrent(run));

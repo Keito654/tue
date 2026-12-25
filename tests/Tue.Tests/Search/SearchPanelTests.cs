@@ -206,7 +206,7 @@ public class SearchPanelTests
     }
 
     [TestMethod]
-    public void Alt_C_minds_the_case_here_and_opens_a_menu_elsewhere()
+    public void Alt_C_minds_the_case_here_and_does_nothing_elsewhere()
     {
         using var app = Start(("a.txt", "foo\nFOO"));
         Search(app, "foo", "2 件 / 1 ファイル");
@@ -216,7 +216,8 @@ public class SearchPanelTests
         app.WaitFor(() => app.Screen.Contains("2 件 / 1 ファイル"), "both matches");
         app.Open("a.txt");
         app.Press("alt+c");
-        Assert.Contains("言語サーバーを再起動", app.Screen);
+        Assert.AreEqual("foo\nFOO", app.Text);
+        Assert.Contains("2 件 / 1 ファイル", app.Screen);
     }
 
     [TestMethod]

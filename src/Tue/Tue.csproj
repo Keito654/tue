@@ -11,6 +11,7 @@
     <ProjectReference Include="../Tue.Core/Tue.Core.csproj" />
     <InternalsVisibleTo Include="Tue.Tests" />
     <EmbeddedResource Include="App/file-icons.txt" LogicalName="file-icons.txt" />
+    <EmbeddedResource Include="../../docs/reference.md" LogicalName="reference.md" />
     <None Include="../Tue.Core/Settings/Themes/LICENSE" Link="ttt-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>

@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text;
 using Tue.App;
 using Tue.Files;
@@ -30,7 +29,7 @@ for (var i = 0; i < args.Length; i++)
     switch (args[i])
     {
         case "--help" or "-h": UseUtf8Output(); Console.WriteLine(help); return 0;
-        case "--version": UseUtf8Output(); Console.WriteLine($"tue {Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)}"); return 0;
+        case "--version": UseUtf8Output(); Console.WriteLine($"tue {HelpFeature.Version}"); return 0;
         case "--config" when i + 1 < args.Length && args[i + 1].Length > 0: config = FileNames.ExpandHome(args[++i]); break;
         case "": UseUtf8Output(); Console.Error.WriteLine($"ファイル名が空です\n\n{help}"); return 2;
         case ['-', ..]: UseUtf8Output(); Console.Error.WriteLine($"不明なオプション、または値がありません: {args[i]}\n\n{help}"); return 2;
