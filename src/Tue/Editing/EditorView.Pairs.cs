@@ -16,7 +16,29 @@ sealed partial class EditorView
 
     bool Closes(string closer) => Settings().AutoClosing is var settings && (closer is "\"" or "'" ? settings.Quotes : settings.Brackets) && (settings.PlainText || Document.Highlighter.HasLanguage);
 
+    /// <summary>Puts in what was typed. Keys that a slow connection delivers together do the same as one by one.</summary>
     void Insert(string text)
+    {
+        foreach (var key in KeysOf(text)) InsertKey(key);
+    }
+
+    /// <summary>Splits a text before and after every character that can do more than go into the text, and where typing starts a new undo step.</summary>
+    IEnumerable<string> KeysOf(string text)
+    {
+        var start = 0;
+        for (var (at, end) = (0, 0); at < text.Length; at = end)
+        {
+            end = CellText.Next(text, at);
+            var element = text[at..end];
+            var isAlone = element is ")" or "]" or "}" || CloserOf(element) is not null || SurroundingOf(element) is not null;
+            var isWordStart = at > 0 && text[at - 1] is ' ' or '\t' && text[at] is not (' ' or '\t');
+            if (at > start && (isAlone || isWordStart)) yield return text[start..(start = at)];
+            if (isAlone) yield return text[at..(start = end)];
+        }
+        if (start < text.Length) yield return text[start..];
+    }
+
+    void InsertKey(string text)
     {
         var surrounding = _selections.All(s => s.IsEmpty) ? null : SurroundingOf(text);
         // The lines after the first edit are not read again yet when its neighbors get theirs, so this is known before.
