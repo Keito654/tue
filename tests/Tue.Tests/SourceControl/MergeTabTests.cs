@@ -57,6 +57,27 @@ public class MergeTabTests
     }
 
     [TestMethod]
+    public void A_block_selection_goes_on_after_undo_takes_a_conflict_away()
+    {
+        const string path = "a.txt";
+        using var app = Repo.Conflict(path, Base, Current, Incoming);
+        // One of the two conflicts is resolved already, so there is a row less until the merge starts again.
+        app.Write(path, app.Read(path).Replace("<<<<<<< HEAD\n二 ours\n=======\n二 theirs\n>>>>>>> topic\n", "二\n"));
+        app.OpenConflict(path);
+        StringAssert.Contains(app.Screen, "0/1 確認済み");
+        app.Workbench.Commands["merge.reset"].Run();
+        app.Tick();
+        StringAssert.Contains(app.Screen, "0/2 確認済み");
+        foreach (var side in app.Workbench.ActiveTab!.Panes.OfType<EditorView>())
+        {
+            app.Workbench.Focus(side);
+            app.Press("ctrl+end", "ctrl+shift+alt+up", "ctrl+z", "ctrl+shift+alt+right");
+            StringAssert.Contains(app.Screen, "0/1 確認済み");
+            app.Press("ctrl+y");
+        }
+    }
+
+    [TestMethod]
     public void Finishing_asks_about_conflicts_nobody_looked_at()
     {
         using var app = Repo.Conflict("a.txt", Base, Current, Incoming);

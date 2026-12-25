@@ -10,7 +10,7 @@ namespace Tue.Editing;
 /// <summary>Ways to get several carets, and to copy and paste with them. They follow VS Code.</summary>
 sealed partial class EditorView
 {
-    const int MostCarets = 10_000;
+    public const int MostCarets = 10_000;
     const int MostSteps = 50;
 
     /// <summary>The run of <see cref="SelectNext"/>.</summary>
@@ -22,8 +22,8 @@ sealed partial class EditorView
 
     Dictionary<Position, int>? WantedCells(bool ofLines) => _run is Cells cells && (cells.AreOfLines == ofLines || _wrap.Cells == 0) ? cells.At : null;
 
-    /// <summary>The run of a block selection: the row and the cell where it started, and where it is now.</summary>
-    sealed record Box(int FromRow, int FromCell, int ToRow, int ToCell);
+    /// <summary>The run of a block selection: where it started and where it is now. The cells can be to the right of the text. The places stand for the rows, which get other numbers when a part of a diff is hidden.</summary>
+    sealed record Box(Position From, int FromCell, Position To, int ToCell);
 
     readonly List<(Selections Selections, int TopRow, int LeftCell)> _before = [];
 
@@ -79,21 +79,21 @@ sealed partial class EditorView
     }
 
     /// <summary>Selects every place that has the text of the selection, or the word at the caret.</summary>
-    public void SelectAll(bool matchCase)
-    {
-        if (RepeatOf(matchCase) is not { } repeat) return;
-        SelectAll(repeat.Search.All(Buffer), repeat);
-    }
+    /// <returns>False when there are more than <see cref="MostCarets"/>. Then only the first ones are selected.</returns>
+    public bool SelectAll(bool matchCase) => RepeatOf(matchCase) is not { } repeat || SelectAll(repeat.Search.All(Buffer), repeat);
 
-    public void SelectMatches() => SelectAll(Matches, null);
+    /// <inheritdoc cref="SelectAll(bool)" path="/returns"/>
+    public bool SelectMatches() => SelectAll(Matches, null);
 
-    void SelectAll(IEnumerable<TextSpan> places, object? run)
+    bool SelectAll(IEnumerable<TextSpan> places, object? run)
     {
-        Selection[] all = [.. places.Take(MostCarets).Select(Selected)];
-        if (all.Length == 0) return;
+        Selection[] found = [.. places.Take(MostCarets + 1).Select(Selected)];
+        if (found.Length == 0) return true;
+        var all = found.Length > MostCarets ? found[..MostCarets] : found;
         var here = Selection.Span;
         Select(Selections.Of(all, Math.Max(0, Array.FindIndex(all, s => s.Span.End >= here.Start && s.Span.Start <= here.End))), reveal: false, run: run);
         ShowCaretLines();
+        return all == found;
     }
 
     static Selection Selected(TextSpan span) => new(span.Start, span.End);
@@ -119,7 +119,7 @@ sealed partial class EditorView
         Position Beside(Position p)
         {
             var cell = wanted?.TryGetValue(p, out var before) == true ? before : CellText.CellAt(Buffer[p.Line], p.Column, TabSize);
-            var row = Rows.RowOf(p) + direction;
+            var row = RowToMoveFrom(p) + direction;
             while (row >= 0 && row < Rows.Count && (Rows[row] < 0 || Rows[row] == p.Line)) row += direction;
             var to = row >= 0 && row < Rows.Count ? new(Rows[row], CellText.ColumnAt(Buffer[Rows[row]], cell, TabSize, nearest: true)) : p;
             cells[p] = cells[to] = cell;
@@ -142,21 +142,33 @@ sealed partial class EditorView
     /// <summary>Makes the block selection larger or smaller, or starts one at the main selection.</summary>
     public void ExtendBox(int rows, int cells)
     {
-        var box = _run as Box ?? new(Rows.RowOf(Selection.Anchor), CellOf(Selection.Anchor), Rows.RowOf(Caret), CellOf(Caret));
-        var widest = 0;
-        for (var row = Math.Min(box.FromRow, box.ToRow); row <= Math.Max(box.FromRow, box.ToRow); row++)
+        var box = CurrentBox;
+        var (from, to, widest) = (RowOf(box.From), RowOf(box.To), 0);
+        for (var row = Math.Min(from, to); row <= Math.Max(from, to); row++)
             if (Rows[row] >= 0) widest = Math.Max(widest, CellOf(EndOfRow(row)));
         var cell = cells > 0 ? Math.Max(box.ToCell, Math.Min(box.ToCell + cells, widest)) : Math.Max(0, box.ToCell + cells);
-        SelectBox(box with { ToRow = Math.Clamp(box.ToRow + rows, 0, Rows.Count - 1), ToCell = cell });
+        SelectBox(box with { To = rows == 0 ? box.To : PositionIn(to + rows, rows, cell), ToCell = cell });
     }
 
     public void ExtendBoxByPage(int direction) => ExtendBox(direction * RowsOfPage, 0);
 
+    Box CurrentBox => _run as Box ?? new(Selection.Anchor, CellOf(Selection.Anchor), Caret, CellOf(Caret));
+
+    void StartBox(int row, int cell)
+    {
+        var at = PositionIn(row, -1, cell);
+        SelectBox(new(at, cell, at, cell));
+    }
+
+    /// <summary>Moves the end of a block to a row. A blank row stands for the last one before it.</summary>
+    void DragBox(Box box, int row, int cell) => SelectBox(box with { To = PositionIn(row, RowOf(box.From).CompareTo(row), cell), ToCell = cell });
+
     void SelectBox(Box box)
     {
         var (inside, ends) = (new List<Selection>(), new List<Selection>());
-        var step = box.ToRow < box.FromRow ? -1 : 1;
-        for (var row = box.FromRow; row != box.ToRow + step; row += step)
+        var (from, to) = (RowOf(box.From), RowOf(box.To));
+        var step = to < from ? -1 : 1;
+        for (var row = from; row != to + step; row += step)
         {
             if (Rows[row] < 0) continue;
             var end = EndOfRow(row);
@@ -224,8 +236,9 @@ sealed partial class EditorView
         for (var i = _selections.IndexFrom(new(line, first)); i < _selections.Count && _selections[i] is var selection && selection.Span.Start <= new Position(line, last); i++)
         {
             if (i != _selections.MainIndex) RenderSelection(buffer, y, row, selection.Span, metrics);
-            if (terminalCaret is null || selection.Caret == terminalCaret || selection.Caret.Line != line) continue;
-            var column = selection.Caret.Column;
+            var caret = Visible(selection.Caret);
+            if (terminalCaret is null || selection.Caret == terminalCaret || caret.Line != line) continue;
+            var column = caret.Column;
             var isInverted = metrics.Settings.SelectionStyle == SelectionStyle.Invert && selection.Caret < selection.Anchor;
             Paint(buffer, y, row, column, CellText.Snap(text, column + 1, forward: true), isInverted ? Style.None : Style.None | TextStyle.Invert, metrics, replaces: isInverted);
         }

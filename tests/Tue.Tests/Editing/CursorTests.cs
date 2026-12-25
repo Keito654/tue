@@ -253,6 +253,21 @@ public class CursorTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_block_that_starts_on_the_empty_line_at_the_end_goes_on_when_that_line_is_hidden(bool wraps)
+    {
+        using var app = Opened("aaaaaaa\nbbbbbbb\ncc|c\n", $$"""{ "editor": { "showTrailingNewline": false, "wordWrap": {{(wraps ? "true" : "false")}} } }""");
+        var (x, y) = app.Find("aaaaaaa");
+        app.Press("ctrl+x");
+        Assert.AreEqual("aaaaaaa\nbbbbbbb\n|", app.Marked());
+        Mouse(app, 1, (x + 5, y + 2), (x + 3, y + 1), (x + 3, y), (x + 2, y));
+        Assert.AreEqual("aa|aaa^aa\nbb|bbb^bb\n", app.Marked());
+        app.Press("ctrl+shift+alt+right");
+        Assert.AreEqual("aaa|aa^aa\nbbb|bb^bb\n", app.Marked());
+    }
+
+    [TestMethod]
     public void Escape_leaves_the_first_selection_and_then_its_caret()
     {
         using var app = Opened("a a");
@@ -291,6 +306,23 @@ public class CursorTests
         app.Press("alt+enter");
         app.Type("犬");
         Assert.AreEqual("犬|と犬|\nねこ犬|", app.Marked());
+    }
+
+    [TestMethod]
+    [DataRow(10_000, false)]
+    [DataRow(10_001, true)]
+    public void Matches_that_are_left_out_are_not_kept_secret(int matches, bool isTold)
+    {
+        const string message = "先頭の 10,000 件だけを選びました。すべて変えるには置換 (Ctrl+R) を使ってください";
+        using var app = Opened(string.Concat(Enumerable.Repeat("foo\n", matches)));
+        app.Press("ctrl+k a");
+        Assert.HasCount(10_000, app.Editor.Selections);
+        Assert.AreEqual(isTold, app.Screen.Contains(message));
+        app.Press("escape", "ctrl+f");
+        app.Workbench.Info("");
+        app.Press("ctrl+k a");
+        Assert.HasCount(10_000, app.Editor.Selections);
+        Assert.AreEqual(isTold, app.Screen.Contains(message), "From the box to search in.");
     }
 
     [TestMethod]

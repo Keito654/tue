@@ -1,4 +1,6 @@
+using Tue.App;
 using Tue.Editing;
+using Tue.Tests.SourceControl;
 using Tue.Text;
 
 namespace Tue.Tests.Editing;
@@ -66,18 +68,114 @@ public class EditorFuzzTests
             else { var key = random.Next(2) == 0 ? CaretKeys[random.Next(CaretKeys.Length)] : Keys[random.Next(Keys.Length)]; log.Add(key); app.Press(key); }
 
             var trail = string.Join(' ', log.TakeLast(6));
-            var (buffer, selections) = (app.Editor.Document.Buffer, app.Editor.Selections);
-            if (selections.Count > 1) several++;
-            Assert.AreEqual(Selections.Of([.. selections], selections.MainIndex), selections, $"After: {trail}");
-            foreach (var place in selections.SelectMany(s => (Position[])[s.Anchor, s.Caret]))
-            {
-                Assert.AreEqual(buffer.Clamp(place), place, $"After: {trail}");
-                Assert.AreEqual(place.Column, CellText.Snap(buffer[place.Line], place.Column, forward: true), $"After: {trail}");
-            }
+            if (app.Editor.Selections.Count > 1) several++;
+            AssertInOrder(app.Editor, $"After: {trail}");
         }
         Assert.IsGreaterThan(100, several, "There were hardly ever several carets.");
         while (app.Editor.Document.Buffer.CanUndo) app.Press("ctrl+z");
         StringAssert.StartsWith(app.Text, "class 日本\n{\n    // とても長い行");
+    }
+
+    static readonly string[] Pastes = ["\e[200~p\nq\e[201~", "\e[200~1\r\n2\r\n\e[201~", "\e[200~\n\e[201~"];
+    static readonly string[] Switches = ["editor.wordWrap", "editor.showTrailingNewline", "editor.fullLineSelection", "editor.autoClosing.brackets", "editor.autoClosing.quotes"];
+    static readonly string[] BlockKeys = ["ctrl+shift+alt+up", "ctrl+shift+alt+down", "ctrl+shift+alt+pageup", "ctrl+shift+alt+pagedown", "ctrl+shift+alt+left", "ctrl+shift+alt+right"];
+    static readonly string[] OnlyMoving = ["editor.moveLineUp", "editor.moveLineDown", "editor.sortLinesAsc"];
+
+    [TestMethod]
+    [DataRow(31)]
+    [DataRow(32)]
+    public void Commands_leave_two_views_of_a_text_right(int seed)
+    {
+        using var app = Opened(90);
+        app.Press("ctrl+\\");
+        RunCommands(app, seed, [.. app.Workbench.Editors.Tabs.Select(tab => tab.Editor!)], Switches);
+    }
+
+    /// <summary>Here rows come and go without an edit, and some of them have no line.</summary>
+    [TestMethod]
+    [DataRow(45)]
+    [DataRow(47)]
+    [DataRow(48)]
+    public void Commands_leave_a_diff_right(int seed)
+    {
+        static string Lines(Func<int, string> line) => string.Concat(Enumerable.Range(1, 30).Select(line));
+        using var app = Repo.Create(("a.cs", Lines(i => $"line {i}\n")));
+        app.Write("a.cs", Lines(i => i is 5 or 20 ? $"new {i}\n\tf(\"が\");\n" : i == 12 ? "" : $"line {i}\n"));
+        app.Workbench.ShowSidebar(false);
+        RunCommands(app, seed, [.. app.Unstaged("a.cs").Panes.OfType<EditorView>()], ["diff.toggleUnified", "diff.toggleContext", "editor.wordWrap"]);
+    }
+
+    /// <param name="layouts">The commands and settings that change which rows show. They come often, because a bug needs them in the middle of something.</param>
+    static void RunCommands(TestApp app, int seed, EditorView[] views, string[] layouts)
+    {
+        var random = new Random(seed);
+        T Any<T>(IReadOnlyList<T> all) => all[random.Next(all.Count)];
+        var commands = app.Workbench.Commands.All.Where(c => c.Scope == Scope.Editor).OrderBy(c => c.Id, StringComparer.Ordinal).ToArray();
+        var (editable, log) = (views[^1], new List<string>());
+        var buffer = editable.Document.Buffer;
+        string Text() => string.Join('\n', buffer.Lines);
+        var start = Text();
+        app.Workbench.Focus(editable);
+        for (var i = 0; i < 400; i++)
+        {
+            if (buffer.Lines.Sum(line => line.Length) > 3000) { log.Add("undo all"); while (buffer.CanUndo) editable.Undo(); }
+            var before = buffer.Lines.ToArray();
+            string step;
+            try
+            {
+                switch (random.Next(16))
+                {
+                    case 0: Log("focus"); app.Workbench.Focus(Any(views)); app.Tick(); break;
+                    case 1: Log(Any(Texts)); app.Type(step); break;
+                    case 2: Log(Any(Pastes)); app.Type(step); break;
+                    case 3 or 4: Log(Any(Keys)); app.Press(step); break;
+                    case 5: Log(Any(CaretKeys)); app.Press(step); break;
+                    case 6 or 7 or 8: Log(Any(BlockKeys)); app.Press(step); break;
+                    case 9: Log(Drag()); app.Type(step); break;
+                    case 10 or 11 or 12:
+                        Log(Any(layouts));
+                        if (step.StartsWith("diff.")) app.Workbench.Commands[step].Run(); else app.Workbench.ChangeSettings((step, random.Next(2) == 0));
+                        app.Workbench.Focus(Any(views));
+                        app.Tick();
+                        break;
+                    default: Log(Any(commands).Id); app.Workbench.Commands[step].Run(); app.Tick(); break;
+                }
+            }
+            catch (Exception e) { throw new AssertFailedException(Trail(), e); }
+
+            // Some commands ask for something.
+            if (app.Workbench.Focused is not EditorView) { app.Press("escape"); app.Workbench.Focus(editable); app.Tick(); }
+            foreach (var view in views) AssertInOrder(view, Trail());
+            if (OnlyMoving.Contains(step)) CollectionAssert.AreEquivalent(before, buffer.Lines.ToArray(), Trail());
+
+            void Log(string what) => log.Add(step = what);
+        }
+        while (buffer.CanRedo) editable.Redo();
+        var end = Text();
+        while (buffer.CanUndo) editable.Undo();
+        Assert.AreEqual(start, Text(), Trail());
+        while (buffer.CanRedo) editable.Redo();
+        Assert.AreEqual(end, Text(), Trail());
+
+        string Trail() => $"Seed {seed}, after {log.Count} steps: {string.Join(" | ", log.TakeLast(8)).Replace("\e", "^[").Replace("\n", "⏎")}";
+
+        string Drag()
+        {
+            var (area, button) = (app.Editor.Bounds, Any([0, 8, 8, 12, 1, 4]));
+            string At(int kind, char end) => $"\e[<{kind};{area.X + random.Next(area.Width) + 1};{area.Y + random.Next(area.Height) + 1}{end}";
+            return At(button, 'M') + (random.Next(2) == 0 ? At(button + 32, 'M') : "") + At(button, 'm');
+        }
+    }
+
+    static void AssertInOrder(EditorView view, string message)
+    {
+        var (buffer, selections) = (view.Document.Buffer, view.Selections);
+        Assert.AreEqual(Selections.Of([.. selections], selections.MainIndex), selections, message);
+        foreach (var place in selections.SelectMany(s => (Position[])[s.Anchor, s.Caret]))
+        {
+            Assert.AreEqual(buffer.Clamp(place), place, message);
+            Assert.AreEqual(place.Column, CellText.Snap(buffer[place.Line], place.Column, forward: true), message);
+        }
     }
 
     static TestApp Opened(int columns, params (string Path, string Text)[] settings)
