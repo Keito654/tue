@@ -17,7 +17,6 @@ public class PairTests
         return app;
     }
 
-    /// <summary>Types the characters one by one, and Backspace for each &lt;.</summary>
     static void Type(TestApp app, string text)
     {
         foreach (var c in text)
@@ -204,7 +203,6 @@ public class PairTests
     [TestMethod]
     public void Surrounding_can_be_turned_off() => Check("^word|", "(", "(|", """{ "editor": { "autoClosing": { "brackets": true }, "autoSurround": { "enabled": false } } }""");
 
-    /// <summary>What arrives at once is written here with spaces between it, and with ␣ for a space.</summary>
     [TestMethod]
     [DataRow("|", "f ( a)", "f(a)|")]
     [DataRow("|", "g ( \" b\");", "g(\"b\");|")]

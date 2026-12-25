@@ -10,7 +10,6 @@ using XenoAtom.Terminal.UI.Rendering;
 
 namespace Tue.Terminals;
 
-/// <summary>One terminal at a time. A column on the left has the numbers of all of them.</summary>
 sealed class TerminalPanel : Visual, IPanel, IFramed
 {
     readonly Workbench _workbench;
@@ -57,7 +56,6 @@ sealed class TerminalPanel : Visual, IPanel, IFramed
 
     public void Open(TerminalPane pane)
     {
-        // A tab that had it before shows its title, and this panel does not.
         pane.Retitled = null;
         pane.Ended = () => Close(pane);
         pane.OwnerMenu = () => Menu;
@@ -133,7 +131,6 @@ sealed class TerminalPanel : Visual, IPanel, IFramed
     }
 }
 
-/// <summary>The numbers of the open terminals, like "[>1]" and "[ 2]".</summary>
 sealed class TerminalNumbers : Visual, IHasPointerShape
 {
     public const int Cells = 4;
@@ -154,7 +151,6 @@ sealed class TerminalNumbers : Visual, IHasPointerShape
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
         => SizeHints.Flex(Size.Zero, Size.Zero, new Size(Cells, int.MaxValue), 0, 1, 1, 1);
 
-    /// <summary>The first number to show. The selected one is always in sight.</summary>
     int Top => Math.Max(0, _state().Selected - Bounds.Height + 1);
 
     protected override void RenderOverride(CellBuffer buffer)

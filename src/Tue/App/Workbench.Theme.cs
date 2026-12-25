@@ -15,19 +15,15 @@ sealed partial class Workbench
 
     string ThemeFolder => Path.Combine(Path.GetDirectoryName(SettingsPath)!, "themes");
 
-    /// <summary>The names that the setting "theme" takes.</summary>
     public IReadOnlyList<string> ThemeNames => ThemeFile.Names(ThemeFolder);
 
-    /// <summary>Views that keep styled text make it anew.</summary>
     public event Action? ThemeChanged;
 
-    /// <summary>Shows a theme without saving it. Null goes back to the theme of the settings.</summary>
     public void PreviewTheme(string? name)
     {
         if (UseTheme(name ?? Settings.Theme) is { } error) Error(error);
     }
 
-    /// <summary>Keeps the look as it is when the theme cannot be read.</summary>
     string? UseTheme(string name)
     {
         var file = (name, FileStamp.Of(Path.Combine(ThemeFolder, name + ".json")));
@@ -39,7 +35,6 @@ sealed partial class Workbench
         }
         Palette.Use(_theme, Settings);
         Palette.Dress(View);
-        // Together these reach every row of the window, so what lies over them is drawn again too.
         _menuBar.Redraw();
         _frame.Redraw();
         _status.Redraw();
@@ -47,7 +42,6 @@ sealed partial class Workbench
         return error;
     }
 
-    /// <summary>Says nothing to the terminal while its own shape is to stay.</summary>
     void UseCursorStyle(CursorStyle style)
     {
         var shape = style switch

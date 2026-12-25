@@ -16,7 +16,6 @@ namespace Tue.Editing;
 
 readonly record struct StyledSpan(int Start, int End, Style Style);
 
-/// <summary>The colors of tokens: the "tokenColors" of a theme alone or, for a theme without them, its "syntax" colors.</summary>
 sealed class TokenRules : IRawTheme
 {
     /// <remarks>TextMateSharp ignores a rule without a foreground for longer scopes than its own. So the color stands in the background, which may be left out.</remarks>
@@ -30,7 +29,6 @@ sealed class TokenRules : IRawTheme
         string? IThemeSetting.GetForeground() => NoColor;
     }
 
-    /// <summary>Longer than a color of a theme, so it cannot be mistaken for one.</summary>
     public const string NoColor = "#00000000";
 
     static readonly (string Slot, string[] Scopes)[] Slots =
@@ -158,11 +156,9 @@ sealed class Languages
         Follow(Palette.Source);
     }
 
-    /// <summary>Takes over a changed theme. What was tokenized before has numbers of the old one.</summary>
     public void Follow(ThemeFile source)
     {
         if (_source == source) return;
-        // Grammars load in the background and are kept in the same registry.
         lock (_registry)
         {
             var rules = new TokenRules(source);
@@ -173,7 +169,6 @@ sealed class Languages
         _styles.Clear();
     }
 
-    /// <summary>A name that a file in this language could have. Markdown names languages in many ways, such as "csharp", "C#" and "cs".</summary>
     public static string FileNameOf(string language)
     {
         bool Is(string name) => name.Equals(language, StringComparison.OrdinalIgnoreCase);
@@ -244,7 +239,6 @@ sealed class Highlighter
 
     public string LanguageName { get; private set; } = "Plain Text";
     public string? LanguageId { get; private set; }
-    /// <summary>The theme has changed, so the text has to be read again from the start with <see cref="Advance"/>.</summary>
     public event Action? Restarted;
     public bool HasLanguage => _grammar is not null;
     public bool IsComplete => _grammar is null || _valid >= _buffer.LineCount;
@@ -336,7 +330,6 @@ sealed class Highlighter
         return spans;
     }
 
-    /// <summary>Whether text that is typed at a place becomes part of a string, or null while the lines before it are not read yet.</summary>
     public bool? IsInString(int line, int column)
     {
         if (_grammar is null) return false;

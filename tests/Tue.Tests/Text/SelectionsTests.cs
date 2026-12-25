@@ -63,7 +63,6 @@ public class SelectionsTests
             buffer.Undo();
             Assert.AreEqual(text, buffer.GetText());
 
-            // Two changes that can reach over the neighbors on both sides.
             Selection Edit(TextBuffer b, Selection s, int i)
             {
                 var (before, after, first, second) = plans[i];

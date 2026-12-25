@@ -19,9 +19,6 @@ namespace Tue.Markdown;
 /// <param name="Source">The zero-based line of the Markdown text that the row comes from.</param>
 sealed record MarkdownRow(string Text, StyledSpan[] Spans, int Source, CodeLine? Code = null);
 
-/// <summary>A line of the code blocks that name their language.</summary>
-/// <param name="Block">Counts these blocks from 0.</param>
-/// <param name="Start">Where the code starts in the row.</param>
 readonly record struct CodeLine(string Language, int Block, int Line, int Start);
 
 static class MarkdownLayout

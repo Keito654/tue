@@ -21,7 +21,6 @@ public static class KeybindingsFile
 
     static readonly JsonDocumentOptions Lenient = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
-    /// <summary>The file goes with the settings in use, so "--config" moves both.</summary>
     public static string PathBeside(string settingsPath) => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settingsPath))!, "keybindings.json");
 
     /// <summary>Reads the keys of every command that the file names. No keys means that the user took them away.</summary>
@@ -31,7 +30,6 @@ public static class KeybindingsFile
         catch (Exception e) when (SettingsFile.IsExpected(e)) { return ([], $"keybindings.json を読めません: {e.Message}"); }
     }
 
-    /// <summary>A missing file and one with nothing in it are both one without keys.</summary>
     static string Read(string path) => File.Exists(path) && File.ReadAllText(path) is var text && !string.IsNullOrWhiteSpace(text) ? text : "{\n}\n";
 
     static (Dictionary<string, string[]> Keys, bool IsList) Parse(string json)

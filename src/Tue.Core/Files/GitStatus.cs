@@ -37,7 +37,6 @@ public sealed class GitStatus
     {
         prefix = FileNames.Compose(prefix);
         foreach (var path in status.Ignored) AddPath(path, FileState.Ignored);
-        // A new file stays one when it changes after it was staged.
         var added = status.Staged.Where(change => change.Kind == ChangeKind.Added).Select(change => change.Path).ToHashSet(PathComparer);
         foreach (var change in status.Staged) AddPath(change.Path, StateOf(change.Kind, isStaged: true));
         foreach (var change in status.Unstaged) AddPath(change.Path, StateOf(added.Contains(change.Path) ? ChangeKind.Added : change.Kind, isStaged: false));

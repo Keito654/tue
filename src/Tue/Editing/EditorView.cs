@@ -16,12 +16,10 @@ class EditorDecorations
     public virtual IReadOnlyList<(int Start, int End, Tone Color)> Emphasis(int line) => [];
     public virtual (string Glyph, Color Color)? Mark(Document document, int line) => null;
     public virtual GutterLook? Gutter(int line) => null;
-    /// <summary>Blank cells between the gutter and the text, where there are no line numbers.</summary>
     public virtual int Margin => 0;
     public virtual IEnumerable<ScrollMark> ScrollMarks(Document document, RowMap rows) => [];
     public virtual string GapText(int id) => "";
     public virtual Style GapStyle(int id) => Style.None.WithForeground(Palette.Muted).WithBackground(Palette.Filler);
-    /// <summary>What the gutter shows beside a gap.</summary>
     public virtual char GapSign => ' ';
     public virtual void HoverGap(int? id) { }
     public virtual void OpenGap(int id) { }
@@ -31,7 +29,6 @@ class EditorDecorations
     public virtual EditorView? UndoTarget => null;
 }
 
-/// <summary>Marks the lines that git has not seen.</summary>
 sealed class ChangeLook(Func<EditorSettings> settings) : EditorDecorations
 {
     public override (string Glyph, Color Color)? Mark(Document document, int line)
@@ -41,7 +38,6 @@ sealed class ChangeLook(Func<EditorSettings> settings) : EditorDecorations
 
     public override IEnumerable<ScrollMark> ScrollMarks(Document document, RowMap rows)
     {
-        // A new file is one change from top to bottom, which says nothing.
         if (document.MarkedLines.Count == 0 || settings() is not { GitGutter: true, ScrollbarGitMarks: true } || document.MarkedLines.Count == document.Marks.Count && document.Marks.All(m => m == LineMark.Added)) yield break;
         var lineCount = document.Buffer.LineCount;
         foreach (var (line, mark) in document.MarkedLines)
@@ -89,20 +85,16 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     int TabSize => Math.Max(1, Document.Indentation.Size);
 
     public Func<RowMap>? RowSource { get; set; }
-    /// <summary>Whether commands go to this view. It keeps the color of the current line then, also while another part of the window has the focus.</summary>
     public Func<bool> IsActive { get; set; } = () => false;
 
     public event Action<EditorView>? Moved;
     /// <summary>Raised when the view comes on the screen or may have another size.</summary>
     public event Action? Placed;
     public event Action<EditorView, string>? Typed;
-    /// <summary>Raised after an edit that was made in this view.</summary>
     public event Action<EditorView>? Edited;
-    /// <summary>With the screen cell to open the menu at.</summary>
     public event Action<EditorView, int, int>? MenuWanted;
 
     public Selections Selections => _selections;
-    /// <summary>The main selection, for work that is done at one place only.</summary>
     public Selection Selection => _selections.Main;
     public Position Caret => Selection.Caret;
     public int TopRow { get { _ = Rows; return _topRow; } }
@@ -181,7 +173,6 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     {
         row = Math.Clamp(row, 0, Rows.Count - 1);
         var line = Rows.NearestLine(row, direction);
-        // A blank row stands for the closest row of that line.
         if (Rows[row] != line) row = Rows.RowOf(line) is var first && first < row ? Rows.LastRowOf(first) : first;
         var (start, end) = (Rows.StartOf(row), Rows.EndOf(row));
         var column = start + CellText.ColumnAt(Buffer[line].AsSpan(start..(end ?? Buffer[line].Length)), cell, TabSize, nearest);
@@ -199,7 +190,6 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         Redraw();
     }
 
-    /// <summary>Muted text after the end of a line. It is not part of the text.</summary>
     public (int Line, string Text)? Note { get; set { if (field != value) { field = value; Redraw(); } } }
 
     public void ScrollBy(int direction) => ScrollTo(TopRow + direction * (Settings().ScrollLines is > 0 and var rows ? rows : Math.Max(1, TextHeight / 2)), _leftCell);
@@ -232,7 +222,6 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         if (GapOver(line) is { } gap) Decorations.OpenGap(gap);
     }
 
-    /// <param name="run">What the next press of the same key goes on with. Any other new selection ends it.</param>
     public void Select(Selections selections, bool reveal = true, object? run = null, bool onGap = false)
     {
         selections = selections.Map(Whole);
@@ -257,7 +246,6 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         RevealCentered(Selection);
     }
 
-    /// <summary>Scrolls a place that is not on the screen to its middle.</summary>
     void RevealCentered(Selection selection)
     {
         ShowLine(selection.Caret.Line);
@@ -268,8 +256,6 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         Moved?.Invoke(this);
     }
 
-    /// <summary>Marks a place and scrolls to it, but leaves the caret and folded lines alone.</summary>
-    /// <param name="cover">What lies over the text and must not hide the place.</param>
     public void Preview(TextSpan span, Rectangle cover)
     {
         SetMatches([span], 0);
@@ -294,16 +280,10 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         return inside with { Column = CellText.Snap(Buffer[inside.Line], inside.Column, forward: true) };
     }
 
-    /// <summary>
-    /// Whether the empty line after the last line break is hidden. A selection may still end there, so that it has the same text as with the line shown.
-    /// An edit may also leave a caret there, and then the line shows.
-    /// </summary>
     bool HidesEnd => RowSource is null && Buffer.LineCount > 1 && Buffer[Buffer.LineCount - 1].Length == 0 && !Settings().ShowTrailingNewline
         && !(_selections[^1] is { IsEmpty: true } last && last.Caret.Line == Buffer.LineCount - 1);
-    /// <summary>The last line, apart from the hidden one at the end.</summary>
     public int LastLine => Buffer.LineCount - (HidesEnd ? 2 : 1);
 
-    /// <summary>Where a place shows. The hidden line is only a line break to the user, at the end of the line above it.</summary>
     Position Visible(Position p) => p.Line == Buffer.LineCount - 1 && HidesEnd ? new(LastLine, Buffer[LastLine].Length) : p;
     public Position VisibleCaret => Visible(Caret);
 
@@ -317,7 +297,6 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         Moved?.Invoke(this);
     }
 
-    /// <summary>Scrolls when something on the screen, such as the box to search in, covers the selection.</summary>
     public void KeepClearOf(Rectangle cover)
     {
         if (IsCovered(Selection.Span, cover)) ScrollTo(RowOf(Selection.Span.End) - Math.Max(cover.Bottom - Bounds.Y, TextHeight / 2), _leftCell);
@@ -333,7 +312,6 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
 
     void Reveal() => Reveal(_selections);
 
-    /// <summary>Scrolls to the carets. Several that do not fit on the screen together stay where they are, as long as one of them can be seen.</summary>
     void Reveal(Selections selections)
     {
         if (TextHeight <= 0 || TextWidth <= 0) { _revealAfterLayout = true; return; }
@@ -370,7 +348,6 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
             OutdateRows(isEdit: true);
             if (_anchor is var (at, row)) _anchor = (change.Map(at), row);
         }
-        // An edit in this view says itself what is selected after it.
         if (!_editing) _selections = _selections.Map(s => Whole(s.After(change)));
         if (_pairs.Count > 0) MovePairs(change);
         Matches = [];
@@ -414,7 +391,6 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     }
     public void SelectAll() => Select(new Selection(default, Buffer.End), reveal: false);
 
-    /// <summary>Selects the lines of every selection, and one more line each time after that.</summary>
     public void SelectLines() => Select(_selections.Map(s => new(s.Span.Start with { Column = 0 }, LineSpan(s.Span.End.Line).End)));
 
     public void Comment(CommentChange change)
@@ -434,7 +410,6 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         if (RowSource is null && Folds.Toggle(Buffer.Lines, line) is not null) AfterFold();
     }
 
-    /// <param name="change">Gets the folds, the text and the first line of every selection.</param>
     public void ChangeFolds(Action<FoldSet, IReadOnlyList<string>, IReadOnlyList<int>> change)
     {
         if (RowSource is not null) return;
@@ -462,7 +437,6 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     Position WordLeft(Position p) => p.Column > 0 ? p with { Column = CellText.Snap(Buffer[p.Line], Words.Previous(Buffer[p.Line], p.Column), forward: false) } : PreviousOnScreen(p);
     Position WordRight(Position p) => p.Column < Buffer[p.Line].Length ? p with { Column = CellText.Snap(Buffer[p.Line], Words.Next(Buffer[p.Line], p.Column), forward: true) } : NextOnScreen(p);
 
-    /// <summary>The row that moves up and down start from. The hidden line has the one after the last then, where it would show.</summary>
     int RowToMoveFrom(Position p) => Visible(p) == p ? Rows.RowOf(p) : Rows.Count;
 
     int VisibleLine(Position p, int rows)
@@ -509,11 +483,9 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
 
     public int TextWidth => Math.Max(0, Bounds.Width - GutterWidth - 1);
     int TextHeight => Bounds.Height;
-    /// <summary>For a view whose rows come from a <see cref="RowSource"/>, which has to break the lines at the same places.</summary>
     public Func<Wrap>? WrapSource { get; init; }
     Wrap Wrap => WrapSource is { } source ? source() : RowSource is null && Settings().WordWrapIn(Document.LanguageId).IsOn ? FittingWrap : default;
 
-    /// <summary>How lines wrap to stay in this view. Some cells stay free, at least the one for the caret after a full row.</summary>
     public Wrap FittingWrap
     {
         get
@@ -541,7 +513,6 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         BindingManager.Current.RunAfterTracking(() => { if (_selections.Count > 1) Reveal(); else GoTo(Selection.Anchor, Caret); });
     }
 
-    /// <summary>The caret that the terminal shows: the main one, or another one that is on the screen when that one is not.</summary>
     Position ShownCaret => _selections.Count == 1 || IsOnScreen(Caret) ? Caret : _selections.Select(s => s.Caret).FirstOrDefault(IsOnScreen, Caret);
 
     /// <summary>The terminal draws the IME's composing text at this cell, so it must be exact.</summary>

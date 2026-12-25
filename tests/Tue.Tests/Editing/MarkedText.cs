@@ -3,7 +3,6 @@ using Tue.Text;
 
 namespace Tue.Tests.Editing;
 
-/// <summary>An editor whose selections are written in the text, with | at every caret and ^ at the other end of a selection.</summary>
 static class MarkedText
 {
     public static TestApp Opened(string marked, string? settings = null, KeyEncoding keys = KeyEncoding.Vt, string path = "a.cs")

@@ -7,27 +7,21 @@ using XenoAtom.Terminal.UI.Styling;
 
 namespace Tue.Editing;
 
-/// <summary>Ways to get several carets, and to copy and paste with them. They follow VS Code.</summary>
 sealed partial class EditorView
 {
     public const int MostCarets = 10_000;
     const int MostSteps = 50;
 
-    /// <summary>The run of <see cref="SelectNext"/>.</summary>
     sealed record Repeat(Occurrences Search, Selection Last);
 
-    /// <summary>The run of moves up and down: the cells that carets go back to after lines that are too short for them.</summary>
-    /// <param name="AreOfLines">Whether they are counted from the start of the line and not of the row, which only differs where lines wrap.</param>
     sealed record Cells(Dictionary<Position, int> At, bool AreOfLines);
 
     Dictionary<Position, int>? WantedCells(bool ofLines) => _run is Cells cells && (cells.AreOfLines == ofLines || _wrap.Cells == 0) ? cells.At : null;
 
-    /// <summary>The run of a block selection: where it started and where it is now. The cells can be to the right of the text. The places stand for the rows, which get other numbers when a part of a diff is hidden.</summary>
     sealed record Box(Position From, int FromCell, Position To, int ToCell);
 
     readonly List<(Selections Selections, int TopRow, int LeftCell)> _before = [];
 
-    /// <summary>Goes back to what was selected before, as long as the text is the same.</summary>
     public void UndoSelection()
     {
         if (_before.Count == 0) return;
@@ -47,8 +41,6 @@ sealed partial class EditorView
         _before.Add((selections, _topRow, _leftCell));
     }
 
-    /// <summary>Adds the next place that has the text of the selection. At a caret, selects the word there first.</summary>
-    /// <param name="movesLast">Moves the selection that came last instead.</param>
     public void SelectNext(bool matchCase, bool movesLast = false)
     {
         if (_run is not Repeat && !movesLast && _selections.Count > 1 && !HaveSameText())
@@ -78,11 +70,8 @@ sealed partial class EditorView
         }
     }
 
-    /// <summary>Selects every place that has the text of the selection, or the word at the caret.</summary>
-    /// <returns>False when there are more than <see cref="MostCarets"/>. Then only the first ones are selected.</returns>
     public bool SelectAll(bool matchCase) => RepeatOf(matchCase) is not { } repeat || SelectAll(repeat.Search.All(Buffer), repeat);
 
-    /// <inheritdoc cref="SelectAll(bool)" path="/returns"/>
     public bool SelectMatches() => SelectAll(Matches, null);
 
     bool SelectAll(IEnumerable<TextSpan> places, object? run)
@@ -107,7 +96,6 @@ sealed partial class EditorView
 
     Selection? WordAt(Position p) => Words.At(Buffer[p.Line], p.Column) is var (start, end) ? new(p with { Column = start }, p with { Column = end }) : null;
 
-    /// <summary>Adds a caret in the line above (-1) or below (+1) each one, at the same cell.</summary>
     public void AddCarets(int direction)
     {
         var (wanted, cells) = (WantedCells(ofLines: true), new Dictionary<Position, int>());
@@ -127,7 +115,6 @@ sealed partial class EditorView
         }
     }
 
-    /// <summary>Puts a caret at the end of every selected line.</summary>
     public void SplitSelections()
     {
         var carets = new List<Selection>();
@@ -139,7 +126,6 @@ sealed partial class EditorView
         if (carets.Count is > 0 and <= MostCarets) Select(Selections.Of(carets, 0), reveal: false);
     }
 
-    /// <summary>Makes the block selection larger or smaller, or starts one at the main selection.</summary>
     public void ExtendBox(int rows, int cells)
     {
         var box = CurrentBox;
@@ -160,7 +146,6 @@ sealed partial class EditorView
         SelectBox(new(at, cell, at, cell));
     }
 
-    /// <summary>Moves the end of a block to a row. A blank row stands for the last one before it.</summary>
     void DragBox(Box box, int row, int cell) => SelectBox(box with { To = PositionIn(row, RowOf(box.From).CompareTo(row), cell), ToCell = cell });
 
     void SelectBox(Box box)
@@ -221,17 +206,13 @@ sealed partial class EditorView
         }
     });
 
-    /// <summary>Whether there is a caret on a line that is not the end of a selection.</summary>
     bool HasCaretOnly(int line) => _selections.IndexFrom(new(line, 0)) is var i && i < _selections.Count && _selections[i] is { IsEmpty: true } caret && caret.Caret.Line == line;
 
-    /// <summary>Draws the selections besides the main one, and the carets that the terminal does not show, over a row that is drawn already.</summary>
-    /// <param name="terminalCaret">The caret that the terminal shows, or null when no caret is to be seen.</param>
     void RenderOthers(CellBuffer buffer, int y, int row, Position? terminalCaret, in RenderMetrics metrics)
     {
         var (line, start, end) = (Rows[row], Rows.StartOf(row), Rows.EndOf(row));
         var text = Buffer[line];
         var shown = text.AsSpan(start..(end ?? text.Length));
-        // A long line can have thousands of selections beside the screen.
         var (first, last) = (start + CellText.ColumnAt(shown, _leftCell, TabSize), start + CellText.ColumnAt(shown, _leftCell + metrics.TextWidth, TabSize));
         for (var i = _selections.IndexFrom(new(line, first)); i < _selections.Count && _selections[i] is var selection && selection.Span.Start <= new Position(line, last); i++)
         {

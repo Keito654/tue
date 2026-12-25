@@ -1,12 +1,7 @@
 namespace Tue.Search;
 
-/// <summary>Finds files by a few characters of their path.</summary>
 public static class PathSearch
 {
-    /// <summary>
-    /// The best places first. As in ttt, characters in a row count more than scattered ones, and those in the name more than
-    /// those in the folders. So "core" finds core/a.cs before completion_resolve.cs.
-    /// </summary>
     readonly record struct Rank(int Tier, int Score, int Recency, string Path) : IComparable<Rank>
     {
         public int CompareTo(Rank other)
@@ -45,7 +40,6 @@ public static class PathSearch
         var (worst, sum) = (0, 0);
         foreach (var word in words)
         {
-            // Whatever the name matches, the whole path matches too, and most paths do not.
             if (!Holds(path, word)) return null;
             var (tier, score) = InARow(word, name) is { } a ? (0, a) : InARow(word, path) is { } b ? (1, b)
                 : (Scattered(word, name, onlyStarts: true) ?? Scattered(word, name)) is { } c ? (2, c) : (3, Scattered(word, path) ?? 0);
@@ -54,7 +48,6 @@ public static class PathSearch
         return (worst, sum);
     }
 
-    /// <summary>Whether the characters are there in this order. This runs for every path and every key, so it leaves out the score.</summary>
     static bool Holds(ReadOnlySpan<char> text, string word)
     {
         foreach (var c in word)
@@ -74,7 +67,6 @@ public static class PathSearch
         return IsBetweenWords(text[at - 1]) ? 50 : 0;
     }
 
-    /// <param name="onlyStarts">Whether every character has to begin a word, as those of "wbc" do in WorkbenchCommands.</param>
     static int? Scattered(ReadOnlySpan<char> word, ReadOnlySpan<char> text, bool onlyStarts = false)
     {
         var (found, score, last, row) = (0, 0, -1, 0);

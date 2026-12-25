@@ -2,11 +2,9 @@ using Tue.App;
 
 namespace Tue.Tests.App;
 
-/// <summary>Compares the default keys with those of VS Code. A new command needs a row in <see cref="Same"/>, and a reason for every key that differs.</summary>
 [TestClass]
 public class VsCodeKeyTests
 {
-    /// <summary>The commands of VS Code, and what does the same here.</summary>
     static readonly (string VsCode, string Tue)[] Same =
     [
         ("workbench.action.files.newUntitledFile", "file.new"),
@@ -205,7 +203,6 @@ public class VsCodeKeyTests
         ("editor.action.triggerSuggest", "editor.autocomplete"),
     ];
 
-    /// <summary>Keys of these commands in VS Code that do not work here.</summary>
     static readonly (string Tue, string Key, string Why)[] Missing =
     [
         ("editor.goToDefinition", "ctrl+f12", "ブラウザー版だけのキー。デスクトップ版では実装へ移動する"),
@@ -235,7 +232,6 @@ public class VsCodeKeyTests
         ("terminal.paste", "ctrl+v", "terminal.ctrlVPastes に従って、ターミナルが自分で受け取る"),
     ];
 
-    /// <summary>Keys that do something else in VS Code.</summary>
     static readonly (string Tue, string Key, string Why)[] Different =
     [
         ("editor.insertLineBelow", "ctrl+enter", "macOS の VS Code では一覧の項目を横に開くキー。エディタの中では何もしない"),
@@ -286,7 +282,6 @@ public class VsCodeKeyTests
         ("sidebar.changes", "ctrl+k c", "クリップボードとの比較がない。Ctrl+Shift+G が届かない端末で使う ttt のキー"),
     ];
 
-    /// <summary>Commands whose keys do not all arrive, and that have no other key for that terminal.</summary>
     static readonly (string Tue, KeyEncoding Terminal, string Why)[] OutOfReach =
     [
         ("explorer.openToSide", KeyEncoding.Vt, "エクスプローラーのメニューにある"),
@@ -326,7 +321,6 @@ public class VsCodeKeyTests
         ("terminal.paste", KeyEncoding.Windows, "Ctrl+V と同じ"),
     ];
 
-    /// <summary>What people do with a key in VS Code and cannot do with that key here: the key, the commands, what they do and what to do instead. The reference shows these rows.</summary>
     static readonly (string Keys, string VsCode, string What, string Instead)[] Absent =
     [
         ("Ctrl+T", "workbench.action.showAllSymbols",
@@ -391,7 +385,6 @@ public class VsCodeKeyTests
             "文字の大きさ、全画面", "端末の機能を使う"),
     ];
 
-    /// <summary>The other commands of VS Code with keys, and why nobody misses them. A star stands for the rest of the name.</summary>
     static readonly (string Why, string VsCode)[] Unneeded =
     [
         ("入力欄、一覧、メニュー、吹き出しが自分で受け取る", """
@@ -465,7 +458,6 @@ public class VsCodeKeyTests
 
     readonly record struct Key(Shortcut Shortcut, string Systems, string Command);
 
-    /// <summary>The field of the command palette has keys that work nowhere else.</summary>
     static bool IsForItsField(string command) => command.StartsWith("quickInput.", StringComparison.Ordinal);
 
     static readonly Lazy<Key[]> VsCode = new(() =>
@@ -551,7 +543,6 @@ public class VsCodeKeyTests
         var clashes = from command in commands.All
                       from keys in command.DefaultKeys
                       from rival in commands.RivalsOf(command.Id, keys)
-                      // The smaller place wins, and so does a command that only sometimes wants its key. Two keys in a row can never follow one that runs a command.
                       where rival.When is null == command.When is null && (rival.Scope == command.Scope || rival.Keys.Any(other => other.First == keys.First && other.Second is null != keys.Second is null))
                       select $"{keys}: {command.Id}, {rival.Id}";
         Assert.IsEmpty(clashes.ToArray());

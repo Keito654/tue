@@ -26,26 +26,21 @@ sealed class SettingsTab(Workbench workbench) : Tab
     public void Apply() => _view.Apply();
 }
 
-/// <summary>The settings as a form. Nothing is saved until the user applies the changes.</summary>
 sealed class SettingsView : Visual, IHasScope
 {
     const int LabelWidth = 34, ControlWidth = 34;
-    /// <summary>In less room than this the lines above and below the settings, and the empty row before the first heading, make way for them. ttt keeps those and shows no setting at all.</summary>
     const int LeastRows = 5;
 
-    /// <summary>A row between the two dividers: an empty one, a heading or a setting.</summary>
     readonly record struct Line(string? Heading = null, SettingItem? Item = null);
 
     readonly Workbench _workbench;
     readonly State<int> _version = new(0);
-    /// <summary>What the user changed, as the text that stands in the file or in the field.</summary>
     readonly Dictionary<string, string> _changes = [];
     readonly Dictionary<string, InputBox> _fields = [];
     IReadOnlyList<Line> _lines = [];
     SettingItem[] _items = [];
     JsonObject _saved;
     int _page;
-    // Where the keyboard is: 0 are the titles of the pages, then the settings, then the two buttons.
     int _stop;
     int _top;
     bool _reveal;
@@ -123,7 +118,6 @@ sealed class SettingsView : Visual, IHasScope
 
     protected override void OnKeyDown(KeyEventArgs e) => e.Handled = Move(e) || Press(e);
 
-    /// <summary>The keys that go from one setting to another, also out of a field.</summary>
     bool Move(KeyEventArgs e)
     {
         var page = Math.Max(1, Area.Height - 2);
@@ -156,7 +150,6 @@ sealed class SettingsView : Visual, IHasScope
                 else if (_stop == Accept) Apply();
                 else
                 {
-                    // The space must not end up in the field of a dialog.
                     if (e.Char == ' ') TextGate.DropTextOf(' ');
                     Use(Selected!);
                 }
@@ -244,7 +237,6 @@ sealed class SettingsView : Visual, IHasScope
         {
             var selected = LineOf(item);
             var least = selected - Area.Height + 1;
-            // The heading above the first setting comes into view with it, if there is room for both.
             _top = Math.Clamp(_top, least, Math.Max(least, selected == 2 ? 0 : selected));
         }
         _reveal = false;
@@ -253,7 +245,6 @@ sealed class SettingsView : Visual, IHasScope
             if (_lines[i].Item is { } setting && _fields.TryGetValue(setting.Key, out var field)) field.Arrange(IsInView(i) ? ControlAt(i) : new(Bounds.X, Bounds.Y, 0, 0));
     }
 
-    /// <summary>The titles of the pages, starting with one that lets the current page fit.</summary>
     IEnumerable<(int Page, int Start, int End)> Titles
     {
         get

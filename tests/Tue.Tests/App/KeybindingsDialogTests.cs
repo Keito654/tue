@@ -60,7 +60,6 @@ public class KeybindingsDialogTests
         app.Press("enter");
         Assert.Contains("\"sidebar.toggle\": \"alt+9\"", app.Read(Keys));
         Assert.Contains("* Alt+9", app.Screen);
-        // The search still has the focus, without anything of the keys.
         app.Type("x");
         Assert.Contains("❯ sidebar.togglex", app.Screen);
         app.Press("escape");
@@ -78,7 +77,6 @@ public class KeybindingsDialogTests
         app.Press("enter", "ctrl+k", "h");
         Assert.Contains("\"sidebar.toggle\": \"ctrl+k h\"", app.Read(Keys));
         Assert.Contains("❯ sidebar.toggle ", app.Screen);
-        // Keys that mean something in the dialog or in the editor can be recorded too.
         app.Press("enter", "ctrl+w", "ctrl+c");
         app.Press("enter");
         Assert.Contains("\"sidebar.toggle\": \"ctrl+w ctrl+c\"", app.Read(Keys));
@@ -94,7 +92,6 @@ public class KeybindingsDialogTests
         Assert.AreEqual("{ }", app.Read(Keys));
         Assert.DoesNotContain("も使っています", app.Screen);
         app.Press("enter", "ctrl+k", "ctrl+t");
-        // Two keys wait for Enter as well then.
         Assert.AreEqual("{ }", app.Read(Keys));
         Assert.Contains("Ctrl+K Ctrl+T は「テーマの選択…」も使っています", app.Screen);
         app.Press("enter");

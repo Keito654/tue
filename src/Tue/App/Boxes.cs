@@ -7,7 +7,6 @@ namespace Tue.App;
 
 static class Boxes
 {
-    /// <summary>Draws the frame of a box that lies over the text, and clears what is inside.</summary>
     public static void DrawBox(this CellBuffer buffer, Rectangle r, Style inside)
     {
         if (r.Width < 2 || r.Height < 2) return;

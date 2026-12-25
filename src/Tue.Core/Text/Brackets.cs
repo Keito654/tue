@@ -2,11 +2,9 @@ using System.Buffers;
 
 namespace Tue.Text;
 
-/// <summary>Pairs of brackets, whatever they mean to the language of the text.</summary>
 public static class Brackets
 {
     const string Opening = "([{", Closing = ")]}";
-    /// <summary>Looking further would make a key slow in a huge file where a bracket is missing.</summary>
     const int MostLines = 20_000;
     static readonly SearchValues<char> Any = SearchValues.Create(Opening + Closing);
 

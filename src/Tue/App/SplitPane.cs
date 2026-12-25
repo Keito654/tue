@@ -10,7 +10,6 @@ namespace Tue.App;
 
 sealed class SplitPane : Visual, IFramed, IHasPointerShape
 {
-    /// <summary>A ratio shares the space. The others keep the length of one side, and that side can be closed.</summary>
     public enum Sizing { Ratio, First, Second }
 
     static readonly TimeSpan HoverDelay = TimeSpan.FromMilliseconds(300);
@@ -19,14 +18,12 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
     readonly State<double> _size;
     readonly State<int> _shown = new(0);
     readonly State<bool> _isHot = new(false);
-    /// <summary>How much of the closable side is out while it slides.</summary>
     readonly State<double> _share = new(1);
     readonly Sizing _sizing;
     bool _sideBySide;
     Visual? _first;
     Visual? _second;
     bool _dragging;
-    /// <summary>Whether the user chose the size here. Any other size has to leave a third to the other side.</summary>
     readonly State<bool> _isChosen = new(false);
     bool _isOverGrip;
     int _slide;
@@ -39,7 +36,6 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
         AddHandler(PointerMovedEvent, (_, e) => Hover(Grip.Contains(e.UiX, e.UiY)), handledEventsToo: true);
     }
 
-    /// <summary>The lines belong to the frame around the body, and parts above each other have no row between them: the line at the top of the lower one divides them.</summary>
     public bool IsFramed { get; init; }
 
     public Visual? First { get => _first; set { Replace(ref _first, value); _shown.Value++; } }
@@ -66,7 +62,6 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
     int FirstLength(int length)
     {
         var room = Math.Max(0, length - Gap);
-        // A panel in the frame spends three rows on lines and its header.
         var least = Math.Min(IsFramed && !_sideBySide ? 5 : 3, room / 2);
         var wanted = _sizing switch
         {
@@ -78,7 +73,6 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
         return _sizing == Sizing.First ? Math.Clamp(wanted, least, room - rest) : Math.Clamp(wanted, _sizing == Sizing.Second ? rest : least, room - least);
     }
 
-    /// <summary>Where the parts lie. The second one keeps its size while it slides, so that a terminal in it need not follow every step.</summary>
     (Rectangle First, Rectangle Second) Place(Rectangle r)
     {
         var length = _sideBySide ? r.Width : r.Height;
@@ -98,7 +92,6 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
     {
         _ = _shown.Value;
-        // Text that wraps has to know how wide its part is, not the window.
         var all = new Rectangle(0, 0, constraints.MaxWidth, constraints.MaxHeight);
         var (first, second) = HasBoth ? Place(all) : (all, all);
         if (Has(_first)) _first!.Measure(new LayoutConstraints(0, first.Width, 0, first.Height));
@@ -147,7 +140,6 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
             for (var x = grip.X; x < grip.Right; x++) buffer.SetCell(x, y, _sideBySide ? Palette.Lines.Vertical : Palette.Lines.Horizontal, style);
     }
 
-    /// <summary>The cells to drag the divider by.</summary>
     Rectangle Grip
     {
         get
@@ -209,7 +201,6 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
         if (!_isOverGrip) _isHot.Value = false;
     }
 
-    /// <summary>Makes the closable side longer by some cells.</summary>
     public void Resize(int step)
     {
         if (!HasBoth) return;
@@ -220,7 +211,6 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
 
     Visual? Side => _sizing == Sizing.First ? _first : _second;
 
-    /// <summary>Whether the closable side is out or on its way there.</summary>
     public bool IsOpen { get; private set; } = true;
 
     public void Open(bool isOpen, TimeSpan duration = default)
@@ -235,7 +225,6 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
             Show(true);
         }
         var (from, to, start) = (_share.Value, isOpen ? 1.0 : 0.0, Stopwatch.GetTimestamp());
-        // After a change of mind only the way back is left.
         duration *= Math.Abs(to - from);
         Step();
 

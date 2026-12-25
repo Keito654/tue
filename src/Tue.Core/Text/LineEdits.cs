@@ -21,7 +21,6 @@ public static class LineEdits
         return Selection.At(caret);
     }
 
-    /// <summary>Adds an empty line below the line of each caret and puts the caret there.</summary>
     public static Selections InsertBelow(TextBuffer buffer, Selections selections, Indentation indent, bool autoIndent) => buffer.EditEach(selections, selection =>
     {
         var line = selection.Caret.Line;
@@ -56,7 +55,6 @@ public static class LineEdits
     /// <summary>Deletes what is selected, and at a caret the span that <paramref name="doomedAt"/> gives.</summary>
     public static Selections Delete(TextBuffer buffer, Selections selections, Func<Position, TextSpan> doomedAt)
     {
-        // Two carets can reach for the same text, so what goes away is known before the first edit.
         var doomed = selections.Map(s => s.IsEmpty ? doomedAt(s.Caret) is var (start, end) ? new(start, end) : s : s);
         return buffer.Edit(selections, () => buffer.EditEach(doomed, s => Selection.At(buffer.Replace(s.Span, ""))), typing: selections.All(s => s.IsEmpty));
     }
@@ -134,7 +132,6 @@ public static class LineEdits
                 var (first, last) = blocks[i];
                 var (start, end) = (new Position(first, 0), new Position(last, buffer[last].Length));
                 var lines = buffer.GetText(new(start, end));
-                // The text that the selections stay on is not the new one, so that its folds and marks stay as well.
                 if (direction < 0) buffer.Replace(TextSpan.At(end), "\n" + lines);
                 else buffer.Replace(TextSpan.At(start), lines + "\n");
             }
@@ -210,9 +207,6 @@ public static class LineEdits
         });
     }
 
-    /// <param name="Joint">Where the text above it ends.</param>
-    /// <param name="Column">Where its own text starts.</param>
-    /// <param name="Cut">The length of the indentation that it lost.</param>
     readonly record struct JoinedLine(int Joint, int Column, int Cut);
 
     static JoinedLine[] Join(TextBuffer buffer, LineBlock block)
@@ -287,7 +281,6 @@ public static class LineEdits
         return null;
     }
 
-    /// <summary>The lines that the selections touch, from top to bottom. Selections that share a line are in one block.</summary>
     static List<LineBlock> Blocks(Selections selections, bool joinsNeighbors = false)
     {
         var blocks = new List<LineBlock>(selections.Count);
@@ -302,7 +295,6 @@ public static class LineEdits
 
     static IEnumerable<int> LinesOf(LineBlock block) => Enumerable.Range(block.First, block.Last - block.First + 1);
 
-    /// <summary>The last block that starts at or above a line, or -1.</summary>
     static int IndexOf(List<LineBlock> blocks, int line)
     {
         var (low, high) = (0, blocks.Count);
@@ -314,7 +306,6 @@ public static class LineEdits
         return low - 1;
     }
 
-    /// <summary>For each block, how many lines the blocks above it have added or removed.</summary>
     static int[] LinesAbove(List<LineBlock> blocks, Func<LineBlock, int> count)
     {
         var above = new int[blocks.Count];
@@ -322,7 +313,6 @@ public static class LineEdits
         return above;
     }
 
-    /// <summary>Makes at most one replacement in each line and keeps the selections on their text.</summary>
     static Selections EditLines(TextBuffer buffer, Selections selections, IEnumerable<(Position At, int Length, string Text)> edits) => buffer.Edit(selections, () =>
     {
         var changes = new Dictionary<int, TextChange>();
@@ -338,7 +328,6 @@ public static class LineEdits
             Position Moved(Position p)
             {
                 if (!changes.TryGetValue(p.Line, out var change)) return p;
-                // Inserted text pushes a caret. A selection that starts at the start of a line goes on doing so.
                 var isPushed = p == change.Old.Start && change.Old.IsEmpty && (s.IsEmpty || p == s.Span.Start && p.Column > 0);
                 return isPushed ? change.NewEnd : change.Map(p);
             }

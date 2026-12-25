@@ -238,7 +238,6 @@ public class WorkbenchTests
         app.Open("a.txt");
         app.Type("x");
         app.Press("ctrl+w");
-        // The order is the one of ttt, with the answer that loses nothing as the default.
         Assert.MatchesRegex(@"保存しない\(N\) +キャンセル\(C\) +保存\(S\)", app.Screen);
         app.Type("z");
         app.Type(keys);

@@ -12,23 +12,18 @@ namespace Tue.App;
 
 interface IPanel
 {
-    /// <summary>The name that sidebar.panelOrder knows it by.</summary>
     string Id { get; }
     string Title { get; }
     Icon? Icon => null;
-    /// <summary>A dot in front of the title tells that there is something to look at.</summary>
     bool HasNews => false;
-    /// <summary>More about what the panel shows now, at the end of the header.</summary>
     string Note => "";
     Visual View { get; }
     Visual FocusTarget { get; }
     void OnShown() { }
-    /// <summary>What the "+" in the header does. Without it there is none.</summary>
     Action? Add => null;
     IEnumerable<MenuItem> Menu => [];
 }
 
-/// <summary>Panels that share a place: a line, a row with their names, another line, and the one that is chosen. The sidebar is one of these, and so is what lies below the editors.</summary>
 sealed class PanelDock : Visual, IFramed, IHasMenu
 {
     const int HeaderRows = 3;
@@ -54,12 +49,10 @@ sealed class PanelDock : Visual, IFramed, IHasMenu
     public Func<SidebarTabStyle> TabStyle { get; init; } = () => SidebarTabStyle.Label;
     public Func<string[]> Order { get; init; } = () => [];
 
-    /// <summary>What the menu offers for each panel here, and a right click on a name.</summary>
     public required Func<IEnumerable<MenuItem>> CommonMenu { get; init; }
 
     public IPanel? Current { get; private set; }
 
-    /// <summary>In the order of the settings. Those that it does not name follow as they came.</summary>
     public IReadOnlyList<IPanel> Panels
     {
         get
@@ -106,7 +99,6 @@ sealed class PanelDock : Visual, IFramed, IHasMenu
         panel.OnShown();
     }
 
-    /// <summary>The names, the dots or the order changed.</summary>
     public void Redraw()
     {
         _version.Value++;
@@ -142,7 +134,6 @@ sealed class PanelDock : Visual, IFramed, IHasMenu
     }
 }
 
-/// <summary>The names of the panels in a dock. Those that find no room are in the list behind "»", but never the chosen one.</summary>
 sealed class PanelHeader : Visual, IHasPointerShape
 {
     const int MoreCells = 3;

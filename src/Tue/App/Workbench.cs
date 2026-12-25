@@ -21,7 +21,6 @@ sealed partial class Workbench
     readonly List<Action> _beforeAttach = [];
     TerminalApp? _app;
 
-    /// <param name="isMac">Which default keys to use. Null means those of this system.</param>
     public Workbench(string root, string settingsPath, bool? isMac = null)
     {
         (Root, SettingsPath) = (FileNames.Real(Path.GetFullPath(root)), FileNames.Canonical(settingsPath));
@@ -61,14 +60,12 @@ sealed partial class Workbench
     public CommandTable Commands { get; }
     public EditorArea Editors { get; }
     public PanelDock Sidebar { get; }
-    /// <summary>The terminals and lists below the editors, or to the right of them.</summary>
     public PanelDock BottomPanels { get; }
     public AppSettings Settings { get; private set; }
     public string SettingsPath { get; }
     public string KeybindingsPath { get; }
 
     public string Root { get; private set; }
-    /// <summary>Of this run, the latest first. Like the lists of <see cref="QuickOpen"/>, the array never changes.</summary>
     public string[] OpenedFolders { get; private set; }
 
     // On Unix the title goes into an escape sequence as it is, and a folder name may hold control characters.
@@ -222,7 +219,6 @@ sealed partial class Workbench
     public void RedrawStatus() => _status.Redraw();
     public Func<Document, string> DescribeLanguage { get; set; } = document => document.Highlighter.LanguageName;
     public event Action? LanguageClicked;
-    /// <summary>Asks for the symbols of a file. Fails with the reason when nothing knows them.</summary>
     public Func<Document, Task<IReadOnlyList<Symbol>>> SymbolsOf { get; set; } = _ => Task.FromException<IReadOnlyList<Symbol>>(new IOException("シンボルを調べられません"));
 
     void FocusNextArea(int step)

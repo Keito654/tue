@@ -8,7 +8,6 @@ namespace Tue.Editing;
 
 sealed partial class EditorView
 {
-    /// <param name="TextStart">Cells of the list before the text that stands below the text of the line.</param>
     public readonly record struct PopupLayout(int TextStart = 1, int LongestList = 10, bool IsAbove = false)
     {
         public PopupLayout() : this(1) { }
@@ -26,7 +25,6 @@ sealed partial class EditorView
     /// </summary>
     public RowList? Popup { get => _popup.Value; private set => _popup.Value = value; }
 
-    /// <param name="width">Of the list, without the frame.</param>
     public void ShowPopup(RowList popup, Position at, int width, PopupLayout? layout = null)
     {
         ClosePopup();
@@ -62,7 +60,6 @@ sealed partial class EditorView
             BindingManager.Current.RunAfterTracking(ClosePopup);
             return;
         }
-        // Without the room for a frame the rows are worth more.
         var frame = height > 2 ? 1 : 0;
         var scrollBar = popup.Count() > height - 2 * frame ? 1 : 0;
         var width = Math.Min(_popupWidth + scrollBar + 2 * frame, view.Width - 1);
@@ -71,7 +68,6 @@ sealed partial class EditorView
         popup.Arrange(new(_popupBox.X + frame, _popupBox.Y + frame, width - 2 * frame, height - 2 * frame));
     }
 
-    /// <summary>One text about what the user types at the caret, with a part of it marked. Unlike a <see cref="Popup"/> it takes no keys but Escape, and both can be there.</summary>
     public (string Text, (int Start, int End) Marked)? CallHint { get; set { if (field != value) { field = value; Redraw(); } } }
 
     void RenderCallHint(CellBuffer buffer)
@@ -83,7 +79,6 @@ sealed partial class EditorView
         if (y < Bounds.Y || y >= Bounds.Bottom || cells <= 0) return;
         var rows = TextWrap.Rows(text, cells).ToArray();
         var (width, height) = (rows.Max(row => CellText.Width(text.AsSpan(row.Start..row.End), 4)) + 2, rows.Length + 2);
-        // A wide character can be wider than all the room there is.
         var x = Math.Max(Bounds.X, Math.Min(Bounds.X + GutterWidth + CaretCell - _leftCell, Bounds.Right - 1 - width));
         if ((Fitting(y - height) ?? Fitting(y + 1)) is not { } box) return;
         buffer.DrawBox(box, Palette.PopupBase);

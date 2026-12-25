@@ -132,7 +132,6 @@ public sealed class TextBuffer
     /// <summary>Makes an edit at every selection, from the first to the last, as one undo step. Each edit gets its selection where the edits before it have moved it.</summary>
     public Selections EditEach(Selections selections, Func<Selection, Selection> edit, bool typing = false) => EditEach(selections, (selection, _) => edit(selection), typing);
 
-    /// <param name="edit">Also gets the index of its selection.</param>
     public Selections EditEach(Selections selections, Func<Selection, int, Selection> edit, bool typing = false) => Edit(selections, () =>
     {
         if (selections.Count == 1) return edit(selections.Main, 0);
@@ -244,7 +243,6 @@ public sealed class TextBuffer
     bool CanJoin(Group next)
     {
         if (!next.Typing || next.Edits.Count == 0 || _undo.Count == 0 || !_undo[^1].Typing || ReferenceEquals(_undo[^1], _saved) || _undo[^1].After != next.Before) return false;
-        // The same text is typed at every caret, so one of the edits tells about all of them.
         var (last, text) = (_undo[^1].Edits[^1].Inserted, next.Edits[^1].Inserted);
         if (text.Length == 0 || last.Length == 0) return text.Length == last.Length;
         var isWordStart = text[0] is not (' ' or '\t') && last[^1] is ' ' or '\t';

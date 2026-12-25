@@ -101,7 +101,6 @@ public sealed class ThemeFile
         }
     }
 
-    // Users write themes by hand. A value of the wrong kind counts as missing, like a color that is none.
     static JsonElement? Member(JsonElement? json, string name) => json is { ValueKind: JsonValueKind.Object } parent && parent.TryGetProperty(name, out var value) ? value : null;
     static IEnumerable<JsonElement> ItemsOf(JsonElement? json) => json is { ValueKind: JsonValueKind.Array } list ? list.EnumerateArray() : [];
     static string? TextOf(JsonElement? json) => json is { ValueKind: JsonValueKind.String } text ? text.GetString() : null;
@@ -128,7 +127,6 @@ public sealed class ThemeFile
             if (this[path] == "") _values[path] = value;
     }
 
-    /// <summary>Takes over a whole style, unless the theme says anything about it.</summary>
     void Inherit(string style, string from)
     {
         string[] parts = ["fg", "bg", "bold", "italic"];
@@ -194,7 +192,6 @@ public sealed class ThemeFile
         Fill("terminal.selection", this["editor.selection.bg"]);
         ResolveSyntax(text);
 
-        // ttt has no counterpart for these. They follow from the colors above so that they fit every theme.
         _values["accent.fg"] = Readable(this["terminal.blue"], back);
         _values["diff.addedText.bg"] = Mix(this["diff.added.bg"], this["diff.gutterAdded.fg"], 0.3);
         _values["diff.deletedText.bg"] = Mix(this["diff.deleted.bg"], this["diff.gutterDeleted.fg"], 0.3);
@@ -247,7 +244,6 @@ public sealed class ThemeFile
         return (Math.Max(one, other) + 0.05) / (Math.Min(one, other) + 0.05);
     }
 
-    /// <summary>Moves a color toward black or white until text in it stands out from the background.</summary>
     static string Readable(string color, string back)
     {
         const double enough = 4.5;

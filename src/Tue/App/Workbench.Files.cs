@@ -191,7 +191,6 @@ sealed partial class Workbench
         }
     }
 
-    /// <summary>Saves settings such as ("editor.wordWrap", true) and applies them at once. On failure it shows why and changes nothing.</summary>
     public bool ChangeSettings(params ReadOnlySpan<(string Key, JsonNode? Value)> changes)
     {
         foreach (var (key, value) in changes)
@@ -203,7 +202,6 @@ sealed partial class Workbench
         return true;
     }
 
-    /// <summary>What Alt+Z chose, until the setting changes. The file does not have it. By the language that has a setting of its own, and "" for the one for every file.</summary>
     readonly Dictionary<string, (bool Saved, bool Shown)> _wordWrap = [];
 
     void ReloadSettings()
@@ -226,7 +224,6 @@ sealed partial class Workbench
         if (error is not null) Error(error);
     }
 
-    /// <summary>Opens settings.json itself, and creates it if need be.</summary>
     public void OpenSettings()
     {
         try { SettingsFile.EnsureExists(SettingsPath); }

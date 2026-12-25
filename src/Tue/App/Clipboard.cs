@@ -4,9 +4,6 @@ using XenoAtom.Terminal.UI;
 
 namespace Tue.App;
 
-/// <summary>A copied text with what only the place that it comes from knows.</summary>
-/// <param name="Pieces">The texts of several selections, which go to as many carets again.</param>
-/// <param name="IsLine">A line that was copied without selecting it. It goes above the line of the caret.</param>
 sealed record CopiedText(string Text, IReadOnlyList<string>? Pieces = null, bool IsLine = false)
 {
     public static implicit operator CopiedText(string text) => new(text);
@@ -30,6 +27,5 @@ static class Clipboard
         catch (Exception e) when (e is IOException or InvalidOperationException or Win32Exception) { return _last.Text; }
     }
 
-    /// <summary>What is known about a text that is pasted, which may have been copied in another program.</summary>
     public static CopiedText Recall(string text) => text == _last.Text ? _last : text;
 }

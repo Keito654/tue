@@ -35,9 +35,7 @@ sealed class RowList : Visual, IHasScope, ITakesText, IHasMenu
     public Action<string>? Typed { get; init; }
     public Action<int>? Moved { get; init; }
     public Func<string> Placeholder { get; init; } = () => "";
-    /// <summary>Whether to show which row is selected. A list shows it while the keyboard is on the list, and one that is worked from a field for longer.</summary>
     public Func<bool>? ShowsSelection { get; init; }
-    /// <summary>Rows that look selected without being it, such as the file in the editor.</summary>
     public Func<int, bool>? IsMarked { get; init; }
 
     public bool IsPopup { get; init { field = value; Focusable = !value; } }
@@ -101,7 +99,6 @@ sealed class RowList : Visual, IHasScope, ITakesText, IHasMenu
         Pressed?.Invoke(row, e);
     }
 
-    /// <summary>Does what a right click on the selected row does.</summary>
     public void OpenMenu()
     {
         var (x, y) = (Bounds.X + 4, Bounds.Y + Math.Max(0, Selected - _top) + 1);
@@ -198,18 +195,12 @@ sealed class Note(Func<string> text) : Visual
 
 sealed record ListRow(params (string Text, Tone Color)[] Left)
 {
-    /// <summary>Stays whole. What does not fit beside it is cut off the left side.</summary>
     public (string Text, Tone Color)[] Right { get; init; } = [];
-    /// <summary>Goes to the right too, but gives way to the left side and loses its start first. For paths.</summary>
     public string Detail { get; init; } = "";
     public Action? Open { get; init; }
-    /// <summary>What the Tab key puts into the field above the list.</summary>
     public string? Completion { get; init; }
-    /// <summary>What one click does, for a row where that is less than <see cref="Open"/>.</summary>
     public Action? Preview { get; init; }
-    /// <summary>Opens it beside the active editor. Null when there is no difference.</summary>
     public Action? OpenAside { get; init; }
-    /// <summary>Shows what it opens while the user is still choosing.</summary>
     public Action? Show { get; init; }
 
     public int Width => Left.Concat(Right).Sum(part => CellText.Width(part.Text, 4));

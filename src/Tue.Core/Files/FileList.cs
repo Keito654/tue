@@ -4,15 +4,12 @@ using Tue.Git;
 
 namespace Tue.Files;
 
-/// <summary>Lists the files of a folder, for finding one of them by its name.</summary>
 public static class FileList
 {
-    /// <summary>A folder can be the whole disk, and every key searches the names again. With this many of 135 characters the slowest search took 77 ms on an Apple M5.</summary>
     public const int Most = 100_000;
 
     /// <summary>Paths from the folder with "/", without .git. They are cut after <see cref="Most"/>.</summary>
     /// <param name="showHidden">Whether to list what begins with a dot, or lies in a folder that does.</param>
-    /// <param name="showIgnored">Whether to list what Git ignores.</param>
     /// <exception cref="IOException">The folder cannot be read.</exception>
     public static async Task<(string[] Names, bool IsCut)> ReadAsync(string folder, bool showHidden, bool showIgnored, CancellationToken cancel = default)
     {

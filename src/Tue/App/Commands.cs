@@ -6,14 +6,10 @@ using XenoAtom.Terminal.UI.Input;
 
 namespace Tue.App;
 
-/// <summary>Where the keys of a command work. When two commands share a key, the one that is bound to a smaller place gets it.</summary>
 enum Scope
 {
-    /// <summary>Everywhere. Two keys in a row do not work in a terminal though, so shells keep Ctrl+K.</summary>
     Global,
-    /// <summary>Everywhere but in a terminal. There the keys work that a shell could not tell from others anyway, such as Ctrl+Shift+F.</summary>
     App,
-    // The others are the places themselves. What has the focus tells which one it is.
     Editor,
     Explorer,
     Find,
@@ -33,7 +29,6 @@ sealed class Command(string id, string title, Scope scope, IReadOnlyList<Shortcu
     public Scope Scope => scope;
     public Func<bool>? When => when;
     public IReadOnlyList<Shortcut> DefaultKeys => defaultKeys;
-    /// <summary>The keys that the user chose in keybindings.json, or null for the default ones.</summary>
     public IReadOnlyList<Shortcut>? OwnKeys { get; set; }
     public IReadOnlyList<Shortcut> Keys => OwnKeys ?? DefaultKeys;
     public void Run() => run();
@@ -55,14 +50,8 @@ sealed class CommandTable(Func<Visual?> focus, Func<KeyEncoding> encoding, Actio
     /// <summary>Whether the first of two strokes was pressed, so the next key may be the second.</summary>
     public bool IsShortcutOpen => _first.Value is not null;
     public void EndShortcut() => _first.Value = null;
-    /// <summary>Two keys were pressed that have no command here.</summary>
     public event Action<Shortcut>? Missed;
 
-    /// <param name="keys">
-    /// Several keys go apart with "|", the most important one first: "ctrl+shift+e|shift+cmd+e|ctrl+k e". "mac:" and "pc:" before
-    /// a key keep it to macOS or to the other systems. What begins with Ctrl+K also works with Command instead of Ctrl.
-    /// </param>
-    /// <param name="when">Leaves the keys to other commands while it is false.</param>
     public void Add(string id, string title, string? keys, Scope scope, Action run, Func<bool>? when = null)
     {
         _commands.Add(id, new Command(id, title, scope, [.. (keys?.Split('|') ?? []).SelectMany(ForThisSystem)], run, when));
@@ -80,7 +69,6 @@ sealed class CommandTable(Func<Visual?> focus, Func<KeyEncoding> encoding, Actio
 
     static Stroke WithCommand(Stroke stroke) => stroke.Ctrl ? stroke with { Modifiers = stroke.Modifiers & ~TerminalModifiers.Ctrl | TerminalModifiers.Meta } : stroke;
 
-    /// <summary>Takes the keys from keybindings.json instead of the default ones, and returns what is wrong with them.</summary>
     public IReadOnlyList<string> Load(IReadOnlyDictionary<string, string[]> own)
     {
         var problems = new List<string>();
@@ -96,7 +84,6 @@ sealed class CommandTable(Func<Visual?> focus, Func<KeyEncoding> encoding, Actio
         return problems;
     }
 
-    /// <summary>The commands that have the same key somewhere where this one works too.</summary>
     public IEnumerable<Command> RivalsOf(string id, Shortcut keys)
         => from command in All
            where command.Id != id && Meets(command.Scope, _commands[id].Scope) && command.Keys.Any(other => other.First == keys.First && (other.Second is null || keys.Second is null || other.Second == keys.Second))
@@ -104,7 +91,6 @@ sealed class CommandTable(Func<Visual?> focus, Func<KeyEncoding> encoding, Actio
 
     static bool Meets(Scope a, Scope b) => a == b || a == Scope.Global || b == Scope.Global || (a == Scope.App && b != Scope.Terminal) || (b == Scope.App && a != Scope.Terminal);
 
-    // Keys of the user come first. Then the smaller place wins, and a command that only sometimes wants its key.
     (Shortcut Keys, Command Command)[] Bindings => _bindings ??=
     [
         .. from command in All
@@ -132,7 +118,6 @@ sealed class CommandTable(Func<Visual?> focus, Func<KeyEncoding> encoding, Actio
     bool IsTaken(Shortcut keys, Scope scope)
         => Here != Scope.Terminal || scope == Scope.Terminal ? IsHere(scope) : keys.Second is null && (scope == Scope.Global || (scope == Scope.App && !keys.First.IsForPrograms));
 
-    /// <summary>Runs the command of a key, or waits for the second key. Returns false when the key means nothing here.</summary>
     /// <remarks>
     /// The framework has commands with keys of its own, but it takes Alt+Shift+F for Alt+F when it arrives as ESC F.
     /// It also forgets the first of two keys when the mouse moves, when the window changes its size and after 1.5 seconds.
@@ -175,30 +160,24 @@ sealed class CommandTable(Func<Visual?> focus, Func<KeyEncoding> encoding, Actio
         _version.Value++;
     }
 
-    /// <summary>A menu entry.</summary>
     public MenuItem Entry(string id) => EntryAs(id, _commands[id].Title);
 
-    /// <summary>A menu entry with another name than the command.</summary>
     public MenuItem EntryAs(string id, string label) => new(label, () => post(_commands[id].Run)) { Shortcut = ShortcutOf(id) ?? "" };
 
-    /// <summary>The first key of a command that this terminal sends.</summary>
     public string? ShortcutOf(string id)
     {
         _ = _version.Value;
         var command = _commands[id];
         foreach (var keys in command.Keys) if (keys.IsSentBy(encoding())) return keys.Shown;
-        // The user knows better which keys arrive.
         return command.OwnKeys is [var own, ..] ? own.Shown : null;
     }
 }
 
-/// <summary>Offers every key to the commands before the control with the focus gets it. Dialogs and menus lie outside, so nothing runs there.</summary>
 sealed class CommandRoot : ContentVisual
 {
     readonly CommandTable _commands;
     bool _wasEscape;
 
-    /// <summary>Escape was pressed twice, and at the second time there was nothing left to close.</summary>
     public Action? EscapedTwice { get; init; }
 
     public CommandRoot(CommandTable commands, Visual content)

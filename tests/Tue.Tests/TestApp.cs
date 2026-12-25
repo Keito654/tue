@@ -20,7 +20,6 @@ sealed class TestApp : IDisposable
     public TestApp(int columns, int rows, params (string Path, string Text)[] files) : this(columns, rows, _ => { }, files) { }
     public TestApp(int columns, int rows, Action<string> prepare, params (string Path, string Text)[] files) : this(KeyEncoding.Vt, false, columns, rows, prepare, files) { }
 
-    /// <summary>An app in a terminal that sends keys in a certain way. The other constructors take a traditional terminal, and the keys of Windows and Linux on every system.</summary>
     public TestApp(KeyEncoding keys, params (string Path, string Text)[] files) : this(keys, false, 100, 30, _ => { }, files) { }
 
     public TestApp(KeyEncoding keys, bool isMac, int columns, int rows, Action<string> prepare, params (string Path, string Text)[] files)
@@ -54,7 +53,6 @@ sealed class TestApp : IDisposable
     public EditorView Editor => Workbench.ActiveEditor ?? throw new AssertFailedException("No editor is open.");
     public string Text => string.Join('\n', Editor.Document.Buffer.Lines);
     public string Screen => Driver.Screen.GetText();
-    /// <summary>Everything that went to the terminal so far, with its escape sequences.</summary>
     public string Output => _backend.GetOutText();
 
     /// <summary>What a terminal shows after all of <see cref="Output"/>, as long as the window kept its size. The library sends only the cells that it thinks have changed, so this can differ from <see cref="Screen"/>.</summary>
@@ -134,7 +132,6 @@ sealed class TestApp : IDisposable
         Tick();
     }
 
-    /// <summary>Presses keys as this terminal sends them: "ctrl+k ctrl+c", "f12".</summary>
     public void Press(params string[] keys)
     {
         foreach (var stroke in keys.SelectMany(k => k.Split(' ')))
@@ -164,7 +161,6 @@ sealed class TestApp : IDisposable
         throw new AssertFailedException($"\"{text}\" is not on the screen:\n{Screen}");
     }
 
-    /// <summary>The text that a part of the window shows, row by row.</summary>
     public string[] RowsOf(Visual visual)
     {
         var (area, screen) = (visual.Bounds, Driver.Screen);
@@ -181,7 +177,6 @@ sealed class TestApp : IDisposable
     /// <summary>Clicks the way a terminal reports it, so that quick clicks at one place also count as a double click.</summary>
     public void ClickLikeATerminal(int x, int y) => Type($"\e[<0;{x + 1};{y + 1}M\e[<0;{x + 1};{y + 1}m");
 
-    /// <summary>Moves the pointer without a button.</summary>
     public void Point(int x, int y) => Type($"\e[<35;{x + 1};{y + 1}M");
 
     public void Dispose()

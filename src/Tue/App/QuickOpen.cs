@@ -8,13 +8,11 @@ using XenoAtom.Terminal.UI.Input;
 
 namespace Tue.App;
 
-/// <summary>The field of Ctrl+P. Its first character says what it looks for: ">" a command, "@" a symbol in the file, ":" a line, anything else a file.</summary>
 sealed partial class QuickOpen
 {
     const int MostRows = 100;
 
     readonly Workbench _workbench;
-    // This run only, the latest first. They join the file when tue ends. That can be on another thread, so the arrays never change.
     string[] _files = [];
     string[] _commands = [];
     (string Root, QuickOpenSettings Settings)? _listed;
@@ -40,7 +38,6 @@ sealed partial class QuickOpen
         var (root, settings, editor) = (_workbench.Root, _workbench.Settings.QuickOpen, _workbench.ActiveEditor);
         var recent = RecentFile.Load(RecentPath);
         var opened = RecentNames(_files.Concat(recent.RecentFiles.Where(path => FileNames.IsSameOrUnder(path, root))));
-        // Which commands there are depends on what has the focus, and soon the field has it.
         var order = _commands.Concat(recent.RecentCommands).Distinct().Index().ToDictionary(entry => entry.Item, entry => entry.Index);
         var commands = _workbench.Commands.Available.Where(command => command.Id != "command.palette" && !command.Id.StartsWith("menu.", StringComparison.Ordinal))
             .OrderBy(command => order.GetValueOrDefault(command.Id, int.MaxValue)).Select(RowOf).ToArray();
@@ -59,7 +56,6 @@ sealed partial class QuickOpen
         picker.Show();
         _workbench.Start(async () =>
         {
-            // The rows that are known already do not wait for a folder that went away.
             try { return await FileList.ReadAsync(root, settings.ShowHidden, settings.ShowGitIgnored, picker.Closed).ConfigureAwait(false); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return ([], false); }
         }, found =>
@@ -109,7 +105,6 @@ sealed partial class QuickOpen
 
     bool IsKeyOf(string command, Stroke stroke) => _workbench.Commands[command].Keys.Any(keys => keys == new Shortcut(stroke));
 
-    /// <summary>Paths from the folder with "/", or whole ones for files elsewhere. The file on the screen is left out, so that Enter goes back to the one before it.</summary>
     string[] RecentNames(IEnumerable<string> paths)
         => [.. from path in paths.Distinct()
                where path != _workbench.ActiveTab?.Document?.Path && File.Exists(path)

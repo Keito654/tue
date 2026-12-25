@@ -34,7 +34,6 @@ sealed class Document
     public TextBuffer Buffer { get; }
     public TextFormat Format { get; private set; }
     public Highlighter Highlighter { get; private set; }
-    /// <summary>Follows the settings. The language is loaded when it is needed for the first time.</summary>
     public bool IsHighlighted
     {
         get;
@@ -45,7 +44,6 @@ sealed class Document
         }
     }
     bool _hasLanguage;
-    /// <summary>The name of VS Code, such as "markdown". Until the language is loaded it comes from the servers that know the file.</summary>
     public string? LanguageId => Highlighter.LanguageId ?? (Path is null ? null : ServerCatalog.LanguageOf(Path));
     public Indentation Indentation { get; set; }
     public FileStamp? Stamp { get; private set; }

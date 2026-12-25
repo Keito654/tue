@@ -5,7 +5,6 @@ using XenoAtom.Terminal.UI;
 
 namespace Tue.SourceControl;
 
-/// <summary>Rows for changed files: a list of their paths, or the folders with the files below them.</summary>
 sealed class FileRows(Func<bool> isTree, Action changed)
 {
     readonly HashSet<(string, string)> _folded = [];
@@ -18,8 +17,6 @@ sealed class FileRows(Func<bool> isTree, Action changed)
         changed();
     }
 
-    /// <param name="prefix">Goes before the path in the key of a folder, for groups that show the same folder more than once.</param>
-    /// <param name="withActions">Adds to the row of a folder what can be done with its files.</param>
     public IEnumerable<Row> Of(string group, string prefix, IReadOnlyCollection<Change> files, Func<Change, Row> rowOf, Func<Row, IReadOnlyCollection<Change>, Row>? withActions = null)
     {
         return isTree() ? Below(0, 1, files) : files.Select(file => rowOf(file) with { Depth = 1, CutsStart = true });

@@ -37,7 +37,6 @@ sealed class CommitHistory(Workbench workbench, FileRows fileRows, Action change
             });
             if (!isOpen) continue;
             if (!_files.TryGetValue(commit.Id, out var files)) rows.Add(Text(commit.Id + ":loading", "読み込み中…", 1));
-            // A merge usually changes nothing that its first parent does not have.
             else if (files.Count == 0) rows.Add(Text(commit.Id + ":empty", "変わったファイルはありません", 1));
             else rows.AddRange(fileRows.Of(Group, commit.Id + ":", files, file => FileRows.Of(Group, $"{commit.Id}:{file.Path}", file, focus => ShowPatch(repository, commit, file, focus))));
         }
@@ -72,7 +71,6 @@ sealed class CommitHistory(Workbench workbench, FileRows fileRows, Action change
         => workbench.Start(() => repository.PatchAsync(commit, file), found => workbench.OpenTab(PatchTab.Create(workbench, commit, file, found.Message, found.Patch), focus));
 }
 
-/// <summary>What stands above the commits: a title and the branch.</summary>
 sealed class HistoryHeading(Func<string> branch) : Visual
 {
     protected override SizeHints MeasureCore(in LayoutConstraints constraints) => SizeHints.Fixed(new Size(constraints.MaxWidth, 2));

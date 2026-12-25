@@ -216,7 +216,6 @@ public class ExplorerTests
         app.Press("end", "ctrl+c", "home", "down", "ctrl+v");
         app.WaitFor(() => File.Exists(app.PathOf("資料/a copy.txt")), "the copy");
         app.WaitFor(() => Shows(app, "a copy.txt"), "its row");
-        // A file stands for its folder, and what was copied can be pasted again.
         app.Press("ctrl+v");
         app.WaitFor(() => File.Exists(app.PathOf("資料/a copy 2.txt")), "another copy");
         CollectionAssert.AreEqual(new[] { "new", "old", "new", "new" }, new[] { "a.txt", "資料/a.txt", "資料/a copy.txt", "資料/a copy 2.txt" }.Select(app.Read).ToArray());
@@ -267,7 +266,6 @@ public class ExplorerTests
         Assert.AreEqual("b", app.Text);
         app.Press("up", "space");
         Assert.AreEqual("a", app.Text);
-        // The second one took the place of the first, as with a click.
         Assert.HasCount(1, app.Workbench.Editors.Active.Tabs);
         app.Press("up", "space");
         Assert.IsTrue(Shows(app, "main.cs"));
@@ -448,7 +446,6 @@ public class ExplorerTests
         return app.Driver.Screen[view.Bounds.X, view.Bounds.Y + Array.FindIndex(app.RowsOf(view), row => row.Contains(name))].Style == Palette.SelectedRow;
     }
 
-    /// <summary>The rows with their indentation and arrows, without the root.</summary>
     static string[] Rows(TestApp app) => [.. app.RowsOf(app.Workbench.Sidebar.Current!.View).Skip(1).TakeWhile(row => row.Length > 0)];
 
     [TestMethod]

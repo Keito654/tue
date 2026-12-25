@@ -3,7 +3,6 @@ using Tue.Text;
 
 namespace Tue.Editing;
 
-/// <summary>How deep every bracket of a text is nested. Comments and strings are told apart roughly and the same way for all languages, as in ttt.</summary>
 sealed class BracketDepths(TextBuffer buffer)
 {
     const int MaxLines = 10_000;

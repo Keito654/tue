@@ -4,16 +4,13 @@ using Tue.Text;
 
 namespace Tue.Lsp;
 
-/// <summary>Shows how to call the function whose arguments the user writes, like ttt: typing keeps it up to date, and moving the caret in any other way closes it.</summary>
 sealed class SignatureHelp
 {
     readonly Workbench _workbench;
     readonly LanguageServers _servers;
     readonly Debounce _pause;
-    /// <summary>Where the hint is shown or asked for. Null at other times.</summary>
     EditorView? _editor;
     (Position Caret, int Version) _seen;
-    /// <summary>The latest question that has no answer yet.</summary>
     object? _waiting;
 
     public SignatureHelp(Workbench workbench, LanguageServers servers)
@@ -43,7 +40,6 @@ sealed class SignatureHelp
     {
         if (_editor is not { } editor) return;
         var now = (editor.Caret, editor.Document.Buffer.Version);
-        // The user closed the hint with Escape, or moved away.
         if (editor != _workbench.ActiveEditor || editor.CallHint is null && _waiting is null || now.Version == _seen.Version && now != _seen) { Close(); return; }
         if (now != _seen) _pause.Run(() => Ask(editor, null, isCommand: false));
         _seen = now;
@@ -73,7 +69,6 @@ sealed class SignatureHelp
             _waiting = null;
             if (answer.Problem is { } problem)
             {
-                // The next letter asks again, and until then the old hint is better than none.
                 if (isCommand) _workbench.Error(problem);
                 return;
             }

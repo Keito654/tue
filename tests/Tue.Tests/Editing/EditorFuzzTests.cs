@@ -62,7 +62,6 @@ public class EditorFuzzTests
         var (log, several) = (new List<string>(), 0);
         for (var i = 0; i < 700; i++)
         {
-            // Every paste can multiply the text.
             if (app.Editor.Document.Buffer.Lines.Sum(line => line.Length) > 3000) { log.Add("escape"); app.Press("escape"); while (app.Editor.Document.Buffer.CanUndo) app.Press("ctrl+z"); }
             if (random.Next(3) == 0) { var text = Texts[random.Next(Texts.Length)]; log.Add(text); app.Driver.SendRaw(text); app.Tick(); }
             else { var key = random.Next(2) == 0 ? CaretKeys[random.Next(CaretKeys.Length)] : Keys[random.Next(Keys.Length)]; log.Add(key); app.Press(key); }
@@ -91,7 +90,6 @@ public class EditorFuzzTests
         RunCommands(app, seed, [.. app.Workbench.Editors.Tabs.Select(tab => tab.Editor!)], Switches);
     }
 
-    /// <summary>Here rows come and go without an edit, and some of them have no line.</summary>
     [TestMethod]
     [DataRow(45)]
     [DataRow(47)]
@@ -105,7 +103,6 @@ public class EditorFuzzTests
         RunCommands(app, seed, [.. app.Unstaged("a.cs").Panes.OfType<EditorView>()], ["diff.toggleUnified", "diff.toggleContext", "editor.wordWrap"]);
     }
 
-    /// <param name="layouts">The commands and settings that change which rows show. They come often, because a bug needs them in the middle of something.</param>
     static void RunCommands(TestApp app, int seed, EditorView[] views, string[] layouts)
     {
         var random = new Random(seed);
@@ -143,7 +140,6 @@ public class EditorFuzzTests
             }
             catch (Exception e) { throw new AssertFailedException(Trail(), e); }
 
-            // Some commands ask for something.
             if (app.Workbench.Focused is not EditorView) { app.Press("escape"); app.Workbench.Focus(editable); app.Tick(); }
             foreach (var view in views) AssertInOrder(view, Trail());
             if (OnlyMoving.Contains(step)) CollectionAssert.AreEquivalent(before, buffer.Lines.ToArray(), Trail());

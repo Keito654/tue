@@ -15,11 +15,8 @@ sealed partial class Workbench
 
     static readonly (string Label, Action Run) Cancel = ("キャンセル(C)", () => { });
 
-    /// <summary>Asks before something that may not be undone, so an Enter too many has to cancel it.</summary>
-    /// <param name="choices">A label can end with the letter that chooses it, as in "保存(S)".</param>
     public void Choose(string message, params (string Label, Action Run)[] choices) => Ask(message, 0, [Cancel, .. choices]);
 
-    /// <param name="closed">Runs when the question is gone, after what the choice does at once.</param>
     public void Choose(string message, (string Label, Action Run)[] choices, Action closed) => Ask(null, new VStack(Paragraphs(message), new Ending(() => Post(closed))), 0, [Cancel, .. choices]);
 
     public void Report(string title, string text) => Ask(title, Paragraphs(text, maxLines: 15), 0, ("閉じる(C)", () => { }));
@@ -91,7 +88,6 @@ sealed partial class Workbench
     static VStack Paragraphs(string text, int maxLines = int.MaxValue)
         => new([.. text.ReplaceLineEndings("\n").Split('\n').TakeLast(maxLines).Select(line => new TextBlock(line.Length == 0 ? " " : CellText.Fit(line, 200)) { Wrap = true })]);
 
-    /// <summary>A box near the top of the window with the title as its first row.</summary>
     Dialog Show(string? title, params Visual[] rows)
     {
         var widest = Math.Min(WidestDialog, View.Bounds.Width) - 4;
@@ -100,7 +96,6 @@ sealed partial class Workbench
         return Show(content, new(1, 0, 1, 0), Math.Max(DialogWidth, content.DesiredSize.Width + 4));
     }
 
-    /// <summary>Shows the content in the middle, two rows from the top.</summary>
     public Dialog Show(Visual content, Thickness padding, int width)
     {
         var dialog = new Dialog(content) { IsModal = true, IsResizable = false, Padding = padding, Top = 2, Width = Math.Min(width, View.Bounds.Width - 4) };
@@ -120,7 +115,6 @@ sealed class Gap : Visual
     protected override SizeHints MeasureCore(in LayoutConstraints constraints) => SizeHints.Fixed(new Size(0, 1));
 }
 
-/// <summary>Takes no room, and tells when what it is in was closed in any way.</summary>
 sealed class Ending(Action closed) : Visual
 {
     protected override SizeHints MeasureCore(in LayoutConstraints constraints) => SizeHints.Fixed(Size.Zero);
@@ -133,7 +127,6 @@ sealed class Heading(string text) : Visual
     protected override void RenderOverride(CellBuffer buffer) => buffer.Write(Bounds.X, Bounds.Y, CellText.Fit(text, Bounds.Width), Palette.PopupBase | XenoAtom.Terminal.UI.Styling.TextStyle.Bold);
 }
 
-/// <summary>A line across a box or a panel.</summary>
 sealed class Divider : Visual
 {
     public Divider() => HorizontalAlignment = Align.Stretch;

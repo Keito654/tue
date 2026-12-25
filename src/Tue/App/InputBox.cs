@@ -34,9 +34,7 @@ sealed class InputBox : Visual, ICursorProvider, IHasScope, ITakesText
     public string Placeholder { get; set { field = value; _version.Value++; } }
     public string Value => _buffer[0];
 
-    /// <summary>Whether the field starts with "❯", as fields in panels and dialogs do.</summary>
     public bool HasPrompt { get; init; }
-    /// <summary>Buttons at the end of the field.</summary>
     public FieldAction[] Actions { get; init; } = [];
 
     public Func<KeyEventArgs, bool>? Intercept { get; set; }
@@ -97,7 +95,6 @@ sealed class InputBox : Visual, ICursorProvider, IHasScope, ITakesText
         var left = word ? CellText.Snap(Value, Words.Previous(Value, caret), forward: false) : caret > 0 ? CellText.Previous(Value, caret) : 0;
         var right = word ? CellText.Snap(Value, Words.Next(Value, caret), forward: true) : CellText.Next(Value, caret);
         void MoveTo(int column) => Select(shift ? _selection with { Caret = new(0, column) } : Selection.At(new(0, column)));
-        // The Command key does what Ctrl does.
         switch (e.Key, e.Modifiers == TerminalModifiers.Meta && e.Char is { } c ? (char)(c & 0x1f) : e.Char)
         {
             case (TerminalKey.Left, _): MoveTo(_selection.IsEmpty || shift ? left : _selection.Span.Start.Column); break;
@@ -121,10 +118,8 @@ sealed class InputBox : Visual, ICursorProvider, IHasScope, ITakesText
     Position At(int localX) => new(0, CellText.ColumnAt(Value, Math.Max(0, localX - Start + _leftCell), 4, nearest: true));
 
     int Start => HasPrompt ? 3 : 1;
-    /// <summary>The cells for text, with one after it for the cursor.</summary>
     int Room => Math.Max(1, Bounds.Width - Start - 1 - ActionCells.Sum(action => action.Width + 1));
     IEnumerable<(FieldAction Action, int Width)> ActionCells => ShownActions.Select(action => (action, CellText.Width(action.Text(), 4)));
-    /// <summary>In a narrow field the text needs the room.</summary>
     FieldAction[] ShownActions => Bounds.Width - Start - 1 - Actions.Sum(action => CellText.Width(action.Text(), 4) + 1) < 4 ? [] : Actions;
 
     FieldAction? ActionAt(int localX)
@@ -203,5 +198,4 @@ sealed class InputBox : Visual, ICursorProvider, IHasScope, ITakesText
     }
 }
 
-/// <summary>A button in a field. One that is on has the color of the text.</summary>
 sealed record FieldAction(Func<string> Text, Action Click, Func<bool>? IsOn = null);

@@ -20,7 +20,6 @@ public class FolderPickerTests
         foreach (var name in (string[])["..", "docs", "src", ".git"]) app.Find($"│  {name} ");
         app.Type("src");
         Assert.Contains("src を開く", app.Screen);
-        // Tab goes on inside, and the names there are looked for by any part of them.
         app.Press("tab");
         app.Type("pp");
         Assert.DoesNotContain("│  api ", app.Screen);
@@ -59,7 +58,6 @@ public class FolderPickerTests
         Assert.DoesNotContain("gone", app.Screen);
         app.Press("enter");
         Assert.AreEqual(app.PathOf("docs"), app.Workbench.Root);
-        // A part of the name finds them from anywhere, and the one from before is one Enter away.
         app.Press("ctrl+o");
         app.Type(Path.GetFileName(app.Root)[2..]);
         Assert.Contains("最近", app.Screen);

@@ -41,13 +41,11 @@ public sealed record Hover(string Text, bool IsMarkdown);
 /// <param name="Span">Of its name.</param>
 public sealed record Symbol(string Name, string Container, CompletionKind Kind, TextSpan Span);
 
-/// <summary>How to call a function.</summary>
 /// <param name="Parameter">The part of the label about the parameter that the caret is at. Empty when there is none.</param>
 public sealed record Signature(string Label, (int Start, int End) Parameter);
 
 public sealed record ServerCommand(string Name, JsonElement Arguments);
 
-/// <summary>Something that a server offers to do. <see cref="LanguageServer.OpenAsync"/> tells what it changes.</summary>
 public sealed record CodeAction(string Title)
 {
     internal JsonElement Raw { get; init; }
@@ -56,12 +54,9 @@ public sealed record CodeAction(string Title)
 public enum SyncKind { None, Full, Incremental }
 
 /// <param name="Features">Names from the protocol such as "hover" and "definition".</param>
-/// <param name="Triggers">The characters after which to ask for completions.</param>
 public sealed record ServerCapabilities(IReadOnlySet<string> Features, SyncKind Sync, bool WantsSaves, bool WantsTextOfSaves, string Triggers, bool ResolvesItems, string? DiagnosticsName)
 {
-    /// <summary>The characters after which to ask for the signature.</summary>
     public string SignatureTriggers { get; init; } = "";
-    /// <summary>More of them for the time while it is shown.</summary>
     public string SignatureRetriggers { get; init; } = "";
     public bool ResolvesActions { get; init; }
 

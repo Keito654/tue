@@ -9,7 +9,6 @@ sealed partial class Workbench
     void ReloadKeybindings()
     {
         var (keys, error) = KeybindingsFile.Load(KeybindingsPath);
-        // Whoever breaks the file while editing it keeps the keys to repair it with.
         if (error is not null) { Error(error); return; }
         var problems = Commands.Load(keys);
         if (problems.Count > 0) Error($"keybindings.json: {problems[0]}{(problems.Count > 1 ? $" (ほか {problems.Count - 1} 件)" : "")}");
@@ -23,7 +22,6 @@ sealed partial class Workbench
         OpenFile(KeybindingsPath);
     }
 
-    /// <summary>Gives a command other keys and writes them to keybindings.json. An empty list takes its keys away, and null brings the default ones back.</summary>
     public bool SetKeys(string id, IReadOnlyList<Shortcut>? keys)
     {
         if (keys is not null && keys.SequenceEqual(Commands[id].DefaultKeys)) keys = null;

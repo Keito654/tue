@@ -11,7 +11,6 @@ namespace Tue.App;
 
 sealed partial class EditorGroup : Visual, IFramed, IHasMenu
 {
-    /// <summary>With fewer rows than this, the text needs those that the tabs would take.</summary>
     const int LeastRowsWithTabs = 6;
 
     readonly EditorArea _area;
@@ -20,7 +19,6 @@ sealed partial class EditorGroup : Visual, IFramed, IHasMenu
     readonly Welcome _welcome;
     readonly List<Tab> _tabs = [];
     readonly State<int> _version = new(0);
-    /// <summary>Whether tabs that hide by themselves are out, and whether they soon should be.</summary>
     readonly State<bool> _hasTabsOut = new(false);
     bool _wantsTabsOut;
     Visual _content;
@@ -77,7 +75,6 @@ sealed partial class EditorGroup : Visual, IFramed, IHasMenu
         Select(Selected + 1);
     }
 
-    /// <param name="close">False for a tab that goes on in another group.</param>
     public void Remove(Tab tab, bool close = true)
     {
         var at = _tabs.IndexOf(tab);
@@ -150,7 +147,6 @@ sealed partial class EditorGroup : Visual, IFramed, IHasMenu
 
     void WatchTopEdge(int x, int y)
     {
-        // Once the tabs are out, a pointer that slips off by one cell keeps them.
         var reach = _hasTabsOut.Value ? TabStrip.Rows + 1 : 1;
         WantTabsOut(_strip.IsPressed || y >= Bounds.Y && y < Bounds.Y + reach && x >= Bounds.X && x < Bounds.Right);
     }
@@ -189,14 +185,11 @@ sealed partial class EditorArea : Visual, IFramed
     }
 
     public required Action<EditorGroup, Tab> RequestClose { get; init; }
-    /// <summary>What a tab offers, or without one the whole group.</summary>
     public required Func<EditorGroup, Tab?, IEnumerable<MenuItem>> TabMenu { get; init; }
     public required Func<TabBarStyle> TabBarStyle { get; init; }
     public required Func<bool> MarksActive { get; init; }
     public CommandTable CommandTable { get; }
-    /// <summary>Whether the frame shows which group is active. With a single one there is nothing to tell apart.</summary>
     public bool IsActiveMarked => _root is SplitPane && HadFocus && MarksActive();
-    /// <summary>Whether the focus is here, or will come back here from a dialog or a menu.</summary>
     public bool HadFocus
     {
         get;

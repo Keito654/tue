@@ -72,7 +72,6 @@ public sealed class FileTree
         return depth;
     }
 
-    /// <summary>The folder that shares the row of the folder it is in.</summary>
     FileNode? JoinedIn(FileNode folder)
         => JoinsFolders() && folder is { Parent: not null, IsLink: false, Children: { } children }
             && children.Where(child => !IsHidden(child)).Take(2).ToArray() is [{ IsFolder: true, IsLink: false } only] ? only : null;
@@ -131,7 +130,6 @@ public sealed class FileTree
         {
             // A new permission does not change the time of the folder.
             if (at.Children is null || at.Error is not null || StampOf(at) != at.Stamp) Read(at);
-            // All of a row, so that what is open stays so when another file comes between its folders.
             foreach (var each in FoldersOf(at)) each.IsExpanded = true;
         }
         _rows = null;

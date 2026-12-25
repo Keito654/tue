@@ -68,14 +68,12 @@ public static class Cli
         try { process.Kill(entireProcessTree: true); } catch (Exception e) when (e is InvalidOperationException or Win32Exception) { }
     }
 
-    /// <returns>Whether there were more names than wanted.</returns>
     static async Task<bool> CollectAsync(Stream from, Chunks to, int mostNames = int.MaxValue)
     {
         try
         {
             while (await from.ReadAsync(to.Free).ConfigureAwait(false) is > 0 and var read)
             {
-                // Other output, such as a file in UTF-16, can hold any number of zeros.
                 if (mostNames < int.MaxValue) mostNames -= to.Free.Span[..read].Count((byte)0);
                 to.Fill(read);
                 if (mostNames < 0) return true;

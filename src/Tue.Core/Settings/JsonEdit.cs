@@ -5,13 +5,10 @@ using System.Text.Json.Nodes;
 
 namespace Tue.Settings;
 
-/// <summary>Changes one value in JSON that a person wrote, and leaves every other byte as it is.</summary>
 static class JsonEdit
 {
     static readonly JsonReaderOptions Reading = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
-    /// <param name="initial">What a missing value stands for. Nothing is added to say the same.</param>
-    /// <exception cref="JsonException">The text is not an object, or broken.</exception>
     public static byte[] Set(byte[] json, ReadOnlySpan<string> path, JsonNode? value, JsonNode? initial)
     {
         var reader = new Utf8JsonReader(json, Reading);
@@ -28,7 +25,6 @@ static class JsonEdit
         }
     }
 
-    /// <summary>Takes a member out of the outermost object, with the line that it had to itself.</summary>
     public static byte[] Remove(byte[] json, string name)
     {
         var reader = new Utf8JsonReader(json, Reading);
@@ -92,7 +88,6 @@ static class JsonEdit
         return last is { } end && comma < 0 ? Splice(json, end..end, ",") : json;
     }
 
-    /// <summary>Finds the comma after the last member, and the end of the line that this member or its comma is on. -1 if there is none.</summary>
     static (int Comma, int LineEnd) AfterLast(ReadOnlySpan<byte> json, int at, int close)
     {
         var (comma, lineEnd) = (-1, -1);

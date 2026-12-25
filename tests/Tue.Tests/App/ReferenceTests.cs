@@ -43,7 +43,6 @@ public class ReferenceTests
                   select $"| {string.Join("、", withCtrl)} | {string.Join("、", withCmd)}{(withCmd.Any() ? " " : "")}| {command.Title.TrimEnd('…')} |");
     }
 
-    /// <summary>The commands with the default keys of macOS, or of the other systems.</summary>
     internal static CommandTable CommandsOf(bool isMac)
     {
         using var app = new TestApp(KeyEncoding.Vt, isMac, 100, 30, _ => { });

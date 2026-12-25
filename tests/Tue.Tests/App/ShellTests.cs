@@ -18,7 +18,6 @@ public class ShellTests
         foreach (var id in commands) { app.Workbench.Commands[id].Run(); app.Tick(); }
     }
 
-    /// <summary>Opens files next to each other, and the last one stays selected.</summary>
     static void Open(TestApp app, params string[] files)
     {
         foreach (var file in files)
@@ -151,7 +150,6 @@ public class ShellTests
         {
             if (key.Length > 1) app.Press(key); else app.Type(key);
             var drawn = app.Screen;
-            // A new size draws everything from the beginning.
             app.Resize(61, 16);
             app.Resize(60, 16);
             Assert.AreEqual(app.Screen, drawn, key);
@@ -242,7 +240,6 @@ public class ShellTests
             """);
         app.ClickOn("‹");
         Assert.AreEqual("c.txt", app.Workbench.ActiveTab!.Title);
-        // The wheel moves the tabs and selects none of them.
         app.Driver.Wheel(10, 2, 1);
         app.Tick();
         app.Driver.Wheel(10, 2, 1);
@@ -487,7 +484,6 @@ public class ShellTests
         app.WaitFor(() => { steps.Add(app.Workbench.Editors.Bounds.X); return steps[^1] == 32; }, "the sidebar");
         Assert.IsGreaterThan(3, steps.Distinct().Count());
         CollectionAssert.AreEqual(steps.Order().ToArray(), steps);
-        // The other direction, before the first one is done.
         Run(app, "panel.problems", "panel.toggle");
         app.WaitFor(() => !app.Workbench.BottomPanels.IsVisible, "the panel to hide");
         Assert.IsFalse(app.Workbench.IsBottomPanelVisible);
@@ -546,7 +542,6 @@ public class ShellTests
         Open(app, "d.go");
         app.WaitFor(() => app.Screen.Contains("Go"), "the language");
         Assert.EndsWith("Ln 1, Col 1   Tab Size: 4   UTF-8   CRLF   Go", Rows(app)[15]);
-        // What the program has to say comes first.
         app.Workbench.Info(new string('長', 30));
         app.Tick();
         Assert.StartsWith(" " + new string('長', 30), Rows(app)[15]);

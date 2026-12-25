@@ -8,12 +8,10 @@ public class MenuTests
 {
     static TestApp Rounded(params (string Path, string Text)[] files) => new([(".settings/settings.json", """{ "editor": { "borderStyle": "rounded" } }"""), .. files]);
 
-    /// <summary>The rows of the box whose top left corner is the last one on the screen in that row.</summary>
     static string[] Box(TestApp app, string first)
     {
         var (x, y) = app.Find(first);
         var lines = app.Screen.Split('\n');
-        // Wide characters take one character but two cells, so the frame has to be found in cells.
         var left = Enumerable.Range(0, x).Last(at => app.Driver.Screen[at, y].Text == "│");
         var right = Enumerable.Range(x, 100 - x).First(at => app.Driver.Screen[at, y].Text == "│");
         var top = y;
@@ -49,7 +47,6 @@ public class MenuTests
         Assert.Contains("バージョン情報", app.Screen);
         app.Press("right", "right");
         Assert.Contains("貼り付け", app.Screen);
-        // "行" is the first of the submenus.
         app.Press("down", "down", "down", "down", "down", "down", "down");
         Assert.DoesNotContain("行を並べ替え", app.Screen);
         app.Press("right");
@@ -121,7 +118,6 @@ public class MenuTests
         Assert.DoesNotContain("コマンドパレット", app.Screen);
 
         app.ClickOn("編集(E)");
-        // As in ttt, the first entry waits for Enter also when the mouse opened the menu.
         Assert.IsTrue(IsSelected(app, "元に戻す"));
         app.ClickOn("編集(E)");
         Assert.DoesNotContain("元に戻す", app.Screen);
@@ -154,7 +150,6 @@ public class MenuTests
         app.Tick();
         Assert.Contains(first, app.Screen);
         Assert.HasCount(1, app.Workbench.Editors.Groups);
-        // Without room at the sides it opens below or above the entry, as long as there is room for that.
         Assert.AreEqual(hasRoom, Row() == before);
     }
 
@@ -201,7 +196,6 @@ public class MenuTests
         app.Resize(80, 45);
         Assert.Contains(first, app.Screen);
         Assert.Contains(last, app.Screen);
-        // What the pointer is on is what the user sees there.
         var (x, y) = app.Find(first);
         app.Point(x, y);
         Assert.IsTrue(IsSelected(app, first));

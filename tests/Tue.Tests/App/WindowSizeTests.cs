@@ -6,7 +6,6 @@ namespace Tue.Tests.App;
 [TestClass]
 public class WindowSizeTests
 {
-    /// <summary>What can be open, and the keys that go through it.</summary>
     static readonly (string Name, Action<TestApp> Open, string[] Keys)[] States =
     [
         ("editor", _ => { }, ["ctrl+end", "ctrl+home"]),
@@ -57,7 +56,6 @@ public class WindowSizeTests
         app.Resize(100, 40);
         app.Press(keys);
         Assert.Contains("ファイル(F)", app.Screen);
-        // A list closes in a window without a row for it, and the keys moved in most of the others.
         if (keys.Length == 0 && name != "popup" || name == "question") Assert.AreEqual(before, app.Screen);
     }
 }

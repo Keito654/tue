@@ -39,7 +39,6 @@ public class ContextMenuTests
         app.ClickOn("切り取り");
         Assert.AreEqual(" two\nthree", app.Text);
         Assert.AreEqual("one", app.Workbench.Copied);
-        // The keys go to the text again.
         app.Type("x");
         Assert.AreEqual("x two\nthree", app.Text);
     }

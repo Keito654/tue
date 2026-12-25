@@ -8,11 +8,9 @@ using XenoAtom.Terminal.UI.Rendering;
 
 namespace Tue.Editing;
 
-/// <summary>The frame of the <see cref="FindBar"/> over the top right corner of the text, laid out as in ttt.</summary>
 sealed class FindBox : Visual
 {
     const int Widest = 40;
-    /// <summary>From the frame to the text of the inputs, where the arrow is.</summary>
     const int TextStart = 3;
     const int NarrowestText = 4;
     const string Up = "▲", Down = "▼";
@@ -35,12 +33,10 @@ sealed class FindBox : Visual
     public required Action ToggleReplace { get; init; }
     public required Func<bool> CanReplace { get; init; }
 
-    /// <summary>Shows how many matches there are, and a message on a row of its own.</summary>
     public void Tell(string count, string message = "", bool isError = false) => _told.Value = (count, message, isError);
 
     public Rectangle PlaceOn(Rectangle text)
     {
-        // The scroll bar stays free.
         var width = Math.Clamp(text.Width - 1, 0, Widest);
         return new(text.Right - 1 - width, text.Y, width, Math.Min(Rows, text.Height));
     }
@@ -62,11 +58,9 @@ sealed class FindBox : Visual
         var room = Math.Max(0, r.Width - 2 - TextStart);
         var count = _told.Value.Count is { Length: > 0 } text ? $" {text}" : "";
         var hasArrows = count.Length > 0 && count != " 0/0" || _replace.IsVisible;
-        // What fits least goes first, so that a few cells for text always stay.
         if (WidthOf(count, hasArrows, true) > room - NarrowestText) count = "";
         if (WidthOf(count, hasArrows, true) > room - NarrowestText) hasArrows = false;
         _shown = (count, hasArrows, WidthOf(count, hasArrows, true) <= room - NarrowestText);
-        // An input keeps a cell of its own before the text.
         _find.Arrange(new(r.X + TextStart, r.Y + 1, 1 + room - WidthOf(_shown.Count, _shown.HasArrows, _shown.HasClose), Math.Min(1, Math.Max(0, r.Height - 1))));
         _replace.Arrange(new(r.X + TextStart, r.Y + 2, 1 + room, Math.Min(1, Math.Max(0, r.Height - 2))));
     }

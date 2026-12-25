@@ -9,7 +9,6 @@ namespace Tue.Editing;
 
 sealed partial class EditorView
 {
-    /// <summary>A text of mostly blank lines must not be read as a whole for every one of them.</summary>
     const int FarthestIndent = 512;
 
     readonly record struct Guide(int Cell, int First, int Last);
@@ -29,7 +28,6 @@ sealed partial class EditorView
         return (width, true);
     }
 
-    /// <summary>A blank line belongs to the deeper one of the texts around it.</summary>
     int GuidesOf(int line)
     {
         if (IndentOf(line) is var (width, isBlank) && !isBlank) return width;
@@ -43,7 +41,6 @@ sealed partial class EditorView
         }
     }
 
-    /// <summary>The guide of the block around the caret.</summary>
     Guide? GuideAt(int line)
     {
         if (GuidesOf(line) is not (> 0 and var width)) return null;

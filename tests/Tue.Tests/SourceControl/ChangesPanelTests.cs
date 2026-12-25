@@ -240,7 +240,6 @@ public class ChangesPanelTests
         app.OpenChanges("二つ目");
         app.ClickOn("二つ目");
         app.WaitForText("コミット ");
-        // The heading of ttt. The message may look like a patch.
         Assert.StartsWith("コミットメッセージ\n山田 太郎 が ", app.Text);
         Assert.Contains(" に作成\n\n2 個のファイル · +3 −1\n\n二つ目\n\n- 本文\ndiff --git a/偽 b/偽\n\ndiff --git a/a.txt b/a.txt\n", app.Text);
         app.ClickOn("› ● 二つ目");

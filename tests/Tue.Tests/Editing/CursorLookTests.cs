@@ -8,7 +8,6 @@ namespace Tue.Tests.Editing;
 [TestClass]
 public class CursorLookTests
 {
-    /// <summary>Compares the rows of the editor. A cell that is selected is written as #, a caret that the terminal does not show as |, and a caret in a selection as @.</summary>
     static void AssertLooks(TestApp app, params string[] rows)
     {
         var (left, top) = app.Find("0:");
@@ -89,7 +88,6 @@ public class CursorLookTests
     {
         using var inverted = Opened("0:|\nabcd\nabcd", """{ "editor": { "selectionStyle": "invert" } }""");
         inverted.Select(Selection.At(default), new(new(1, 1), new(1, 3)), new(new(2, 3), new(2, 1)));
-        // The caret in an inverted selection is the cell that is not inverted.
         AssertLooks(inverted, ".....", ".|||.", "..|..");
     }
 

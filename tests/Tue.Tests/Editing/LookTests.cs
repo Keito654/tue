@@ -10,10 +10,8 @@ namespace Tue.Tests.Editing;
 [TestClass]
 public class LookTests
 {
-    /// <summary>Where the editor starts on the screen without the sidebar: inside of the frame and below the tabs.</summary>
     const int Left = 1, Top = 4;
 
-    /// <summary>One file in an editor with this many columns and 11 rows.</summary>
     static TestApp Opened(string editor, string text, string path = "a.txt", int columns = 40)
     {
         var app = new TestApp(columns + 2, 17, (".settings/settings.json", Settings(editor)), (path, text));
@@ -35,7 +33,6 @@ public class LookTests
     static Color? Foreground(TestApp app, int column, int row) => StyleAt(app, column, row).TryGetForeground(out var color) ? color : null;
     static Color? Background(TestApp app, int column, int row) => StyleAt(app, column, row).TryGetBackground(out var color) ? color : null;
 
-    /// <summary>The columns of a row that show as selected.</summary>
     static string Selected(TestApp app, int row) => string.Join(' ', Enumerable.Range(0, app.Editor.Bounds.Width).Where(column => Background(app, column, row) == Palette.Selection));
 
     [TestMethod]

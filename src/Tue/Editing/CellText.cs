@@ -85,7 +85,6 @@ static class CellText
         return Math.Max(1, TerminalTextUtility.GetWidth(element, TerminalWideRuneResolvers.Default));
     }
 
-    /// <summary>Whether a text is a single character that fills exactly one cell.</summary>
     public static bool IsOneCell(string text)
         => text.EnumerateRunes().Count() == 1 && !char.IsControl(text[0]) && TerminalTextUtility.GetWidth(text, TerminalWideRuneResolvers.Default) == 1;
 
@@ -164,7 +163,6 @@ static class CellText
         return text[..ColumnAt(text, cells - 1, 4)] + "…";
     }
 
-    /// <summary>Like <see cref="Fit"/>, but it is the start that goes.</summary>
     public static string FitEnd(string text, int cells)
     {
         if (cells <= 0) return "";

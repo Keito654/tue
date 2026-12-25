@@ -4,7 +4,6 @@ using Tue.Text;
 
 namespace Tue.App;
 
-/// <summary>The symbols of a file for <see cref="QuickOpen"/>. The editor shows where the selected one is, and its caret stays until one is chosen.</summary>
 sealed class SymbolSearch
 {
     readonly Workbench _workbench;
@@ -30,14 +29,12 @@ sealed class SymbolSearch
             Nothing = answer.Problem;
             _find = Picker.Among([.. answer.Symbols.Select(symbol => RowOf(editor, symbol))], start: "@");
             if (_query != "@") { picker.Refresh(0); return; }
-            // As in VS Code, the text does not move before the user does.
             _isOpening = true;
             picker.Refresh(Math.Max(0, answer.Symbols.ToList().FindLastIndex(symbol => symbol.Span.Start <= editor.Caret)));
             _isOpening = false;
         });
     }
 
-    /// <summary>What to say while there is no row.</summary>
     public string Nothing { get; private set; } = "シンボルを調べています…";
 
     public IReadOnlyList<ListRow> Find(string query) => _find(_query = query);
@@ -48,7 +45,6 @@ sealed class SymbolSearch
         if (row?.Show is { } show) show(); else Leave();
     }
 
-    /// <summary>Goes back to what the editor showed before.</summary>
     public void Leave()
     {
         ClearMark();

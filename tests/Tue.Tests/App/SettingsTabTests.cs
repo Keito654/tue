@@ -18,7 +18,6 @@ public class SettingsTabTests
         return app;
     }
 
-    /// <summary>The default for Markdown is not a setting but an entry of one.</summary>
     static IEnumerable<(string Key, JsonNode? Value)> Leaves(JsonObject section, string prefix = "")
         => section.SelectMany(setting => setting.Value is JsonObject { Count: > 0 } inner && setting.Key != "languageOverrides" ? Leaves(inner, $"{prefix}{setting.Key}.") : [($"{prefix}{setting.Key}", setting.Value)]);
 
@@ -60,7 +59,6 @@ public class SettingsTabTests
         using var app = new TestApp((Settings, "{ }"));
         foreach (var item in SettingTable.Items.Where(item => item is { Kind: SettingKind.Choice, CanBeUnset: false, Key: not "theme" }))
         {
-            // "theme" draws the same borders as "default".
             Assert.HasCount(Enum.GetNames(types[item.Key]).Length - (item.Key == "editor.borderStyle" ? 1 : 0), item.Choices, item.Key);
             foreach (var (value, _) in item.Choices) Assert.IsTrue(app.Workbench.ChangeSettings((item.Key, value)), $"{item.Key}: {value}");
         }
@@ -92,7 +90,6 @@ public class SettingsTabTests
         using var app = Opened();
         app.Press("right", "down");
         app.Press("tab");
-        // The width of the indentation comes first, then its switches.
         app.Press("space");
         Assert.AreEqual("{ }", app.Read(Settings));
         Assert.IsTrue(app.Workbench.Settings.Editor.InsertSpaces);
@@ -100,7 +97,6 @@ public class SettingsTabTests
         app.Press("up");
         app.Type("8");
         Assert.Contains("適用していない変更: 2 件", app.Screen);
-        // Back to what it was.
         app.Press("down", "down", "space", "space");
         Assert.Contains("適用していない変更: 2 件", app.Screen);
         app.Press("shift+tab", "shift+tab", "shift+tab", "shift+tab", "enter");
@@ -118,7 +114,6 @@ public class SettingsTabTests
         app.ClickOn("Markdown");
         Assert.MatchesRegex("行の折り返し +❯ 折り返す ", app.Screen);
         Assert.MatchesRegex("折り返す桁 .+❯ エディタの設定に合わせる", app.Screen);
-        // The default entry has to stay when the first value of the user makes one in the file.
         app.Press("tab", "tab");
         app.Type("60");
         app.Press("ctrl+s");
@@ -171,7 +166,6 @@ public class SettingsTabTests
         app.ClickOn(" 適用 ");
         Assert.Contains("インデントの幅: 1 から 16 までの数を入力してください", app.Screen);
         Assert.AreEqual("{ }", app.Read(Settings));
-        // The field has the focus again, with its text selected.
         app.Type("2");
         app.Press("ctrl+s");
         Assert.AreEqual((2, false), (app.Workbench.Settings.Editor.TabSize, app.Workbench.Settings.Editor.AutoIndent));

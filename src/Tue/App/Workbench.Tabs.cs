@@ -10,12 +10,9 @@ sealed partial class Workbench
     /// <summary>How soon Ctrl+Tab has to come again to go one tab further back. Terminals do not tell when Ctrl is let go.</summary>
     static readonly TimeSpan WalkPause = TimeSpan.FromSeconds(1);
 
-    // As many as VS Code and ttt keep.
     const int MostClosed = 20;
 
-    // The last one at the end. A split that is closed must not stay in memory with all it had.
     readonly List<(string Path, Position Caret, WeakReference<EditorGroup> Group, int Index)> _closed = [];
-    // The last one first.
     readonly List<Tab> _used = [];
     (Tab[] Tabs, int At, long Since)? _walk;
 
@@ -75,7 +72,6 @@ sealed partial class Workbench
         _used.Insert(0, tab);
     }
 
-    /// <summary>Goes through the tabs of the group from the last used one to the first.</summary>
     void StepRecentTab(int step)
     {
         if (_walk is { } last && Stopwatch.GetElapsedTime(last.Since) > WalkPause) EndWalk();
@@ -89,7 +85,6 @@ sealed partial class Workbench
     void FocusGroup(int at)
     {
         var groups = Editors.Groups;
-        // As in VS Code, the number after the last group makes a new one.
         if (at > groups.Count) return;
         Editors.Active = at < groups.Count ? groups[at] : groups[^1];
         if (at == groups.Count && Editors.Split(sideBySide: true) is null) Error("これ以上は分割できません");
@@ -102,7 +97,6 @@ sealed partial class Workbench
         return groups.ElementAtOrDefault(groups.ToList().IndexOf(Editors.Active) + step);
     }
 
-    /// <summary>Makes the group on the right the active one, or a new one there. An empty group is free to use as it is. Shows an error when there are too many.</summary>
     public bool TurnToSide()
     {
         var group = Editors.Neighbor(1, 0);
@@ -130,7 +124,6 @@ sealed partial class Workbench
         Editors.FocusActive();
     }
 
-    /// <summary>Closes the active group. Its tabs go on in the one beside it.</summary>
     void CloseSplit()
     {
         if ((GroupBeside(-1) ?? GroupBeside(1)) is not { } to) return;
@@ -143,7 +136,6 @@ sealed partial class Workbench
 
     void CloseTabs(IEnumerable<Tab> tabs)
     {
-        // The ones in front go last, so that nothing behind them comes up in between and "open closed tab" starts with them.
         var closing = tabs.OrderBy(tab => Editors.Groups.Any(group => group.Current == tab)).ToArray();
         var dirty = (from tab in closing where tab.IsDirty && !IsShownElsewhere(tab, closing) select tab.Document!).Distinct().ToArray();
         if (dirty.Length == 0) CloseNow();
@@ -198,6 +190,5 @@ sealed partial class Workbench
         ];
     }
 
-    /// <summary>Menu entries for commands. Null is a line between them.</summary>
     IEnumerable<MenuItem> Entries(params string?[] ids) => ids.Select(id => id is null ? MenuItem.Separator() : Commands.Entry(id));
 }

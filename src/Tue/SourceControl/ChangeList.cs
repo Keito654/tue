@@ -12,10 +12,8 @@ namespace Tue.SourceControl;
 
 sealed record Row(string Group, string Key, string Text, Action? Open = null)
 {
-    /// <summary>Opens a tab, for a row that has one. True moves the focus there too.</summary>
     public Action<bool>? OpenTab { get; init; }
     public int Depth { get; init; }
-    /// <summary>Whether the rows below this one are shown. Null when it never has any.</summary>
     public bool? IsUnfolded { get; init; }
     public Action? Fold { get; init; }
     public string Badge { get; init; } = "";
@@ -23,7 +21,6 @@ sealed record Row(string Group, string Key, string Text, Action? Open = null)
     public FileIcon? Icon { get; init; }
     public bool IsHeader { get; init; }
     public bool IsMuted { get; init; }
-    /// <summary>Whether a long text loses its start, as paths do, and not its end.</summary>
     public bool CutsStart { get; init; }
     public string Detail { get; init; } = "";
     public (Icon Icon, Action Click)[] Buttons { get; init; } = [];

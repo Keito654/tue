@@ -26,7 +26,6 @@ static class SettingsFeature
         new Picker(workbench, Picker.Among(rows))
         {
             Title = "テーマの選択", Placeholder = "名前で絞り込み", Cancelled = () => workbench.PreviewTheme(null),
-            // The settings may name a theme that is not in the list. It stays until the user moves.
             Moved = row => { if (isOpen) workbench.PreviewTheme(row is null ? null : names[Array.IndexOf(rows, row)]); },
         }.Show(Math.Max(0, names.ToList().IndexOf(workbench.Settings.Theme)));
         isOpen = true;

@@ -71,7 +71,6 @@ public class CaretCommandTests
         lsp.App.Press("alt+left");
         Assert.AreEqual("foo here", lsp.App.Text);
 
-        // They stay in the panel below.
         lsp.App.Workbench.Commands["panel.references"].Run();
         lsp.App.Tick();
         CollectionAssert.AreEqual((string[])[" a.fk:1  foo here", " b.fk:2  foo there", " gone.fk:8"], lsp.App.RowsOf(lsp.App.Workbench.BottomPanels.Current!.View)[..3]);

@@ -15,7 +15,6 @@ public class FoldCommandTests
         return app;
     }
 
-    /// <summary>The first characters of the lines that show.</summary>
     static string Shown(TestApp app) => string.Concat(Enumerable.Range(0, app.Editor.Rows.Count).Select(row => app.Editor.Document.Buffer[app.Editor.Rows[row]].Trim()));
 
     [TestMethod]

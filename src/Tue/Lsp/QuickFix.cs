@@ -3,7 +3,6 @@ using Tue.Editing;
 
 namespace Tue.Lsp;
 
-/// <summary>Lists what a server offers to do at the caret, such as a fix for a problem, and does what the user chooses.</summary>
 sealed class QuickFix
 {
     readonly Workbench _workbench;

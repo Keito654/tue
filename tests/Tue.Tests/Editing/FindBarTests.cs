@@ -8,7 +8,6 @@ namespace Tue.Tests.Editing;
 [TestClass]
 public class FindBarTests
 {
-    /// <summary>One file without the sidebar, in an editor with this many columns.</summary>
     static TestApp Opened(string text, int columns = 60, params (string Path, string Text)[] files)
     {
         var app = new TestApp(columns + 2, 19, [("a.txt", text), .. files]);

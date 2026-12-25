@@ -12,7 +12,6 @@ namespace Tue.App;
 
 readonly record struct TabLabel(string Text, FileIcon? Icon = null, bool IsDirty = false, bool IsPreview = false, bool CanClose = true);
 
-/// <summary>The tabs of an editor group. The selected one stands in a box that opens to the text below. With a single row only a line is left.</summary>
 sealed class TabStrip : Visual, IFramed, IHasPointerShape
 {
     public const int Rows = 3;
@@ -21,17 +20,14 @@ sealed class TabStrip : Visual, IFramed, IHasPointerShape
     const int ArrowCells = 3;
     const int MenuCells = 4;
     const int WheelCells = 6;
-    /// <summary>In less room than this, the arrows would leave nothing of the tabs.</summary>
     const int LeastRoomWithArrows = 14;
 
     readonly record struct Place(int Tab, string Name, int Start, int End);
-    /// <summary>Which part of the row the tabs have, and where each of them stands. Those that stick out of it are cut.</summary>
     readonly record struct Layout(IReadOnlyList<TabLabel> Tabs, int Selected, Place[] Places, int Left, int Right, bool HasMoreLeft, bool HasMoreRight);
 
     readonly Func<(IReadOnlyList<TabLabel> Tabs, int Selected)> _state;
     readonly State<int> _version = new(0);
     int _offset;
-    /// <summary>The tab that was selected when the wheel moved the others. Until another one is selected it may stay out of sight.</summary>
     int? _leftBehind;
     int _pressed = -1;
     bool _isDragging;
@@ -56,7 +52,6 @@ sealed class TabStrip : Visual, IFramed, IHasPointerShape
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
         => SizeHints.Flex(new Size(0, 1), new Size(0, 1), new Size(int.MaxValue, Rows), 1, 0, 1, 0);
 
-    /// <remarks>A click asks again, because tabs may have come and gone since they were drawn.</remarks>
     Layout Lay()
     {
         var (tabs, selected) = _state();
@@ -152,14 +147,12 @@ sealed class TabStrip : Visual, IFramed, IHasPointerShape
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
-        // The pressed tab is the selected one, unless it has closed or the user went to another since.
         if (_pressed >= 0 && _pressed != _state().Selected) (_pressed, _isDragging) = (-1, false);
         if (_pressed < 0) return;
         _isDragging = true;
         if (Hit(e.UiX, Bounds.Y + 1) is not (Part.Tab or Part.Close, var over) || over == _pressed) return;
         var places = Lay().Places;
         var width = places[_pressed].End - places[_pressed].Start;
-        // The tab moves only when it lands under the pointer. Next to a wider one it would jump back and forth.
         if (over > _pressed ? e.UiX < places[over].End - width : e.UiX >= places[over].Start + width) return;
         Move(_pressed, over);
         _pressed = over;
@@ -169,11 +162,9 @@ sealed class TabStrip : Visual, IFramed, IHasPointerShape
     {
         if (_pressed < 0) return;
         (_pressed, _isDragging) = (-1, false);
-        // The tabs did not scroll during the drag, so a wide one may stick out until now.
         Scrolled();
     }
 
-    /// <summary>The box around the chosen tab belongs to the frame.</summary>
     void Scrolled()
     {
         Redraw();

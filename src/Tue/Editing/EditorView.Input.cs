@@ -8,11 +8,9 @@ namespace Tue.Editing;
 
 sealed partial class EditorView
 {
-    /// <summary><see cref="Removal"/> is a click that took a caret away. A second one selects the word there.</summary>
     enum Drag { None, Text, Words, Lines, Box, Removal, ScrollBar }
     Drag _drag;
     TextSpan _dragOrigin;
-    /// <summary>The selections that stay while another one is dragged with Alt.</summary>
     Selections? _kept;
 
     protected override void OnTextInput(TextInputEventArgs e) => Gate.OnText(e);

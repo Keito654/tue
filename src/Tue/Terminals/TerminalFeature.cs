@@ -45,7 +45,6 @@ static class TerminalFeature
 
         void InTerminal(string id, string title, string keys, Action<TerminalPane> run) => workbench.Commands.Add(id, title, keys, Scope.Terminal, () => { if (workbench.Focused is TerminalPane pane) run(pane); });
 
-        // In a tab, the neighbors of a terminal are the other tabs.
         void Step(int step)
         {
             if (panel.HasFocusWithin) panel.Step(step); else workbench.StepTab(step);
