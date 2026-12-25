@@ -98,6 +98,7 @@ sealed partial class EditorView
     {
         // The editor sees what is meant for its popup before the popup does.
         if (e.OriginalSource != this) return;
+        if (Popup is not null && _popupBox.Contains(e.UiX, e.UiY)) { e.Handled = true; return; }
         if (e.Button == TerminalMouseButton.Right)
         {
             e.Handled = true;
@@ -112,13 +113,20 @@ sealed partial class EditorView
             return;
         }
         var row = _topRow + e.LocalY;
-        if (e.LocalX == Bounds.Width - 1) { _drag = Drag.ScrollBar; DragScrollBar(e.LocalY); return; }
+        if (e.LocalX == Bounds.Width - 1)
+        {
+            const int above = 3;
+            if (ScrollBar.MarkAt(e.LocalY) is { } mark) { ScrollTo(mark - above, _leftCell); return; }
+            _drag = Drag.ScrollBar;
+            DragScrollBar(e.LocalY);
+            return;
+        }
         if (row < Rows.Count && RowMap.GapId(Rows[row]) is { } gap) { Decorations.OpenGap(gap); return; }
         if (e.LocalX < GutterWidth && row < Rows.Count && Rows[row] is >= 0 and var line && Rows.StartOf(row) == 0)
         {
-            var cell = e.LocalX - (GutterWidth - 2);
-            if (cell == 0 && Decorations.ClickMark(line)) return;
-            if (cell == 1 && RowSource is null && FoldSet.CanFold(Buffer.Lines, line)) { ToggleFold(line); return; }
+            var gutter = Gutter;
+            if (e.LocalX == gutter.Fold && RowSource is null && (Folds.IsCollapsed(line) || FoldSet.CanFold(Buffer.Lines, line))) { ToggleFold(line); return; }
+            if (e.LocalX == gutter.Mark && Decorations.ClickMark(line)) return;
         }
         var at = PositionAt(e.LocalX, e.LocalY);
         if (e.LocalX < GutterWidth) StartDrag(Drag.Lines, LineSpan(at.Line));
@@ -145,6 +153,7 @@ sealed partial class EditorView
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
+        if (e.OriginalSource == this) HoverAt(e.LocalX, e.LocalY);
         if (_drag == Drag.None) return;
         e.Handled = true;
         if (_drag == Drag.ScrollBar) { DragScrollBar(e.LocalY); return; }
@@ -160,10 +169,10 @@ sealed partial class EditorView
     protected override void OnPointerWheel(PointerEventArgs e)
     {
         if (e.OriginalSource != this) return;
-        var step = e.WheelDelta > 0 ? -3 : 3;
+        var step = e.WheelDelta > 0 ? -1 : 1;
         // Windows Terminal and xterm.js keep the wheel to themselves while Shift is down, so Alt does the same.
-        if ((e.Modifiers & (TerminalModifiers.Shift | TerminalModifiers.Alt)) != 0) ScrollTo(_topRow, _leftCell + step);
-        else ScrollTo(_topRow + step, _leftCell);
+        if ((e.Modifiers & (TerminalModifiers.Shift | TerminalModifiers.Alt)) != 0) ScrollTo(_topRow, _leftCell + 3 * step);
+        else ScrollTo(_topRow + Settings().MouseScrollLines * step, _leftCell);
         e.Handled = true;
     }
 

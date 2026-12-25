@@ -101,6 +101,51 @@ public static class DiffLayout
         return RowMap.From([.. rows], newLines);
     }
 
+    /// <summary>Continues long lines on more rows. The other side gets blank rows there, so that both stay level.</summary>
+    public static (RowMap Old, RowMap New) Wrap(RowMap old, RowMap @new, int oldLines, int newLines, Func<int, int[]> oldBreaks, Func<int, int[]> newBreaks)
+    {
+        var (left, right) = (new Wrapped(old), new Wrapped(@new));
+        for (var row = 0; row < old.Count; row++)
+        {
+            var (leftBreaks, rightBreaks) = (old[row] >= 0 ? oldBreaks(old[row]) : [], @new[row] >= 0 ? newBreaks(@new[row]) : []);
+            var count = Math.Max(leftBreaks.Length, rightBreaks.Length);
+            left.Add(row, leftBreaks, count);
+            right.Add(row, rightBreaks, count);
+        }
+        return (left.ToMap(oldLines), right.ToMap(newLines));
+    }
+
+    /// <summary>The same for one view of the new text, which also has rows of the old one.</summary>
+    public static RowMap Wrap(RowMap unified, int newLines, Func<int, int[]> oldBreaks, Func<int, int[]> newBreaks)
+    {
+        var rows = new Wrapped(unified);
+        for (var row = 0; row < unified.Count; row++)
+        {
+            var breaks = unified[row] >= 0 ? newBreaks(unified[row]) : RowMap.RemovedLine(unified[row]) is { } removed ? oldBreaks(removed) : [];
+            rows.Add(row, breaks, breaks.Length);
+        }
+        return rows.ToMap(newLines);
+    }
+
+    sealed class Wrapped(RowMap source)
+    {
+        readonly List<int> _rows = new(source.Count);
+        readonly List<int> _starts = new(source.Count);
+
+        public void Add(int row, int[] breaks, int count)
+        {
+            _rows.Add(source[row]);
+            _starts.Add(0);
+            for (var i = 0; i < count; i++)
+            {
+                _rows.Add(i < breaks.Length ? source[row] : RowMap.Filler);
+                _starts.Add(i < breaks.Length ? breaks[i] : 0);
+            }
+        }
+
+        public RowMap ToMap(int lines) => RowMap.From([.. _rows], lines, [.. _starts]);
+    }
+
     static void Walk(IReadOnlyList<Hunk> hunks, IReadOnlyList<DiffGap> gaps, int oldLines, Action<int, int> row, Action<Hunk> change)
     {
         var (old, shift, gap) = (0, 0, 0);

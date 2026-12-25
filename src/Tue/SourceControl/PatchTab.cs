@@ -13,7 +13,7 @@ sealed class PatchTab : Tab
     PatchTab(string key, Document document, Func<Settings.EditorSettings> settings)
     {
         Key = key;
-        _view = new EditorView(document, settings) { Decorations = new PatchColors(document.Buffer) };
+        _view = new EditorView(document, settings) { Decorations = new PatchColors(document.Buffer, settings) };
         document.Changed += RaiseChanged;
     }
 
@@ -39,9 +39,11 @@ sealed class PatchTab : Tab
     sealed class PatchColors : EditorDecorations
     {
         readonly Tone?[] _backgrounds;
+        readonly Func<Settings.EditorSettings> _settings;
 
-        public PatchColors(TextBuffer patch)
+        public PatchColors(TextBuffer patch, Func<Settings.EditorSettings> settings)
         {
+            _settings = settings;
             _backgrounds = new Tone?[patch.LineCount];
             // "---" is a file name above the first "@@" of a file, and a removed line below it.
             var inHunk = false;
@@ -54,5 +56,8 @@ sealed class PatchTab : Tab
         }
 
         public override Color? LineBackground(int line) => _backgrounds[line];
+
+        public override ReadOnlySpan<StyledSpan> Styles(Document document, int line)
+            => _backgrounds[line] is { } back && _settings().DiffHighContrast ? DiffView.HighContrast(back == Palette.AddedLine ? Palette.AddedMark : Palette.RemovedMark) : base.Styles(document, line);
     }
 }
