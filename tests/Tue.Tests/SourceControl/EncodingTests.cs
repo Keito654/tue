@@ -12,15 +12,14 @@ public class EncodingTests
     static byte[] Bytes(TestApp app, string path = "a.txt") => File.ReadAllBytes(app.PathOf(path));
     static byte[] Staged(TestApp app, string path = "a.txt") => app.TryGit("cat-file", "blob", $":{path}").Output;
 
-    static TestApp Changed(byte[] old, byte[] @new, string attributes = "")
+    static TestApp Changed(byte[] old, byte[] @new, string attributes = "") => new(100, 30, root =>
     {
-        var app = Repo.Create((".gitattributes", attributes));
-        File.WriteAllBytes(app.PathOf("a.txt"), old);
-        app.Git("add", "a.txt");
-        app.Git("commit", "-qm", "変更");
-        File.WriteAllBytes(app.PathOf("a.txt"), @new);
-        return app;
-    }
+        TestGit.Run(root, "init", "-q", "-b", "main");
+        File.WriteAllBytes(Path.Combine(root, "a.txt"), old);
+        TestGit.Run(root, "add", "--", ".", ":!.settings");
+        TestGit.Run(root, "commit", "-qm", "変更");
+        File.WriteAllBytes(Path.Combine(root, "a.txt"), @new);
+    }, (".gitattributes", attributes));
 
     [TestMethod]
     [DataRow(false)]
@@ -53,14 +52,14 @@ public class EncodingTests
         app.Staged("a.txt");
         StringAssert.Contains(app.Row("構文 ソ"), "機能");
         app.Press("ctrl+k c");
-        app.WaitForText("⌄ ステージ済み 1");
+        app.WaitForText("⌄ ステージ済み (1)");
         app.Press("u");
         app.WaitForStatus(" M a.txt");
         CollectionAssert.AreEqual(old, Staged(app));
         CollectionAssert.AreEqual(@new, Bytes(app));
 
-        app.WaitForText("⌄ 変更 1");
-        app.Press("d", "enter");
+        app.WaitForText("⌄ 変更 (1)");
+        app.Press("d", "d");
         app.WaitForStatus("");
         CollectionAssert.AreEqual(old, Bytes(app));
     }

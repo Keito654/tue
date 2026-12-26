@@ -54,6 +54,25 @@ public static class Words
         return (RunStart(line, column + After(line, column).Length), RunEnd(line, column));
     }
 
+    /// <summary>The word that <paramref name="column"/> is in or next to, preferring the one after it. Null at blanks and symbols.</summary>
+    public static (int Start, int End)? At(string line, int column)
+    {
+        if (column < line.Length && After(line, column).Kind is not (Kind.Space or Kind.Symbol)) return Around(line, column);
+        return column > 0 && Before(line, column) is (not (Kind.Space or Kind.Symbol), var length) ? Around(line, column - length) : null;
+    }
+
+    /// <summary>The part of a name such as fooBar or foo_bar that <paramref name="column"/> is in or next to.</summary>
+    public static (int Start, int End)? Part(string line, int column)
+    {
+        if (At(line, column) is not var (first, last)) return null;
+        var (start, end) = (column, column);
+        while (start > first && line[start - 1] != '_' && !IsHump(start)) start--;
+        while (end < last && line[end] != '_' && (end == column || !IsHump(end))) end++;
+        return start < end ? (start, end) : null;
+
+        bool IsHump(int at) => at > first && at < last && char.IsAsciiLetterLower(line[at - 1]) && char.IsAsciiLetterUpper(line[at]);
+    }
+
     /// <summary>The name around <paramref name="column"/> as programming languages see it, where Japanese scripts can mix. Empty when there is none.</summary>
     public static (int Start, int End) Name(string line, int column)
     {

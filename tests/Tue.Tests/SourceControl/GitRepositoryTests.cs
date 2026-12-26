@@ -195,8 +195,8 @@ public class GitRepositoryTests
         Assert.AreEqual("山田 太郎", commits[0].Author);
         var files = await repository.FilesOfAsync(commits[0]);
         Assert.AreEqual("Added a.txt | Renamed 古い.txt > 新しい.txt", Describe(files));
-        StringAssert.Contains(await repository.PatchAsync(commits[0], files[1]), "rename from 古い.txt");
-        StringAssert.Contains(await repository.PatchAsync(commits[0], null), "本文");
+        StringAssert.Contains((await repository.PatchAsync(commits[0], files[1])).Patch, "rename from 古い.txt");
+        Assert.AreEqual("名前を変更\n\n本文", (await repository.PatchAsync(commits[0], null)).Message);
         Assert.AreEqual("Added 古い.txt", Describe(await repository.FilesOfAsync(commits[1])));
     }
 

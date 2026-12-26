@@ -1,3 +1,4 @@
+using Tue.App;
 using XenoAtom.Terminal;
 using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Input;
@@ -19,10 +20,12 @@ interface ITakesText
 sealed class TextGate(Visual field, Action<string> insert, Action<KeyEventArgs> press)
 {
     readonly record struct Input(char Letter, TerminalKeyEvent? Key = null, Action? Run = null);
+    /// <summary><see cref="Refused"/> is the second key of a shortcut that does not exist. Alone it is no text, but an input method may have sent it with others.</summary>
+    enum Use { Text, Command, Refused }
 
     static readonly TimeSpan LongestWait = TimeSpan.FromMilliseconds(50);
 
-    static readonly List<(char Letter, bool RanCommand)> _seen = [];
+    static readonly List<(char Letter, Use Use)> _seen = [];
     static List<Input> _waiting = [];
     readonly bool? _joinsSurrogateKeys;
     char _high;
@@ -34,7 +37,13 @@ sealed class TextGate(Visual field, Action<string> insert, Action<KeyEventArgs> 
     }
 
     /// <summary>Notes a letter that ran a command. The text that follows has it as well.</summary>
-    public static void DropTextOf(char letter) => _seen.Add((letter, true));
+    public static void DropTextOf(char letter) => _seen.Add((letter, Use.Command));
+
+    public static void Refuse(Visual? focused, char letter)
+    {
+        _seen.Add((letter, Use.Refused));
+        if (focused is ITakesText) _waiting.Add(new(letter));
+    }
 
     public static void InOrder(Visual? focused, Action run)
     {
@@ -73,12 +82,18 @@ sealed class TextGate(Visual field, Action<string> insert, Action<KeyEventArgs> 
 
     public void OnKey(KeyEventArgs e)
     {
+        if (CommandRoot.Press(field, e)) return;
+        if (CommandRoot.TakesOptionArrows(field) && Stroke.OptionArrow(e.RawEvent) is var arrow && arrow != e.RawEvent)
+        {
+            e.Handled = true;
+            e = new KeyEventArgs { RawEvent = arrow };
+        }
         if (e is not { Key: TerminalKey.Unknown, Char: { } c }) { _high = '\0'; _seen.Clear(); press(e); return; }
         if (char.IsControl(c))
         {
             _high = '\0';
             _seen.Clear();
-            var name = Named(c);
+            var name = Named(e);
             if (_waiting.Count == 0 && name is null) { press(e); return; }
             var key = name is null ? e.RawEvent : new TerminalKeyEvent { Key = name.Value, Char = c };
             if (_waiting.Count > 0) Wait(new('\0', key)); else Press(key);
@@ -101,13 +116,18 @@ sealed class TextGate(Visual field, Action<string> insert, Action<KeyEventArgs> 
             _high = '\0';
             press(e);
             if (e.Handled) DropTextOf(c);
-            else if ((e.Modifiers & (TerminalModifiers.Ctrl | TerminalModifiers.Alt)) == 0) { _seen.Add((c, false)); _waiting.Add(new(c)); }
+            else if ((e.Modifiers & (TerminalModifiers.Ctrl | TerminalModifiers.Alt | TerminalModifiers.Meta)) == 0) { _seen.Add((c, Use.Text)); _waiting.Add(new(c)); }
         }
     }
 
-    static TerminalKey? Named(char c) => c switch
+    /// <remarks>With the kitty protocol, Ctrl+M, Ctrl+I and Ctrl+H are keys of their own.</remarks>
+    TerminalKey? Named(KeyEventArgs e) => (e.Char, e.Modifiers.HasFlag(TerminalModifiers.Ctrl)) switch
     {
-        '\r' or '\n' => TerminalKey.Enter, '\t' => TerminalKey.Tab, '\b' or '\x7f' => TerminalKey.Backspace, _ => null,
+        ('\r' or '\n', false) => TerminalKey.Enter,
+        ('\t', false) => TerminalKey.Tab,
+        ('\x7f', false) => TerminalKey.Backspace,
+        ('\b', _) when Stroke.EncodingOf(field.App) != KeyEncoding.Kitty => TerminalKey.Backspace,
+        _ => null,
     };
 
     public void OnText(TextInputEventArgs e)
@@ -120,7 +140,7 @@ sealed class TextGate(Visual field, Action<string> insert, Action<KeyEventArgs> 
         _seen.Clear();
         if (e.Text.Any(char.IsControl) || _waiting.Any(input => input.Key is not null || input.Run is not null)) { ProcessAll(withLetters: true); return; }
         _waiting = [];
-        var text = isSeen ? string.Concat(e.Text.Where((_, i) => !seen[i].RanCommand)) : e.Text;
+        var text = isSeen ? string.Concat(e.Text.Where((_, i) => seen[i].Use is Use.Text || seen[i].Use is Use.Refused && e.Text.Length > 1)) : e.Text;
         if (text.Length > 0) insert(text);
     }
 }

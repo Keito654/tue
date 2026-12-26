@@ -15,7 +15,7 @@ public class HighlighterTests
     }
 
     static string Colors(Highlighter highlighter, TextBuffer buffer)
-        => string.Join('\n', Enumerable.Range(0, buffer.LineCount).Select(i => string.Join(' ', highlighter.SpansOf(i).ToArray().Select(s => $"{s.Start}-{s.End}:{s.Style}"))));
+        => string.Join('\n', Enumerable.Range(0, buffer.LineCount).Select(i => string.Join(' ', highlighter.SpansOf(i).ToArray().Select(s => $"{s.Start}-{s.End}:{(s.Style.TryGetForeground(out var color) ? color : null)} {s.Style.TextStyle}"))));
 
     [TestMethod]
     public async Task Colors_after_any_edits_equal_those_of_a_fresh_file()
@@ -37,6 +37,15 @@ public class HighlighterTests
             var fresh = new TextBuffer([.. buffer.Lines]);
             Assert.AreEqual(Colors(await Load(fresh), fresh), Colors(edited, buffer), buffer.GetText());
         }
+    }
+
+    [TestMethod]
+    public async Task A_line_that_takes_long_leaves_the_lines_below_it_their_colors()
+    {
+        const string end = "/* 説明\n続き */ int x = 1;";
+        // Every "<" that stays open makes the grammar look through the rest of the line again.
+        var (slow, quick) = (new TextBuffer(string.Concat(Enumerable.Repeat("a::b<", 700)) + end), new TextBuffer("a::b<" + end));
+        Assert.AreEqual(Colors(await Load(quick, "a.cpp"), quick).Split('\n')[1], Colors(await Load(slow, "a.cpp"), slow).Split('\n')[1]);
     }
 
     static void AssertColoredApart(Highlighter highlighter, TextBuffer buffer, params string[] texts)

@@ -19,7 +19,8 @@ sealed class Document
         (Path, Title, Buffer, Format, Stamp, _post) = (path, title, buffer, format, stamp, post);
         Indentation = Indentation.Detect(buffer.Lines, settings.Editor.Indentation);
         Highlighter = new Highlighter(buffer);
-        if (settings.Editor.SyntaxHighlighting) LoadLanguage();
+        Highlighter.Restarted += Pump;
+        IsHighlighted = settings.Editor.SyntaxHighlight;
         buffer.Changed += change =>
         {
             if (Problems.Count > 0) Problems = [.. Problems.Select(p => p with { Span = new(change.Map(p.Span.Start), change.Map(p.Span.End)) })];
@@ -33,6 +34,17 @@ sealed class Document
     public TextBuffer Buffer { get; }
     public TextFormat Format { get; private set; }
     public Highlighter Highlighter { get; private set; }
+    public bool IsHighlighted
+    {
+        get;
+        set
+        {
+            field = value;
+            if (value && !_hasLanguage) LoadLanguage();
+        }
+    }
+    bool _hasLanguage;
+    public string? LanguageId => Highlighter.LanguageId ?? (Path is null ? null : ServerCatalog.LanguageOf(Path));
     public Indentation Indentation { get; set; }
     public FileStamp? Stamp { get; private set; }
     public bool IsReadOnly { get; init; }
@@ -93,12 +105,7 @@ sealed class Document
     public void Save(EditorSettings settings, string? newPath = null, TextEncoding? encoding = null)
     {
         var path = newPath ?? Path ?? throw new InvalidOperationException("The document has no path.");
-        if (settings.TrimTrailingWhitespace && Storage is null)
-            Buffer.Edit(Buffer.End, () =>
-            {
-                for (var i = 0; i < Buffer.LineCount; i++)
-                    if (Buffer[i].TrimEnd(' ', '\t').Length is var kept && kept < Buffer[i].Length) Buffer.Replace(new TextSpan(new(i, kept), new(i, Buffer[i].Length)), "");
-            });
+        if (settings.TrimTrailingWhitespace && Storage is null) LineEdits.TrimTrailingWhitespace(Buffer, Selection.At(Buffer.End));
         if (settings.InsertFinalNewline && Storage is null && Buffer[Buffer.LineCount - 1].Length > 0) Buffer.Replace(TextSpan.At(Buffer.End), "\n");
         var format = Format with { Encoding = encoding ?? Format.Encoding };
         (Stamp, Format) = (TextFile.Save(path, FileLines, format), format);
@@ -113,7 +120,8 @@ sealed class Document
         var language = System.IO.Path.GetExtension(Path) != System.IO.Path.GetExtension(canonical);
         Path = canonical;
         Title = System.IO.Path.GetFileName(canonical);
-        if (language) LoadLanguage();
+        _hasLanguage &= !language;
+        IsHighlighted = IsHighlighted;
         Changed?.Invoke();
     }
 
@@ -148,6 +156,7 @@ sealed class Document
 
     void LoadLanguage()
     {
+        _hasLanguage = true;
         if (Path is not null) _ = Highlighter.LoadAsync(Path, _post, () => { Pump(); Changed?.Invoke(); });
     }
 

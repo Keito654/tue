@@ -15,7 +15,7 @@ def open_diff(t, **changed):
     t.git("commit", "-qm", "init")
     t.write(NAME, lines(**changed))
     app = t.start(NAME, wait_for="1 行目")
-    app.press(CTRL_K, "d")
+    app.run("diff.open")
     app.wait("変更 1/")
     return app
 
@@ -60,15 +60,13 @@ def check_diff_fits_a_small_screen(t):
     app.wait(f"{NAME} (差分)")
     app.press(END)
     app.type_japanese("scrolled sideways")
-    app.press(SHIFT_F6, HOME)
-    x, y = app.cursor()
-    assert x < 40 and "20 行目です" in app.text().split("\n")[y], (x, y)
+    app.press(SHIFT_F6, HOME, END)
+    app.wait_cursor_after("20 行目です", "on the old side")  # The new side says something else.
     app.press("x", "\x7f", CTRL_S, F6)
     app.type_japanese("back on the new side")
 
 
 def check_the_changes_panel_opens_files_in_their_encoding(t):
-    """From the rows of the panel through diffs and a conflict into the index, compared as bytes."""
     files = {"表.txt": "cp932", "印.txt": "utf-8-sig", "競合.txt": "cp932"}
 
     def write(name, text): t.write_bytes(name, text.replace("\n", "\r\n").encode(files[name]))
@@ -90,26 +88,28 @@ def check_the_changes_panel_opens_files_in_their_encoding(t):
     app = t.start(".")
     app.press(CTRL_K, "c")
     typed = {}
-    for name in ("表.txt", "印.txt"):
+    for i, name in enumerate(("表.txt", "印.txt"), 1):
         app.click(f"M {name}")
         app.wait(f"{name} (差分)")
+        app.wait("予定の行")
         assert "元の行" in rows(app, "予定の行")[0], "The versions are not side by side."
-        app.press(END)
+        app.press("\r", END)
         typed[name] = app.type_japanese(f"diff of {name}", ["日本語", "ﾊﾞﾅﾅ", "が"])
         app.press(CTRL_S)
         app.wait("保存しました")
         app.press(CTRL_K, "c", " ")
-        app.wait(f"M {name}")
+        app.wait(f"ステージ済み ({i})")
         expected = f"表示\r\n予定の行{typed[name]}\r\n".encode(files[name])
         assert t.read_bytes(name) == expected, t.read_bytes(name)
         assert staged(name) == expected, staged(name)
         app.click(f"M {name}")
         app.wait(f"{name} (ステージ済み)")
+        app.wait(typed[name])
         assert "元の行" in rows(app, typed[name])[0], "The staged version is not beside the old one."
 
     app.click("! 競合.txt")
     app.wait("競合.txt (競合)")
-    app.press(" ", F6, F6, END)
+    app.press("\r", " ", F6, F6, END)
     text = app.type_japanese("result", ["日本語", "ﾊﾞﾅﾅ", "が"])
     app.click("完了")
     app.wait("ステージしました")

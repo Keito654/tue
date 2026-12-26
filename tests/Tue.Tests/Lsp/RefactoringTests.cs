@@ -33,7 +33,7 @@ public class RefactoringTests
         Rename(lsp, "新しい");
         WaitFor(lsp, "開いていない 1 個のファイル");
         Assert.AreEqual("\ufeff名前\r\n𠮟👍 名前\r\n", System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(lsp.App.PathOf("dir x/日.fk"))));
-        lsp.App.Press("enter");
+        lsp.App.Type("r");
         WaitFor(lsp, "4 か所を変更しました (3 個のファイル)");
         Assert.AreEqual("𠮟 新しい\nx\n", lsp.App.Text);
         Assert.AreEqual("新しい", (string?)lsp.Got("textDocument/rename").Single()["params"]!["newName"]);
@@ -85,7 +85,7 @@ public class RefactoringTests
         Rename(lsp, "y");
         WaitFor(lsp, "元に戻せません");
         locked.IsReadOnly = true;
-        lsp.App.Press("enter");
+        lsp.App.Type("r");
         // Root may write to every file.
         if (OperatingSystem.IsWindows() || Environment.UserName != "root")
         {
@@ -144,7 +144,7 @@ public class RefactoringTests
     {
         using var lsp = new LspApp($"\"textDocument/formatting\": [{Edit(0, 1, 3, " ")}, {Edit(1, 0, 0, "    ")}, {Edit(3, 0, 0, "")}]", files: ("a.fk", "a   b\r\n𠮟👍 c\r\nd\r\n"));
         lsp.Open("a.fk");
-        lsp.App.Press("down", "end", "ctrl+l e");
+        lsp.App.Press("down", "end", "shift+alt+f");
         WaitFor(lsp, "整形しました");
         Assert.AreEqual("a  b\n    𠮟👍 c\nd\n", lsp.App.Text);
         Assert.AreEqual(new Position(1, 10), lsp.App.Editor.Caret);
@@ -155,11 +155,26 @@ public class RefactoringTests
     }
 
     [TestMethod]
+    public void Only_the_selected_lines_are_formatted()
+    {
+        using var lsp = new LspApp($"\"textDocument/rangeFormatting\": [{Edit(1, 0, 2, " ")}]", files: ("a.fk", "  a\n  𠮟 b\n  c"));
+        lsp.Open("a.fk");
+        lsp.App.Press("down", "shift+down", "ctrl+k ctrl+f");
+        WaitFor(lsp, "整形しました");
+        Assert.AreEqual("  a\n 𠮟 b\n  c", lsp.App.Text);
+        lsp.App.Press("escape", "home", "home", "up", "ctrl+k ctrl+f");
+        lsp.WaitForMessage("textDocument/rangeFormatting", 2);
+        var ranges = lsp.Got("textDocument/rangeFormatting").Select(message => message["params"]!["range"]!.ToJsonString()).ToArray();
+        Assert.AreEqual("""{"start":{"line":1,"character":0},"end":{"line":2,"character":0}}""", ranges[0]);
+        Assert.AreEqual("""{"start":{"line":1,"character":0},"end":{"line":1,"character":5}}""", ranges[1], "Without a selection it is the line of the caret.");
+    }
+
+    [TestMethod]
     public void The_caret_stays_in_its_line_when_the_server_replaces_the_whole_text()
     {
         using var lsp = new LspApp($"\"textDocument/formatting\": [{Edit(0, 0, 0, "new\\na\\n  b = 1\\nc\\n", endLine: 4)}]", files: ("a.fk", "a\nb=1\nc\n\n"));
         lsp.Open("a.fk");
-        lsp.App.Press("down", "right", "ctrl+l e");
+        lsp.App.Press("down", "right", "shift+alt+f");
         WaitFor(lsp, "整形しました");
         Assert.AreEqual("new\na\n  b = 1\nc\n", lsp.App.Text);
         Assert.AreEqual(new Position(2, 1), lsp.App.Editor.Caret);
@@ -172,7 +187,7 @@ public class RefactoringTests
     {
         using var lsp = new LspApp($"\"textDocument/formatting\": {{ \"#wait\": \"go\", \"then\": [{Edit(0, 0, 3, "bar")}] }}", files: ("a.fk", "foo"));
         lsp.Open("a.fk");
-        lsp.App.Press("ctrl+l e");
+        lsp.App.Press("shift+alt+f");
         lsp.App.Type("1");
         lsp.App.Write(".server/go", "");
         WaitFor(lsp, "整形しませんでした");
@@ -187,7 +202,7 @@ public class RefactoringTests
         lsp.App.Type("1");
         lsp.App.Press("ctrl+k i");
         WaitFor(lsp, "(LSP エラー)");
-        lsp.App.Press("ctrl+p");
+        lsp.App.Press("f1");
         lsp.App.Type("lsp.restart");
         lsp.App.Press("enter");
         lsp.WaitForMessage("textDocument/didOpen", 2);

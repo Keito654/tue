@@ -46,7 +46,8 @@ public sealed class RowMap
 
     /// <summary>The line shown on a row, <see cref="Filler"/>, <see cref="Gap"/> or <see cref="Removed"/>.</summary>
     public int this[int row] => _lineOfRow is null ? row : _lineOfRow[row];
-    public int RowOf(int line) => _rowOfLine is null ? line : _rowOfLine[line];
+    /// <summary>A line after the last one here, which the view hides, counts as the last.</summary>
+    public int RowOf(int line) => _rowOfLine is null ? Math.Min(line, Count - 1) : _rowOfLine[Math.Min(line, _rowOfLine.Length - 1)];
 
     /// <summary>The row that shows a column. A column where a row starts belongs to that row, not to the end of the one above.</summary>
     public int RowOf(Position p)
@@ -61,6 +62,13 @@ public sealed class RowMap
 
     /// <summary>The column after a row whose line continues on the next one, or null for the last row of a line.</summary>
     public int? EndOf(int row) => row + 1 < Count && StartOf(row + 1) is > 0 and var end ? end : null;
+
+    /// <summary>The last of the rows that show what starts on a row.</summary>
+    public int LastRowOf(int row)
+    {
+        while (EndOf(row) is not null) row++;
+        return row;
+    }
 
     public bool HasSameBreaks(int line, ReadOnlySpan<int> breaks)
     {
@@ -115,7 +123,8 @@ public sealed class RowMap
     public static RowMap Plain(int lines) => new(lines);
 
     /// <param name="lineOfRow">The value of each row. Lines must ascend.</param>
-    public static RowMap From(int[] lineOfRow, int lines) => new(lineOfRow, lines);
+    /// <param name="startOfRow">The columns where the rows start, which are above 0 where a line continues. Null when none does.</param>
+    public static RowMap From(int[] lineOfRow, int lines, int[]? startOfRow = null) => new(lineOfRow, lines, startOfRow);
 
     /// <param name="breaks">The columns where a line continues on another row, in ascending order. Null keeps every line on one row.</param>
     public static RowMap Folded(FoldSet folds, int lines, Func<int, int[]>? breaks = null)

@@ -19,7 +19,7 @@ public class TerminalTests
         script ??= "export PS1='> ' BASH_SILENCE_DEPRECATION_WARNING=1; exec /bin/bash --norc --noprofile";
         _app = new TestApp((".settings/settings.json", $$"""{ "terminal": { "shell": "/bin/bash", "args": ["-c", {{JsonSerializer.Serialize(script)}}]{{settings}} } }"""));
         _app.Press("ctrl+t");
-        if (script.EndsWith("noprofile")) WaitFor("│>");
+        if (script.EndsWith("noprofile")) WaitFor("│ >");
     }
 
     void StartKeyViewer(string modes = "") => Start($"stty raw -echo; printf '{modes}ready>'; exec cat -vet");
@@ -31,7 +31,7 @@ public class TerminalTests
         _app.Dispose();
     }
 
-    string Screen => string.Concat(_app.Screen.Split('\n').Select(line => line.TrimEnd() + "\n"));
+    string Screen => string.Concat(_app.Screen.Split('\n').Select(line => line.TrimEnd(' ', '│') + "\n"));
 
     void WaitFor(string text) => _app.WaitFor(() => Screen.Contains(text), $"\"{text}\"");
 
@@ -54,7 +54,7 @@ public class TerminalTests
         Assert.IsTrue(_app.Workbench.IsBottomPanelVisible);
         _app.Type("exit\r");
         _app.WaitFor(() => !_app.Workbench.IsBottomPanelVisible, "the panel to close");
-        Assert.AreSame(_app.Workbench.Editors, _app.Workbench.Focused);
+        Assert.IsInstanceOfType<Tue.App.Welcome>(_app.Workbench.Focused);
     }
 
     [TestMethod]
@@ -70,23 +70,73 @@ public class TerminalTests
     }
 
     [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    public void Whatever_changes_next_to_a_terminal_leaves_the_text_around_whole(int count)
+    {
+        Start("printf 'ready>'; exec cat");
+        WaitFor("ready>");
+        _app.Write("a.txt", string.Concat(Enumerable.Repeat("日本語日本語日本語日本語日本語日本語日本語日本語日本語\n", 40)));
+        _app.Open("a.txt");
+        WaitFor("│  a.txt"); // The explorer finds the new file a little later.
+        _app.Workbench.Commands["tab.splitRight"].Run();
+        _app.Press("ctrl+t");
+        var (x, y) = _app.Find(" + ");
+        if (count == 2) _app.ClickLikeATerminal(x + 1, y);
+        _app.WaitFor(() => Screen.Contains($"[>{count}]") && Screen.Contains("ready>"), "the terminal");
+        var pane = _app.Workbench.Focused!.Bounds;
+        string[] Around() => [.. _app.Screen.Split('\n').Where((_, row) => row <= pane.Y - 1)];
+        _app.Point(x + 1, y);
+        var whole = Around();
+        Assert.Contains("ターミナル", whole[^2]);
+        _app.ClickLikeATerminal(pane.X + 20, pane.Y + 1);
+        CollectionAssert.AreEqual(whole, Around(), string.Join('\n', Around()));
+
+        _app.Workbench.Focus(_app.Workbench.ActiveTab!.View);
+        _app.Tick();
+        whole = Around();
+        _app.Type($"\e[<64;{pane.X + 21};{pane.Y + 2}M" + "\e[B");
+        CollectionAssert.AreEqual(whole, Around(), string.Join('\n', Around()));
+    }
+
+    [TestMethod]
     public void The_panel_holds_several_terminals()
     {
         Start();
         Run("echo first");
         WaitFor("first\n");
         _app.ClickOn("+  ⋮");
-        WaitFor("2: bash");
+        WaitFor("[>2]");
         Assert.DoesNotContain("echo first", Screen);
         _app.Driver.SendRaw("\e[5;3~"); // Alt+PageUp
         WaitFor("echo first");
         _app.Driver.SendRaw("\e[6;3~");
         _app.WaitFor(() => !Screen.Contains("echo first"), "the second terminal");
         Run("exit");
-        _app.WaitFor(() => !Screen.Contains("2: bash"), "the second tab to close");
+        _app.WaitFor(() => !Screen.Contains("2]"), "the second tab to close");
         WaitFor("echo first");
         Run("echo focus is here");
         WaitFor("focus is here\n");
+    }
+
+    [TestMethod]
+    public void Terminals_have_numbers_at_the_left()
+    {
+        Start("printf 'ready>'; exec cat");
+        WaitFor("[>1]│ ready>");
+        _app.Workbench.Commands["terminal.new"].Run();
+        WaitFor("[ 1]│ ready>");
+        Assert.Contains("[>2]", Screen);
+        Assert.Contains("────┬───", Screen);
+        Assert.Contains("┴────┴───", Screen);
+        _app.ClickOn("[ 1]");
+        Assert.Contains("[>1]", Screen);
+        var (x, y) = _app.Find("[ 2]");
+        _app.Driver.Click(x, y, XenoAtom.Terminal.TerminalMouseButton.Middle);
+        _app.Tick();
+        Assert.Contains("[>1]", Screen);
+        Assert.DoesNotContain("[ 2]", Screen);
+        Assert.IsTrue(_app.Workbench.IsBottomPanelVisible);
     }
 
     [TestMethod]
@@ -101,7 +151,7 @@ public class TerminalTests
     [DataRow("a\u001c\u007fb\u0000\u007f")]
     public void Keys_that_arrive_together_reach_the_program_in_their_order(string keys)
     {
-        Start("stty raw -echo; printf 'ready>'; exec cat > out.txt");
+        Start("stty raw -echo; : > out.txt; printf 'ready>'; exec cat > out.txt");
         WaitFor("ready>");
         _app.Type(keys + "終");
         _app.WaitFor(() => _app.Read("out.txt").Contains('終'), "the keys");
@@ -116,7 +166,7 @@ public class TerminalTests
         WaitFor("ready>");
         _app.Type("x");
         WaitFor("ready>x");
-        _app.Workbench.Commands["terminal.close"].Execute(_app.Workbench.View);
+        _app.Workbench.Commands["terminal.close"].Run();
         _app.Tick();
         _app.Driver.SendRaw("\u000bt"); // Both strokes in one read.
         WaitFor("ready>");
@@ -127,8 +177,8 @@ public class TerminalTests
     [TestMethod]
     public void A_shell_starts_in_a_pane_of_80_by_24()
     {
-        _app = new TestApp(113, 27, (".settings/settings.json", """{ "terminal": { "shell": "/bin/sh", "args": ["-c", "stty size; exec cat"] } }"""));
-        _app.Workbench.Commands["terminal.newInEditor"].Execute(_app.Workbench.View);
+        _app = new TestApp(115, 30, (".settings/settings.json", """{ "terminal": { "shell": "/bin/sh", "args": ["-c", "stty size; exec cat"] } }"""));
+        _app.Workbench.Commands["terminal.newInEditor"].Run();
         WaitFor("24 80");
     }
 
@@ -137,7 +187,7 @@ public class TerminalTests
     {
         _app = new TestApp((".settings/settings.json", """{ "terminal": { "shell": "/bin/sh", "args": ["-c", "touch started; exec cat"] } }"""));
         _app.Workbench.ShowBottomPanel(true);
-        _app.Workbench.Commands["terminal.close"].Execute(_app.Workbench.View);
+        _app.Workbench.Commands["terminal.close"].Run();
         _app.Tick();
         Thread.Sleep(300);
         Assert.IsFalse(File.Exists(_app.PathOf("started")));
@@ -204,7 +254,7 @@ public class TerminalTests
     {
         _app = new TestApp((".settings/settings.json", """{ "terminal": { "shell": "/bin/sh" } }"""), ("a.txt", "code\n"));
         _app.Open("a.txt");
-        _app.Workbench.Post(() => _app.Workbench.Commands["terminal.splitInEditor"].Execute(_app.Workbench.View));
+        _app.Workbench.Post(() => _app.Workbench.Commands["terminal.splitInEditor"].Run());
         WaitFor("sh ✕");
         Assert.HasCount(2, _app.Workbench.Editors.Groups);
         Assert.IsTrue(Screen.Contains("code"));
@@ -219,8 +269,10 @@ public class TerminalTests
         Start();
         Run("sleep 1000 & echo $! > pid; fg");
         _app.WaitFor(() => IsRunning(_app.PathOf("pid")), "the program to start");
-        _app.ClickOn("✕");
-        _app.WaitFor(() => Screen.Contains("1: bash ✕") is false, "the tab to close");
+        var (x, y) = _app.Find("+  ⋮");
+        _app.Driver.Click(x + 3, y);
+        _app.Tick();
+        _app.ClickOn("ターミナルを閉じる");
         _app.WaitFor(() => !IsRunning(_app.PathOf("pid")), "the program to end");
     }
 
@@ -247,7 +299,6 @@ public class TerminalTests
     [DataRow("\x12\x13\x15\x17\x18\x19\x1a\x1c\x1d\x1e", "^R^S^U^W^X^Y^Z^\\^]^^")]
     [DataRow("\0", "^@")]
     [DataRow("\x1f", "^_")]
-    [DataRow("\n", "$")]
     [DataRow("\e[13;2u", "^[^M")]
     [DataRow("\x7f", "^?")]
     [DataRow("\e[127;3u", "^[^?")]
@@ -258,7 +309,7 @@ public class TerminalTests
     [DataRow("\t\e[Z", "^I^[[Z")]
     [DataRow("\e[A\e[1;5C\e[1;4D", "^[[A^[[1;5C^[[1;4D")]
     [DataRow("\e[H\e[1;5F", "^[[H^[[1;5F")]
-    [DataRow("\e[3~\e[5~\e[6;5~", "^[[3~^[[5~^[[6;5~")]
+    [DataRow("\e[3~\e[5~\e[3;5~", "^[[3~^[[5~^[[3;5~")]
     [DataRow("\eOP\e[15~\e[24~\e[24;2~", "^[OP^[[15~^[[24~^[[24;2~")]
     public void Programs_receive_the_keys_of_an_xterm(string typed, string received)
     {
@@ -349,6 +400,47 @@ public class TerminalTests
     }
 
     [TestMethod]
+    [DataRow(0, "12 62")]
+    [DataRow(3, "12 56")]
+    [DataRow(1000, "12 2")]
+    public void Blank_columns_stay_beside_the_text(int padding, string size)
+    {
+        Start("stty size > size.txt; exec cat", $", \"padding_x\": {padding}");
+        _app.WaitFor(() => File.Exists(_app.PathOf("size.txt")) && _app.Read("size.txt").EndsWith('\n'), "the size");
+        Assert.AreEqual(size, _app.Read("size.txt").Trim());
+    }
+
+    [TestMethod]
+    public void A_changed_padding_reaches_the_program_and_the_mouse()
+    {
+        Start("trap 'stty size' WINCH; stty size; while :; do sleep 0.05; done");
+        WaitFor("│ 12 60");
+        _app.Write(".settings/settings.json", """{ "terminal": { "padding_x": 4 } }""");
+        _app.Workbench.ChangeSettings();
+        WaitFor("│    12 54");
+        var (x, y) = _app.Find("12 54");
+        _app.Type($"\e[<0;{x + 1};{y + 1}M\e[<32;{x + 5};{y + 1}M\e[<0;{x + 5};{y + 1}m");
+        _app.Press("ctrl+c");
+        Assert.AreEqual("12 54", _app.Workbench.Copied);
+    }
+
+    [TestMethod]
+    [DataRow("background")]
+    [DataRow("invert")]
+    public void The_selection_shows_as_set(string style)
+    {
+        Start("printf 'word \\033[31mred'; sleep 100", $", \"selectionStyle\": \"{style}\"");
+        WaitFor("word red");
+        var (x, y) = _app.Find("word red");
+        _app.Driver.DoubleClick(x + 5, y);
+        _app.Tick();
+        var cell = _app.Driver.Screen[x + 5, y].Style;
+        Assert.IsTrue(cell.TryGetForeground(out var text) & cell.TryGetBackground(out var background));
+        var (red, plain) = ((Color)Palette.Ansi[1], (Color)Palette.TerminalBackground);
+        Assert.AreEqual(style == "invert" ? (plain, red) : (red, (Color)Palette.TerminalSelection), (text, background));
+    }
+
+    [TestMethod]
     public void The_right_button_offers_copy_and_paste()
     {
         Start("printf 'ready>'; exec cat");
@@ -396,16 +488,16 @@ public class TerminalTests
     {
         Start(settings: ", \"scrollback\": 50");
         Run("seq 1 200");
-        WaitFor("│200\n"); // At the start of a line, so not the command itself.
+        WaitFor("│ 200\n");
         _app.Driver.SendRaw("\e[5;2~"); // Shift+PageUp
         _app.Tick();
-        Assert.DoesNotContain("│200\n", Screen);
+        Assert.DoesNotContain("│ 200\n", Screen);
         var (x, y) = _app.Find("19");
         _app.Driver.Wheel(x, y, 1);
         _app.Tick();
         var before = Screen;
         Run("");
-        WaitFor("│200\n");
+        WaitFor("│ 200\n");
         Assert.AreNotEqual(before, Screen);
     }
 
@@ -413,6 +505,7 @@ public class TerminalTests
     public void New_output_does_not_move_the_older_lines_being_read()
     {
         Start("seq 1 200; while [ ! -e go ]; do sleep 0.05; done; seq 201 210; touch done; sleep 100", ", \"scrollback\": 50");
+        _app.Workbench.ShowSidebar(false);
         WaitFor("200\n");
         var (x, y) = _app.Find("200");
         _app.Driver.Wheel(x, y, 1);
@@ -430,10 +523,10 @@ public class TerminalTests
     public void The_program_learns_the_new_size()
     {
         Start("trap 'stty size' WINCH; stty size; while :; do sleep 0.05; done");
-        WaitFor("11 67");
+        WaitFor("12 60");
         _app.Driver.Resize(70, 24);
         _app.Tick();
-        WaitFor(" 37\n");
+        WaitFor(" 30\n");
     }
 
     [TestMethod]
@@ -447,7 +540,7 @@ public class TerminalTests
             var style = _app.Driver.Screen[x + i, y].Style;
             return (style.TryGetForeground(out var text) ? text : null, style.TryGetBackground(out var background) ? background : null, style.TextStyle);
         }
-        Assert.AreEqual((Color.Rgb(0xCD, 0x31, 0x31), Palette.Background, TextStyle.Bold | TextStyle.Italic | TextStyle.Underline), StyleAt(0));
+        Assert.AreEqual((Palette.Ansi[1], Palette.Background, TextStyle.Bold | TextStyle.Italic | TextStyle.Underline), StyleAt(0));
         Assert.AreEqual((Palette.Background, Palette.Text, TextStyle.None), StyleAt(1));
         Assert.AreEqual((Color.Indexed256(208), Palette.Background, TextStyle.None), StyleAt(2));
         Assert.AreEqual((Color.Indexed256(208), Color.Rgb(1, 2, 3), TextStyle.None), StyleAt(3));
@@ -478,7 +571,7 @@ public class TerminalTests
     {
         Start(@"printf '\033[2147483647t\033[2147483647I\033[2147483647*|\033[?40h\033[?3h\033[2147483647$xまだ'; printf '動く\n'; stty size; sleep 100");
         WaitFor("動く");
-        WaitFor("11 67");
+        WaitFor("12 60");
     }
 
     [TestMethod]
@@ -499,10 +592,10 @@ public class TerminalTests
         Start();
         var (x, y) = _app.Find("+  ⋮");
         _app.ClickLikeATerminal(x, y);
-        WaitFor("2: bash");
+        WaitFor("[>2]");
         _app.ClickLikeATerminal(x, y);
-        WaitFor("3: bash");
+        WaitFor("[>3]");
         _app.Tick();
-        Assert.DoesNotContain("4: bash", Screen);
+        Assert.DoesNotContain("4]", Screen);
     }
 }

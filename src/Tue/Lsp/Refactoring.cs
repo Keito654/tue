@@ -10,7 +10,7 @@ sealed class Refactoring
 {
     internal sealed record ClosedFile(string Path, FileStamp? Stamp, TextFormat Format, IReadOnlyList<string> Before, IReadOnlyList<string> After);
 
-    const string Outdated = "その間に変更されたファイルがあるため、名前を変更しませんでした";
+    const string Outdated = "その間に変更されたファイルがあるため、変更しませんでした";
 
     readonly Workbench _workbench;
     readonly LanguageServers _servers;
@@ -19,8 +19,9 @@ sealed class Refactoring
     {
         (_workbench, _servers) = (workbench, servers);
         // The UI library does not know the F2 of the kitty keyboard protocol.
-        workbench.Commands.Add("editor.rename", "名前を変更…", "f2|ctrl+l n", Scope.Editor, () => Rename(workbench.ActiveEditor!));
-        workbench.Commands.Add("editor.formatDocument", "ドキュメントの整形", "ctrl+l e", Scope.Editor, () => Format(workbench.ActiveEditor!));
+        workbench.Commands.Add("editor.rename", "名前を変更…", "f2|ctrl+k n", Scope.Editor, () => Rename(workbench.ActiveEditor!));
+        workbench.Commands.Add("editor.formatDocument", "ドキュメントの整形", "shift+alt+f|ctrl+shift+i", Scope.Editor, () => Format(workbench.ActiveEditor!, "documentFormatting", _ => [null]));
+        workbench.Commands.Add("editor.formatSelection", "選択範囲の整形", "ctrl+k ctrl+f", Scope.Editor, () => Format(workbench.ActiveEditor!, "documentRangeFormatting", editor => [.. editor.Selections.Select(s => (TextSpan?)Whole(editor, s))]));
     }
 
     void Rename(EditorView editor)
@@ -34,7 +35,7 @@ sealed class Refactoring
         {
             if (to == name || _servers.Get(editor.Document, "rename") is not { } known) return;
             var versions = _servers.Versions(known.Server);
-            _workbench.Start(async () => Merge(await known.Server.RenameAsync(known.Uri, at, to).ConfigureAwait(false)), files => Apply(files, versions, known.Server, name, to));
+            _workbench.Start(() => known.Server.RenameAsync(known.Uri, at, to), files => Apply($"{name} を {to} に変更します。", files, versions, known.Server, _ => { }));
         });
     }
 
@@ -42,7 +43,7 @@ sealed class Refactoring
     static IReadOnlyList<FileEdit> Merge(IReadOnlyList<FileEdit> files)
         => [.. files.GroupBy(file => FileNames.Canonical(file.Path)).Select(parts => new FileEdit(parts.Key, [.. parts.SelectMany(file => file.Edits).Distinct()]))];
 
-    void Apply(IReadOnlyList<FileEdit> files, IReadOnlyDictionary<Document, int> versions, LanguageServer server, string name, string to)
+    public void Apply(string what, IReadOnlyList<FileEdit> edited, IReadOnlyDictionary<Document, int> versions, LanguageServer server, Action<bool> done) => Try(() => Merge(edited), files =>
     {
         var (open, closed) = (new List<(Document Document, int Version, IReadOnlyList<TextEdit> Edits)>(), new List<FileEdit>());
         foreach (var file in files.Where(file => file.Edits.Count > 0))
@@ -53,17 +54,20 @@ sealed class Refactoring
             if (!isAsSeen) throw new IOException(Outdated);
             open.Add((document, document.Buffer.Version, TextEdits.Fit(document.Buffer.Lines, file.Edits)));
         }
-        if (open.Count + closed.Count == 0) { _workbench.Info("変更する場所が見つかりませんでした"); return; }
+        if (open.Count + closed.Count == 0) { _workbench.Info("変更する場所が見つかりませんでした"); done(true); return; }
         if (closed.Count == 0) { Finish([]); return; }
-        _workbench.Start(() => Task.FromResult(closed.ConvertAll(Read)), read =>
-            _workbench.Choose($"{name} を {to} に変更します。\n開いていない {read.Count} 個のファイルはディスク上で書き換えます。\nディスク上の変更は元に戻せません。\n\n{string.Join('\n', read.Take(8).Select(file => _workbench.Shown(file.Path)))}{(read.Count > 8 ? "\n…" : "")}",
-                ("変更", () => _workbench.Start(() => { Write(read); return Task.FromResult(read); }, Finish))));
+        Try(() => closed.ConvertAll(Read), read =>
+        {
+            var isChosen = false;
+            _workbench.Choose($"{what}\n開いていない {read.Count} 個のファイルはディスク上で書き換えます。\nディスク上の変更は元に戻せません。\n\n{string.Join('\n', read.Take(8).Select(file => _workbench.Shown(file.Path)))}{(read.Count > 8 ? "\n…" : "")}",
+                [("変更(R)", () => { isChosen = true; Try(() => { Write(read); return read; }, Finish, done); })], closed: () => { if (!isChosen) done(false); });
+        }, done);
 
         void Finish(IReadOnlyList<ClosedFile> written)
         {
             if (open.Any(file => file.Document.Buffer.Version != file.Version))
             {
-                _workbench.Start<bool>(() => throw Undo(written, new IOException(Outdated)), _ => { });
+                Try<bool>(() => throw Undo(written, new IOException(Outdated)), _ => { }, done);
                 return;
             }
             foreach (var (document, _, edits) in open)
@@ -74,6 +78,18 @@ sealed class Refactoring
                 _workbench.NotifyFilesChanged();
             }
             _workbench.Info($"{files.Sum(file => file.Edits.Count)} か所を変更しました ({open.Count + written.Count} 個のファイル)");
+            done(true);
+        }
+    }, done);
+
+    void Try<T>(Func<T> work, Action<T> then, Action<bool> done)
+    {
+        _workbench.Start(() => Task.FromResult(Guarded(work)), result => Guarded(() => { then(result); return true; }));
+
+        TResult Guarded<TResult>(Func<TResult> part)
+        {
+            try { return part(); }
+            catch { done(false); throw; }
         }
     }
 
@@ -115,32 +131,43 @@ sealed class Refactoring
         return stuck.Count == 0 ? cause : new IOException($"{cause.Message} 元に戻せなかったファイル: {string.Join("、", stuck)}", cause);
     }
 
-    void Format(EditorView editor)
+    static TextSpan Whole(EditorView editor, Selection s) => s.IsEmpty ? new(s.Caret with { Column = 0 }, s.Caret with { Column = editor.Document.Buffer[s.Caret.Line].Length }) : s.Span;
+
+    void Format(EditorView editor, string feature, Func<EditorView, TextSpan?[]> parts)
     {
-        if (_servers.Get(editor.Document, "documentFormatting") is not { } known) return;
+        if (_servers.Get(editor.Document, feature) is not { } known) return;
         var (buffer, version) = (editor.Document.Buffer, editor.Document.Buffer.Version);
-        _workbench.Start(() => known.Server.FormatAsync(known.Uri, editor.Document.Indentation), edits =>
+        var answers = Task.WhenAll(parts(editor).Select(part => known.Server.FormatAsync(known.Uri, editor.Document.Indentation, part)));
+        _workbench.Start(() => answers, edits =>
         {
             if (buffer.Version != version) { _workbench.Info("その間に編集されたため、整形しませんでした"); return; }
-            var fitting = TextEdits.Fit(buffer.Lines, edits);
-            editor.Edit((_, selection) => Format(buffer, selection, fitting, () => editor.Selection));
+            var fitting = TextEdits.Fit(buffer.Lines, edits.SelectMany(part => part).Distinct());
+            editor.Edit((_, selections) => Format(buffer, selections, fitting));
             _workbench.Info(buffer.Version == version ? "整形する場所はありませんでした" : "整形しました");
         });
     }
 
-    static Selection Format(TextBuffer buffer, Selection selection, IReadOnlyList<TextEdit> edits, Func<Selection> mapped)
+    static Selections Format(TextBuffer buffer, Selections selections, IReadOnlyList<TextEdit> edits)
     {
-        var caret = selection.Caret;
-        if (!edits.Any(edit => edit.Span.Start < caret && caret < edit.Span.End))
-        {
-            TextEdits.Apply(buffer, caret, edits);
-            return mapped();
-        }
-        // Many servers replace the whole text. The caret would end up at its end.
+        if (!edits.Any(edit => selections.Any(s => edit.Span.Start < s.Caret && s.Caret < edit.Span.End)))
+            return buffer.EditAround(selections, () => TextEdits.Apply(buffer, selections.Main.Caret, edits));
+        // Many servers replace the whole text. The carets would end up at its end.
         var formatted = new TextBuffer([.. buffer.Lines]);
         TextEdits.Apply(formatted, default, edits);
-        var hunk = LineDiff.Compute(buffer.Lines, formatted.Lines).FirstOrDefault(hunk => hunk.OldStart <= caret.Line && caret.Line < hunk.OldEnd);
-        buffer.Edit(caret, () => buffer.SetLines(formatted.Lines));
-        return hunk.OldCount == 0 ? mapped() : Selection.At(buffer.Clamp(caret with { Line = Math.Max(hunk.NewStart, Math.Min(hunk.NewStart + caret.Line - hunk.OldStart, hunk.NewEnd - 1)) }));
+        var hunks = LineDiff.Compute(buffer.Lines, formatted.Lines);
+        return buffer.Edit(selections, () =>
+        {
+            buffer.SetLines(formatted.Lines);
+            return selections.Map(s => hunks.Any(hunk => hunk.OldStart <= s.Caret.Line && s.Caret.Line < hunk.OldEnd) ? Selection.At(Moved(s.Caret)) : new(Moved(s.Anchor), Moved(s.Caret)));
+        });
+
+        Position Moved(Position p)
+        {
+            var above = hunks.LastOrDefault(hunk => hunk.OldStart <= p.Line);
+            var line = p.Line < above.OldEnd
+                ? Math.Max(above.NewStart, Math.Min(above.NewStart + p.Line - above.OldStart, above.NewEnd - 1))
+                : p.Line + above.NewEnd - above.OldEnd;
+            return buffer.Clamp(p with { Line = line });
+        }
     }
 }

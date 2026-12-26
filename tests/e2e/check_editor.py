@@ -1,6 +1,6 @@
-import contextlib, errno, json, os, random, subprocess, sys
+import contextlib, errno, json, os, random, subprocess, sys, time
 
-CTRL_S, CTRL_W, CTRL_Q, CTRL_Z, END = "\x13", "\x17", "\x11", "\x1a", "\x1b[F"
+CTRL_D, CTRL_S, CTRL_W, CTRL_Q, CTRL_Z, END = "\x04", "\x13", "\x17", "\x11", "\x1a", "\x1b[F"
 
 
 def check_japanese_is_typed_saved_and_undone(t):
@@ -30,7 +30,7 @@ def check_text_fields_accept_japanese(t):
     app = t.start("a.txt", wait_for="本文")
     app.press("\x06")
     app.type_japanese("find bar")
-    app.press("\x1b", "\x0b", "s")
+    app.press("\x1b", "\x0b", "S")
     app.wait("名前を付けて保存")
     app.press("\x7f" * 5)
     name = app.type_japanese("save as")
@@ -49,7 +49,7 @@ def check_replace_and_open_folder_accept_japanese(t):
     app.press("\r", "\x1b", CTRL_S)
     app.wait("a.txt を保存しました")
     assert t.read("a.txt") == text + "\n", t.read("a.txt")
-    app.press(CTRL_W, "\x0f", "\x01", t.path("sub") + "/")
+    app.press(CTRL_W, "\x0f", t.path("sub") + "/")
     assert app.type_japanese("open folder") == name
     app.press("\r")
     app.wait("中のファイル.txt")
@@ -59,7 +59,8 @@ def check_split_panes_show_the_same_text(t):
     t.write("a.txt", "本文\n")
     app = t.start("a.txt", wait_for="本文")
     app.press("\x1bv")
-    app.click("右に分割")
+    app.click("分割 ")
+    app.click(" 右に分割")
     app.press("\x1b[F")
     app.type_japanese("right pane")
     row = next(line for line in app.text().splitlines() if "本文" in line)
@@ -74,6 +75,26 @@ def check_folding_hides_lines(t):
     app.click("⋯ 1 行")
     app.press("\x0b", "9")
     app.wait("int 値")
+
+
+def check_several_carets_type_japanese(t):
+    t.write("a.cs", "値 = 値 + 値;\n")
+    app = t.start("a.cs", wait_for="値 = 値")
+    app.press(CTRL_D, CTRL_D, CTRL_D)
+    app.wait("3 カーソル")
+    app.send("合計"); app.wait("合計 = 合計 + 合計;")
+    app.press("\x1b", CTRL_S)
+    assert t.read("a.cs") == "合計 = 合計 + 合計;\n", t.read("a.cs")
+    app.press(CTRL_Z, CTRL_S)
+    assert t.read("a.cs") == "値 = 値 + 値;\n", t.read("a.cs")
+
+
+def check_brackets_and_quotes_come_in_pairs(t):
+    t.write("settings.json", json.dumps({"editor": {"autoClosing": {"brackets": True, "quotes": True}}}))
+    t.write("a.cs", "\n値;\n")
+    app = t.start("--config", t.path("settings.json"), "a.cs", wait_for="C#")
+    app.press("f", "(", '"', "あ", '"', ")", "[", "\x7f", "\x1b[B", "\x1b[H", CTRL_D, "{", CTRL_S)
+    assert t.read("a.cs") == 'f("あ")\n{値};\n', t.read("a.cs")
 
 
 def check_a_long_line_wraps_at_the_right_edge(t):
@@ -181,13 +202,18 @@ def check_a_full_disk_keeps_the_old_file(t):
 @contextlib.contextmanager
 def small_disk(t):
     if sys.platform != "darwin":
-        yield "/small"  # linux.sh provides it.
+        yield "/small/" + ("kitty" if t.kitty else "xterm")  # linux.sh and ci.yml provide them.
         return
     image, disk = t.base + "/small.dmg", t.base + "/small"
     subprocess.run(["hdiutil", "create", "-quiet", "-size", "1m", "-fs", "HFS+", image], check=True)
-    subprocess.run(["hdiutil", "attach", "-quiet", "-nobrowse", "-mountpoint", disk, image], check=True)
+    subprocess.run(["hdiutil", "attach", "-quiet", "-nobrowse", "-noautoopen", "-mountpoint", disk, image], check=True)
     try: yield disk
-    finally: subprocess.run(["hdiutil", "detach", "-quiet", "-force", disk], check=True)
+    finally:
+        for attempt in range(5):
+            result = subprocess.run(["hdiutil", "detach", "-quiet", "-force", disk])
+            if result.returncode == 0 or not os.path.ismount(disk): break
+            if attempt == 4: result.check_returncode()
+            time.sleep(0.2)
 
 
 def fill(path):

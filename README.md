@@ -55,6 +55,8 @@ $env:TUE_VERSION='v1.0.0'; irm https://raw.githubusercontent.com/Keito654/tue/ma
 - macOS: `tue` と `libporta_pty.dylib`
 - Windows: `tue.exe`、`conpty.dll`、`x64\OpenConsole.exe`。`conpty.dll` と `OpenConsole.exe` を同梱しない場合もWindows標準の `conhost.exe` にフォールバックしますが、同梱するとWindows Terminalと同じConPTYが使われます。
 
+`ttt-LICENSE.txt` は、tttのカラーテーマとファイルのアイコンの表 (どちらもMITライセンス) の著作権表示です。バイナリを再配布するときは一緒に置いてください。
+
 macOS用のバイナリはアドホック署名だけで、公証を受けていないため、`spctl --assess` は拒否します。`install.sh` や `gh release download` で取得したファイルには `com.apple.quarantine` 属性が残らないため、そのまま起動できます。ブラウザでダウンロードすると属性が付くので、展開したフォルダで外してください。
 
 ```sh
@@ -64,13 +66,14 @@ xattr -d com.apple.quarantine tue libporta_pty.dylib
 ### 依存ソフト
 
 - git: Git統合に必要
-- **ripgrep (rg): 検索に必要**
+- **ripgrep (rg): 検索に必要。** クイックオープンでも使います。クイックオープンだけは、ripgrepがなければgitなどで一覧を作ります。
 - gh: GitHubのプルリクエストの確認に必要。先に `gh auth login` を実行してください。
 - gio: Linuxでファイルをゴミ箱に移すために必要。ない環境では、設定 `explorer.useTrash` を `false` にすると完全に削除できます。
 - xdg-open: Linuxでエクスプローラーの項目をファイルマネージャーで開くために必要。
 - macOS 15以降: macOSでファイルをゴミ箱に移すために必要。それより古いmacOSでも、上の設定で完全に削除できます。
 - カーネル 5.3以降: Linuxで統合ターミナルに必要。WSLではWSL 2を使ってください。
 - 言語サーバー: 補完や定義への移動などに必要。使う言語のものだけを入れてください。対応する言語と入れ方は [docs/reference.md](docs/reference.md) にあります。
+- Nerd Font: 設定 `appearance.icons` を `nerd-font` にするときだけ、端末のフォントに必要。既定の表示には要りません。
 
 Windowsでファイルをゴミ箱に移すのに追加ソフトは不要です。ネットワークドライブなどゴミ箱を使えない場所では、設定 `explorer.useTrash` を `false` にすると完全に削除できます。
 
@@ -108,12 +111,34 @@ pwsh -File scripts/release.ps1 -Version 1.4.0 -LocalOnly   # テスト、ビル�
 ### テスト
 
 ```sh
-dotnet test tests/Tue.Tests                     # 単体テスト (Windows)
-dotnet build tests/Tue.Tests && tests/unit.sh   # 単体テスト (macOS / Linux)
-tests/e2e/linux.sh                                # Linuxでの全テスト (Dockerを使用)
+tests/check.sh   # CIと同じテストをまとめて実行
 ```
 
-macOSのe2eテストは、`tests/e2e/requirements.txt` を入れたPythonで `tests/e2e/run.py <バイナリ>` を実行します。
+コミットしていない変更も含めた今のファイルを `artifacts/check/` に書き出し、実行環境に応じて次のテストを同時に実行します。
+
+| 実行環境 | テスト | 必要なもの |
+| --- | --- | --- |
+| macOS | Linuxの全テスト、macOSの全テスト、リリース用スクリプトのテスト | Docker、PowerShell 7、ripgrep、Python 3、Microsoft公式の.NET SDK |
+| Linux | Linuxの全テスト、リリース用スクリプトのテスト | Docker、PowerShell 7 |
+| Windows (Git Bash) | 単体テスト、リリース用スクリプトのテスト | .NET SDK、PowerShell 7、ripgrep |
+
+次のコマンドをcloneごとに一度実行すると、`tests/check.sh` に通っていない内容のブランチをpushできなくなります。Claude Codeはセッションの開始時に自動で実行します。
+
+```sh
+git config core.hooksPath .githooks
+```
+
+一部のテストだけを実行するには、次のコマンドを使います。
+
+```sh
+dotnet test tests/Tue.Tests                     # 単体テスト (Windows)
+dotnet build tests/Tue.Tests && tests/unit.sh   # 単体テスト (macOS / Linux)
+tests/e2e/linux.sh check_merge                  # Linuxの単体テストと、名前にcheck_mergeを含むe2eテスト
+CPUS=2 LAG=0.5 tests/e2e/linux.sh               # 遅い環境の再現。CPUを2個にし、アプリの出力を0.5秒遅らせる
+tests/e2e/macos.sh                              # macOSの全テスト
+.venv/bin/python tests/e2e/run.py artifacts/macos/tue check_merge   # macOSのe2eテストを名前で絞る。先にmacos.shを実行する
+```
+
 tttとのメモリの比較は、同じPythonで `tests/e2e/memory.py <tueのバイナリ> <tttのバイナリ>` を実行します。
 
 ## 使い方
@@ -126,24 +151,26 @@ tue --config team.json # 設定ファイルを指定する
 tue https://github.com/<所有者>/<リポジトリ>/pull/<番号>  # プルリクエストを開く
 ```
 
-キー操作、settings.jsonの項目、文字コードの扱いは [docs/reference.md](docs/reference.md) にあります。
+すべてのキー操作、settings.jsonの項目、文字コードの扱いは [docs/reference.md](docs/reference.md) にあります。
 
 ## 機能概要
 
-- Editor: シンタックスハイライト、折りたたみ、長い行の折り返し、分割ペイン、ほかのプログラムが変更したファイルの自動更新。IME対応。UTF8(BOMあり、BOMなし）、ShiftJISに対応。
-- ファイルエクスプローラー: サイドバーからファイルを閲覧、フィルタリング、管理できます。
+- Editor: シンタックスハイライト、折りたたみ、長い行の折り返し、複数カーソルと矩形選択、分割ペイン、ほかのプログラムが変更したファイルの自動更新。IME対応。UTF8(BOMあり、BOMなし）、ShiftJISに対応。
+- キー操作: VS Codeの既定のキーに合わせています。端末から届かないキーには、`Ctrl+K` で始まる代わりのキーがあります。macOSのGhosttyでは、既定の `Cmd+←` が「すべて選択」になります。行頭への移動に変える設定は [docs/reference.md](docs/reference.md#端末から届くキー) にあります。変更は `Ctrl+K` `Ctrl+S` の画面か、keybindings.jsonで行います。
+- ファイルエクスプローラー: サイドバーからファイルを閲覧、フィルタリング、管理できます。ファイルやフォルダは `Ctrl+C`、`Ctrl+X`、`Ctrl+V` でコピーと移動ができます。
 - 検索: 正規表現とファイルフィルターを使用して、複数のファイル間でテキストを検索および置換します。
-- Git統合: 差分表示でファイルを編集し、変更をステージングし、競合を解決し、GitHubのプルリクエストを確認します。
-- 統合ターミナル: シェルは下部のパネル、またはコードの横にあるタブで実行できます。
-- LSP: 補完、型と説明の表示、定義への移動、参照の検索、名前の変更、整形、エラーと警告の表示ができます。
-- コマンドパレット: `Ctrl+P` で操作を名前から探して実行できます。
+- Git統合: 差分表示でファイルを編集し、変更をステージングし、競合を解決し、GitHubのプルリクエストを確認します。カーソルのある行を最後に変えた人と時期も表示できます。
+- 統合ターミナル: シェルは下部のパネル、またはコードの横にあるタブで実行できます。パネルは右側にも置けます。
+- LSP: 補完、型と引数の説明の表示、定義やシンボルへの移動、参照の検索、名前の変更、クイックフィックス、整形、エラーと警告の表示ができます。
+- クイックオープン: `Ctrl+P` でファイルを名前から探して開けます。
+- 最近のフォルダ: フォルダを開く画面で、前に開いたフォルダを選べます。
+- コマンドパレット: `F1` か `Ctrl+Shift+P` で操作を名前から探して実行できます。
+- 外観: tttの23のカラーテーマを内蔵しています。`Ctrl+K` `Ctrl+T` で見本を見ながら選べます。枠線、アイコン、タブバー、行番号なども設定で変えられ、`Ctrl+K` `Z` で本文だけの表示になります。
 - Markdownプレビュー: 編集中の内容を、整形した形で横に並べて確認できます。
-- 設定ファイル: settings.jsonに設定を記載し共有。
+- 設定: `Ctrl+K` `,` の画面か「オプション」メニューで変えると、すぐに反映されます。設定はsettings.jsonに保存されるので、ファイルで共有できます。
 
 ### 対応予定
 
-- カラーテーマ
-- VSCode相当のキーバインディング
 - UTF8, ShiftJIS以外の文字コードへの対応
 
 ### 対応予定なし

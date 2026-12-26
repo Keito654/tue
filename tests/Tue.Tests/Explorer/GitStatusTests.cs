@@ -40,8 +40,8 @@ public class GitStatusTests
         var status = Status(app);
         Assert.AreEqual(FileState.Modified, status.Of("src/変更.cs"));
         Assert.AreEqual(FileState.Modified, status.Of("src"));
-        Assert.AreEqual(FileState.Modified, status.Of("gone"));
-        Assert.AreEqual(FileState.Modified, status.Of("改名.txt"));
+        Assert.AreEqual(FileState.Deleted, status.Of("gone"));
+        Assert.AreEqual(FileState.StagedAdded, status.Of("改名.txt"));
         Assert.AreEqual(FileState.Added, status.Of("staged.txt"));
         Assert.AreEqual(FileState.Unchanged, status.Of("src/same.cs"));
         Assert.AreEqual(FileState.Added, status.Of("new/か\u3099.txt"));
@@ -89,6 +89,12 @@ public class GitStatusTests
         app.WaitFor(() => ColorOf("src") == Palette.Warning, "the colors");
         Assert.AreEqual(Palette.Success, ColorOf("new"));
         Assert.AreEqual(Palette.Muted, ColorOf("a.log"));
+        Assert.AreEqual(Palette.Danger, ColorOf("gone"));
+        Assert.AreEqual(Palette.Success, ColorOf("改名.txt"));
+        app.Workbench.ChangeSettings(("explorer.dimStagedGitColors", true));
+        app.Tick();
+        Assert.AreEqual(Palette.StagedSuccess, ColorOf("改名.txt"));
+        Assert.AreEqual(Palette.Success, ColorOf("staged.txt"), "It has changes that are not staged too.");
         Git(app, "checkout", "-q", "src");
         app.WaitFor(() => ColorOf("src") == Palette.Text, "the colors after git changed files");
 

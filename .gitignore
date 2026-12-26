@@ -3,3 +3,4 @@ obj/
 artifacts/
 .venv/
 __pycache__/
+.claude/worktrees/

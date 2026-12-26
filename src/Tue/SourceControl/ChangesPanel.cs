@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Tue.App;
 using Tue.Git;
+using Tue.Settings;
 using XenoAtom.Terminal;
 using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Controls;
@@ -10,36 +11,45 @@ namespace Tue.SourceControl;
 
 sealed class ChangesPanel : IPanel
 {
-    const string Conflicts = "競合", Staged = "ステージ済み", Unstaged = "変更", History = "コミットの履歴";
+    const string Conflicts = "競合", Staged = "ステージ済み", Unstaged = "変更";
 
     readonly Workbench _workbench;
     readonly RepositoryModel _model;
+    readonly FileRows _fileRows;
     readonly CommitHistory _history;
-    readonly InputBox _message = new("コミットメッセージ");
-    readonly DockRow _commitRow;
+    readonly State<string> _branch = new("");
+    readonly InputBox _message = new() { HasPrompt = true };
     readonly ChangeList _list;
-    readonly HashSet<string> _collapsed = [];
+    readonly ChangeList _commits;
+    readonly DockLayout _bottom;
     long _polled;
 
     public ChangesPanel(Workbench workbench, RepositoryModel model)
     {
         (_workbench, _model) = (workbench, model);
-        _history = new CommitHistory(workbench, Render);
-        _list = new ChangeList(OnKey, () => Menu);
-        _commitRow = new DockRow(_message, new Chip("コミット", Commit)) { IsVisible = false };
+        _fileRows = new FileRows(() => workbench.Settings.Git.FileView == GitFileView.Tree, Render);
+        _history = new CommitHistory(workbench, _fileRows, Render);
+        _list = new ChangeList(workbench, e => OnKey(_list!, e), () => Menu);
+        _commits = new ChangeList(workbench, e => OnKey(_commits!, e), () => Menu);
         _message.Intercept = e =>
         {
             if (e.Key == TerminalKey.Enter) Commit();
-            else if (e.Key is TerminalKey.Down or TerminalKey.Escape) workbench.Focus(FocusTarget);
+            else if (e.Key is TerminalKey.Up or TerminalKey.Escape) workbench.Focus(_list.FocusTarget);
+            else if (e.Key == TerminalKey.Down) workbench.Focus(_commits.FocusTarget);
             else return false;
             return true;
         };
-        View = new DockLayout(_commitRow, _list.View, null);
+        _bottom = new DockLayout(new VStack(_message, new Divider(), new HistoryHeading(() => _branch.Value)), _commits.View, null) { IsVisible = false };
+        View = new SplitPane(sideBySide: false, SplitPane.Sizing.Ratio, 0.5) { First = _list.View, Second = _bottom };
         model.Changed += Render;
+        workbench.SettingsChanged += Render;
         workbench.Tick += Poll;
     }
 
+    public string Id => "changes";
     public string Title => "変更";
+    public Icon? Icon => Icons.PanelChanges;
+    public bool HasNews => _model.Ready?.Status is { } status && status.Conflicts.Count + status.Staged.Count + status.Unstaged.Count > 0;
     public Visual View { get; }
     public Visual FocusTarget => _list.FocusTarget;
     bool IsCurrent => _workbench.Sidebar.Current == this;
@@ -78,19 +88,21 @@ sealed class ChangesPanel : IPanel
 
     static MenuItem Item(string text, string keys, Action run) => new(text, run) { Shortcut = keys };
 
-    bool OnKey(KeyEventArgs e)
+    bool OnKey(ChangeList list, KeyEventArgs e)
     {
         if ((e.Modifiers & (TerminalModifiers.Ctrl | TerminalModifiers.Alt)) != 0) return false;
-        var row = _list.Selected;
+        var (row, hasFiles) = (list.Selected, list == _list);
         switch (e.Key, e.Char)
         {
-            case (TerminalKey.Up, _): if (_commitRow.IsVisible) _workbench.Focus(_message); return true;
+            case (TerminalKey.Down, _) when hasFiles && _bottom.IsVisible:
+            case (TerminalKey.Up, _) when !hasFiles: _workbench.Focus(_message); return true;
             case (TerminalKey.Space, _) or (_, ' ' or 's'): row?.Toggle?.Invoke(); return true;
-            case (_, 'a'): StageAll(); return true;
-            case (_, 'u'): UnstageAll(); return true;
-            case (_, 'd'): row?.Discard?.Invoke(); return true;
-            case (_, 'D'): DiscardAll(); return true;
-            case (_, 'o'): (row?.OpenFile ?? row?.Open)?.Invoke(); return true;
+            case (_, 'a') when hasFiles: StageAll(); return true;
+            case (_, 'u') when hasFiles: UnstageAll(); return true;
+            case (_, 'd') when hasFiles: row?.Discard?.Invoke(); return true;
+            case (_, 'D') when hasFiles: DiscardAll(); return true;
+            case (_, 'o') when row?.OpenFile is { } open: open(); return true;
+            case (_, 'o'): row?.Activate(focus: true); return true;
             case (_, 'r'): _model.Refresh(); return true;
             default: return false;
         }
@@ -99,57 +111,65 @@ sealed class ChangesPanel : IPanel
     void Render()
     {
         if (!IsCurrent) return;
-        _commitRow.IsVisible = _model.Ready is not null;
+        _bottom.IsVisible = _model.Ready is not null;
         switch (_model.State)
         {
             case RepositoryState.Loading: _list.Show("読み込み中…", []); break;
             case RepositoryState.Failed(var reason): _list.Show(reason, []); break;
             case RepositoryState.NotARepository:
-                _list.Show("このフォルダは Git で管理されていません。\n", [new Row("", "init", "リポジトリを作成 (git init)", Initialize) { Badge = "+", Color = Palette.Accent }]);
+                _list.Show("このフォルダは Git で管理されていません。\n", [new("", "init", "git init で作成", Initialize) { Badge = Icons.Add, Color = Palette.Accent }]);
                 break;
             case RepositoryState.Ready(var repository, var status, _):
                 List<Row> rows =
                 [
-                    .. FileRows(repository, Conflicts, status.Conflicts),
-                    .. FileRows(repository, Staged, status.Staged, ("-", UnstageAll)),
-                    .. FileRows(repository, Unstaged, status.Unstaged, ("✕", DiscardAll), ("+", StageAll)),
+                    .. FilesOf(repository, Conflicts, status.Conflicts),
+                    .. FilesOf(repository, Staged, status.Staged, (Icons.Remove, UnstageAll)),
+                    .. FilesOf(repository, Unstaged, status.Unstaged, (Icons.Discard, DiscardAll), (Icons.Add, StageAll)),
                 ];
-                var notice = rows.Count == 0 ? "変更はありません。" : "";
-                rows.Add(Header(History, ""));
-                if (!_collapsed.Contains(History)) rows.AddRange(_history.Rows(History, repository, status.Head));
-                _list.Show(notice, rows);
+                _list.Show(rows.Count == 0 ? "変更はありません。" : "", rows);
+                _commits.Show("", _history.Rows(repository, status.Head));
+                var (name, branch) = (Path.GetFileName(repository.Root), status.Branch ?? status.Head?[..7]);
+                (_branch.Value, _message.Placeholder) = ($"{name} · {branch}", $"{name} ({branch}) にコミット");
                 break;
         }
     }
 
-    Row Header(string group, string count, params (string, Action)[] buttons)
+    IEnumerable<Row> FilesOf(GitRepository repository, string group, List<Change> changes, params (Icon, Action)[] buttons)
     {
-        var isOpen = !_collapsed.Contains(group);
-        return new Row(group, "", group, () => { if (!_collapsed.Remove(group)) _collapsed.Add(group); Render(); })
+        if (changes.Count == 0) return [];
+        void Fold() => _fileRows.Fold(group, "");
+        var header = new Row(group, "", $"{group} ({changes.Count})", Fold)
         {
-            Badge = isOpen ? "⌄" : "›", IsHeader = true, Detail = count, Buttons = buttons, Toggle = buttons.Length > 0 ? buttons[^1].Item2 : null,
+            IsHeader = true, IsUnfolded = _fileRows.IsUnfolded(group, ""), Fold = Fold, Buttons = buttons, Toggle = buttons.Length > 0 ? buttons[^1].Item2 : null,
         };
-    }
+        return header.IsUnfolded == true ? [header, .. _fileRows.Of(group, "", changes, change => FileRow(repository, group, change), WithActions)] : [header];
 
-    IEnumerable<Row> FileRows(GitRepository repository, string group, List<Change> changes, params (string, Action)[] buttons)
-    {
-        if (changes.Count == 0) yield break;
-        yield return Header(group, changes.Count.ToString(), buttons);
-        if (_collapsed.Contains(group)) yield break;
-        foreach (var change in changes) yield return FileRow(repository, group, change);
+        Row WithActions(Row folder, IReadOnlyCollection<Change> files)
+        {
+            if (group == Conflicts) return folder;
+            void Toggle() { if (group == Staged) Unstage(repository, files); else Stage(repository, files); }
+            void Discard() => this.Discard(repository, files);
+            var toggle = Item(group == Staged ? "フォルダをステージ解除" : "フォルダをステージ", "Space", Toggle);
+            return folder with
+            {
+                Buttons = [(group == Staged ? Icons.Remove : Icons.Add, Toggle)], Toggle = Toggle, Discard = group == Staged ? null : Discard,
+                Menu = group == Staged ? [toggle] : [toggle, Item("フォルダの変更を破棄…", "D", Discard)],
+            };
+        }
     }
 
     Row FileRow(GitRepository repository, string group, Change change)
     {
         var path = change.Path;
-        void OpenFile() => _workbench.OpenFile(repository.Absolute(path), preview: true);
-        Action open = group switch
+        void OpenFile(bool focus) => _workbench.OpenFile(repository.Absolute(path), preview: true, focus: focus);
+        void MoveToFile() => OpenFile(focus: true);
+        Action<bool> open = group switch
         {
-            Conflicts => () => Comparisons.OpenConflict(_workbench, repository, path),
-            Staged => () => Comparisons.OpenStaged(_workbench, repository, path),
-            _ when change.IsNestedRepository => () => _workbench.Info($"{path} は別のリポジトリです"),
+            Conflicts => focus => Comparisons.OpenConflict(_workbench, repository, path, focus),
+            Staged => focus => Comparisons.OpenStaged(_workbench, repository, path, focus),
+            _ when change.IsNestedRepository => _ => _workbench.Info($"{path} は別のリポジトリです"),
             _ when change.Kind == ChangeKind.Untracked => OpenFile,
-            _ => () => Comparisons.OpenUnstaged(_workbench, repository, path),
+            _ => focus => Comparisons.OpenUnstaged(_workbench, repository, path, focus),
         };
         Action toggle = group switch
         {
@@ -158,35 +178,13 @@ sealed class ChangesPanel : IPanel
             _ => () => Stage(repository, [change]),
         };
         Action? discard = group == Unstaged ? () => Discard(repository, [change]) : null;
-        List<MenuItem> menu = [Item(change.Kind == ChangeKind.Untracked ? "開く" : "変更を開く", "Enter", open)];
-        if (change.Kind is not (ChangeKind.Deleted or ChangeKind.Untracked)) menu.Add(Item("ファイルを開く", "O", OpenFile));
+        List<MenuItem> menu = [Item(change.Kind == ChangeKind.Untracked ? "開く" : "変更を開く", "Enter", () => open(true))];
+        if (change.Kind is not (ChangeKind.Deleted or ChangeKind.Untracked)) menu.Add(Item("ファイルを開く", "O", MoveToFile));
         menu.Add(Item(group == Staged ? "ステージ解除" : "ステージ", "Space", toggle));
         if (discard is not null) menu.Add(Item("変更を破棄…", "D", discard));
-        return ChangeRow(group, path, change, open) with
+        return FileRows.Of(group, path, change, open) with
         {
-            Buttons = [(group == Staged ? "-" : "+", toggle)], Toggle = toggle, Discard = discard, OpenFile = OpenFile, Menu = menu,
-        };
-    }
-
-    public static Row ChangeRow(string group, string key, Change change, Action open)
-    {
-        var name = change.Path.TrimEnd('/');
-        var slash = name.LastIndexOf('/');
-        var folder = slash < 0 ? "" : name[..slash];
-        var (letter, color) = change.Kind switch
-        {
-            ChangeKind.Added => ("A", Palette.Success),
-            ChangeKind.Untracked => ("U", Palette.Success),
-            ChangeKind.Deleted => ("D", Palette.Danger),
-            ChangeKind.Renamed => ("R", Palette.Accent),
-            ChangeKind.Copied => ("C", Palette.Accent),
-            ChangeKind.TypeChanged => ("T", Palette.Warning),
-            ChangeKind.Conflicted => ("!", Palette.Conflict),
-            _ => ("M", Palette.Warning),
-        };
-        return new Row(group, key, change.Path[(slash + 1)..], open)
-        {
-            Indent = 2, Badge = letter, Color = color, Detail = change.OldPath is { } old ? $"← {old} {folder}" : folder,
+            Buttons = [(group == Staged ? Icons.Remove : Icons.Add, toggle)], Toggle = toggle, Discard = discard, OpenFile = MoveToFile, Menu = menu,
         };
     }
 
@@ -207,7 +205,7 @@ sealed class ChangesPanel : IPanel
         var file = repository.Absolute(change.Path);
         _workbench.Start(() => Task.FromResult(File.Exists(file) && File.ReadLines(file).Any(line => line.StartsWith("<<<<<<< ", StringComparison.Ordinal))), hasMarkers =>
         {
-            if (hasMarkers) _workbench.Choose($"{change.Path} には競合の印 (<<<<<<<) が残っています。解決済みとしてステージしますか？", ("ステージ", () => Stage(repository, [change])));
+            if (hasMarkers) _workbench.Choose($"{change.Path} には競合の印 (<<<<<<<) が残っています。解決済みとしてステージしますか？", ("ステージ(S)", () => Stage(repository, [change])));
             else Stage(repository, [change]);
         });
     }
@@ -230,7 +228,7 @@ sealed class ChangesPanel : IPanel
             (_, 0) => $"{changes.Count} 件のファイルの変更を破棄しますか？ 元に戻せません。",
             _ => $"{changes.Count} 件のファイルの変更を破棄しますか？ 元に戻せません。未追跡の {untracked.Length} 件はファイルが削除されます。",
         };
-        _workbench.Choose(question, (untracked.Length == changes.Count ? "削除" : "破棄", () => _model.Run($"{Describe(changes)} の変更の破棄", () => repository.DiscardAsync(changes), () =>
+        _workbench.Choose(question, (untracked.Length == changes.Count ? "削除(D)" : "破棄(D)", () => _model.Run($"{Describe(changes)} の変更の破棄", () => repository.DiscardAsync(changes), () =>
         {
             foreach (var path in untracked.Select(c => repository.Absolute(c.Path)).Where(path => _workbench.FindDocument(path) is not null)) _workbench.OnPathDeleted(path);
         })));
@@ -243,7 +241,7 @@ sealed class ChangesPanel : IPanel
         if (message.Length == 0) { _workbench.Info("コミットメッセージを入力してください"); _workbench.Focus(_message); }
         else if (status.Conflicts.Count > 0) _workbench.Error("競合を解決してからコミットしてください");
         else if (status.Staged.Count > 0 || status.Unstaged.Count == 0 || repository.IsMerging) Run([]);
-        else _workbench.Choose($"ステージ済みの変更がありません。{status.Unstaged.Count} 件の変更をすべてステージしてコミットしますか？", ("コミット", () => Run(status.Unstaged)));
+        else _workbench.Choose($"ステージ済みの変更がありません。{status.Unstaged.Count} 件の変更をすべてステージしてコミットしますか？", ("コミット(M)", () => Run(status.Unstaged)));
 
         void Run(IReadOnlyCollection<Change> toStage) => _model.Run("コミット", async () =>
         {
