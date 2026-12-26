@@ -78,6 +78,7 @@ public class TerminalTests
         WaitFor("ready>");
         _app.Write("a.txt", string.Concat(Enumerable.Repeat("日本語日本語日本語日本語日本語日本語日本語日本語日本語\n", 40)));
         _app.Open("a.txt");
+        WaitFor("│  a.txt"); // The explorer finds the new file a little later.
         _app.Workbench.Commands["tab.splitRight"].Run();
         _app.Press("ctrl+t");
         var (x, y) = _app.Find(" + ");
