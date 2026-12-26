@@ -101,8 +101,30 @@ public class KeybindingsTests
         var (keys, error) = KeybindingsFile.Load(_app.PathOf(Keys));
         Assert.IsNull(error);
         Assert.IsEmpty(keys);
-        _app.Workbench.SetKeys("file.new", [Shortcut.Parse("alt+9")]);
+        Assert.IsTrue(_app.Workbench.SetKeys("file.new", [Shortcut.Parse("alt+9")]), _app.Screen);
         Assert.IsNull(KeybindingsFile.Load(_app.PathOf(Keys)).Error);
+        _app.Press("alt+9");
+        Assert.HasCount(2, _app.Workbench.Editors.Active.Tabs);
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void Keybindings_are_written_while_another_program_reads_the_file()
+    {
+        _app = new TestApp();
+        _app.Workbench.OpenKeybindings();
+        var path = _app.PathOf(Keys);
+        using var opened = new ManualResetEventSlim();
+        // Virus scanners open every new file for reading, which blocks File.OpenWrite and File.Move on Windows.
+        var reader = Task.Run(() =>
+        {
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            opened.Set();
+            Thread.Sleep(40);
+        });
+        opened.Wait();
+        Assert.IsTrue(_app.Workbench.SetKeys("file.new", [Shortcut.Parse("alt+9")]), _app.Screen);
+        reader.Wait();
         _app.Press("alt+9");
         Assert.HasCount(2, _app.Workbench.Editors.Active.Tabs);
     }
