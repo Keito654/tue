@@ -20,7 +20,7 @@ public class EncodingTests
     public void Japanese_typed_into_a_Shift_JIS_file_is_saved_in_Shift_JIS()
     {
         using var app = Start("a.txt", "表示\r\n");
-        Assert.Contains("Shift_JIS  CRLF", app.Screen);
+        Assert.Contains("Shift_JIS   CRLF", app.Screen);
         app.Press("end");
         app.Type("能力ﾊﾞ〜");
         app.Press("ctrl+s");
@@ -94,14 +94,14 @@ public class EncodingTests
         File.WriteAllBytes(app.PathOf("bom.txt"), [0xEF, 0xBB, 0xBF, .. "日本語\n"u8]);
         app.Press("ctrl+k f");
         app.Type("abc");
-        app.WaitForText("2 個のファイルに 3 件");
+        app.WaitForText("3 件 / 2 ファイル");
         app.Press("shift+home");
         app.Type("日本語");
-        app.WaitForText("3 個のファイルに 3 件");
+        app.WaitForText("3 件 / 3 ファイル");
         app.Press("ctrl+k r", "tab");
         app.Type("表示");
-        app.ClickOn("すべて置換");
-        app.Press("enter");
+        app.ClickOn("⟳すべて");
+        app.Type("r");
         app.WaitForText("3 個のファイルで 3 件を置換しました");
         Assert.AreEqual("あ 表示 abc\n", app.Read("utf8.txt"));
         CollectionAssert.AreEqual(Sjis("表 表示 abc\r\nabc\r\n"), Bytes(app, "sjis.txt"));
@@ -122,8 +122,8 @@ public class EncodingTests
         app.WaitForText("未コミット");
         app.Press("down");
         app.WaitForText("山田 太郎, たった今, 二つ目");
-        app.OpenChanges("› 二つ目");
-        app.ClickOn("› 二つ目");
+        app.OpenChanges("› ● 二つ目");
+        app.ClickOn("› ● 二つ目");
         app.WaitForText("A a.txt");
         app.ClickOn("A a.txt");
         app.WaitForText("+表示");
@@ -143,11 +143,11 @@ public class EncodingTests
         app.Type("5〜6");
         app.Press("ctrl+k f");
         app.Type("〜");
-        app.WaitForText("2 個のファイルに 4 件");
+        app.WaitForText("4 件 / 2 ファイル");
         app.Press("ctrl+k r", "tab");
         app.Type("から");
-        app.ClickOn("すべて置換");
-        app.Press("enter");
+        app.ClickOn("⟳すべて");
+        app.Type("r");
         app.WaitForText("2 個のファイルで 4 件を置換しました");
         CollectionAssert.AreEqual(Sjis("10から20\n"), Bytes(app, "closed.txt"));
         Assert.AreEqual("1から2\n3から4\n5から6", app.Text);
@@ -161,11 +161,11 @@ public class EncodingTests
         File.WriteAllBytes(app.PathOf("sjis.txt"), [.. secondCodes, .. "\n"u8, .. secondCodes, .. "foo"u8, .. secondCodes]);
         app.Press("ctrl+k f");
         app.Type("foo");
-        app.WaitForText("2 個のファイルに 2 件");
+        app.WaitForText("2 件 / 2 ファイル");
         app.Press("ctrl+k r", "tab");
         app.Type("猫");
-        app.ClickOn("すべて置換");
-        app.Press("enter");
+        app.ClickOn("⟳すべて");
+        app.Type("r");
         app.WaitForText("2 個のファイルで 2 件を置換しました");
         Assert.AreEqual("one\r\n猫\nthree\r\nfour\r", app.Read("mixed.txt"));
         CollectionAssert.AreEqual((byte[])[.. secondCodes, .. "\n"u8, .. secondCodes, .. Sjis("猫"), .. secondCodes], Bytes(app, "sjis.txt"));

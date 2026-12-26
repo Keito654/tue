@@ -112,12 +112,14 @@ public class PullRequestTests
         StringAssert.Contains(app.Screen, "最後の行");
 
         Choose(app, "変更.cs");
+        Assert.IsTrue(app.Workbench.Sidebar.HasFocusWithin);
         StringAssert.Contains(app.Screen, "変更.cs (#12)");
         StringAssert.Contains(app.Screen, "main → topic");
         StringAssert.Contains(app.Row("// 後"), "// 前");
         app.Type("x");
         Assert.AreEqual("// 後\nclass A;\n", app.Text);
-        app.Press("ctrl+k d");
+        app.Workbench.Commands["diff.open"].Run();
+        app.Tick();
         Assert.IsInstanceOfType<DiffTab>(app.Workbench.ActiveTab);
     }
 
@@ -179,12 +181,12 @@ public class PullRequestTests
     {
         using var app = Open();
         Assert.IsTrue(IsShown(app));
-        app.Workbench.Commands["pr.close"].Execute(app.Workbench.View);
+        app.Workbench.Commands["pr.close"].Run();
         app.Tick();
         Assert.IsFalse(IsShown(app));
         Assert.IsFalse(app.Screen.Contains("日本語の題名"));
-        app.Workbench.Commands["pr.close"].Execute(app.Workbench.View);
-        app.Workbench.Commands["pr.refresh"].Execute(app.Workbench.View);
+        app.Workbench.Commands["pr.close"].Run();
+        app.Workbench.Commands["pr.refresh"].Run();
     }
 
     [TestMethod]
@@ -193,13 +195,13 @@ public class PullRequestTests
         using var app = Open();
         Answer("view-12.json", File.ReadAllText(Path.Combine(_answers, "view-12.json")).Replace("OPEN", "MERGED").Replace("head1", "head2"));
         Answer("head2/new.txt", "three\n");
-        app.Workbench.Commands["pr.refresh"].Execute(app.Workbench.View);
+        app.Workbench.Commands["pr.refresh"].Run();
         app.WaitFor(() => app.Screen.Contains("マージ済み"), "the new state");
         Choose(app, "new.txt");
         StringAssert.Contains(app.Screen, "three");
 
         Answer("logged-out", "");
-        app.Workbench.Commands["pr.refresh"].Execute(app.Workbench.View);
+        app.Workbench.Commands["pr.refresh"].Run();
         app.WaitFor(() => app.Screen.Contains("再試行"), "the failure");
         StringAssert.Contains(app.Screen, "日本語の題名");
         File.Delete(Path.Combine(_answers, "logged-out"));
@@ -214,7 +216,7 @@ public class PullRequestTests
         Answer("logged-out", "");
         using (var app = Open())
         {
-            StringAssert.Contains(app.Screen, "gh auth login");
+            StringAssert.Contains(string.Concat(app.RowsOf(app.Workbench.Sidebar)), "gh auth login");
             File.Delete(Path.Combine(_answers, "logged-out"));
             app.Press("enter");
             app.WaitFor(() => app.Screen.Contains("日本語の題名"), "the second attempt");
@@ -244,7 +246,7 @@ public class PullRequestTests
         try
         {
             if (origin is not null) app.Git("remote", "add", "origin", origin);
-            app.Workbench.Commands["pr.openDiff"].Execute(app.Workbench.View);
+            app.Workbench.Commands["pr.openDiff"].Run();
             app.WaitFor(() => app.Screen.Contains("プルリクエストを開く") && !app.Screen.Contains("読み込んでいます"), "the dialog");
             return app;
         }
@@ -272,7 +274,7 @@ public class PullRequestTests
         using var app = Ask("https://github.com/octo/app.git");
         app.Press("down", "up", "enter");
         app.WaitFor(() => app.Screen.Contains("オープン  hanako"), "the pull request");
-        app.Workbench.Commands["pr.openDiff"].Execute(app.Workbench.View);
+        app.Workbench.Commands["pr.openDiff"].Run();
         app.WaitFor(() => app.Screen.Contains("Fix the build"), "the list");
         app.ClickOn("Fix the build");
         app.WaitFor(() => app.Screen.Contains("octo/app #7"), "the other pull request");
@@ -297,7 +299,7 @@ public class PullRequestTests
     {
         Environment.SetEnvironmentVariable("PATH", _answers);
         using var app = new TestApp();
-        app.Workbench.Commands["pr.openDiff"].Execute(app.Workbench.View);
+        app.Workbench.Commands["pr.openDiff"].Run();
         app.WaitFor(() => app.Screen.Contains("git を実行できません"), "the reason");
         StringAssert.Contains(app.Screen, "URL を");
     }

@@ -3,6 +3,8 @@ import fcntl, os, pty, re, select, signal, struct, subprocess, termios, time
 import pyte
 COLS, ROWS = 120, 40
 STRIP = re.compile(rb"\x1b\[[<>=?][0-9;]*[umpqn]|\x1bP.*?\x1b\\|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;]* q|\x1b\[\?[0-9;]*\$p|\x1b_.*?\x1b\\", re.S)
+POINTER = re.compile(rb"\x1b\]22;([a-z-]*)\x1b\\")
+SHAPE = re.compile(rb"\x1b\[(\d) q")
 SYNC_END = b"\x1b[?2026l"
 ASKED = re.compile(rb"\x1b\[(?:6n|\?u|0?c|>1u)")
 
@@ -14,7 +16,7 @@ CUTS = re.compile(rb"(?<=\x1b\[)(?=6n|\?u|0?c|>1u|[^\x1b]+\Z)")
 # Terminals such as kitty and Ghostty report keys in another form to programs that ask for it. KEYS=kitty runs the checks as if in one of them.
 IS_KITTY = os.environ.get("KEYS") == "kitty"
 KEY = re.compile(r"\x1b\[200~.*?\x1b\[201~|\x1b\[[0-9;<?]*[A-Za-z~]|\x1bO[A-Z]|\x1b[^\x1b]|[\x00-\x1f]", re.S)
-KITTY_KEYS = {"\x1b": "\x1b[27u", "\x1b[Z": "\x1b[9;2u", "\x1bOR": "\x1b[13~", "\x1b[1;2R": "\x1b[13;2~", "\x00": "\x1b[32;5u", "\x1f": "\x1b[47;5u", "\r": "\r", "\t": "\t"}
+KITTY_KEYS = {"\x1b": "\x1b[27u", "\x1b[Z": "\x1b[9;2u", "\x1bOR": "\x1b[13~", "\x1b[1;2R": "\x1b[13;2~", "\x00": "\x1b[32;5u", "\x1f": "\x1b[47;5u", "\x1c": "\x1b[92;5u", "\r": "\r", "\t": "\t"}
 
 
 def as_kitty_reports(keys):
@@ -41,7 +43,7 @@ class Tui:
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLS, 0, 0))
         self.t0 = time.perf_counter() + 0.05
         self.screen = pyte.Screen(COLS, ROWS); self.stream = pyte.ByteStream(self.screen)
-        self.tail = b""; self._frames = []; self.visible = True; self.bytes = 0; self.alive = True; self.reports_keys = False; self.carry = b""; self.late = []; self.is_first_frame = True
+        self.tail = b""; self._frames = []; self.visible = True; self.bytes = 0; self.alive = True; self.reports_keys = False; self.carry = b""; self.late = []; self.is_first_frame = True; self.pointer = None; self.shape = None
     def _read(self):
         """Queues what the app has written. Nothing at all marks the end."""
         try: d = os.read(self.fd, 1 << 16)
@@ -52,6 +54,8 @@ class Tui:
         self.late += [(arrived, due, piece) for piece in (CUTS.split(d) if LAG else [d])]
     def _feed(self, data, arrived):
         self.bytes += len(data); self.tail += data
+        if pointers := POINTER.findall(self.tail): self.pointer = pointers[-1].decode()
+        if shapes := SHAPE.findall(self.tail): self.shape = int(shapes[-1])
         while True:
             i = self.tail.find(SYNC_END)
             if i < 0: break
@@ -124,6 +128,7 @@ class Tui:
         if not self._is_cursor_after(text): self.pump(10, until=lambda t: t._is_cursor_after(text))
         self.settle(0.05)
         assert self._is_cursor_after(text), f"{where}: the cursor is at {self._frames[-1][1:3]}, not after {text!r}"
+    def frame_count(self): return len(self._frames)
     def next_cursors(self, count):
         """Waits for that many frames and returns the cell of the cursor in each."""
         seen = len(self._frames)
@@ -140,6 +145,9 @@ class Tui:
     def press(self, *keys):
         """Sends raw key bytes one by one, letting the app react to each."""
         for key in keys: self.act(key)
+    def run(self, command):
+        """Runs a command that has no key."""
+        self.press("\x1bOP", command, "\r")
     def click(self, text, button=0):
         """Clicks the last cell of a text on the screen. Button 2 is the right one."""
         x, y = self.wait(text)
@@ -154,7 +162,16 @@ class Tui:
         t = subprocess.run(["ps", "-o", "time=", "-p", str(self.pid)], capture_output=True, text=True).stdout.strip()
         p = [float(x) for x in t.replace("-", ":").split(":")]; return sum(v * 60 ** i for i, v in enumerate(reversed(p)))
     def rss_mb(self): return int(subprocess.run(["ps", "-o", "rss=", "-p", str(self.pid)], capture_output=True, text=True).stdout or 0) // 1024
+    def close_window(self):
+        """Takes the terminal away from the app and waits until the app is gone."""
+        os.close(self.fd); self.fd = None
+        end = time.perf_counter() + 5
+        while os.waitpid(self.pid, os.WNOHANG)[0] == 0:
+            assert time.perf_counter() < end, "the app goes on without a terminal"
+            time.sleep(0.005)
+        self.pid = None
     def close(self):
-        try: os.kill(self.pid, signal.SIGKILL); os.waitpid(self.pid, 0)
+        try:
+            if self.pid: os.kill(self.pid, signal.SIGKILL); os.waitpid(self.pid, 0)
         except (ProcessLookupError, ChildProcessError): pass
-        os.close(self.fd)
+        if self.fd: os.close(self.fd)

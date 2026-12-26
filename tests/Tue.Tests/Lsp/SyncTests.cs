@@ -89,6 +89,23 @@ public class SyncTests
     }
 
     [TestMethod]
+    [DataRow("signatureHelp", """{ "signatures": [{ "label": "foo(a)", "parameters": [{ "label": [2] }] }] }""", "ctrl+k shift+i")]
+    [DataRow("formatting", """[{ "range": RANGE, "newText": null }]""", "shift+alt+f")]
+    [DataRow("completion", """[{ "label": null }]""", "ctrl+k space")]
+    [DataRow("definition", """[{ "range": RANGE }]""", "f12")]
+    public void An_answer_that_breaks_the_protocol_is_told_and_does_no_harm(string method, string answer, string key)
+    {
+        const string range = """{ "start": { "line": 0, "character": 0 }, "end": { "line": 0, "character": 3 } }""";
+        using var lsp = new LspApp($"\"textDocument/{method}\": {answer.Replace("RANGE", range)}, \"textDocument/hover\": {{ \"contents\": \"still there\" }}", files: ("a.fk", "foo"));
+        lsp.Open("a.fk");
+        lsp.App.Press(key);
+        lsp.App.WaitFor(() => lsp.App.Screen.Contains("言語サーバーの答え"), "the message");
+        lsp.App.Press("ctrl+k i");
+        lsp.App.WaitFor(() => lsp.App.Screen.Contains("still there"), "the next answer");
+        Assert.AreEqual("foo", lsp.App.Text);
+    }
+
+    [TestMethod]
     [DataRow("\"#exit\": 7", "終了コード 7")]
     [DataRow("\"#exitOn\": \"initialize\"", "終了コード 3")]
     public void A_server_that_ends_at_the_start_tells_why(string script, string reason)

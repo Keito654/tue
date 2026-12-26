@@ -1,5 +1,7 @@
 namespace Tue.Editing;
 
+readonly record struct Wrap(int Cells, int TabSize, bool InsideWords, int Beside = 0);
+
 static class TextWrap
 {
     const string NeverFirst = "、。，．・：；？！」』）］｝】〕〉》”’…‥ーｰ々ゝゞヽヾ〜～ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶｧｨｩｪｫｬｭｮｯﾞﾟ｡､｣･!),.:;?]}";
@@ -24,33 +26,35 @@ static class TextWrap
         }
     }
 
-    public static int[] Breaks(string line, int cells, int tabSize)
+    public static int[] Breaks(string line, Wrap wrap)
     {
-        if (line.Length <= cells && !line.AsSpan().ContainsAnyExceptInRange(' ', '~')) return [];
+        var (cells, tabSize, inside, _) = wrap;
+        if (cells <= 0 || line.Length <= cells && !line.AsSpan().ContainsAnyExceptInRange(' ', '~')) return [];
         if (CellText.Width(line, tabSize) <= cells) return [];
-        var end = RowEnd(line, 0, cells, tabSize);
+        var end = RowEnd(line, 0, cells, tabSize, inside);
         if (end >= line.Length) return [];
-        var next = RowEnd(line, end, cells, tabSize);
+        var next = RowEnd(line, end, cells, tabSize, inside);
         if (next >= line.Length) return [end];
         var breaks = new List<int> { end, next };
-        for (end = RowEnd(line, next, cells, tabSize); end < line.Length; end = RowEnd(line, end, cells, tabSize)) breaks.Add(end);
+        for (end = RowEnd(line, next, cells, tabSize, inside); end < line.Length; end = RowEnd(line, end, cells, tabSize, inside)) breaks.Add(end);
         return [.. breaks];
     }
 
-    public static void AppendBreaks(string line, int cells, int tabSize, int lineIndex, List<int> rows, List<int> starts)
+    public static void AppendBreaks(string line, Wrap wrap, int lineIndex, List<int> rows, List<int> starts)
     {
+        var (cells, tabSize, inside, _) = wrap;
         rows.Add(lineIndex);
         starts.Add(0);
         if (line.Length <= cells && !line.AsSpan().ContainsAnyExceptInRange(' ', '~')) return;
         if (CellText.Width(line, tabSize) <= cells) return;
-        for (var end = RowEnd(line, 0, cells, tabSize); end < line.Length; end = RowEnd(line, end, cells, tabSize))
+        for (var end = RowEnd(line, 0, cells, tabSize, inside); end < line.Length; end = RowEnd(line, end, cells, tabSize, inside))
         {
             rows.Add(lineIndex);
             starts.Add(end);
         }
     }
 
-    static int RowEnd(string text, int start, int cells, int tabSize)
+    static int RowEnd(string text, int start, int cells, int tabSize, bool insideWords = false)
     {
         var walker = new CellText.Walker(text.AsSpan(start), tabSize);
         var lastBreak = start;
@@ -59,8 +63,9 @@ static class TextWrap
             var at = start + walker.Column;
             if (text[at] == '\n') return at;
             if (at == start) continue;
-            if (CanBreak(text[at - 1], text[at])) lastBreak = at;
+            if (!insideWords && CanBreak(text[at - 1], text[at])) lastBreak = at;
             if (walker.Cell + walker.Width <= cells) continue;
+            if (insideWords) return at;
             // One space may hang over the edge, so that the next row starts with a word.
             var next = start + walker.EndColumn;
             return text[at] == ' ' && next < text.Length ? next : lastBreak > start ? lastBreak : at;

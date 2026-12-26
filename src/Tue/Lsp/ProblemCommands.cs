@@ -7,10 +7,14 @@ static class ProblemCommands
 {
     public static void Register(Workbench workbench, LanguageServers servers)
     {
-        workbench.Commands.Add("problems.show", "問題の一覧", "ctrl+l p", Scope.App, Show);
-        workbench.Commands.Add("problems.next", "次の問題へ移動", "f8", Scope.Editor, () => Step(1));
-        workbench.Commands.Add("problems.prev", "前の問題へ移動", "shift+f8", Scope.Editor, () => Step(-1));
-        workbench.AddStatus(new(Count, Show), left: true);
+        workbench.Commands.Add("problems.next", "次の問題へ移動", "f8|alt+f8", Scope.Editor, () => Step(1));
+        workbench.Commands.Add("problems.prev", "前の問題へ移動", "shift+f8|shift+alt+f8", Scope.Editor, () => Step(-1));
+        PlacesPanel panel = null!;
+        panel = new PlacesPanel(workbench, "problems", "問題", "問題はありません") { Shown = Fill };
+        workbench.BottomPanels.Add(panel);
+        workbench.Commands.Add("panel.problems", "問題のパネル", "ctrl+shift+m|shift+cmd+m|ctrl+k shift+m", Scope.App, Toggle);
+        workbench.AddStatus(new(Count, Toggle), left: true);
+        servers.ProblemsChanged += () => { if (panel.IsShown) Fill(); };
 
         string Count()
         {
@@ -23,11 +27,13 @@ static class ProblemCommands
             return $"{(errors > 0 ? $"エラー {errors}" : "")}  {(warnings > 0 ? $"警告 {warnings}" : "")}".Trim();
         }
 
-        void Show()
+        void Fill() => panel.Show([.. servers.Problems.Where(found => found.Problem.IsSerious).OrderBy(found => found.Problem.Severity).ThenBy(found => found.Path, StringComparer.Ordinal).ThenBy(found => found.Problem.Span.Start)
+            .Select(found => workbench.RowOf(new(found.Path, found.Problem.Span), found.Problem.Message, found.Problem.Severity.ColorOf(), () => workbench.OpenFile(found.Path, found.Problem.Span.Start, preview: true)))]);
+
+        void Toggle()
         {
-            var problems = servers.Problems.Where(found => found.Problem.IsSerious).OrderBy(found => found.Problem.Severity).ThenBy(found => found.Path, StringComparer.Ordinal).ThenBy(found => found.Problem.Span.Start).ToArray();
-            if (problems.Length == 0) workbench.Info("問題はありません");
-            else Picker.Show(workbench, "問題の一覧", "ファイル名やメッセージで絞り込み", [.. problems.Select(found => workbench.RowOf(new(found.Path, found.Problem.Span), found.Problem.Message, found.Problem.Severity.ColorOf(), () => workbench.OpenFile(found.Path, found.Problem.Span.Start, preview: true)))]);
+            if (workbench.IsBottomPanelVisible && panel.FocusTarget.HasFocus) workbench.ShowBottomPanel(false);
+            else workbench.ShowPanel(panel);
         }
 
         void Step(int step)
@@ -41,7 +47,7 @@ static class ProblemCommands
 
     public static string Shown(this Workbench workbench, string path) => Path.GetRelativePath(workbench.Root, path) is var inside && inside.StartsWith("..", StringComparison.Ordinal) ? path : inside;
 
-    public static ListRow RowOf(this Workbench workbench, Location place, string text, XenoAtom.Terminal.UI.Color color, Action open)
+    public static ListRow RowOf(this Workbench workbench, Location place, string text, Tone color, Action open)
     {
         return new(($"{workbench.Shown(place.Path)}:{place.Span.Start.Line + 1}  ", Palette.Text), (text.ReplaceLineEndings(" "), color)) { Open = open };
     }

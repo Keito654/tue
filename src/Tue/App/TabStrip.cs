@@ -1,4 +1,3 @@
-using System.Text;
 using Tue.Editing;
 using XenoAtom.Terminal;
 using XenoAtom.Terminal.UI;
@@ -11,85 +10,175 @@ using XenoAtom.Terminal.UI.Styling;
 
 namespace Tue.App;
 
-readonly record struct TabLabel(string Text, bool IsDirty = false, bool IsPreview = false, bool CanClose = true);
+readonly record struct TabLabel(string Text, FileIcon? Icon = null, bool IsDirty = false, bool IsPreview = false, bool CanClose = true);
 
-sealed class TabStrip : Visual
+sealed class TabStrip : Visual, IFramed, IHasPointerShape
 {
-    readonly Func<(IReadOnlyList<TabLabel> Tabs, int Selected, bool Active)> _state;
-    readonly State<int> _version = new(0);
-    int _pressed = -1;
+    public const int Rows = 3;
 
-    public TabStrip(Func<(IReadOnlyList<TabLabel>, int, bool)> state)
+    const int WidestName = 32;
+    const int ArrowCells = 3;
+    const int MenuCells = 4;
+    const int WheelCells = 6;
+    const int LeastRoomWithArrows = 14;
+
+    readonly record struct Place(int Tab, string Name, int Start, int End);
+    readonly record struct Layout(IReadOnlyList<TabLabel> Tabs, int Selected, Place[] Places, int Left, int Right, bool HasMoreLeft, bool HasMoreRight);
+
+    readonly Func<(IReadOnlyList<TabLabel> Tabs, int Selected)> _state;
+    readonly State<int> _version = new(0);
+    int _offset;
+    int? _leftBehind;
+    int _pressed = -1;
+    bool _isDragging;
+
+    public TabStrip(Func<(IReadOnlyList<TabLabel>, int)> state)
     {
         _state = state;
         HorizontalAlignment = Align.Stretch;
+        VerticalAlignment = Align.Stretch;
     }
 
-    public Action<int>? Select { get; init; }
-    public Action<int>? Close { get; init; }
-    public Action<int>? Pin { get; init; }
-    public Action<int, int>? Move { get; init; }
-    public Func<int, IEnumerable<MenuItem>>? Menu { get; init; }
+    public required Action<int> Select { get; init; }
+    public required Action<int> Close { get; init; }
+    public required Action<int> Pin { get; init; }
+    public required Action<int, int> Move { get; init; }
+    public required Func<int, IEnumerable<MenuItem>> Menu { get; init; }
+    public required Func<bool> IsHighlighted { get; init; }
 
+    public bool IsPressed => _pressed >= 0;
     public void Redraw() => _version.Value++;
 
     protected override SizeHints MeasureCore(in LayoutConstraints constraints)
-        => SizeHints.Flex(new Size(0, 1), new Size(0, 1), new Size(int.MaxValue, 1), 1, 0, 1, 0);
+        => SizeHints.Flex(new Size(0, 1), new Size(0, 1), new Size(int.MaxValue, Rows), 1, 0, 1, 0);
 
-    /// <summary>Works out which tabs fit and where they stand. A click asks again, because tabs may have come and gone since they were drawn.</summary>
-    List<(int Tab, string Text, int Start, int End)> Place(IReadOnlyList<TabLabel> tabs, int selected)
+    Layout Lay()
     {
-        var texts = tabs.Select(t => $" {(t.IsDirty ? "● " : "")}{CellText.Fit(t.Text, 28)} {(t.CanClose ? "✕ " : "")}").ToArray();
-        var first = 0;
-        var width = texts.Take(selected + 1).Sum(t => CellText.Width(t, 4));
-        while (first < selected && width > Bounds.Width - 2) width -= CellText.Width(texts[first++], 4);
-        var places = new List<(int, string, int, int)>();
-        var at = Bounds.X + (first > 0 ? 1 : 0);
-        for (var i = first; i < texts.Length && at + CellText.Width(texts[i], 4) is var end && end <= Bounds.Right; i++, at = end) places.Add((i, texts[i], at, end));
-        return places;
+        var (tabs, selected) = _state();
+        var places = new Place[tabs.Count];
+        var total = 0;
+        for (var i = 0; i < places.Length; i++)
+        {
+            var (tab, name) = (tabs[i], CellText.Fit(tabs[i].Text, WidestName));
+            var width = CellText.Width(name, 4) + 2 + (tab.IsDirty ? 2 : 0) + (tab.Icon is null ? 0 : 2) + (i != selected ? 0 : tab.CanClose ? 4 : 2);
+            places[i] = new(i, name, total, total += width);
+        }
+        var room = Math.Max(0, Bounds.Width - MenuCells);
+        var arrows = total > room && room >= LeastRoomWithArrows ? ArrowCells : 0;
+        room = Math.Max(0, room - 2 * arrows);
+        if (_leftBehind != selected) _leftBehind = null;
+        if (selected >= 0 && _leftBehind is null && _pressed < 0) _offset = Math.Min(Math.Max(_offset, places[selected].End - room), places[selected].Start);
+        _offset = Math.Clamp(_offset, 0, Math.Max(0, total - room));
+        var left = Bounds.X + arrows;
+        return new(tabs, selected, [.. places.Select(place => place with { Start = place.Start + left - _offset, End = place.End + left - _offset })], left, left + room, arrows > 0 && _offset > 0, arrows > 0 && total - _offset > room);
+    }
+
+    public void AddLines(FrameLines lines)
+    {
+        var (r, layout) = (Bounds, Lay());
+        var line = r.Bottom - 1;
+        if (r.Height < Rows || layout.Selected < 0 || layout.Places[layout.Selected] is var (_, _, start, end) && (start >= layout.Right || end <= layout.Left))
+            lines.AddHorizontal(r.X, line, r.Width);
+        else
+        {
+            var (from, to) = (Math.Max(start, layout.Left), Math.Min(end, layout.Right));
+            lines.AddHorizontal(from, r.Y, to - from, joins: false);
+            if (from == start) lines.AddVertical(start, r.Y, Rows);
+            if (to == end) lines.AddVertical(end - 1, r.Y, Rows);
+            lines.AddHorizontal(r.X, line, from - r.X + (from == start ? 1 : 0));
+            lines.AddHorizontal(to == end ? end - 1 : to, line, r.Right - to + (to == end ? 1 : 0));
+        }
+        if (IsHighlighted()) lines.Color(r, Palette.BorderActive);
     }
 
     protected override void RenderOverride(CellBuffer buffer)
     {
         _ = _version.Value;
-        var (tabs, selected, active) = _state();
-        for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y, new Rune(' '), Palette.PanelBase);
-        var places = Place(tabs, selected);
-        foreach (var (tab, text, start, _) in places)
+        if (Bounds.Height < Rows) return;
+        var (y, layout) = (Bounds.Y + 1, Lay());
+        foreach (var (at, name, start, _) in layout.Places)
         {
-            var style = tab == selected ? Palette.Base.WithForeground(active ? Palette.Accent : Palette.Text) : Palette.PanelBase.WithForeground(Palette.Muted);
-            if (tabs[tab].IsPreview) style |= TextStyle.Italic;
-            if (tab == selected && active) style |= TextStyle.Bold;
-            buffer.Write(start, Bounds.Y, text, style);
+            var (tab, isSelected, x) = (layout.Tabs[at], at == layout.Selected, start);
+            var style = isSelected ? Palette.ActiveTab : Palette.InactiveTab;
+            x += isSelected ? 2 : 1;
+            if (tab.IsDirty) Write($"{Icons.Dirty} ", style.WithForeground(Palette.Warning));
+            if (tab.Icon is var (glyph, color)) Write($"{glyph} ", style.WithForeground(color));
+            Write(name, tab.IsPreview ? style | TextStyle.Italic : style);
+            if (isSelected && tab.CanClose) Write($" {Icons.Close}", style);
+
+            void Write(string text, Style style)
+            {
+                var walker = new CellText.Walker(text, 4);
+                while (walker.MoveNext())
+                    if (x + walker.Cell >= layout.Left && x + walker.EndCell <= layout.Right) buffer.WriteText(x + walker.Cell, y, CellText.Visible(walker.Element), style);
+                x += walker.EndCell;
+            }
         }
-        var (hasMoreLeft, hasMoreRight) = places.Count > 0 ? (places[0].Tab > 0, places[^1].Tab < tabs.Count - 1) : (false, tabs.Count > 0);
-        if (hasMoreLeft) buffer.Write(Bounds.X, Bounds.Y, "‹", Palette.PanelBase.WithForeground(Palette.Muted));
-        if (hasMoreRight) buffer.Write(Bounds.Right - 1, Bounds.Y, "›", Palette.PanelBase.WithForeground(Palette.Muted));
+        if (layout.HasMoreLeft) buffer.SetCell(Bounds.X + 1, y, Icons.ArrowLeft, Palette.Base.WithForeground(Palette.Muted));
+        if (layout.HasMoreRight) buffer.SetCell(layout.Right + 1, y, Icons.ArrowRight, Palette.Base.WithForeground(Palette.Muted));
     }
 
-    (int Tab, bool IsClose)? HitTest(int x)
+    enum Part { Tab, Close, ToLeft, ToRight }
+
+    (Part Part, int Tab)? Hit(int x, int y)
     {
-        var (tabs, selected, _) = _state();
-        foreach (var (tab, _, start, end) in Place(tabs, selected)) if (x >= start && x < end) return (tab, tabs[tab].CanClose && x == end - 2);
+        if (Bounds.Height < Rows || y != Bounds.Y + 1) return null;
+        var layout = Lay();
+        if (x < layout.Left) return layout.HasMoreLeft ? (Part.ToLeft, layout.Selected - 1) : null;
+        if (x >= layout.Right) return layout.HasMoreRight && x < layout.Right + ArrowCells ? (Part.ToRight, layout.Selected + 1) : null;
+        foreach (var (tab, _, start, end) in layout.Places)
+            if (x >= start && x < end) return (tab == layout.Selected && layout.Tabs[tab].CanClose && x == end - 3 ? Part.Close : Part.Tab, tab);
         return null;
     }
 
+    public string? ShapeAt(int x, int y) => _isDragging ? "grabbing" : Hit(x, y) is null ? null : "pointer";
+
     protected override void OnPointerPressed(PointerEventArgs e)
     {
-        if (HitTest(e.UiX) is not var (tab, isClose)) return;
+        if (Hit(e.UiX, e.UiY) is not var (part, tab)) return;
         e.Handled = true;
-        if (e.IsSecondReport()) { if (e.Button == TerminalMouseButton.Left && _pressed == tab) Pin?.Invoke(tab); }
-        else if (e.Button == TerminalMouseButton.Right) { if (Menu is not null) ContextMenu.Show(this, Menu(tab), e.UiX, e.UiY); }
-        else if (isClose || e.Button == TerminalMouseButton.Middle) { if (_state().Tabs[tab].CanClose) Close?.Invoke(tab); }
-        else { _pressed = tab; Select?.Invoke(tab); }
+        var tabs = _state().Tabs;
+        if (part is Part.ToLeft or Part.ToRight) { if (!e.IsSecondReport() && tab >= 0 && tab < tabs.Count) { _leftBehind = null; Select(tab); } }
+        else if (e.IsSecondReport()) { if (e.Button == TerminalMouseButton.Left && _pressed == tab) Pin(tab); }
+        else if (e.Button == TerminalMouseButton.Right) ContextMenu.Show(this, Menu(tab), e.UiX, e.UiY);
+        else if (part == Part.Close || e.Button == TerminalMouseButton.Middle) { if (tabs[tab].CanClose) Close(tab); }
+        else { _pressed = tab; Select(tab); }
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
-        if (_pressed < 0 || Move is null || HitTest(e.UiX) is not var (over, _) || over == _pressed) return;
+        // The pressed tab is the selected one, unless it has closed or the user went to another since.
+        if (_pressed >= 0 && _pressed != _state().Selected) (_pressed, _isDragging) = (-1, false);
+        if (_pressed < 0) return;
+        _isDragging = true;
+        if (Hit(e.UiX, Bounds.Y + 1) is not (Part.Tab or Part.Close, var over) || over == _pressed) return;
+        var places = Lay().Places;
+        var width = places[_pressed].End - places[_pressed].Start;
+        // The tab moves only when it lands under the pointer. Next to a wider one it would jump back and forth.
+        if (over > _pressed ? e.UiX < places[over].End - width : e.UiX >= places[over].Start + width) return;
         Move(_pressed, over);
         _pressed = over;
     }
 
-    protected override void OnPointerReleased(PointerEventArgs e) => _pressed = -1;
+    protected override void OnPointerReleased(PointerEventArgs e)
+    {
+        if (_pressed < 0) return;
+        (_pressed, _isDragging) = (-1, false);
+        // The tabs did not scroll during the drag, so a wide one may stick out until now.
+        Scrolled();
+    }
+
+    void Scrolled()
+    {
+        Redraw();
+        Frame.Around(this)?.Redraw();
+    }
+
+    protected override void OnPointerWheel(PointerEventArgs e)
+    {
+        e.Handled = true;
+        _leftBehind = Lay().Selected;
+        _offset += e.WheelDelta > 0 ? -WheelCells : WheelCells;
+        Scrolled();
+    }
 }

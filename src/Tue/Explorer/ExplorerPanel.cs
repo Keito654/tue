@@ -14,23 +14,30 @@ sealed class ExplorerPanel : IPanel
 {
     readonly Workbench _workbench;
     readonly RowList _list;
-    readonly InputBox _filter = new("名前で絞り込み");
-    readonly DockRow _filterRow;
+    readonly InputBox _filter;
+    readonly VStack _filterRow;
     FileTree _tree;
     GitStatus _status = new();
-    FileNode? _moving;
+    /// <summary>What was copied or cut here. It is not in the clipboard of the system, because terminals only pass on text.</summary>
+    (string Path, bool IsCut)? _held;
     int _seen;
     bool _isAskingGit;
     bool _askGitAgain;
+    string? _revealed;
 
     public ExplorerPanel(Workbench workbench)
     {
         _workbench = workbench;
         _tree = NewTree();
-        _list = new RowList { Count = () => _tree.Rows.Count, Draw = Draw, Pressed = OnPressed, DoubleClicked = OnDoubleClicked, Key = OnKey, Typed = OnTyped, Placeholder = () => "一致するファイルはありません" };
+        _filter = new InputBox("名前で絞り込み") { HasPrompt = true, Actions = [new(() => Icons.Close, CloseFilter)] };
+        _list = new RowList
+        {
+            Scope = Scope.Explorer, Count = () => _tree.Rows.Count, Draw = Draw, Pressed = OnPressed, DoubleClicked = OnDoubleClicked, Key = OnKey, Typed = OnTyped, Placeholder = () => "一致するファイルはありません",
+            ShowsSelection = () => _list!.HasFocus || _filter.HasFocus, IsMarked = row => _tree.Rows[row] is { IsFolder: false } file && file.Path == ActivePath,
+        };
         _filter.Intercept = OnFilterKey;
         _filter.Edited += ApplyFilter;
-        _filterRow = new DockRow(_filter, new Chip("✕", CloseFilter)) { IsVisible = false };
+        _filterRow = new VStack(_filter, new Divider()) { IsVisible = false };
         View = new DockLayout(_filterRow, _list, null);
         _list.Select(0);
         workbench.RootChanged += () =>
@@ -43,20 +50,37 @@ sealed class ExplorerPanel : IPanel
         workbench.SettingsChanged += () => Change(() => _tree.InvalidateRows());
         workbench.FilesChanged += () => { if (IsShown) OnShown(); };
         workbench.Tick += OnTick;
+        workbench.ActiveEditorChanged += () => { _list.Redraw(); FollowActiveFile(); };
     }
 
-    public string Title => "エクスプローラー";
+    public string Id => "explorer";
+    public string Title => "ファイル";
+    public Icon? Icon => Icons.PanelExplorer;
     public Visual View { get; }
     public Visual FocusTarget => _filterRow.IsVisible ? _filter : _list;
-    public IEnumerable<MenuItem> Menu => MenuOf(Current ?? _tree.Root);
+    public IEnumerable<MenuItem> Menu
+    {
+        get
+        {
+            var node = Current ?? _tree.Root;
+            return
+            [
+                _workbench.Commands.Entry("sidebar.search"), MenuItem.Separator(),
+                Item("explorer.newFile", () => NewFile(node)), Item("explorer.newFolder", () => NewFolder(node)), Item("explorer.refresh", Reload, "R"), MenuItem.Separator(),
+                Item("explorer.collapseAll", CollapseAll), Item("explorer.find", OpenFilter, "/"), _workbench.Commands.Entry("explorer.revealActiveFile"),
+            ];
+        }
+    }
 
     bool IsShown => _workbench.Sidebar.IsVisible && _workbench.Sidebar.Current == this;
+    string? ActivePath => _workbench.ActiveTab?.Document?.Path;
     FileNode? Current => _list.Selected >= 0 && _list.Selected < _tree.Rows.Count ? _tree.Rows[_list.Selected] : null;
 
     FileTree NewTree() => new(_workbench.Root)
     {
         IsHidden = node => !_workbench.Settings.Explorer.ShowHidden && node.Name.StartsWith('.')
             || !_workbench.Settings.Explorer.ShowGitIgnored && _status.Of(node.RelativePath) == FileState.Ignored,
+        JoinsFolders = () => _workbench.Settings.Explorer.CompactFolders,
     };
 
     void Change(Action change)
@@ -71,6 +95,7 @@ sealed class ExplorerPanel : IPanel
     public void OnShown()
     {
         Refresh();
+        FollowActiveFile();
         AskGit();
     }
 
@@ -82,7 +107,7 @@ sealed class ExplorerPanel : IPanel
         return true;
     }
 
-    void Reload()
+    public void Reload()
     {
         Refresh(all: true);
         AskGit();
@@ -119,28 +144,52 @@ sealed class ExplorerPanel : IPanel
     void Draw(CellBuffer buffer, int row, Rectangle area, Style style)
     {
         var node = _tree.Rows[row];
-        var x = area.X + 1 + Math.Min(node.Depth * 2, area.Width / 2);
-        if (node.IsFolder) buffer.Write(x, area.Y, node.IsExpanded || _tree.Filter.Length > 0 ? "⌄" : "›", style.WithForeground(Palette.Muted));
-        var label = CellText.Fit(node.Label, area.Right - x - 2);
-        buffer.Write(x + 2, area.Y, label, style.WithForeground(ColorOf(node)));
+        var x = area.X + IndentOf(node, area.Width);
+        if (node.IsFolder) buffer.Write(x, area.Y, node.IsExpanded || _tree.Filter.Length > 0 ? Icons.ChevronDown : Icons.ChevronRight, style);
+        x = area.X + LabelStart(node, area.Width);
+        var color = ColorOf(node);
+        if (IconOf(node) is { } icon) buffer.Write(x - 2, area.Y, icon.Glyph, Palette.Tint(style, color == Palette.Muted ? color : icon.Color));
+        var label = CellText.Fit(string.Join('/', _tree.FoldersOf(node).Select(each => each.Label)), area.Right - x);
+        buffer.Write(x, area.Y, label, Palette.Tint(style, color));
         if (node.Error is not { } error) return;
-        x += 3 + CellText.Width(label, 4);
-        buffer.Write(x, area.Y, CellText.Fit(error, area.Right - x), style.WithForeground(Palette.Danger));
+        x += 1 + CellText.Width(label, 4);
+        buffer.Write(x, area.Y, CellText.Fit(error, area.Right - x), Palette.Tint(style, Palette.Danger));
     }
 
-    Color ColorOf(FileNode node) => _status.Of(node.RelativePath) switch
+    bool HasFolderIcons => _workbench.Settings.Explorer.FolderIcons;
+
+    FileIcon? IconOf(FileNode node) => !node.IsFolder ? Icons.OfFile(node.Name) : HasFolderIcons && node.Parent is not null ? Icons.OfFolder(node.Name, node.IsExpanded) : null;
+
+    int IndentOf(FileNode node, int width) => Math.Min(_tree.DepthOf(node) * 2, width / 2);
+
+    int LabelStart(FileNode node, int width)
+        => IndentOf(node, width) + (node.IsFolder || (HasFolderIcons && Icons.OfFile(node.Name) is not null) ? 2 : 0) + (IconOf(node) is null ? 0 : 2);
+
+    Tone ColorOf(FileNode node)
     {
-        FileState.Ignored => Palette.Muted,
-        _ when !_workbench.Settings.Explorer.GitStatusColors => Palette.Text,
-        FileState.Added => Palette.Success,
-        FileState.Modified => Palette.Warning,
-        FileState.Conflicted => Palette.Conflict,
-        _ => Palette.Text,
-    };
+        var state = _status.Of(node.RelativePath);
+        if (state == FileState.Ignored || node.Name is ".git" or ".jj" || _held == (node.Path, true)) return Palette.Muted;
+        var settings = _workbench.Settings.Explorer;
+        return settings.GitStatusColors ? Palette.Of(state, settings.DimStagedGitColors) : Palette.Text;
+    }
+
+    FileNode NodeAt(FileNode row, int x)
+    {
+        var end = LabelStart(row, _list.RowWidth);
+        var folders = _tree.FoldersOf(row);
+        if (x < end) return row;
+        foreach (var folder in folders)
+        {
+            end += CellText.Width(folder.Label, 4) + 1;
+            if (x < end) return folder;
+        }
+        return row;
+    }
 
     bool OnKey(KeyEventArgs e)
     {
         if (e.Key == TerminalKey.Escape && _filterRow.IsVisible) { CloseFilter(); return true; }
+        if (e.Key == TerminalKey.Escape && _held is { IsCut: true }) { Hold(null); return true; }
         if (Current is not { } node) return false;
         switch (e.Key)
         {
@@ -163,7 +212,8 @@ sealed class ExplorerPanel : IPanel
             case "j": _list.Move(TerminalKey.Down); break;
             case "h" when Current is { } node: Leave(node); break;
             case "l" when Current is { } node: Enter(node); break;
-            case " " when Current is { } node: Open(node); break;
+            case " " when Current is { IsFolder: false } file: _workbench.OpenFile(file.Path, preview: true, focus: false); break;
+            case " " when Current is { } folder: Open(folder); break;
             // Many terminals do not report Shift+Enter, and the menu has the only way to rename or delete by key.
             case "m" or "M" when Current is { } node: ShowMenu(node); break;
         }
@@ -175,7 +225,7 @@ sealed class ExplorerPanel : IPanel
     void Leave(FileNode node)
     {
         if (node is { IsFolder: true, IsExpanded: true } && _tree.Filter.Length == 0) Toggle(node);
-        else if (node.Parent is { } parent) _list.Select(_tree.RowOf(parent));
+        else if (_tree.FoldersOf(node)[0].Parent is { } parent) _list.Select(_tree.RowOf(parent));
     }
 
     void Enter(FileNode node)
@@ -205,10 +255,10 @@ sealed class ExplorerPanel : IPanel
     void OnPressed(int row, PointerEventArgs e)
     {
         var node = row < 0 ? _tree.Root : _tree.Rows[row];
-        if (e.Button == TerminalMouseButton.Right) ContextMenu.Show(_list, MenuOf(node), e.UiX, e.UiY);
+        if (e.Button == TerminalMouseButton.Right) ContextMenu.Show(_list, MenuOf(row < 0 ? node : NodeAt(node, e.LocalX)), e.UiX, e.UiY);
         else if (e.Button != TerminalMouseButton.Left || row < 0) return;
         else if (node.IsFolder) Toggle(node);
-        else _workbench.OpenFile(node.Path, preview: true, focus: false);
+        else _workbench.OpenFile(node.Path, preview: true, focus: _workbench.Settings.Editor.FocusOnOpen);
     }
 
     void OnDoubleClicked(int row, PointerEventArgs e)
@@ -216,7 +266,7 @@ sealed class ExplorerPanel : IPanel
         if (_tree.Rows[row] is { IsFolder: false } file) Open(file);
     }
 
-    void OpenFilter()
+    public void OpenFilter()
     {
         _filterRow.IsVisible = true;
         _workbench.Focus(_filter);
@@ -257,73 +307,140 @@ sealed class ExplorerPanel : IPanel
         }
     }
 
-    static MenuItem Item(string name, Action run, string shortcut = "") => new(name, run) { Shortcut = shortcut };
+    MenuItem Item(string id, Action run, string? shortcut = null, bool isEnabled = true)
+        => new(_workbench.Commands[id].Title, run) { Shortcut = shortcut ?? _workbench.Commands.ShortcutOf(id) ?? "", IsEnabled = isEnabled };
+
+    static FileNode FolderOf(FileNode node) => node.IsFolder ? node : node.Parent!;
 
     IEnumerable<MenuItem> MenuOf(FileNode node)
     {
-        var folder = node.IsFolder ? node : node.Parent!;
-        yield return Item("新しいファイル…", () => Ask($"{folder.Label} に新しいファイルを作成", "", name =>
+        var folder = FolderOf(node);
+        yield return new("開く", () => Open(node));
+        yield return Item("explorer.openToSide", () => OpenToSide(node), isEnabled: !node.IsFolder);
+        yield return MenuItem.Separator();
+        yield return Item("explorer.newFile", () => NewFile(folder));
+        yield return Item("explorer.newFolder", () => NewFolder(folder));
+        yield return MenuItem.Separator();
+        yield return Item("explorer.cut", () => Cut(node), isEnabled: node.Parent is not null);
+        yield return Item("explorer.copy", () => Copy(node), isEnabled: node.Parent is not null);
+        yield return Item("explorer.paste", () => Paste(node), isEnabled: _held is { } held && (!held.IsCut || !FileNames.IsSameOrUnder(folder.Path, held.Path) && !FileNames.IsSame(folder.Path, Path.GetDirectoryName(held.Path)!)));
+        yield return MenuItem.Separator();
+        yield return Item("explorer.copyAbsolutePath", () => CopyPath(node));
+        yield return Item("explorer.copyRelativePath", () => CopyRelativePath(node));
+        yield return MenuItem.Separator();
+        yield return Item("explorer.reveal", () => ShowInFileManager(node));
+        yield return MenuItem.Separator();
+        if (node.Parent is not null)
         {
-            var path = Path.Combine(folder.Path, name);
-            FileOperations.CreateFile(path);
-            _workbench.NotifyFilesChanged();
-            Reveal(path);
-            _workbench.OpenFile(path);
-        }));
-        yield return Item("新しいフォルダ…", () => Ask($"{folder.Label} に新しいフォルダを作成", "", name =>
-        {
-            FileOperations.CreateFolder(Path.Combine(folder.Path, name));
-            _workbench.NotifyFilesChanged();
-            Reveal(Path.Combine(folder.Path, name));
-        }));
-        if (_moving is { } moving && _tree.RowOf(moving) >= 0 && folder != moving.Parent && !FileNames.IsSameOrUnder(folder.Path, moving.Path))
-            yield return Item($"{CellText.Fit(moving.Label, 30)} をここに移動", () => _workbench.Post(() => Move(moving, folder)));
-        if (node.Parent is { } parent)
-        {
+            yield return Item("explorer.rename", () => Rename(node));
+            yield return Item("explorer.duplicate", () => Duplicate(node));
+            yield return Item("explorer.delete", () => Delete(node));
             yield return MenuItem.Separator();
-            yield return Item("名前の変更…", () => Ask($"{node.Label} の名前を変更", node.Label, name =>
-            {
-                if (name == node.Label) return;
-                var (from, to) = (node.Path, Path.TrimEndingDirectorySeparator(Path.GetFullPath(name, parent.Path)));
-                if (FileNames.IsSame(from, to) && FileNames.Compose(Path.GetFileName(to)) == node.Label) return;
-                FileOperations.Rename(from, to);
-                if (Path.GetDirectoryName(to) is { } dir && FileNames.IsSame(dir, parent.Path)) _tree.Rename(node, Path.GetFileName(to));
-                _workbench.OnPathRenamed(from, to);
-                Reveal(to);
-            }));
-            yield return Item("移動", () =>
-            {
-                _moving = node;
-                _workbench.Info($"移動先のフォルダのメニューで「ここに移動」を選んでください: {node.Label}");
-            });
-            yield return Item("複製", () => _workbench.Start(() => Task.FromResult(FileOperations.Duplicate(node.Path)), path =>
-            {
-                _workbench.NotifyFilesChanged();
-                Reveal(path);
-                _workbench.Info($"{Path.GetFileName(path)} を作成しました");
-            }));
-            yield return Item("削除…", () => AskToDelete(node));
         }
-        yield return MenuItem.Separator();
-        yield return Item("ファイルマネージャーで開く", () => _workbench.Start(async () => { await FileManager.OpenAsync(node.Path).ConfigureAwait(false); return true; }, _ => { }));
-        yield return Item("パスをコピー", () => Copy(node.Path));
-        yield return Item("相対パスをコピー", () => Copy(node.Parent is null ? "." : node.RelativePath.Replace('/', Path.DirectorySeparatorChar)));
-        yield return MenuItem.Separator();
-        yield return Item("絞り込み", OpenFilter, "/");
-        yield return Item("最新の状態に更新", Reload, "R");
+        yield return Item("explorer.find", OpenFilter, "/");
+        yield return Item("explorer.refresh", Reload, "R");
+        yield return Item("explorer.collapseAll", CollapseAll);
         yield return _workbench.Commands.Entry("explorer.revealActiveFile");
     }
 
-    void Move(FileNode node, FileNode folder)
+    public Action OnCurrent(Action<FileNode> run) => () => { if (Current is { } node) run(node); };
+
+    public void OpenToSide(FileNode node)
     {
-        var (from, to) = (node.Path, Path.Combine(folder.Path, node.Name));
-        FileOperations.Rename(from, to);
-        _workbench.OnPathRenamed(from, to);
-        Reveal(to);
-        _workbench.Info($"{node.Label} を {folder.Label} に移動しました");
+        if (!node.IsFolder) _workbench.OpenFile(node.Path, aside: true);
     }
 
-    void Copy(string path)
+    public void NewFile(FileNode node) => Ask($"{FolderOf(node).Label} に新しいファイルを作成", "", name =>
+    {
+        var path = Path.Combine(FolderOf(node).Path, name);
+        FileOperations.CreateFile(path);
+        _workbench.NotifyFilesChanged();
+        Reveal(path);
+        _workbench.OpenFile(path);
+    });
+
+    public void NewFolder(FileNode node) => Ask($"{FolderOf(node).Label} に新しいフォルダを作成", "", name =>
+    {
+        var path = Path.Combine(FolderOf(node).Path, name);
+        FileOperations.CreateFolder(path);
+        _workbench.NotifyFilesChanged();
+        Reveal(path);
+    });
+
+    public void Rename(FileNode node)
+    {
+        if (node.Parent is not { } parent) return;
+        Ask($"{node.Label} の名前を変更", node.Label, name =>
+        {
+            if (name == node.Label) return;
+            var (from, to) = (node.Path, Path.TrimEndingDirectorySeparator(Path.GetFullPath(name, parent.Path)));
+            if (FileNames.IsSame(from, to) && FileNames.Compose(Path.GetFileName(to)) == node.Label) return;
+            FileOperations.Rename(from, to);
+            if (Path.GetDirectoryName(to) is { } dir && FileNames.IsSame(dir, parent.Path)) _tree.Rename(node, Path.GetFileName(to));
+            _workbench.OnPathRenamed(from, to);
+            Reveal(to);
+        });
+    }
+
+    public void Duplicate(FileNode node)
+    {
+        if (node.Parent is { } parent) CopyInto(node.Path, parent.Path);
+    }
+
+    void CopyInto(string path, string folder) => _workbench.Start(() => Task.FromResult(FileOperations.CopyInto(path, folder)), copy =>
+    {
+        _workbench.NotifyFilesChanged();
+        Reveal(copy);
+        _workbench.Info($"{Path.GetFileName(copy)} を作成しました");
+    });
+
+    public void Copy(FileNode node)
+    {
+        if (node.Parent is null) return;
+        Hold((node.Path, false));
+        _workbench.Info($"コピーしました: {node.Label}");
+    }
+
+    public void Cut(FileNode node)
+    {
+        if (node.Parent is null) return;
+        Hold((node.Path, true));
+        _workbench.Info($"切り取りました: {node.Label}");
+    }
+
+    void Hold((string Path, bool IsCut)? held)
+    {
+        _held = held;
+        _list.Redraw();
+    }
+
+    public void Paste(FileNode node)
+    {
+        if (_held is not var (path, isCut)) { _workbench.Info("貼り付けるファイルがありません。先にエクスプローラーでコピーするか切り取ってください"); return; }
+        var folder = node.Parent is { } parent && (!node.IsFolder || FileNames.IsSame(node.Path, path)) ? parent : node;
+        if (isCut) _workbench.Post(() => Move(path, folder));
+        else CopyInto(path, folder.Path);
+    }
+
+    public void ShowInFileManager(FileNode node) => _workbench.Start(async () => { await FileManager.OpenAsync(node.Path).ConfigureAwait(false); return true; }, _ => { });
+    public void CopyPath(FileNode node) => CopyText(node.Path);
+    public void CopyRelativePath(FileNode node) => CopyText(node.Parent is null ? "." : node.RelativePath.Replace('/', Path.DirectorySeparatorChar));
+    public void CollapseAll() => Change(_tree.CollapseAll);
+
+    void Move(string from, FileNode folder)
+    {
+        var to = Path.Combine(folder.Path, Path.GetFileName(from));
+        if (!FileNames.IsSame(from, to))
+        {
+            FileOperations.Rename(from, to);
+            _workbench.OnPathRenamed(from, to);
+            Reveal(to);
+            _workbench.Info($"{Path.GetFileName(to)} を {folder.Label} に移動しました");
+        }
+        Hold(null);
+    }
+
+    void CopyText(string path)
     {
         _workbench.Copy(path);
         _workbench.Info($"コピーしました: {path}");
@@ -335,13 +452,17 @@ sealed class ExplorerPanel : IPanel
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { _workbench.Error(e.Message); }
     });
 
-    void AskToDelete(FileNode node)
+    public void Delete(FileNode node) => Delete(node, _workbench.Settings.Explorer.UseTrash);
+    public void DeletePermanently(FileNode node) => Delete(node, toTrash: false);
+
+    void Delete(FileNode node, bool toTrash)
     {
+        if (node.Parent is null) return;
         var path = node.Path;
-        if (_workbench.Settings.Explorer.UseTrash)
-            _workbench.Choose($"{node.Label} をゴミ箱に移しますか？", ("ゴミ箱に移す", () => Delete("ゴミ箱に移せません", "ゴミ箱に移しました", () => FileOperations.TrashAsync(path))));
+        if (toTrash)
+            _workbench.Choose($"{node.Label} をゴミ箱に移しますか？", ("ゴミ箱に移す(M)", () => Delete("ゴミ箱に移せません", "ゴミ箱に移しました", () => FileOperations.TrashAsync(path))));
         else
-            _workbench.Choose($"{node.Label} を完全に削除しますか？ この操作は元に戻せません。", ("完全に削除", () => Delete("削除できません", "削除しました", () => Task.Run(() => FileOperations.Delete(path)))));
+            _workbench.Choose($"{node.Label} を完全に削除しますか？ この操作は元に戻せません。", ("完全に削除(D)", () => Delete("削除できません", "削除しました", () => Task.Run(() => FileOperations.Delete(path)))));
 
         void Delete(string failure, string success, Func<Task> delete) => _workbench.Start(async () =>
         {
@@ -359,9 +480,16 @@ sealed class ExplorerPanel : IPanel
         if (_filterRow.IsVisible) CloseFilter();
         FileNode? node = null;
         Change(() => node = _tree.Reveal(path));
-        if (node is null || !_tree.Rows.Contains(node)) return false;
+        if (node is null || !_tree.Shows(node)) return false;
         _list.Select(_tree.RowOf(node));
         return true;
+    }
+
+    void FollowActiveFile()
+    {
+        if (!_workbench.Settings.Explorer.AutoReveal || !IsShown || _filterRow.IsVisible || ActivePath == _revealed) return;
+        _revealed = ActivePath;
+        if (_workbench.ActiveTab?.Document is { IsReadOnly: false, Path: { } path }) Reveal(path);
     }
 
     public void RevealActiveFile()

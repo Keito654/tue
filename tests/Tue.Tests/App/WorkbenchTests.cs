@@ -40,11 +40,11 @@ public class WorkbenchTests
     }
 
     [TestMethod]
-    [DataRow("z", "zone")]
+    [DataRow("q", "one")]
     [DataRow("あ", "あone")]
     [DataRow("\e[C", "one")]
     [DataRow("\e", "one")]
-    public void Another_key_ends_a_shortcut_and_does_its_own_work(string key, string expected)
+    public void Another_key_ends_a_shortcut_and_only_text_is_typed(string key, string expected)
     {
         using var app = new TestApp(("a.txt", "one"));
         app.Open("a.txt");
@@ -99,7 +99,7 @@ public class WorkbenchTests
 
     [TestMethod]
     [DataRow("\e[200~P\e[201~", "Pkone\ntwo")]
-    [DataRow("\e[<0;60;5M\e[<0;60;5m", "one\ntwok")]
+    [DataRow("\e[<0;60;6M\e[<0;60;6m", "one\ntwok")]
     public void A_paste_or_a_click_ends_a_shortcut(string input, string expected)
     {
         using var app = new TestApp(("a.txt", "one\ntwo"));
@@ -119,16 +119,16 @@ public class WorkbenchTests
         app.Open("a.txt");
         app.Type("X");
         app.Write("a.txt", "somebody else's work\n");
-        if (way == "the same name") app.Press("ctrl+k", "s", "enter");
+        if (way == "the same name") app.Press("ctrl+k", "shift+s", "enter");
         else
         {
-            app.Workbench.Commands["file.encoding"].Execute(app.Workbench.View);
+            app.Workbench.Commands["file.encoding"].Run();
             app.Tick();
             app.Press("enter", "enter");
         }
         Assert.AreEqual("somebody else's work\n", app.Read("a.txt"));
         Assert.Contains("上書きしますか", app.Screen);
-        app.Press("enter");
+        app.Type("o");
         Assert.EndsWith("Xone\n", app.Read("a.txt"));
     }
 
@@ -202,24 +202,51 @@ public class WorkbenchTests
     {
         using var app = new TestApp(("a.txt", "本文"));
         app.Open("a.txt");
-        app.Press("ctrl+k ,");
+        app.Workbench.Commands["settings.openJson"].Run();
+        app.Tick();
         app.Press("ctrl+a");
         app.Driver.SendPaste("""{ "editor": { "lineNumbers": false, "tabSize": 2 } } // メモ""");
         app.Tick();
         app.Press("ctrl+s", "ctrl+w");
         Assert.IsFalse(app.Workbench.Settings.Editor.LineNumbers);
-        Assert.AreEqual(app.Workbench.Editors.Bounds.X + 2, app.Find("本文").X);
+        Assert.AreEqual(app.Workbench.Editors.Bounds.X + 1, app.Find("本文").X);
     }
 
     [TestMethod]
     public void Broken_settings_keep_the_old_ones_and_say_why()
     {
         using var app = new TestApp();
-        app.Press("ctrl+k ,");
+        app.Workbench.Commands["settings.openJson"].Run();
+        app.Tick();
         app.Type("x");
         app.Press("ctrl+s");
         StringAssert.Contains(app.Screen, "settings.json を読めません");
         Assert.IsTrue(app.Workbench.Settings.Editor.LineNumbers);
+    }
+
+    [TestMethod]
+    [DataRow("n", "one")]
+    [DataRow("N", "one")]
+    [DataRow("c", "one")]
+    [DataRow("s", "xone\n")]
+    [DataRow("\r", "xone\n")]
+    [DataRow("\e[D\r", "one")]
+    public void A_letter_or_Enter_answers_a_question_and_is_not_typed(string keys, string saved)
+    {
+        using var app = new TestApp(("a.txt", "one"), ("b.txt", "two"));
+        app.Open("b.txt");
+        app.Open("a.txt");
+        app.Type("x");
+        app.Press("ctrl+w");
+        Assert.MatchesRegex(@"保存しない\(N\) +キャンセル\(C\) +保存\(S\)", app.Screen);
+        app.Type("z");
+        app.Type(keys);
+        Assert.DoesNotContain("保存しますか", app.Screen);
+        Assert.AreEqual(saved, app.Read("a.txt"));
+        var isCancelled = keys is "c" or "\e[D\r";
+        Assert.AreEqual(isCancelled ? "xone" : "two", app.Text);
+        app.Type("y");
+        Assert.AreEqual(isCancelled ? "xyone" : "ytwo", app.Text);
     }
 
     [TestMethod]
@@ -231,9 +258,9 @@ public class WorkbenchTests
         app.Write("a.txt", "someone else");
         app.Press("ctrl+s");
         StringAssert.Contains(app.Screen, "上書きしますか");
-        app.Press("escape");
+        app.Press("enter");
         Assert.AreEqual("someone else", app.Read("a.txt"));
-        app.Press("ctrl+s", "enter");
+        app.Press("ctrl+s", "right", "enter");
         Assert.AreEqual("日one\n", app.Read("a.txt"));
     }
 
@@ -247,6 +274,7 @@ public class WorkbenchTests
         app.Press("enter");
         Assert.AreEqual(new Tue.Text.Position(79, 1), app.Editor.Caret);
         app.Press("alt+e");
+        app.ClickOn(" 行 ");
         StringAssert.Contains(app.Screen, "行を結合");
         app.ClickOn("行を削除");
         Assert.AreEqual("81", app.Editor.Document.Buffer[79]);
@@ -262,6 +290,7 @@ public class WorkbenchTests
         app.Press("escape");
         app.Type("日");
         Assert.AreEqual("日本文", app.Text);
+        app.ClickOn("a.txt");
         var (x, y) = app.Find("a.txt ✕");
         app.Driver.Click(x, y, XenoAtom.Terminal.TerminalMouseButton.Right);
         app.Tick();
@@ -410,6 +439,7 @@ public class WorkbenchTests
             app.Open(file);
             app.Workbench.ActiveTab!.IsPreview = false;
         }
+        app.ClickOn("a.txt");
         var (x, y) = app.Find("a.txt ✕");
         for (var left = 2; left >= 0; left--)
         {
@@ -432,10 +462,12 @@ public class WorkbenchTests
     }
 
     [TestMethod]
-    public void Opening_new_settings_has_consistent_line_endings()
+    public void New_settings_are_empty_with_consistent_line_endings()
     {
         using var app = new TestApp();
-        app.Press("ctrl+k ,");
+        app.Workbench.Commands["settings.openJson"].Run();
+        app.Tick();
+        Assert.AreEqual("{}", app.Text.TrimEnd());
         Assert.AreEqual(OperatingSystem.IsWindows() ? "CRLF" : "LF", app.Editor.Document.Format.NewLineName);
         Assert.DoesNotContain("改行混在", app.Screen);
     }
@@ -447,7 +479,7 @@ public class WorkbenchTests
         using var app = new TestApp(("ReadMe.txt", "one\n"));
         app.Open("ReadMe.txt");
         app.Type("X");
-        app.Press("ctrl+k s", "ctrl+a");
+        app.Press("ctrl+k shift+s", "ctrl+a");
         app.Type("readme.TXT");
         app.Press("enter");
         Assert.DoesNotContain("上書きしますか", app.Screen);

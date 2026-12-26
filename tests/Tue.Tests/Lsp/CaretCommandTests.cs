@@ -9,9 +9,8 @@ public class CaretCommandTests
 
     [TestMethod]
     [DataRow("f12", "definition")]
-    [DataRow("shift+f12", "implementation")]
-    [DataRow("ctrl+l i", "implementation")]
-    [DataRow("ctrl+l t", "typeDefinition")]
+    [DataRow("ctrl+f12", "implementation")]
+    [DataRow("ctrl+k shift+d", "typeDefinition")]
     public void A_jump_goes_to_the_place_and_back(string key, string feature)
     {
         using var lsp = new LspApp($"\"textDocument/{feature}\": [{Place("$root/dir%20x/%E6%97%A5.fk", 1, 5, 7)}]", files: [("a.fk", "𠮟👍 call"), ("dir x/日.fk", "one\n𠮟👍 two")]);
@@ -20,11 +19,38 @@ public class CaretCommandTests
         lsp.App.WaitFor(() => lsp.App.Text.StartsWith("one"), "the jump");
         Assert.AreEqual(new Position(1, 5), lsp.App.Editor.Caret);
         Assert.AreEqual(5, (int?)lsp.Got($"textDocument/{feature}").Single()["params"]!["position"]!["character"]);
-        lsp.App.Press("ctrl+l b");
+        lsp.App.Press("alt+left");
         Assert.AreEqual("𠮟👍 call", lsp.App.Text);
         Assert.AreEqual(new Position(0, 5), lsp.App.Editor.Caret);
-        lsp.App.Press("ctrl+l b");
+        lsp.App.Press("alt+left");
         Assert.Contains("戻る場所がありません", lsp.App.Screen);
+    }
+
+    [TestMethod]
+    public void The_definition_opens_beside_the_text()
+    {
+        using var lsp = new LspApp($"\"textDocument/definition\": {Place("$root/b.fk", 1, 2, 5)}", files: [("a.fk", "foo here"), ("b.fk", "x\n  foo there")]);
+        lsp.Open("a.fk");
+        lsp.App.Press("ctrl+k f12");
+        lsp.App.WaitFor(() => lsp.App.Workbench.Editors.Groups.Count == 2 && lsp.App.Text.StartsWith("x"), "the definition");
+        Assert.AreEqual(new Position(1, 2), lsp.App.Editor.Caret);
+        Assert.Contains("foo here", lsp.App.Screen);
+        lsp.App.Press("alt+left");
+        Assert.AreEqual("foo here", lsp.App.Text);
+        Assert.AreEqual(lsp.App.Workbench.Editors.Groups[0], lsp.App.Workbench.Editors.Active);
+        lsp.App.Press("ctrl+k f12");
+        lsp.App.WaitFor(() => lsp.App.Text.StartsWith("x"), "the definition again");
+        Assert.HasCount(2, lsp.App.Workbench.Editors.Groups, "The group on the right is used again.");
+    }
+
+    [TestMethod]
+    public void A_definition_that_cannot_be_opened_makes_no_pane()
+    {
+        using var lsp = new LspApp($"\"textDocument/definition\": {Place("$root/b.bin", 1, 2, 5)}", files: [("a.fk", "foo here"), ("b.bin", "\0")]);
+        lsp.Open("a.fk");
+        lsp.App.Press("ctrl+k f12");
+        lsp.App.WaitFor(() => lsp.App.Screen.Contains("b.bin"), "the error");
+        Assert.HasCount(1, lsp.App.Workbench.Editors.Groups);
     }
 
     [TestMethod]
@@ -34,7 +60,7 @@ public class CaretCommandTests
         lsp.Open("a.fk");
         lsp.App.Press("down", "down", "f12");
         lsp.App.WaitFor(() => lsp.App.Editor.Caret.Line == 0, "the jump");
-        lsp.App.Press("enter", "ctrl+l b");
+        lsp.App.Press("enter", "alt+left");
         Assert.AreEqual(new Position(3, 0), lsp.App.Editor.Caret);
     }
 
@@ -43,7 +69,7 @@ public class CaretCommandTests
     {
         using var lsp = new LspApp($"\"textDocument/references\": [{Place("$root/b.fk", 1, 2, 5)}, {Place("$uri", 0, 0, 3)}, {Place("$root/gone.fk", 7, 0, 3)}]", files: [("a.fk", "foo here"), ("b.fk", "x\n  foo there")]);
         lsp.Open("a.fk");
-        lsp.App.Press("ctrl+l r");
+        lsp.App.Press("shift+f12");
         lsp.App.WaitFor(() => lsp.App.Screen.Contains("参照 (3 件)"), "the list");
         Assert.Contains("a.fk:1  foo here", lsp.App.Screen);
         Assert.Contains("b.fk:2  foo there", lsp.App.Screen);
@@ -52,8 +78,24 @@ public class CaretCommandTests
         lsp.App.Press("enter");
         Assert.AreEqual("x\n  foo there", lsp.App.Text);
         Assert.AreEqual(new Position(1, 2), lsp.App.Editor.Caret);
-        lsp.App.Press("ctrl+l b");
+        lsp.App.Press("alt+left");
         Assert.AreEqual("foo here", lsp.App.Text);
+
+        lsp.App.Workbench.Commands["panel.references"].Run();
+        lsp.App.Tick();
+        CollectionAssert.AreEqual((string[])[" a.fk:1  foo here", " b.fk:2  foo there", " gone.fk:8"], lsp.App.RowsOf(lsp.App.Workbench.BottomPanels.Current!.View)[..3]);
+        lsp.App.ClickOn("b.fk:2");
+        Assert.AreEqual("x\n  foo there", lsp.App.Text);
+        lsp.App.Press("alt+left");
+        Assert.AreEqual("foo here", lsp.App.Text);
+
+        lsp.App.Press("end");
+        lsp.App.Workbench.Commands["panel.references"].Run();
+        lsp.App.Press("enter");
+        Assert.AreEqual("x\n  foo there", lsp.App.Text);
+        lsp.App.Press("alt+left");
+        Assert.AreEqual("foo here", lsp.App.Text);
+        Assert.AreEqual(new Position(0, 8), lsp.App.Editor.Caret);
     }
 
     [TestMethod]
@@ -63,7 +105,7 @@ public class CaretCommandTests
         lsp.Open("a.fk");
         lsp.App.Press("f12");
         lsp.App.WaitFor(() => lsp.App.Screen.Contains("定義が見つかりませんでした"), "the message");
-        lsp.App.Press("shift+f12");
+        lsp.App.Press("ctrl+f12");
         lsp.App.WaitFor(() => lsp.App.Screen.Contains("no project"), "the error");
     }
 
@@ -78,7 +120,7 @@ public class CaretCommandTests
         lsp.App.Press("f12", key);
         lsp.WaitForMessage("textDocument/definition");
         lsp.App.Write(".server/go", "");
-        lsp.App.Press("ctrl+l", "escape");
+        lsp.App.Press("ctrl+k", "escape");
         for (var i = 0; i < 40; i++) { lsp.App.Tick(); Thread.Sleep(5); }
         Assert.AreEqual(0, lsp.App.Editor.Caret.Line);
     }
@@ -104,6 +146,19 @@ public class CaretCommandTests
         lsp.App.Type("z");
         Assert.DoesNotContain("int foo", lsp.App.Screen);
         Assert.AreEqual("zfoo bar", lsp.App.Text);
+    }
+
+    [TestMethod]
+    [DataRow(10, -2)]
+    [DataRow(1, 2)]
+    public void A_description_opens_above_the_word_where_there_is_room(int line, int distance)
+    {
+        using var lsp = new LspApp("\"textDocument/hover\": { \"contents\": { \"kind\": \"plaintext\", \"value\": \"about it\" } }", files: ("a.fk", string.Concat(Enumerable.Repeat("foo\n", 20))));
+        lsp.Open("a.fk");
+        lsp.App.Editor.GoTo(new(line, 0));
+        lsp.App.Press("ctrl+k i");
+        lsp.App.WaitFor(() => lsp.App.Screen.Contains("│ about it │"), "the description");
+        Assert.AreEqual(lsp.App.Cursor!.Value.Y + distance, lsp.App.Find("about it").Y);
     }
 
     [TestMethod]

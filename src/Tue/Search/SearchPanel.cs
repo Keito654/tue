@@ -20,15 +20,19 @@ sealed class SearchPanel : IPanel
 
     readonly Workbench _workbench;
     readonly Replacer _replacer;
-    readonly InputBox _find = new("検索");
-    readonly InputBox _replace = new("置換");
-    readonly InputBox _include = new("含める 例: *.cs, src/**");
-    readonly InputBox _exclude = new("除外 例: *.min.js, dist/**");
-    readonly DockRow _replaceRow;
+    readonly InputBox _find;
+    readonly InputBox _replace;
+    readonly InputBox _include = new("含めるファイル 例: src/**") { Scope = Scope.Search, HasPrompt = true };
+    readonly InputBox _exclude = new("除外するファイル 例: dist/**") { Scope = Scope.Search, HasPrompt = true };
+    readonly VStack _replaceRow;
+    readonly VStack _filters;
+    readonly Divider _aboveResults = new() { IsVisible = false };
     readonly RowList _list;
     readonly State<string> _summary = new("");
-    bool _matchCase;
-    bool _isRegex;
+    readonly State<bool> _matchCase = new(false);
+    readonly State<bool> _isWholeWord = new(false);
+    readonly State<bool> _isRegex = new(false);
+    readonly State<bool> _isFiltered = new(false);
 
     readonly List<FileMatches> _files = [];
     readonly List<(int File, int Match)> _rows = [];
@@ -45,39 +49,46 @@ sealed class SearchPanel : IPanel
     {
         _workbench = workbench;
         _replacer = new Replacer(workbench);
-        _list = new RowList { Count = () => _rows.Count, Draw = Draw, Pressed = OnPressed, DoubleClicked = OnDoubleClicked, Key = OnListKey, Placeholder = () => _error };
+        _find = new("検索") { Scope = Scope.Search, HasPrompt = true, Actions = [new(() => "Aa", ToggleCase, () => _matchCase.Value), new(() => "ab", ToggleWholeWord, () => _isWholeWord.Value), new(() => ".*", ToggleRegex, () => _isRegex.Value)] };
+        _replace = new("置換") { Scope = Scope.Search, HasPrompt = true, Actions = [new(() => $"{Icons.ReplaceAll}すべて", ReplaceAll)] };
+        _list = new RowList
+        {
+            Scope = Scope.Search, Count = () => _rows.Count, Draw = Draw, Pressed = OnPressed, DoubleClicked = OnDoubleClicked, Key = OnListKey, Placeholder = () => _error,
+            ShowsSelection = () => true,
+        };
         foreach (var field in (InputBox[])[_find, _replace, _include, _exclude])
         {
             field.Intercept = e => OnFieldKey(field, e);
+            field.Edited += () => _isFiltered.Value = _include.Value.Length + _exclude.Value.Length > 0;
             if (field != _replace) field.Edited += () => Search(_workbench.Settings.Search.Debounce);
         }
-        _replaceRow = new DockRow(_replace, new Chip("すべて置換", ReplaceAll)) { IsVisible = false };
-        var top = new VStack(
-            new DockRow(_find, new Chip("Aa", ToggleCase, () => _matchCase), new Chip(".*", ToggleRegex, () => _isRegex)),
-            _replaceRow, new DockRow(_include), new DockRow(_exclude),
-            new Note(() => _summary.Value)) { HorizontalAlignment = Align.Stretch };
+        _replaceRow = new VStack(new Divider(), _replace) { IsVisible = false };
+        _filters = new VStack(_include, new Divider(), _exclude, new Divider()) { IsVisible = false };
+        var top = new VStack(_find, _replaceRow, new FilterButton(() => _filters.IsVisible, () => _isFiltered.Value, ToggleFilters), _filters,
+            new Note(() => _summary.Value), _aboveResults) { HorizontalAlignment = Align.Stretch };
         View = new DockLayout(top, _list, null);
-        // Alt+C opens a menu elsewhere, and such a command comes before the keys of a field.
-        View.AddCommand(new() { Id = "search.matchCase", LabelMarkup = "大文字と小文字を区別する", Gesture = new KeyGesture('c', TerminalModifiers.Alt), Execute = _ => ToggleCase() });
         workbench.RootChanged += SearchNow;
         workbench.FilesChanged += () => { if (IsShown) SearchAgain(); else _isOutdated = true; };
         workbench.Tick += () => { if (IsShown) OnShown(); };
         workbench.Closing += () => _run.Cancel();
     }
 
+    public string Id => "search";
     public string Title => "検索";
+    public Icon? Icon => Icons.PanelSearch;
     public Visual View { get; }
     public Visual FocusTarget => _find;
     public IEnumerable<MenuItem> Menu =>
     [
         new MenuItem(_replaceRow.IsVisible ? "置換欄を閉じる" : "置換欄を開く", () => _replaceRow.IsVisible = !_replaceRow.IsVisible),
-        new MenuItem("すべて置換…", ReplaceAll) { Shortcut = "Alt+A" },
+        _workbench.Commands.Entry("sidebar.searchToggleFilters"),
+        _workbench.Commands.Entry("sidebar.searchReplaceAll"),
         MenuItem.Separator(),
         new MenuItem("もう一度検索", SearchNow),
     ];
 
     bool IsShown => _workbench.Sidebar.IsVisible && _workbench.Sidebar.Current == this;
-    FileQuery Query => new(new(_find.Value, _matchCase, _isRegex), _include.Value, _exclude.Value);
+    FileQuery Query => new(new(_find.Value, _matchCase.Value, _isRegex.Value, _isWholeWord.Value), _include.Value, _exclude.Value);
 
     public void OnShown()
     {
@@ -96,8 +107,15 @@ sealed class SearchPanel : IPanel
         _find.SelectAll();
     }
 
-    void ToggleCase() { _matchCase = !_matchCase; SearchNow(); }
-    void ToggleRegex() { _isRegex = !_isRegex; SearchNow(); }
+    public void ToggleCase() { _matchCase.Value = !_matchCase.Value; SearchNow(); }
+    public void ToggleWholeWord() { _isWholeWord.Value = !_isWholeWord.Value; SearchNow(); }
+    public void ToggleRegex() { _isRegex.Value = !_isRegex.Value; SearchNow(); }
+
+    public void ToggleFilters()
+    {
+        _filters.IsVisible = !_filters.IsVisible;
+        _workbench.Focus(_filters.IsVisible ? _include : _find);
+    }
 
     void SearchNow() => Search(0);
 
@@ -162,6 +180,7 @@ sealed class SearchPanel : IPanel
                 }
                 batch.Clear();
             }
+            _aboveResults.IsVisible = _files.Count > 0;
             _list.Select(Math.Max(0, _list.Selected), reveal: false);
         }
     }
@@ -169,7 +188,7 @@ sealed class SearchPanel : IPanel
     string Summary(int count)
     {
         if (count == 0) return _error is "" or Ripgrep.Unreadable ? "見つかりませんでした" : "";
-        var text = $"{_files.Count:N0} 個のファイルに {count:N0} 件";
+        var text = $"{count:N0} 件 / {_files.Count:N0} ファイル";
         if (_isCut) text += "\n多すぎるため打ち切りました";
         return _error.Length > 0 ? $"{text}\n{_error}" : text;
     }
@@ -178,7 +197,7 @@ sealed class SearchPanel : IPanel
     {
         _files.Clear();
         _rows.Clear();
-        (_error, _isCut) = ("", false);
+        (_error, _isCut, _aboveResults.IsVisible) = ("", false, false);
         _list.Select(-1);
     }
 
@@ -202,31 +221,32 @@ sealed class SearchPanel : IPanel
 
     void Draw(CellBuffer buffer, int row, Rectangle area, Style style)
     {
-        var (file, muted) = (_files[_rows[row].File], style.WithForeground(Palette.Muted));
+        var file = _files[_rows[row].File];
         if (_replaceRow.IsVisible)
         {
             area = area with { Width = Math.Max(0, area.Width - ButtonWidth) };
-            buffer.Write(area.Right + 1, area.Y, "⇄", muted);
+            buffer.Write(area.Right + 1, area.Y, Icons.Replace, Palette.Tint(style, Palette.Muted));
         }
         if (_rows[row].Match >= 0) { DrawMatch(buffer, file.Matches[_rows[row].Match], area, style); return; }
 
-        var count = $" {file.Matches.Count}{(file.IsCut ? "+" : "")}";
-        var end = Math.Max(area.X, area.Right - count.Length - 1);
-        buffer.Write(end, area.Y, count, style.WithForeground(Palette.Accent));
-        buffer.Write(area.X + 1, area.Y, _collapsed.Contains(file.Path) ? "›" : "⌄", muted);
-        var x = area.X + 3;
-        var name = CellText.Fit(FileNames.Compose(Path.GetFileName(file.Path)), end - x);
-        buffer.Write(x, area.Y, name, style);
-        x += CellText.Width(name, 4) + 1;
-        var folder = FileNames.Compose(Path.GetRelativePath(_workbench.Root, Path.GetDirectoryName(file.Path)!));
-        if (folder != ".") buffer.Write(x, area.Y, CellText.Fit(folder, end - x), muted);
+        var count = $" ({file.Matches.Count}{(file.IsCut ? "+" : "")})";
+        buffer.Write(area.X, area.Y, _collapsed.Contains(file.Path) ? Icons.ChevronRight : Icons.ChevronDown, style);
+        var x = area.X + 2;
+        if (Icons.OfFile(Path.GetFileName(file.Path)) is { } icon)
+        {
+            buffer.Write(x, area.Y, icon.Glyph, Palette.Tint(style, icon.Color));
+            x += 2;
+        }
+        var path = CellText.FitEnd(FileNames.Compose(Path.GetRelativePath(_workbench.Root, file.Path)), area.Right - x - count.Length);
+        buffer.Write(x, area.Y, path, style);
+        buffer.Write(x + CellText.Width(path, 4), area.Y, count, Palette.Tint(style, Palette.Muted));
     }
 
     static void DrawMatch(CellBuffer buffer, LineMatch match, Rectangle area, Style style)
     {
         var number = $"{match.Line + 1}: ";
-        var x = area.X + 3;
-        buffer.Write(x, area.Y, CellText.Fit(number, area.Right - x), style.WithForeground(Palette.Muted));
+        var x = area.X + 2;
+        buffer.Write(x, area.Y, CellText.Fit(number, area.Right - x), Palette.Tint(style, Palette.Muted));
         x += number.Length;
         var room = area.Right - x;
         if (room <= 0) return;
@@ -235,22 +255,15 @@ sealed class SearchPanel : IPanel
             (text, start, end) = ("…" + text[cut..], start - cut + 1, end - cut + 1);
         text = CellText.Fit(text, room);
         buffer.Write(x, area.Y, text, style);
-        if (start < text.Length) buffer.Write(x + CellText.CellAt(text, start, 4), area.Y, text[start..Math.Min(end, text.Length)], style.WithBackground(Palette.Match));
+        if (start < text.Length) buffer.Write(x + CellText.CellAt(text, start, 4), area.Y, text[start..Math.Min(end, text.Length)], style | Palette.MatchText);
     }
 
     bool OnKey(Visual from, KeyEventArgs e)
     {
-        var alt = e.Modifiers.HasFlag(TerminalModifiers.Alt);
-        switch (e.Key, e.Char)
-        {
-            case (_, 'r' or 'R') when alt: ToggleRegex(); return true;
-            case (_, 'a' or 'A') when alt: ReplaceAll(); return true;
-            case (TerminalKey.Tab, _):
-                Visual[] stops = [_find, .. _replaceRow.IsVisible ? [_replace] : Array.Empty<Visual>(), _include, _exclude, .. _rows.Count > 0 ? [_list] : Array.Empty<Visual>()];
-                _workbench.Focus(stops[(Array.IndexOf(stops, from) + (e.Modifiers.HasFlag(TerminalModifiers.Shift) ? stops.Length - 1 : 1)) % stops.Length]);
-                return true;
-            default: return false;
-        }
+        if (e.Key != TerminalKey.Tab) return false;
+        Visual[] stops = [_find, .. _replaceRow.IsVisible ? [_replace] : Array.Empty<Visual>(), .. _filters.IsVisible ? [_include, _exclude] : Array.Empty<Visual>(), .. _rows.Count > 0 ? [_list] : Array.Empty<Visual>()];
+        _workbench.Focus(stops[(Array.IndexOf(stops, from) + (e.Modifiers.HasFlag(TerminalModifiers.Shift) ? stops.Length - 1 : 1)) % stops.Length]);
+        return true;
     }
 
     bool OnFieldKey(InputBox field, KeyEventArgs e)
@@ -285,9 +298,10 @@ sealed class SearchPanel : IPanel
 
     void OnPressed(int row, PointerEventArgs e)
     {
+        if (e.Button == TerminalMouseButton.Right) ContextMenu.Show(_list, Menu, e.UiX, e.UiY);
         if (row < 0 || e.Button != TerminalMouseButton.Left) return;
         if (IsOnButton(e)) Replace(row);
-        else if (_rows[row].Match >= 0) OpenMatch(row, focus: false);
+        else if (_rows[row].Match >= 0) OpenMatch(row, focus: _workbench.Settings.Editor.FocusOnOpen);
         else Toggle(_rows[row].File);
     }
 
@@ -299,6 +313,18 @@ sealed class SearchPanel : IPanel
     void Activate(int row)
     {
         if (_rows[row].Match < 0) Toggle(_rows[row].File); else OpenMatch(row, focus: true);
+    }
+
+    public void Step(int step)
+    {
+        for (var row = _list.Selected + step; row >= 0 && row < _rows.Count; row += step)
+        {
+            if (_rows[row].Match < 0) continue;
+            _list.Select(row);
+            OpenMatch(row, focus: true);
+            return;
+        }
+        _workbench.Info(_rows.Count == 0 ? "検索結果がありません" : step > 0 ? "最後の検索結果です" : "最初の検索結果です");
     }
 
     void OpenMatch(int row, bool focus)
@@ -314,7 +340,7 @@ sealed class SearchPanel : IPanel
         Replace([_files[file]], match < 0 ? null : _files[file].Matches[match]);
     }
 
-    void ReplaceAll()
+    public void ReplaceAll()
     {
         if (!_replaceRow.IsVisible) { _replaceRow.IsVisible = true; _workbench.Focus(_replace); return; }
         if (!CanReplace() || _files.Count == 0) return;
@@ -322,7 +348,7 @@ sealed class SearchPanel : IPanel
         var (count, isMore) = (files.Sum(f => f.Matches.Count), files.Any(f => f.IsCut));
         var message = $"{files.Length:N0} 個のファイルの {count:N0} 件{(isMore ? "以上" : "")}を{(_replace.Value.Length > 0 ? "置換" : "削除")}しますか？\n開いていないファイルは元に戻せません。";
         if (_isCut) message += "\n検索を打ち切った残りのファイルは変わりません。";
-        _workbench.Choose(message, ("すべて置換", () => Replace(files, null)));
+        _workbench.Choose(message, ("すべて置換(R)", () => Replace(files, null)));
     }
 
     bool CanReplace()
@@ -342,5 +368,36 @@ sealed class SearchPanel : IPanel
             _isReplacing = false;
             Search(0, keep: true);
         });
+    }
+}
+
+sealed class FilterButton : Visual
+{
+    const int Width = 3;
+
+    readonly Func<bool> _isOpen;
+    readonly Func<bool> _isInUse;
+    readonly Action _click;
+
+    public FilterButton(Func<bool> isOpen, Func<bool> isInUse, Action click)
+    {
+        (_isOpen, _isInUse, _click) = (isOpen, isInUse, click);
+        HorizontalAlignment = Align.Stretch;
+    }
+
+    protected override SizeHints MeasureCore(in LayoutConstraints constraints) => SizeHints.Flex(new Size(0, 1), new Size(0, 1), new Size(int.MaxValue, 1), 1, 0, 1, 0);
+
+    protected override void RenderOverride(CellBuffer buffer)
+    {
+        var button = Bounds.Right - Width;
+        for (var x = Bounds.X; x < button; x++) buffer.SetCell(x, Bounds.Y, Palette.Lines.Horizontal, Palette.PanelBase.WithForeground(Palette.Border));
+        buffer.Write(button, Bounds.Y, $" {(_isOpen() ? Icons.ChevronDown : Icons.ChevronLeft)} ", Palette.PanelBase.WithForeground(_isInUse() ? Palette.Accent : Palette.Muted));
+    }
+
+    protected override void OnPointerPressed(PointerEventArgs e)
+    {
+        if (e.Button != TerminalMouseButton.Left || e.LocalX < Bounds.Width - Width) return;
+        e.Handled = true;
+        if (!e.IsSecondReport()) _click();
     }
 }

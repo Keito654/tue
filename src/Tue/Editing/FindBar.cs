@@ -4,7 +4,7 @@ using Tue.Search;
 using Tue.Text;
 using XenoAtom.Terminal;
 using XenoAtom.Terminal.UI;
-using XenoAtom.Terminal.UI.Controls;
+using XenoAtom.Terminal.UI.Geometry;
 
 namespace Tue.Editing;
 
@@ -14,31 +14,35 @@ sealed class FindBar
 
     readonly Func<EditorView?> _editor;
     readonly Action<Visual> _focus;
-    readonly InputBox _find = new("検索");
-    readonly InputBox _replace = new("置換");
-    readonly State<string> _status = new("");
-    readonly Visual _replaceRow;
+    readonly InputBox _find;
+    readonly InputBox _replace;
+    readonly FindBox _box;
     bool _matchCase;
+    bool _isWholeWord;
     bool _isRegex;
     (EditorView View, int Version, TextQuery Query)? _scanned;
 
     public FindBar(Func<EditorView?> editor, Action<Visual> focus)
     {
         (_editor, _focus) = (editor, focus);
-        _find.Edited += () => Search(fromCaret: true);
+        _find = new("検索") { Scope = Scope.Find, Actions = [new(() => "Aa", ToggleCase, () => _matchCase), new(() => "ab", ToggleWholeWord, () => _isWholeWord), new(() => ".*", ToggleRegex, () => _isRegex)] };
+        _replace = new("置換") { Scope = Scope.Find, Actions = [new(() => $"{Icons.Replace} 置換", ReplaceOne), new(() => $"{Icons.ReplaceAll} すべて", ReplaceAll)] };
+        _find.Edited += Search;
         _find.Intercept = e => OnKey(e.Key, e.Modifiers, () => Step(e.Modifiers.HasFlag(TerminalModifiers.Shift) ? -1 : 1), _replace);
         _replace.Intercept = e => OnKey(e.Key, e.Modifiers, ReplaceOne, _find);
-        var findRow = new DockRow(_find,
-            new TextBlock(() => _status.Value),
-            new Chip("Aa", () => { _matchCase = !_matchCase; Search(fromCaret: true); }, () => _matchCase),
-            new Chip(".*", () => { _isRegex = !_isRegex; Search(fromCaret: true); }, () => _isRegex),
-            new Chip("▲", () => Step(-1)), new Chip("▼", () => Step(1)), new Chip("✕", Close));
-        _replaceRow = new DockRow(_replace, new Chip("置換", ReplaceOne), new Chip("すべて置換", ReplaceAll));
-        View = new VStack(findRow, _replaceRow) { HorizontalAlignment = Align.Stretch, IsVisible = false };
+        _box = new(_find, _replace)
+        {
+            IsVisible = false, Step = Step, Close = Close,
+            CanReplace = () => _editor() is { Document.IsReadOnly: false },
+            ToggleReplace = () => { _replace.IsVisible = !_replace.IsVisible; _focus(_replace.IsVisible ? _replace : _find); },
+        };
     }
 
-    public Visual View { get; }
-    TextQuery Query => new(_find.Value, _matchCase, _isRegex);
+    public Visual View => _box;
+    public Rectangle PlaceOn(Rectangle text) => _box.PlaceOn(text);
+    public bool MatchesCase => _matchCase;
+
+    TextQuery Query => new(_find.Value, _matchCase, _isRegex, _isWholeWord);
 
     bool OnKey(TerminalKey key, TerminalModifiers modifiers, Action enter, InputBox other)
     {
@@ -46,20 +50,26 @@ sealed class FindBar
         {
             case TerminalKey.Enter: enter(); return true;
             case TerminalKey.Escape: Close(); return true;
-            case TerminalKey.Tab when _replaceRow.IsVisible: _focus(other); return true;
+            case TerminalKey.Tab when _replace.IsVisible: _focus(other); return true;
             default: return false;
         }
     }
 
+    public void ToggleCase() { _matchCase = !_matchCase; Search(); }
+    public void ToggleWholeWord() { _isWholeWord = !_isWholeWord; Search(); }
+    public void ToggleRegex() { _isRegex = !_isRegex; Search(); }
+
     public void Open(bool replace)
     {
         if (_editor() is not { } editor) return;
-        if (editor.SelectedWord is { } word) _find.SetText(word);
-        _replaceRow.IsVisible = replace && !editor.Document.IsReadOnly;
+        TakeFrom(editor);
+        _replace.IsVisible = replace && !editor.Document.IsReadOnly;
         View.IsVisible = true;
         _focus(_find);
         _find.SelectAll();
-        Search(fromCaret: true);
+        if (!Scan(editor) || editor.Matches.Count == 0) return;
+        var at = editor.Selection.Span;
+        Show(editor, editor.Matches.ToList().FindIndex(m => m.Start <= at.Start && at.End <= m.End));
     }
 
     public void Close()
@@ -74,17 +84,41 @@ sealed class FindBar
     public void Step(int direction)
     {
         if (_editor() is not { } editor || !Scan(editor) || editor.Matches.Count == 0) return;
-        var at = editor.Selection.Span;
+        var at = PlaceOf(editor);
         var next = direction > 0
             ? editor.Matches.ToList().FindIndex(m => m.Start >= at.End || m.Start > at.Start && at.IsEmpty)
             : editor.Matches.ToList().FindLastIndex(m => m.End <= at.Start);
         Go(editor, next >= 0 ? next : direction > 0 ? 0 : editor.Matches.Count - 1);
     }
 
-    void Search(bool fromCaret)
+    static TextSpan PlaceOf(EditorView editor)
     {
-        if (_editor() is not { } editor || !Scan(editor)) return;
-        if (editor.Matches.Count == 0 || !fromCaret) return;
+        var at = editor.Selection.Span;
+        return editor.ActiveMatch >= 0 && editor.Matches[editor.ActiveMatch] is var match && match.Start <= at.Start && at.End <= match.End ? match : at;
+    }
+
+    public void StepToSelected(int direction)
+    {
+        if (_editor() is { } editor) TakeFrom(editor);
+        Step(direction);
+    }
+
+    void TakeFrom(EditorView editor)
+    {
+        if (editor.TextToFind is { } text) _find.SetText(_isRegex ? Regex.Escape(text) : text);
+    }
+
+    public bool SelectAll()
+    {
+        if (_editor() is not { } editor || !Scan(editor) || editor.Matches.Count == 0) return true;
+        var isAll = editor.SelectMatches();
+        _focus(editor);
+        return isAll;
+    }
+
+    void Search()
+    {
+        if (_editor() is not { } editor || !Scan(editor) || editor.Matches.Count == 0) return;
         var next = editor.Matches.ToList().FindIndex(m => m.Start >= editor.Selection.Span.Start);
         Go(editor, Math.Max(0, next));
     }
@@ -95,8 +129,10 @@ sealed class FindBar
         if (!View.IsVisible || _editor() == _scanned?.View) return;
         _scanned?.View.SetMatches([], -1);
         _scanned = null;
-        _status.Value = "";
-        if (_editor() is { } editor && Scan(editor) && editor.Matches.Count > 0) _status.Value = $"{editor.Matches.Count} 件";
+        _box.Tell("");
+        if (_editor() is not { } editor) return;
+        if (editor.Document.IsReadOnly) _replace.IsVisible = false;
+        if (Scan(editor) && editor.Matches.Count > 0) Show(editor, -1);
     }
 
     bool Scan(EditorView editor)
@@ -107,7 +143,7 @@ sealed class FindBar
         var (matcher, error) = Query.Compile(editor.Document.Format.Encoding);
         var matches = matcher?.FindAll(editor.Document.Buffer.Lines);
         editor.SetMatches(matches ?? [], -1);
-        _status.Value = error is not null ? "正規表現が正しくありません" : matcher is not null && matches is null ? TooSlow : matches is { Count: 0 } ? "0 件" : "";
+        _box.Tell(matches is { Count: 0 } && _find.Value.Length > 0 ? "0/0" : "", error is not null ? "正規表現が正しくありません" : matcher is not null && matches is null ? TooSlow : "", isError: true);
         if (matches is null) return false;
         _scanned = state;
         return true;
@@ -117,21 +153,22 @@ sealed class FindBar
     {
         var match = editor.Matches[index];
         editor.GoTo(match.Start, match.End);
-        editor.SetMatches(editor.Matches, index);
-        _status.Value = $"{index + 1}/{editor.Matches.Count}";
+        Show(editor, index);
     }
 
-    void ReplaceOne()
+    void Show(EditorView editor, int index)
+    {
+        if (index >= 0) editor.KeepClearOf(_box.Bounds);
+        editor.SetMatches(editor.Matches, index);
+        _box.Tell(index < 0 ? $"{editor.Matches.Count} 件" : $"{index + 1}/{editor.Matches.Count}");
+    }
+
+    public void ReplaceOne()
     {
         if (_editor() is not { } editor || editor.Document.IsReadOnly || Query.Compile(editor.Document.Format.Encoding).Matcher is not { } matcher || !Scan(editor)) return;
-        var span = editor.Selection.Span;
+        var span = PlaceOf(editor);
         if (editor.Matches.Contains(span) && ReplacementOf(span) is { } text)
-            editor.Edit((buffer, _) =>
-            {
-                var end = span.End;
-                buffer.Edit(span.End, () => end = buffer.Replace(span, text));
-                return Selection.At(end);
-            });
+            editor.Edit((buffer, selections) => buffer.Edit(selections, () => Selection.At(buffer.Replace(span, text))));
         Step(1);
 
         string? ReplacementOf(TextSpan match)
@@ -141,12 +178,12 @@ sealed class FindBar
         }
     }
 
-    void ReplaceAll()
+    public void ReplaceAll()
     {
         if (_editor() is not { } editor || editor.Document.IsReadOnly || Query.Compile(editor.Document.Format.Encoding).Matcher is not { } matcher) return;
         var count = matcher.ReplaceAll(editor.Document.Buffer, _replace.Value);
-        editor.Select(editor.Selection);
+        editor.Select(editor.Selections);
         Scan(editor);
-        _status.Value = count is null ? TooSlow : $"{count} 件を置換";
+        _box.Tell(count is null ? "" : "0/0", count is null ? TooSlow : $"{count} 件を置換しました", isError: count is null);
     }
 }

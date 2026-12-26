@@ -1,5 +1,6 @@
 using Tue.App;
 using Tue.Editing;
+using Tue.Settings;
 using Tue.Text;
 using XenoAtom.Terminal.UI;
 
@@ -8,13 +9,12 @@ namespace Tue.Markdown;
 /// <summary><see cref="Document"/> is the source, so saving and closing treat this tab like any other tab of that document.</summary>
 sealed class PreviewTab : Tab
 {
-    const int MaxWidth = 80;
-
     readonly Workbench _workbench;
     readonly EditorView _view;
     readonly Debounce _pause;
+    readonly CodeColors _code;
     IReadOnlyList<MarkdownRow> _rows = [];
-    (int Version, int Width) _asked;
+    (int Version, int Width, ThemeFile? Theme) _asked;
     int _width;
     int _requests;
     int? _goTo;
@@ -23,12 +23,15 @@ sealed class PreviewTab : Tab
     {
         (_workbench, Document, _pause) = (workbench, source, new(workbench, 150));
         var rendered = Document.FromText(Title, Title, [], workbench.Settings, workbench.Post, source.Format);
-        _view = new EditorView(rendered, () => workbench.Settings.Editor with { LineNumbers = false })
+        _view = new EditorView(rendered, () => workbench.Settings.Editor with { LineNumbers = false, GutterStyle = GutterStyle.Compact })
         {
             Decorations = new Look(this), RowSource = () => RowMap.Plain(rendered.Buffer.LineCount),
         };
         _view.Placed += Refresh;
+        _code = new CodeColors(workbench.Post, _view.Redraw);
         source.Changed += OnSourceChanged;
+        workbench.ThemeChanged += Refresh;
+        workbench.SettingsChanged += Refresh;
     }
 
     public override string Title => $"{Document.Title} (プレビュー)";
@@ -50,6 +53,8 @@ sealed class PreviewTab : Tab
     public override void OnClosed()
     {
         Document.Changed -= OnSourceChanged;
+        _workbench.ThemeChanged -= Refresh;
+        _workbench.SettingsChanged -= Refresh;
         _view.Detach();
         _pause.Cancel();
         _requests++;
@@ -72,7 +77,7 @@ sealed class PreviewTab : Tab
     {
         if (_view.App is null || _view.TextWidth <= 0) return;
         // Two cells stay free, so the caret at the end of a full row does not scroll the view.
-        var now = (Document.Buffer.Version, Math.Clamp(_view.TextWidth - 2, 1, MaxWidth));
+        var now = (Document.Buffer.Version, Math.Clamp(_view.TextWidth - 2, 1, _workbench.Settings.Markdown.WrapWidth), Palette.Source);
         if (now == _asked) return;
         var isFirst = _asked == default;
         _asked = now;
@@ -89,6 +94,7 @@ sealed class PreviewTab : Tab
     {
         var (caret, top, isWrappedAnew) = (SourceOf(_view.Caret.Line), SourceOf(_view.TopRow), width != _width);
         (_rows, _width) = (rows, width);
+        _code.Read(rows);
         _view.Document.Replace([.. rows.Select(row => row.Text)], Document.Format);
         if (_goTo is { } line)
         {
@@ -114,7 +120,7 @@ sealed class PreviewTab : Tab
 
     sealed class Look(PreviewTab tab) : EditorDecorations
     {
-        public override ReadOnlySpan<StyledSpan> Styles(Document document, int line) => line < tab._rows.Count ? tab._rows[line].Spans : [];
-        public override Color? LineBackground(int line) => line < tab._rows.Count && tab._rows[line].IsCode ? Palette.Panel : null;
+        public override ReadOnlySpan<StyledSpan> Styles(Document document, int line) => line >= tab._rows.Count ? [] : tab._workbench.Settings.Editor.SyntaxHighlight ? tab._code.SpansOf(tab._rows[line]) : tab._rows[line].Spans;
+        public override int Margin => 1;
     }
 }
