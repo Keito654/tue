@@ -1,6 +1,6 @@
 import tui
 
-CTRL_K, CTRL_S, CTRL_B, END, F6, SHIFT_F6, F7 = "\x0b", "\x13", "\x02", "\x1b[F", "\x1b[17~", "\x1b[17;2~", "\x1b[18~"
+CTRL_S, CTRL_B, END, F6, SHIFT_F6, F7 = "\x13", "\x02", "\x1b[F", "\x1b[17~", "\x1b[17;2~", "\x1b[18~"
 NAME = "競合メモ.txt"
 
 
@@ -22,7 +22,7 @@ def open_conflict(t):
     commit(text("自分の三", "自分の十二"))
     t.git("merge", "topic", check=False)
     app = t.start(NAME, wait_for="<<<<<<< HEAD")
-    app.press(CTRL_K, "d")
+    app.run("diff.open")
     app.wait("結果 0/2 確認済み")
     return app
 
@@ -72,7 +72,8 @@ def check_shift_jis_and_a_japanese_branch_name(t):
     commit(text("自分の表", "自分の能力"))
     t.git("merge", "機能/表示👍", check=False)
     app = t.start(NAME, wait_for="<<<<<<< HEAD")
-    app.press(CTRL_B, CTRL_K, "d")
+    app.press(CTRL_B)
+    app.run("diff.open")
     app.wait("Incoming (機能/表示👍)")
     app.press(" ")
     app.wait("結果 1/2 確認済み")

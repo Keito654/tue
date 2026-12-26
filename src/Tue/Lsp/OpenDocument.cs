@@ -10,15 +10,16 @@ sealed class OpenDocument
     const int LongestLog = 1000;
 
     readonly Workbench _workbench;
+    readonly Action _problemsChanged;
     readonly List<TextEdit> _unsent = [];
     readonly List<TextChange> _log = [];
     FileStamp? _saved;
     CancellationTokenSource _diagnosis = new();
     string? _reportId;
 
-    public OpenDocument(Workbench workbench, LanguageServer server, Document document)
+    public OpenDocument(Workbench workbench, LanguageServer server, Document document, Action problemsChanged)
     {
-        (_workbench, Server, Document, Path, _saved, SentVersion) = (workbench, server, document, document.Path!, document.Stamp, document.Buffer.Version);
+        (_workbench, Server, Document, Path, _saved, SentVersion, _problemsChanged) = (workbench, server, document, document.Path!, document.Stamp, document.Buffer.Version, problemsChanged);
         Uri = DocumentUri.From(Path);
         document.Buffer.Changed += OnChanged;
         server.Open(Uri, server.Definition.LanguageOf(Path)!, SentVersion, document.Buffer.GetText());
@@ -76,7 +77,7 @@ sealed class OpenDocument
     public void Accept(IReadOnlyList<Diagnostic> found, int version, bool isPulled)
     {
         Document.SetProblems(Document.Problems.Where(p => p.IsPulled != isPulled).Concat(found.Select(p => p with { Span = new(Now(p.Span.Start), Now(p.Span.End)) })));
-        _workbench.RedrawStatus();
+        _problemsChanged();
 
         Position Now(Position position) => Buffer.Clamp(Map(version, position) ?? position);
     }

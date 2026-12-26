@@ -4,10 +4,11 @@ import pyte
 COLS, ROWS = 120, 40
 STRIP = re.compile(rb"\x1b\[[<>=?][0-9;]*[umpqn]|\x1bP.*?\x1b\\|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;]* q|\x1b\[\?[0-9;]*\$p|\x1b_.*?\x1b\\", re.S)
 SYNC_START, SYNC_END = b"\x1b[?2026h", b"\x1b[?2026l"
+POINTER = re.compile(rb"\x1b\]22;([a-z-]*)\x1b\\")
 ASKED = re.compile(rb"\x1b\[(?:6n|\?u|0?c|>1u)")
 
 KEY = re.compile(r"\x1b\[200~.*?\x1b\[201~|\x1b\[[0-9;<?]*[A-Za-z~]|\x1bO[A-Z]|\x1b[^\x1b]|[\x00-\x1f]", re.S)
-KITTY_KEYS = {"\x1b": "\x1b[27u", "\x1b[Z": "\x1b[9;2u", "\x1bOR": "\x1b[13~", "\x1b[1;2R": "\x1b[13;2~", "\x00": "\x1b[32;5u", "\x1f": "\x1b[47;5u", "\r": "\r", "\t": "\t"}
+KITTY_KEYS = {"\x1b": "\x1b[27u", "\x1b[Z": "\x1b[9;2u", "\x1bOR": "\x1b[13~", "\x1b[1;2R": "\x1b[13;2~", "\x00": "\x1b[32;5u", "\x1f": "\x1b[47;5u", "\x1c": "\x1b[92;5u", "\r": "\r", "\t": "\t"}
 
 
 def as_kitty_reports(keys):
@@ -37,10 +38,11 @@ class Tui:
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, size)
         self.t0 = time.perf_counter()
         self.screen = pyte.Screen(COLS, ROWS); self.stream = pyte.ByteStream(self.screen)
-        self.tail = b""; self.frames = []; self.visible = True; self.bytes = 0; self.alive = True; self.reports_keys = False; self.carry = b""
+        self.tail = b""; self.frames = []; self.visible = True; self.bytes = 0; self.alive = True; self.reports_keys = False; self.carry = b""; self.pointer = None; self.shape = None
     def _feed(self, data):
         arrived = time.perf_counter()  # before the slow Python screen model runs
         self.bytes += len(data); self.tail += data
+        if shapes := POINTER.findall(self.tail): self.pointer = shapes[-1].decode()
         while True:
             i = self.tail.find(SYNC_END)
             if i < 0: break
@@ -57,6 +59,7 @@ class Tui:
         if not d: self.alive = False; return False
         both = self.carry + d
         asked = {m.group() for m in ASKED.finditer(both) if m.end() > len(self.carry)}
+        for m in re.finditer(rb"\x1b\[(\d) q", both): self.shape = int(m.group(1))
         self.carry = both[-4:]
         if b"\x1b[6n" in asked: os.write(self.fd, b"\x1b[%d;%dR" % (self.screen.cursor.y + 1, self.screen.cursor.x + 1))
         # The answer about keys has to come before the one about the kind of terminal, which every terminal gives.
@@ -90,6 +93,11 @@ class Tui:
         return None
     def text(self): return "\n".join(line.rstrip() for line in self.screen.display)
     def cursor(self): return self.frames[-1][1:3]
+    def is_right_after(self, text):
+        """Whether the cursor is on the cell just after `text`. The same text can be on the screen in other places."""
+        x, y = self.cursor()
+        row = self.screen.buffer[y]
+        return "".join(row[i].data for i in range(x)).endswith(text) and (x == COLS or row[x].data != "")
     def settle(self, quiet=0.25, limit=5):
         """Reads until the app has been silent for a moment."""
         now = time.perf_counter()
@@ -126,6 +134,9 @@ class Tui:
     def press(self, *keys):
         """Sends raw key bytes one by one, letting the app react to each."""
         for key in keys: self.act(key)
+    def run(self, command):
+        """Runs a command that has no key."""
+        self.press("\x1bOP", command, "\r")
     def click(self, text, button=0):
         """Clicks the last cell of a text on the screen. Button 2 is the right one."""
         x, y = self.wait(text)
@@ -134,9 +145,9 @@ class Tui:
         """Types what an IME commits and checks that the text shows and the cursor stays right after it."""
         for part in parts:
             self.send(part)
-            self.pump(10, until=lambda t: t.cursor() == t.find(part))
-            end = self.find(part)
-            assert end and self.cursor() == end, f"{field}: cursor {self.cursor()} is not after {part!r} at {end}"
+            self.pump(10, until=lambda t: t.is_right_after(part))
+            self.settle(0.05)
+            assert self.is_right_after(part), f"{field}: cursor {self.cursor()} is not after {part!r}, last found at {self.find(part)}"
         return "".join(parts)
     def cpu_seconds(self):
         stat = f"/proc/{self.pid}/stat"
@@ -146,7 +157,16 @@ class Tui:
         t = subprocess.run(["ps", "-o", "time=", "-p", str(self.pid)], capture_output=True, text=True).stdout.strip()
         p = [float(x) for x in t.replace("-", ":").split(":")]; return sum(v * 60 ** i for i, v in enumerate(reversed(p)))
     def rss_mb(self): return int(subprocess.run(["ps", "-o", "rss=", "-p", str(self.pid)], capture_output=True, text=True).stdout or 0) // 1024
+    def close_window(self):
+        """Takes the terminal away from the app and waits until the app is gone."""
+        os.close(self.fd); self.fd = None
+        end = time.perf_counter() + 5
+        while os.waitpid(self.pid, os.WNOHANG)[0] == 0:
+            assert time.perf_counter() < end, "the app goes on without a terminal"
+            time.sleep(0.005)
+        self.pid = None
     def close(self):
-        try: os.kill(self.pid, signal.SIGKILL); os.waitpid(self.pid, 0)
+        try:
+            if self.pid: os.kill(self.pid, signal.SIGKILL); os.waitpid(self.pid, 0)
         except (ProcessLookupError, ChildProcessError): pass
-        os.close(self.fd)
+        if self.fd: os.close(self.fd)

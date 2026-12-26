@@ -24,14 +24,18 @@ sealed partial class PullRequestPanel : IPanel
     bool _failed;
     bool _expanded;
     int _loads;
+    int _choices;
 
     PullRequestPanel(Workbench workbench, PullRequestAddress address)
     {
         (_workbench, _address) = (workbench, address);
-        _list = new App.RowList { Count = () => Rows.Count, Draw = (buffer, row, area, style) => Rows[row].Draw(buffer, area, style), Pressed = (row, e) => { if (e.Button == TerminalMouseButton.Left) Open(row); }, Key = OnKey };
+        _list = new App.RowList { Count = () => Rows.Count, Draw = (buffer, row, area, style) => Rows[row].Draw(buffer, area, style), Pressed = OnPressed, DoubleClicked = OnDoubleClicked, Key = OnKey };
+        workbench.SettingsChanged += Refresh;
     }
 
+    public string Id => "pullRequest";
     public string Title => "PR";
+    public Icon? Icon => Icons.PanelPullRequest;
     public Visual View => _list;
     public Visual FocusTarget => _list;
     public IEnumerable<MenuItem> Menu => [_workbench.Commands.Entry("pr.refresh"), _workbench.Commands.Entry("pr.close")];
@@ -55,6 +59,7 @@ sealed partial class PullRequestPanel : IPanel
     void Close()
     {
         _loads++;
+        _workbench.SettingsChanged -= Refresh;
         var hadFocus = _list.HasFocus;
         _workbench.Sidebar.Remove(this);
         if (hadFocus) _workbench.Editors.FocusActive();
@@ -76,7 +81,10 @@ sealed partial class PullRequestPanel : IPanel
             var isFirst = _request is null;
             (_request, _message, _failed) = (result.Request ?? _request, result.Error, result.Request is null);
             Refresh();
-            if (isFirst) _list.Select(Rows.Count - (_request?.Files.Count ?? 1));
+            if (!isFirst) return;
+            var row = Rows.Count - (_request?.Files.Count ?? 1);
+            _choices++;
+            _list.Select(row);
         });
     }
 
@@ -87,10 +95,11 @@ sealed partial class PullRequestPanel : IPanel
             var width = Math.Max(10, _list.Bounds.Width - 3);
             if (_rows is not null && width == _width) return _rows;
             var before = _rows?.Count;
-            var rows = Build(width);
-            (_width, _rows) = (width, rows);
-            if (rows.Count - before is { } added and not 0) _workbench.Post(() => { if (ReferenceEquals(_rows, rows)) _list.Select(_list.Selected + added); });
-            return rows;
+            (_width, _rows) = (width, Build(width));
+            var choices = _choices;
+            // This runs while the list is drawn, so the selection follows a moment later. By then a new request may have chosen its own row.
+            if (_rows.Count - before is { } added and not 0) _workbench.Post(() => { if (choices == _choices) _list.Select(_list.Selected + added); });
+            return _rows;
         }
     }
 
@@ -106,6 +115,16 @@ sealed partial class PullRequestPanel : IPanel
         if (row >= 0) Rows[row].Open?.Invoke();
     }
 
+    void OnPressed(int row, PointerEventArgs e)
+    {
+        if (row >= 0 && e.Button == TerminalMouseButton.Left) (Rows[row].Preview ?? Rows[row].Open)?.Invoke();
+    }
+
+    void OnDoubleClicked(int row, PointerEventArgs e)
+    {
+        if (Rows[row].Preview is not null) Open(row);
+    }
+
     bool OnKey(KeyEventArgs e)
     {
         if (e.Key is not (TerminalKey.Enter or TerminalKey.Space)) return false;
@@ -116,7 +135,7 @@ sealed partial class PullRequestPanel : IPanel
     List<ListRow> Build(int width)
     {
         var rows = new List<ListRow>();
-        void Text(string text, Color color) => rows.AddRange(TextWrap.Lines(text, width).Select(line => new ListRow((line, color))));
+        void Text(string text, Tone color) => rows.AddRange(TextWrap.Lines(text, width).Select(line => new ListRow((line, color))));
 
         if (_message.Length > 0) Text(_message, _failed ? Palette.Danger : Palette.Muted);
         if (_failed) rows.Add(new(("再試行", Palette.Accent)) { Open = () => Load(_address) });
@@ -154,10 +173,10 @@ sealed partial class PullRequestPanel : IPanel
         {
             var slash = file.Path.LastIndexOf('/');
             var (name, folder) = slash < 0 ? (file.Path, "") : (file.Path[(slash + 1)..], file.Path[..slash]);
-            return new ListRow(MarkOf(file), (name, Palette.Text), (folder.Length > 0 ? $" {folder}" : "", Palette.Muted))
+            return new ListRow(MarkOf(file), Icons.OfFile(name) is { } icon ? ($"{icon.Glyph} ", icon.Color) : ("", Palette.Text), (name, Palette.Text), (folder.Length > 0 ? $" {folder}" : "", Palette.Muted))
             {
                 Right = Counts(file.Additions, file.Deletions),
-                Open = () => Compare(request, file),
+                Open = () => Compare(request, file, focus: true), Preview = () => Compare(request, file, _workbench.Settings.Editor.FocusOnOpen),
             };
         }));
         return rows;
@@ -169,26 +188,26 @@ sealed partial class PullRequestPanel : IPanel
         }
     }
 
-    static (string, Color)[] Counts(int additions, int deletions) => [($"+{additions}", Palette.Success), ($" -{deletions}", Palette.Danger)];
+    static (string, Tone)[] Counts(int additions, int deletions) => [($"+{additions}", Palette.Success), ($" -{deletions}", Palette.Danger)];
 
-    static (string, Color) MarkOf(ChangedFile file) => file.Status switch
+    static (string, Tone) MarkOf(ChangedFile file) => file.Status switch
     {
         "added" or "copied" => ("A ", Palette.Success),
         "removed" => ("D ", Palette.Danger),
-        "renamed" => ("R ", Palette.Accent),
+        "renamed" => ("R ", Palette.Success),
         _ => ("M ", Palette.Warning),
     };
 
     [GeneratedRegex("<!--.*?-->", RegexOptions.Singleline)]
     private static partial Regex Comment();
 
-    void Compare(PullRequest request, ChangedFile file)
+    void Compare(PullRequest request, ChangedFile file, bool focus)
     {
         var address = _address;
         Task<Versions>? loaded = null;
         var name = file.Path.LastIndexOf('/') is >= 0 and var slash ? file.Path[(slash + 1)..] : file.Path;
         _workbench.OpenTab(new DiffTab(_workbench, new($"pr:{address.Url}:{request.HeadRefOid}:{file.Path}", $"{name} (#{address.Number})", file.Path,
-            request.BaseRefName, request.HeadRefName, () => loaded is null or { IsFaulted: true } ? loaded = Read() : loaded)) { IsPreview = true });
+            request.BaseRefName, request.HeadRefName, () => loaded is null or { IsFaulted: true } ? loaded = Read() : loaded)) { IsPreview = true }, focus);
 
         async Task<Versions> Read()
         {

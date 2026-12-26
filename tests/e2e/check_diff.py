@@ -15,7 +15,7 @@ def open_diff(t, **changed):
     t.git("commit", "-qm", "init")
     t.write(NAME, lines(**changed))
     app = t.start(NAME, wait_for="1 行目")
-    app.press(CTRL_K, "d")
+    app.run("diff.open")
     app.wait("変更 1/")
     return app
 
@@ -96,12 +96,12 @@ def check_the_changes_panel_opens_files_in_their_encoding(t):
         app.wait(f"{name} (差分)")
         app.wait("予定の行")
         assert "元の行" in rows(app, "予定の行")[0], "The versions are not side by side."
-        app.press(END)
+        app.press("\r", END)
         typed[name] = app.type_japanese(f"diff of {name}", ["日本語", "ﾊﾞﾅﾅ", "が"])
         app.press(CTRL_S)
         app.wait("保存しました")
         app.press(CTRL_K, "c", " ")
-        app.wait(f"ステージ済み {i}")
+        app.wait(f"ステージ済み ({i})")
         expected = f"表示\r\n予定の行{typed[name]}\r\n".encode(files[name])
         assert t.read_bytes(name) == expected, t.read_bytes(name)
         assert staged(name) == expected, staged(name)
@@ -112,7 +112,7 @@ def check_the_changes_panel_opens_files_in_their_encoding(t):
 
     app.click("! 競合.txt")
     app.wait("競合.txt (競合)")
-    app.press(" ", F6, F6, END)
+    app.press("\r", " ", F6, F6, END)
     text = app.type_japanese("result", ["日本語", "ﾊﾞﾅﾅ", "が"])
     app.click("完了")
     app.wait("ステージしました")

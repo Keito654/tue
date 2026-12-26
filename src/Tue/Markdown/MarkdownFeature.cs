@@ -7,7 +7,7 @@ static class MarkdownFeature
 {
     public static void Register(Workbench workbench)
     {
-        workbench.Commands.Add("markdown.preview", "Markdown プレビュー", "ctrl+k v", Scope.App, () =>
+        workbench.Commands.Add("markdown.preview", "Markdown プレビュー", "ctrl+shift+v|shift+cmd+v|ctrl+k shift+v", Scope.App, () =>
         {
             if (workbench.ActiveTab is PreviewTab preview)
             {
@@ -17,7 +17,7 @@ static class MarkdownFeature
             }
             else if (FindSource() is var (document, line)) ((PreviewTab)Open(new PreviewTab(workbench, document))).ShowSource(line);
         });
-        workbench.Commands.Add("markdown.previewRight", "Markdown プレビューを右に分割して開く", null, Scope.App, () =>
+        workbench.Commands.Add("markdown.previewRight", "Markdown プレビューを右に分割して開く", "ctrl+k v", Scope.App, () =>
         {
             var group = workbench.Editors.Active;
             if (FindSource() is not var (document, line)) return;
@@ -26,7 +26,6 @@ static class MarkdownFeature
             workbench.Editors.Active = group;
             workbench.Editors.FocusActive();
         });
-        workbench.AddMenu("表示(V)", "v", "markdown.preview", "markdown.previewRight");
 
         Tab Open(Tab tab)
         {

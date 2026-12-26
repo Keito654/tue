@@ -39,7 +39,8 @@ public sealed class TextBuffer
     sealed class Group
     {
         public readonly List<(Position Start, string Removed, string Inserted)> Edits = [];
-        public Position CaretBefore;
+        public Selections Before;
+        public Selections After;
         public bool Typing;
         public object? StateBefore;
         public object? StateAfter;
@@ -51,7 +52,6 @@ public sealed class TextBuffer
     readonly List<Group> _undo = [];
     readonly List<Group> _redo = [];
     Group? _open;
-    int _openDepth;
     Group? _saved;
     bool _savedReachable = true;
 
@@ -98,37 +98,71 @@ public sealed class TextBuffer
     public string GetText() => GetText(new TextSpan(default, End));
 
     /// <summary>Groups every edit made by <paramref name="edits"/> into one undo step.</summary>
-    public void Edit(Position caretBefore, Action edits)
+    /// <param name="before">What undo selects again.</param>
+    /// <param name="edits">Returns what is selected now, which redo selects again. In another group, its edits belong to that one.</param>
+    /// <param name="typing">Joins this step to the previous one when both are typing at the same places.</param>
+    public Selections Edit(Selections before, Func<Selections> edits, bool typing = false)
     {
-        if (_openDepth++ == 0) _open = new Group { CaretBefore = caretBefore, StateBefore = State };
-        try { edits(); }
+        if (_open is not null) return edits();
+        var group = _open = new Group { Before = before, After = before, Typing = typing, StateBefore = State };
+        try { return group.After = edits(); }
         finally
         {
-            if (--_openDepth == 0)
+            _open = null;
+            group.StateAfter = State;
+            if (group.Edits.Count > 0 || !ReferenceEquals(group.StateBefore, State))
             {
-                _open!.StateAfter = State;
-                if (_open.Edits.Count > 0 || !ReferenceEquals(_open.StateBefore, State)) { Push(_open); _redo.Clear(); }
-                _open = null;
+                if (CanJoin(group))
+                {
+                    _undo[^1].Edits.AddRange(group.Edits);
+                    (_undo[^1].After, _undo[^1].StateAfter) = (group.After, State);
+                }
+                else Push(group);
+                _redo.Clear();
             }
         }
     }
 
+    public void Edit(Position caretBefore, Action edits) => Edit(Selection.At(caretBefore), () =>
+    {
+        edits();
+        return Selection.At(_open!.Edits is [.., var (start, _, inserted)] ? Advance(start, inserted) : caretBefore);
+    });
+
+    /// <summary>Makes an edit at every selection, from the first to the last, as one undo step. Each edit gets its selection where the edits before it have moved it.</summary>
+    public Selections EditEach(Selections selections, Func<Selection, Selection> edit, bool typing = false) => EditEach(selections, (selection, _) => edit(selection), typing);
+
+    public Selections EditEach(Selections selections, Func<Selection, int, Selection> edit, bool typing = false) => Edit(selections, () =>
+    {
+        if (selections.Count == 1) return edit(selections.Main, 0);
+        var walk = new SelectionWalk(selections);
+        Changed += walk.Follow;
+        try { return walk.EditEach(edit); }
+        finally { Changed -= walk.Follow; }
+    }, typing);
+
+    /// <summary>Makes edits as one undo step and moves the selections along with the text.</summary>
+    public Selections EditAround(Selections selections, Action edits) => Edit(selections, () =>
+    {
+        var moved = selections;
+        Changed += Follow;
+        try { edits(); }
+        finally { Changed -= Follow; }
+        return moved;
+
+        void Follow(TextChange change) => moved = moved.Map(s => s.After(change));
+    });
+
     /// <summary>Replaces a span and returns the end of the inserted text.</summary>
-    /// <param name="typing">Joins this edit to the previous one when both are typing at the same place.</param>
-    public Position Replace(TextSpan span, string text, bool typing = false)
+    public Position Replace(TextSpan span, string text)
     {
         text = WithLineFeeds(text);
         if (span.IsEmpty && text.Length == 0) return span.Start;
+        if (_open is null) return Edit(Selection.At(span.End), () => Selection.At(Replace(span, text))).Main.Caret;
         var removed = GetText(span);
         if (removed == text) return span.End;
-        var edit = (span.Start, removed, text);
-        if (_open is not null) _open.Edits.Add(edit);
-        else if (typing && CanJoin(span, text)) _undo[^1].Edits.Add(edit);
-        else Push(new Group { CaretBefore = span.End, Edits = { edit }, Typing = typing, StateBefore = State });
-        _redo.Clear();
-        var end = Apply(span, text);
-        if (_open is null) _undo[^1].StateAfter = State;
-        return end;
+        _open.Edits.Add((span.Start, removed, text));
+        return Apply(span, text);
     }
 
     /// <summary>Ends the current run of typing, so the next typed character starts a new undo step.</summary>
@@ -144,7 +178,8 @@ public sealed class TextBuffer
         _redo.Clear();
     }
 
-    public Position? Undo()
+    /// <returns>The selections from before the step, or null when there is nothing to undo.</returns>
+    public Selections? Undo()
     {
         if (_undo.Count == 0) return null;
         var group = Pop(_undo);
@@ -155,20 +190,20 @@ public sealed class TextBuffer
         }
         State = group.StateBefore;
         group.Typing = false;
+        SealTyping();
         _redo.Add(group);
-        return Clamp(group.CaretBefore);
+        return group.Before;
     }
 
-    public Position? Redo()
+    /// <returns>The selections from after the step, or null when there is nothing to redo.</returns>
+    public Selections? Redo()
     {
         if (_redo.Count == 0) return null;
         var group = Pop(_redo);
-        var caret = default(Position);
-        foreach (var (start, removed, inserted) in group.Edits)
-            caret = Apply(new TextSpan(start, Advance(start, removed)), inserted);
+        foreach (var (start, removed, inserted) in group.Edits) Apply(new TextSpan(start, Advance(start, removed)), inserted);
         State = group.StateAfter;
         _undo.Add(group);
-        return caret;
+        return group.After;
     }
 
     /// <summary>Replaces only the lines that differ, so carets and folds outside them survive a reload.</summary>
@@ -205,16 +240,13 @@ public sealed class TextBuffer
     /// <summary>Unlike <see cref="string.ReplaceLineEndings()"/>, this keeps form feeds and the line separators of Unicode, which do not end a line in a file.</summary>
     public static string WithLineFeeds(string text) => text.Contains('\r') ? text.Replace("\r\n", "\n").Replace('\r', '\n') : text;
 
-    bool CanJoin(TextSpan span, string text)
+    bool CanJoin(Group next)
     {
-        if (_undo.Count == 0 || !_undo[^1].Typing || ReferenceEquals(_undo[^1], _saved)) return false;
-        var (start, removed, inserted) = _undo[^1].Edits[^1];
-        if (text.Length > 0)
-        {
-            var wordStart = text[0] is not (' ' or '\t') && inserted.Length > 0 && inserted[^1] is ' ' or '\t';
-            return removed.Length == 0 && span.IsEmpty && !text.Contains('\n') && !wordStart && Advance(start, inserted) == span.Start;
-        }
-        return inserted.Length == 0 && (span.End == start || span.Start == start);
+        if (!next.Typing || next.Edits.Count == 0 || _undo.Count == 0 || !_undo[^1].Typing || ReferenceEquals(_undo[^1], _saved) || _undo[^1].After != next.Before) return false;
+        var (last, text) = (_undo[^1].Edits[^1].Inserted, next.Edits[^1].Inserted);
+        if (text.Length == 0 || last.Length == 0) return text.Length == last.Length;
+        var isWordStart = text[0] is not (' ' or '\t') && last[^1] is ' ' or '\t';
+        return next.Edits.TrueForAll(edit => edit.Removed.Length == 0) && !text.Contains('\n') && !isWordStart;
     }
 
     void Push(Group group)

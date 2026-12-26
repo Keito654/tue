@@ -9,6 +9,8 @@ public enum Severity { Error = 1, Warning, Information, Hint }
 public sealed record Diagnostic(TextSpan Span, Severity Severity, string Message, string Source, bool IsPulled = false)
 {
     public bool IsSerious => Severity <= Severity.Warning;
+    /// <summary>As the server sent it. It finds its own notes in there again when the editor asks how to fix the problem.</summary>
+    internal JsonElement Raw { get; init; }
 }
 
 public sealed record Location(string Path, TextSpan Span);
@@ -19,36 +21,56 @@ public sealed record FileEdit(string Path, IReadOnlyList<TextEdit> Edits);
 
 /// <param name="Span">What the item replaces, or null for the word before the caret.</param>
 /// <param name="Additional">Edits at other places, such as an import. Null when only <see cref="LanguageServer.ResolveAsync"/> knows them.</param>
-public sealed record CompletionItem(string Label, string Kind, string Detail, string FilterText, string SortText, string Text, TextSpan? Span, IReadOnlyList<TextEdit>? Additional)
+public sealed record CompletionItem(string Label, CompletionKind Kind, string Detail, string FilterText, string SortText, string Text, TextSpan? Span, IReadOnlyList<TextEdit>? Additional)
 {
     internal JsonElement Raw { get; init; }
+}
+
+/// <summary>With the numbers of the protocol.</summary>
+public enum CompletionKind
+{
+    None, Text, Method, Function, Constructor, Field, Variable, Class, Interface, Module, Property, Unit, Value, Enum,
+    Keyword, Snippet, Color, File, Reference, Folder, EnumMember, Constant, Struct, Event, Operator, TypeParameter,
 }
 
 public sealed record CompletionList(IReadOnlyList<CompletionItem> Items, bool IsIncomplete);
 
 public sealed record Hover(string Text, bool IsMarkdown);
 
+/// <param name="Container">The name of what it is in, or empty.</param>
+/// <param name="Span">Of its name.</param>
+public sealed record Symbol(string Name, string Container, CompletionKind Kind, TextSpan Span);
+
+/// <param name="Parameter">The part of the label about the parameter that the caret is at. Empty when there is none.</param>
+public sealed record Signature(string Label, (int Start, int End) Parameter);
+
+public sealed record ServerCommand(string Name, JsonElement Arguments);
+
+public sealed record CodeAction(string Title)
+{
+    internal JsonElement Raw { get; init; }
+}
+
 public enum SyncKind { None, Full, Incremental }
 
 /// <param name="Features">Names from the protocol such as "hover" and "definition".</param>
 public sealed record ServerCapabilities(IReadOnlySet<string> Features, SyncKind Sync, bool WantsSaves, bool WantsTextOfSaves, string Triggers, bool ResolvesItems, string? DiagnosticsName)
 {
+    public string SignatureTriggers { get; init; } = "";
+    public string SignatureRetriggers { get; init; } = "";
+    public bool ResolvesActions { get; init; }
+
     public static ServerCapabilities None { get; } = new(new HashSet<string>(), SyncKind.None, false, false, "", false, null);
 }
 
 /// <summary>Turns what a server sends into our types, with every form that the protocol allows. Throws what <see cref="JsonElement"/> throws when a value is of the wrong kind.</summary>
 static class Protocol
 {
-    static readonly string[] Kinds =
-    [
-        "", "テキスト", "メソッド", "関数", "コンストラクター", "フィールド", "変数", "クラス", "インターフェイス", "モジュール", "プロパティ", "単位", "値", "列挙型",
-        "キーワード", "スニペット", "色", "ファイル", "参照", "フォルダ", "列挙値", "定数", "構造体", "イベント", "演算子", "型引数",
-    ];
-
     static JsonElement? Get(this JsonElement element, string name)
         => element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined) ? value : null;
 
     static string? Text(this JsonElement element, string name) => element.Get(name)?.GetString();
+    static string Needed(this JsonElement element, string name) => element.Text(name) ?? throw new JsonException($"言語サーバーの答えに {name} がありません");
     static bool IsOn(this JsonElement element, string name) => element.Get(name) is { ValueKind: JsonValueKind.True or JsonValueKind.Object };
     static bool IsNothing(this JsonElement element) => element.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null;
     static IEnumerable<JsonElement> Items(this JsonElement? array) => array is { ValueKind: JsonValueKind.Array } items ? items.EnumerateArray() : [];
@@ -58,7 +80,7 @@ static class Protocol
 
     static Position ReadPosition(JsonElement position) => new(position.Number("line"), position.Number("character"));
     static TextSpan ReadSpan(JsonElement range) => TextSpan.Between(ReadPosition(range.GetProperty("start")), ReadPosition(range.GetProperty("end")));
-    static TextEdit ReadEdit(JsonElement edit) => new(ReadSpan(edit.GetProperty("range")), edit.GetProperty("newText").GetString()!);
+    static TextEdit ReadEdit(JsonElement edit) => new(ReadSpan(edit.GetProperty("range")), edit.Needed("newText"));
 
     public static IReadOnlyList<TextEdit> ReadEdits(JsonElement edits) => [.. ((JsonElement?)edits).Items().Select(ReadEdit)];
 
@@ -77,20 +99,27 @@ static class Protocol
             // A server that names only the kind of changes gets the saves as well.
             sync is { ValueKind: JsonValueKind.Number } || details.IsOn("save"),
             details.Get("save")?.IsOn("includeText") == true,
-            string.Concat(given.Get("completionProvider")?.Get("triggerCharacters").Items().Select(c => c.GetString()) ?? []),
+            Characters("completionProvider", "triggerCharacters"),
             given.Get("completionProvider")?.IsOn("resolveProvider") == true,
-            given.Get("diagnosticProvider")?.Text("identifier"));
+            given.Get("diagnosticProvider")?.Text("identifier"))
+        {
+            SignatureTriggers = Characters("signatureHelpProvider", "triggerCharacters") is { Length: > 0 } triggers ? triggers : "(,",
+            SignatureRetriggers = Characters("signatureHelpProvider", "retriggerCharacters"),
+            ResolvesActions = given.Get("codeActionProvider")?.IsOn("resolveProvider") == true,
+        };
+
+        string Characters(string feature, string name) => string.Concat(given.Get(feature)?.Get(name).Items().Select(c => c.GetString()) ?? []);
     }
 
     public static IReadOnlyList<Diagnostic> ReadDiagnostics(JsonElement? diagnostics, bool isPulled) =>
     [
         .. from diagnostic in diagnostics.Items()
            let severity = diagnostic.Get("severity")?.GetInt32() ?? 1
-           select new Diagnostic(ReadSpan(diagnostic.GetProperty("range")), (Severity)Math.Clamp(severity, 1, 4), diagnostic.Get("message") is { } message ? ReadMarkup(message).Text : "", diagnostic.Text("source") ?? "", isPulled),
+           select new Diagnostic(ReadSpan(diagnostic.GetProperty("range")), (Severity)Math.Clamp(severity, 1, 4), diagnostic.Get("message") is { } message ? ReadMarkup(message).Text : "", diagnostic.Text("source") ?? "", isPulled) { Raw = diagnostic },
     ];
 
     public static (string? Path, int? Version, IReadOnlyList<Diagnostic> Diagnostics) ReadPublished(JsonElement parameters)
-        => (DocumentUri.ToPath(parameters.GetProperty("uri").GetString()!), parameters.Get("version")?.GetInt32(), ReadDiagnostics(parameters.Get("diagnostics"), isPulled: false));
+        => (DocumentUri.ToPath(parameters.Needed("uri")), parameters.Get("version")?.GetInt32(), ReadDiagnostics(parameters.Get("diagnostics"), isPulled: false));
 
     public static (string? Id, IReadOnlyList<Diagnostic>? Diagnostics) ReadReport(JsonElement report)
         => (report.Text("resultId"), report.Text("kind") == "unchanged" ? null : ReadDiagnostics(report.Get("items"), isPulled: true));
@@ -99,7 +128,7 @@ static class Protocol
     public static IReadOnlyList<Location> ReadLocations(JsonElement result) =>
     [
         .. from location in result.ValueKind == JsonValueKind.Array ? result.EnumerateArray() : result.IsNothing() ? [] : (IEnumerable<JsonElement>)[result]
-           let path = DocumentUri.ToPath((location.Text("targetUri") ?? location.Text("uri"))!)
+           let path = DocumentUri.ToPath(location.Text("targetUri") ?? location.Needed("uri"))
            where path is not null
            select new Location(path, ReadSpan((location.Get("targetSelectionRange") ?? location.Get("range"))!.Value)),
     ];
@@ -127,20 +156,85 @@ static class Protocol
 
     public static CompletionItem ReadCompletion(JsonElement item)
     {
-        var label = item.GetProperty("label").GetString()!;
+        var label = item.Needed("label");
         var edit = item.Get("textEdit");
-        var kind = item.Get("kind")?.GetInt32() ?? 0;
-        return new(label, kind > 0 && kind < Kinds.Length ? Kinds[kind] : "", string.Join(' ', new[] { item.Text("detail"), item.Get("labelDetails")?.Text("description") }.Where(text => text?.Length > 0).Distinct()),
+        var kind = (CompletionKind)(item.Get("kind")?.GetInt32() ?? 0);
+        return new(label, kind is > CompletionKind.None and <= CompletionKind.TypeParameter ? kind : CompletionKind.None, string.Join(' ', new[] { item.Text("detail"), item.Get("labelDetails")?.Text("description") }.Where(text => text?.Length > 0).Distinct()),
             item.Text("filterText") ?? label, item.Text("sortText") ?? label, edit?.Text("newText") ?? item.Text("insertText") ?? label,
             (edit?.Get("range") ?? edit?.Get("insert")) is { } range ? ReadSpan(range) : null,
             item.Get("additionalTextEdits") is { } additional ? ReadEdits(additional) : null) { Raw = item };
+    }
+
+    /// <summary>The symbols from the top to the bottom of the file. A server sends them inside each other or in one list.</summary>
+    public static IReadOnlyList<Symbol> ReadSymbols(JsonElement result)
+    {
+        var symbols = new List<Symbol>();
+        Add(result, "");
+        return [.. symbols.OrderBy(symbol => symbol.Span.Start)];
+
+        void Add(JsonElement? level, string container)
+        {
+            foreach (var symbol in level.Items())
+            {
+                var name = symbol.GetProperty("name").GetString()!;
+                symbols.Add(new(name, symbol.Text("containerName") ?? container, KindOf(symbol.Get("kind")?.GetInt32() ?? 0), ReadSpan((symbol.Get("selectionRange") ?? symbol.Get("location")?.Get("range"))!.Value)));
+                Add(symbol.Get("children"), name);
+            }
+        }
+
+        // The protocol numbers the kinds of symbols in another way.
+        static CompletionKind KindOf(int symbolKind) => symbolKind switch
+        {
+            1 => CompletionKind.File, 2 or 3 or 4 => CompletionKind.Module, 5 => CompletionKind.Class, 6 => CompletionKind.Method, 7 or 20 => CompletionKind.Property,
+            8 => CompletionKind.Field, 9 => CompletionKind.Constructor, 10 => CompletionKind.Enum, 11 => CompletionKind.Interface, 12 => CompletionKind.Function,
+            13 => CompletionKind.Variable, 14 => CompletionKind.Constant, >= 15 and <= 21 => CompletionKind.Value, 22 => CompletionKind.EnumMember, 23 => CompletionKind.Struct,
+            24 => CompletionKind.Event, 25 => CompletionKind.Operator, 26 => CompletionKind.TypeParameter, _ => CompletionKind.None,
+        };
+    }
+
+    /// <summary>The signature that the server finds the most fitting one, or null when the caret is not in a call.</summary>
+    public static Signature? ReadSignature(JsonElement result)
+    {
+        var all = result.Get("signatures").Items().ToArray();
+        if (all.Length == 0) return null;
+        var best = all[result.Get("activeSignature")?.GetInt32() is { } at && at >= 0 && at < all.Length ? at : 0];
+        var label = string.Concat(best.GetProperty("label").GetString()!.Select(c => char.IsControl(c) ? ' ' : c));
+        var parameters = best.Get("parameters").Items().ToArray();
+        var active = (best.Get("activeParameter") ?? result.Get("activeParameter"))?.GetInt32() ?? 0;
+        if (active < 0 || active >= parameters.Length) return new(label, default);
+        // A server that names a parameter by its text means the first one after those before it. The name of the function can hold that text too.
+        var (start, end) = (0, label.IndexOf('(') + 1);
+        foreach (var parameter in parameters.Take(active + 1).Select(parameter => parameter.GetProperty("label")))
+        {
+            if (parameter.ValueKind == JsonValueKind.Array) (start, end) = (parameter[0].GetInt32(), parameter[1].GetInt32());
+            else if (label.IndexOf(parameter.GetString()!, end, StringComparison.Ordinal) is >= 0 and var found) (start, end) = (found, found + parameter.GetString()!.Length);
+            else return new(label, default);
+        }
+        return start >= 0 && start <= end && end <= label.Length ? new(label, (start, end)) : new(label, default);
+    }
+
+    /// <summary>What can be done. An action without an edit and a command stays only when the server <paramref name="resolves"/> it.</summary>
+    public static IReadOnlyList<CodeAction> ReadActions(JsonElement result, bool resolves) =>
+    [
+        .. from action in ((JsonElement?)result).Items()
+           where action.Get("disabled") is null && (resolves || action.Get("edit") is not null || action.Get("command") is not null)
+           select new CodeAction(action.GetProperty("title").GetString()!) { Raw = action },
+    ];
+
+    /// <summary>A list of actions can hold commands too. Such a command alone has its name where an action has a command inside.</summary>
+    public static bool IsCommand(JsonElement action) => action.Get("command") is { ValueKind: JsonValueKind.String };
+
+    public static (IReadOnlyList<FileEdit> Edits, ServerCommand? Command) ReadAction(JsonElement action)
+    {
+        var command = IsCommand(action) ? action : action.Get("command");
+        return (action.Get("edit") is { } edit ? ReadWorkspaceEdit(edit) : [], command is { } given ? new(given.GetProperty("command").GetString()!, given.Get("arguments") ?? default) : null);
     }
 
     public static IReadOnlyList<FileEdit> ReadWorkspaceEdit(JsonElement result)
     {
         var files = result.Get("documentChanges") is { } changes
             ? from change in ((JsonElement?)changes).Items()
-              select change.Get("kind") is null ? (Uri: change.GetProperty("textDocument").GetProperty("uri").GetString()!, Edits: change.GetProperty("edits")) : throw new IOException("ファイルの作成、移動、削除をともなう変更には対応していません")
+              select change.Get("kind") is null ? (Uri: change.GetProperty("textDocument").Needed("uri"), Edits: change.GetProperty("edits")) : throw new IOException("ファイルの作成、移動、削除をともなう変更には対応していません")
             : from change in result.Get("changes") is { } byFile ? byFile.EnumerateObject() : (IEnumerable<JsonProperty>)[] select (Uri: change.Name, Edits: change.Value);
         return
         [

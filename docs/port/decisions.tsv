@@ -64,3 +64,66 @@ ts	phase	decision	why	evidence	result
 2026-12-24T00:25:52Z	verify	結合したコードで全テストと、変更前とのメモリの比較をやり直した	別々に作った 3 項目を合わせたため	tests/unit.sh、tests/e2e/run.py (xterm と kitty)、tests/e2e/memory.py 3 回	Linux は単体 671 件と e2e 82 件が 2 方式で成功。ディスクを使い切る 1 件だけは、2 方式を同時に流すと失敗し、単独で成功。落ち着いた後のメモリは、大きいファイルを除き +2.0 から +2.5MB。Windows の単体の失敗は、変更前の 116 件に対し 114 件で、新しい失敗はない
 2026-12-24T00:35:02Z	review	名前の変更の途中で失敗したとき、失敗したファイルも含めて戻せるものをすべて戻し、戻せないファイルの名前を伝える	前は失敗したファイル自体を戻さず、戻す処理が 1 つ失敗するとそこで止まり、最初のエラーも隠れた	コメントの見直しでの指摘と TextFile.Save の確認	RefactoringTests の A_file_that_cannot_be_put_back_is_named_and_does_not_stop_the_others。前の行の「全部を元に戻す」は、この修正で成り立つ
 2026-12-24T00:35:02Z	verify	上の修正と、補完の並び順の修正を入れた最終コードで全テストをやり直した	確認のあとにコードを変えたため	tests/unit.sh、tests/e2e/run.py (xterm と kitty)、本物の pyright と clangd	Linux は単体 672 件が成功。e2e 82 件は前の行と同じ 1 件を除き 2 方式で成功し、その 1 件も単独で成功。Windows の単体は失敗 114 件で、新しい失敗はない
+2026-12-25T17:14:16Z	start	UI、ツールバー、設定画面を ttt に近づけ、見た目の設定項目を取り入れ、VS Code と同じキーにする	利用者の依頼。就寝中のため最後まで自律で進める	ttt v2.0.0 の実画面、ttt の設定リファレンス、VS Code 1.151.0 の既定キー一覧	完了条件: (1) ttt と tue の同じ場面の画面を並べ、枠・タブ・見出し・メニュー・設定画面の構成が一致する (2) ttt の見た目の設定のうち tue に対象があるものがすべて効く (3) VS Code の既定キーのうち tue に機能があるものがすべて同じキーで動く (4) 単体、AOT の publish、e2e が両方のキー方式で成功する
+2026-12-25T17:14:16Z	scope	画面の言語は日本語のままにし、並び、形、色、操作だけを ttt に合わせる	依頼は見た目と挙動。既存の画面と文書はすべて日本語	README.md、src/Tue の UI 文言	メニュー名は ファイル(F) などのまま
+2026-12-25T17:14:16Z	input	キーは VS Code (Windows の既定) を第一にし、ttt の2打鍵は届かない端末のための代わりとして残す	ttt と VS Code でキーがぶつかる (Ctrl+P、Ctrl+L、Ctrl+U など)。依頼は VS Code と極力同じ	VS Code 1.151.0 の既定キー一覧との突き合わせ	Ctrl+Shift 系は kitty 方式か Windows でしか届かないため、画面には今の端末で届くキーを出す
+2026-12-25T17:14:16Z	verify	変更前の基準を取った	後で失敗が新しいものかを見分けるため	4ba0e24、tests/unit.sh、tests/e2e/run.py	macOS で単体825件、e2e 86件が成功
+2026-12-25T17:55:58Z	design	画面の色と枠の文字はすべて ttt と同じ形式のテーマから決める。ttt の組み込みテーマ 23 個を同梱する	テーマの設定を取り入れるには直書きの色をなくす必要がある。形式が同じなら利用者のテーマもそのまま使える	ttt の internal/config/theme.go、themes/*.json (MIT)	ライセンス文を各 OS のアーカイブに ttt-LICENSE.txt として入れる。起動時間は同じ、メモリは 35.1 MB から 36.2 MB
+2026-12-25T17:55:58Z	correction	tokenColors に一致しないトークンは syntax の色でなく標準の文字色にする	最初の指示は、一致しないトークンに syntax の色を使うとしていた。ttt も VS Code も tokenColors があるテーマでは使わない	ttt の internal/highlight/highlighter.go の styleFor。theme.go のコメントは逆のことを書いているが、動きは styleFor のとおり	look 担当が直す
+2026-12-25T17:55:58Z	design	settings.json には変えた項目だけを、コメントと並びを残して書く	ttt と同じ。設定画面やメニューから変えても、手で書いた設定ファイルが壊れない	ttt の internal/config/settings.go	editor.syntaxHighlighting は ttt と同じ editor.syntaxHighlight に改名。古い名前は無視される
+2026-12-25T18:05:14Z	design	打鍵の名前付けと振り分けを、フレームワークの Command から自前の表へ移す	フレームワークは英字の大文字小文字を区別せず、Shift+Alt+F (ESC F) が Alt+F のメニューを開く。2打鍵の1打目も、マウスの移動、大きさの変更、1.5秒で忘れる	XenoAtom.Terminal.UI 3.13.0 の KeyGesture.Matches、src/Tue/App/Stroke.cs	1つのコマンドに複数のキー、OS ごとのキー、場所ごとに違う意味を書ける
+2026-12-25T18:05:14Z	input	VS Code の既定キーの一覧をテストに置き、違うキーは理由付きの一覧にあるものだけにする	「極力同じ」を後から確かめられるようにするため	tests/Tue.Tests/App/VsCodeKeyTests.cs、VsCodeKeys.tsv	違いが増えても、理由が要らなくなっても、テストが落ちる
+2026-12-25T18:05:14Z	input	Ctrl は macOS でも Windows と同じ意味にし、⌘ のキーは端末が渡すときだけ効かせる	多くの端末は ⌘ を自分で使い、中のプログラムへ渡さない	Ghostty の既定のキー割り当て	VS Code の macOS 版にある Ctrl+文字の移動 (Emacs 風) は入れない
+2026-12-25T18:05:14Z	input	macOS では ESC b と ESC f を Option+Left と Option+Right と読む	Ghostty などがこの符号を送る。以前は Option+Right で「ファイル」メニューが開いた	ghostty +list-keybinds --default	引き換えに macOS では Alt+F で「ファイル」メニューが開かない。F10 で開けるようにする
+2026-12-25T18:05:14Z	input	ターミナルの中でも Ctrl+J と Ctrl+PageUp/PageDown はエディタが取る	VS Code と同じ	VS Code の terminal.integrated.commandsToSkipShell の既定	Ctrl+J を改行に使うプログラムのために、keybindings.json での外し方を文書に書いた
+2026-12-25T18:47:01Z	settings	設定の項目を1つの表に持ち、設定画面とオプションメニューの両方をそこから作る	項目の書き忘れと選択肢のずれを防ぐ	src/Tue/Settings/SettingTable.cs、SettingsTabTests	設定を足して表に足し忘れるとテストが落ちる
+2026-12-25T18:47:01Z	settings	適用していない変更は、タブを閉じると確認なしで捨てる。残っている件数を画面に出す	確認なしで捨てるのは ttt と同じ。件数は tue だけの表示で、気づかずに捨てるのを防ぐ	ttt v2.0.0 の実物の動き、SettingsTabTests	ttt との違いは件数の表示だけ
+2026-12-25T18:47:01Z	menu	メニューの部品を自前にする	フレームワークのメニューには、右寄せのキーと ✓ の場所がない	src/Tue/App/Menus.cs、MenuTests	機能側はコマンドを登録するだけで、並びは Workbench.Menus.cs が決める
+2026-12-25T18:47:01Z	input	キー設定の画面では、重なったキーを相手から消さず、知らせるだけにする	ttt は相手のキーを消すが、気づかないうちに別のコマンドのキーがなくなる	KeybindingsDialogTests	自分で決めたキーが既定のキーより優先される
+2026-12-25T19:02:03Z	panels	変更と検索の行はパスで出し、長いときは頭を … で削る	ttt の並びに合わせる。ttt の検索結果は終わりを切るが、それではファイル名が消える	ttt の実画面、SearchPanelTests、ChangesPanelTests	名前の変更は緑、消えたファイルを含むフォルダは赤 (ttt と同じ)
+2026-12-25T19:02:04Z	panels	ファイルの種類のアイコンの表は nvim-web-devicons (MIT) から作る	ttt と同じ見た目の Nerd Font アイコンにするため	src/Tue/App/file-icons.txt	ライセンスの表示を配布物の ttt-LICENSE.txt に足した
+2026-12-25T19:07:25Z	input	Ctrl+Tab は押すとすぐ前のタブへ移り、1秒以内に続けて押すとさらに前へたどる	端末ライブラリがキーを離したことを伝えないので、VS Code の「Ctrl を離したら決定」はできない	TabTests、XenoAtom.Terminal 2.7.0	従来の端末では Ctrl+K L で同じことができる
+2026-12-25T19:07:25Z	input	ターミナルの中の Ctrl+P と Alt+数字はシェルへ渡す	シェルの履歴などで使う。VS Code と ttt は Ctrl+P を自分で取る	KeyTests、TerminalTests	ターミナルの中では F1 か Ctrl+Shift+P のパレットに名前を入れるか、本文へ戻ってから開く
+2026-12-25T19:07:25Z	files	クイックオープンの一覧は rg、git、自前の走査の順に試す	検索パネルと同じ道具を使い、どちらもない環境でも動かす	実在のパス 10 万件で、1文字ごとの更新は中央値 5 から 79 ms、1回ごとの最大は 123 ms (Apple M5)。15 万件では検索だけで 142 ms	どの道具でも 10 万件で打ち切り、一覧の下にそう出す。閉じたら動いている道具も止める
+2026-12-25T19:07:25Z	files	最近開いたファイルと使ったコマンドは、終わるときと SIGHUP、SIGTERM のときに state.json へ書く	設定と混ぜない。ファイル名と recentCommands は ttt と同じで、recentFiles は tue だけのキー。端末の窓を閉じて終わる人の分も残す	RecentFileTests、check_navigation。4つ同時に終えたとき、160 個中 127 個の損失が 40 個中 0 個になった	同時に終わる tue は state.json.lock で順番を待つ。SIGKILL と異常終了では、その回の分が残らない
+2026-12-25T19:16:20Z	look	検索バーを、本文を押し下げる行から、右上に浮く枠に変える	ttt と同じ。検索を開いても本文の行がずれない	ttt の実画面、FindBarTests	一致がバーに隠れるときは本文を送る。ファイルの先頭の近くでは送れず、隠れることがある
+2026-12-25T19:16:20Z	look	editor.cursorStyle が空のときは、端末のカーソルの形を変えない	ttt は空でも縦線にするが、利用者が端末で選んだ形を勝手に変えない	tests/e2e の表示の確認	指定したときだけ送り、終了時に戻す
+2026-12-25T19:16:20Z	look	本文の見た目の設定を足しても、描画の速さとメモリを変えない	本文の描画は以前に測って調整してある	memory.py の 6 場面で、小さいファイル 24.2 から 23.9 MB、10 万行 48.1 から 48.1 MB。1画面の描画は 0.37-0.39 ms から 0.36-0.41 ms (JIT)	差は測定の揺れの中
+2026-12-25T19:36:38Z	edit	選択を1つから、重ならない並び (主が1つ) に変える	複数のカーソルで、入力、行の操作、元に戻すをすべて同じ道で扱う	src/Tue.Core/Text/Selections.cs、CursorTests、EditorFuzzTests	カーソルが1つのときの1文字入力は 0.78 ms から 0.58 ms、10 万行のメモリは前後とも 40 から 46 MB で、差は揺れの中
+2026-12-25T19:36:38Z	edit	カーソルは 10,000 個までにする	1文字の入力が 22 ms で収まる範囲	10,000 個で 21.9 ms、100 個で 1.7 ms (AOT、疑似端末)	1,000 個を超えると、括弧の自動の閉じは働かない
+2026-12-25T19:36:38Z	input	Ctrl+Shift+L が届かない端末で一致をすべて選ぶキーは Ctrl+K A	ttt の Ctrl+K L は、前に使ったタブ (Ctrl+Tab の代わり) に使う	VsCodeKeyTests の OutOfReach	ttt と違うキーになる
+2026-12-25T19:48:18Z	ui	枠は部品ごとに描かず、分割の部品が線の向きを集めて継ぎ目の文字を選ぶ	サイドバー、エディタ、下部パネルが ttt と同じく同じ線を共有する	src/Tue/App/Frame.cs、ShellTests、ttt と並べた 7 場面の画面	ttt がつながない継ぎ目も tue ではつなぐ
+2026-12-25T19:48:18Z	ui	隠したサイドバーと下部パネルは画面の部品の木から外す	隠れた部品の中が変わると、前にあった場所の本文だけが描き直され、全角文字が半分消える	ShellTests	look の取り込み後のテストで見つけた
+2026-12-25T19:48:18Z	ui	画面の動きは既定で無効にし、無効のときは途中の画面を描かない	既定値は ttt と同じ。SSH で余計な通信をしない	tests/e2e/check_shell.py	サイドバーの開閉1回の出力は 2 回まで
+2026-12-25T20:22:09Z	editor	着色の1行ごとの時間の上限 (200 ms) をなくす	混んだマシンでは行の途中で止まり、下の行の色が編集するまで全部ずれる	HighlighterTests。負荷の中の ThemeTests は 100 回中 14 回の失敗が 0 回になった	行は 5000 文字で切ってあり、測った約 20 の言語で1行の最大は 21 ms。C++ の作り物の行では 1.3 秒かかる
+2026-12-25T20:52:45Z	settings	設定の使えない値は、その項目だけ既定値にして名前を出す	1つの誤りで、同じファイルのほかの設定が全部無視されていた。ttt も項目ごとに既定値にする	SettingsTests	JSON として壊れているファイルは、これまでどおり直前の設定のままにする
+2026-12-25T20:52:45Z	settings	settings.json は既定値を並べずに空のオブジェクトで作る	ttt と同じ。既定値を書き出すと、後の版で変わった既定値がその人に届かない	SettingsTests	設定の一覧は設定画面と docs/reference.md で見る
+2026-12-25T20:52:45Z	settings	オプションメニューの切り替えは押すたびに settings.json へ書く。Alt+Z だけは書かない	ttt と同じ。Alt+Z は VS Code でも一時の切り替え	WordWrapTests	Alt+Z の状態は、editor.wordWrap を変えるか終了するまで残る
+2026-12-25T20:52:45Z	input	Ctrl+P をコマンドパレットからクイックオープンに変える。パレットは F1 と Ctrl+Shift+P	VS Code と同じ	VsCodeKeyTests、QuickOpenTests	これまで Ctrl+P でパレットを開いていた人には変わる。Ctrl+P の後に > を打つとパレットになる
+2026-12-25T20:52:45Z	input	Ctrl+Shift+M は下のパネルの「問題」の開閉にし、選択式の problems.show を消す	VS Code と同じ。同じ一覧が2つ要らない	ProblemTests	問題の名前での絞り込みはできなくなる
+2026-12-25T20:52:45Z	input	Ctrl+F と Ctrl+H は、カーソルの下の単語を検索欄に入れ、カーソルは動かさない	VS Code と同じ。動かすと、Esc の後に打った文字が単語を上書きする	FindBarTests	単語の上にいないときは、前に探した文字が残る
+2026-12-25T20:53:51Z	lsp	言語サーバーからの編集 (workspace/applyEdit) は、利用者が選んだコマンドの実行中だけ受ける	サーバーが勝手にファイルを書き換えられないようにする	QuickFixTests、clangd での実行	開いていないファイルを変えるときは、名前の変更と同じ確認を出す
+2026-12-25T20:53:51Z	input	Ctrl+K D は、保存した内容との比較にする。diff.open はキーなし	VS Code と同じ。ttt の Ctrl+K D は既定のキーではなく、前の理由が誤りだった	VsCodeKeyTests、DiffTabTests	このファイルの差分は、変更の一覧、メニュー、パレットから開く
+2026-12-25T20:53:51Z	ui	Zen モード (Ctrl+K Z) は設定に書かない一時の表示にし、メッセージの行だけは出す	隠した状態のまま次に起動すると戻し方が分からない。エラーを隠さない	ShellTests、check_shell	端末の全画面にはしない
+2026-12-25T20:53:51Z	input	VS Code の既定キーの全コマンドを、同じ、ない (代わりを書く)、要らない、のどれかに分けてテストで守る	これまでの表は tue にある操作しか見ておらず、機能がないキーの漏れに気づけなかった	VsCodeKeyTests、docs/reference.md の「VS Code にあって tue にないキー」	キーを足すと、一覧から消すまでテストが落ちる
+2026-12-25T21:10:11Z	edit	まとめて届いた文字は、1文字ずつ届いたときと同じに扱う	遅い接続では打鍵がまとまって届き、閉じ括弧が余り、}; の字下げも戻らなかった。ttt も同じ結果になる	PairTests.Keys_that_arrive_together_do_the_same_as_one_by_one	選択中の { などは、まとめて届いても選択範囲を囲む。カーソル 10,000 個で foo(bar) がまとめて届くと 22 ms が 85 ms になる
+2026-12-25T21:10:11Z	edit	editor.showTrailingNewline: false は見た目だけの設定とし、選択範囲は隠れた改行を含む	貼り付けや全削除で、末尾の改行が増減していた。ttt と同じ結果にする	HiddenEndTests	下へ移動、結合、本文の終わりでの Delete は、隠れた行を行と数えない
+2026-12-25T21:10:11Z	edit	矩形選択は、画面の行の番号でなく本文の位置で覚える	差分の表示を切り替えると行の番号が指す先が変わり、異常終了や選択の飛びが起きた	CursorTests、DiffTabTests、MergeTabTests	折り返しを切り替えると、矩形の続きは切れる
+2026-12-25T21:10:11Z	edit	10,000 を超える一致は先頭だけを選び、そのことを下の行に出す	上限は入力の速さのために残す。黙って切ると、一部だけが書き換わる	CursorTests	すべて変えるには置換を使う
+2026-12-25T21:18:23Z	input	macOS だけ、Ctrl+E は行末へ、Ctrl+U は行頭まで削除にする	Ghostty が Cmd+Right と Cmd+Backspace をこの符号で送る。VS Code の macOS 版の Ctrl+E とも同じ	KeyTests、VsCodeKeyTests	Cmd+Left は Ctrl+A と同じ符号で、すべて選択のまま。直す Ghostty の設定例を docs/reference.md に書いた
+2026-12-25T21:18:23Z	input	Ctrl+K の次に割り当てのないキーを押しても、何もせずに知らせる	VS Code と同じ。文字が本文に入ったり、別の操作が動いたりしていた	KeyTests	IME で確定した文字と貼り付けは本文に入る
+2026-12-25T21:18:23Z	input	ターミナルの中の Ctrl+K はシェルへ渡す	行末までの削除として使う人が多い。VS Code も macOS では渡す	KeyTests	ターミナルの中では Ctrl+K で始まるキーを使えない。本文へ戻るか F1 を使う
+2026-12-25T21:18:23Z	ui	元に戻せない操作の確認は、キャンセルを選んだ状態で始める	Enter を1回余分に押しただけで、ファイルが完全に消えていた。ttt と同じ	WorkbenchTests、ChangesPanelTests	保存を聞く窓だけは、失うものがない「保存」から始める (VS Code と同じ)
+2026-12-25T21:18:23Z	settings	editor.languageOverrides を足し、Markdown は既定で折り返す	ttt と VS Code の既定と同じ	WordWrapTests、SettingsTabTests	効く項目は wordWrap、wordWrapColumn、wordWrapBreak、autoSurround
+2026-12-25T21:18:23Z	explorer	エクスプローラーの「移動」を、切り取りと貼り付けに置き換える	VS Code と同じキー。同じことをする操作が2つ要らない	ExplorerTests	OS のクリップボードとはつながない。同じ名前があっても上書きしない
+2026-12-25T21:18:23Z	git	コミットの内容は見出しだけ ttt に合わせ、本文は1列の差分のままにする	左右に並べてファイルごとにたたむ画面は作り直しになり、見出しほどの効果がない	ChangesPanelTests、DiffLookTests	ttt と違うまま残る
+2026-12-25T21:30:51Z	settings	設定画面は、低い窓では仕切り線より設定の行を優先する	ttt は 80x24 で下のパネルを開くと設定を1行も出さない。合わせると使えない	SettingsTabTests、WindowSizeTests	80x24 で設定が2行見える。5行以上入る高さでは ttt と同じ形
+2026-12-25T21:30:51Z	test	全角文字の欠けは、端末に届いた出力 (TestApp.Shown) か、右半分のない全角文字 (TestApp.HalfCharacters) で確かめる	ライブラリの記録では線が残っていて、画面のバッファを読むだけでは欠けが分からない	WindowSizeTests、TerminalTests	20 の状態を 324 通りの大きさで描いて、欠けと異常終了がない
+2026-12-25T21:58:07Z	settings	Windows では、state.json の置き換えがアクセス拒否になってもやり直す	ほかの tue が読んでいるだけで、共有違反ではなくこのエラーになる。最近のファイルを忘れていた	RecentFileTests (Wine 12 で、直す前は失敗、直した後は成功)	書けない場所では、終了が最大0.5秒遅れる
+2026-12-25T22:32:53Z	explorer	コピー先の名前は、すでにあれば失敗する方法で取り、後片付けは自分が作ったものだけを消す	確かめてから作ると、続けて貼り付けたときに互いのコピーを消す。macOS の File.Copy の上書きは先に元を消すので使えない	ExplorerTests、実バイナリで連続の貼り付け	続けて貼り付けると、2つ目は別の名前になる
+2026-12-25T22:32:53Z	ui	閉じた一覧は更新せず、後から行が増えても選んだ行を保つ	遅れて届いた返事が、本文や別の一覧の選択を動かしていた	SymbolTests、QuickOpenTests	Enter で、選んだとおりの行が開く
+2026-12-25T22:32:53Z	lsp	クイックフィックスは、command があっても edit がなければ codeAction/resolve で問い合わせる	LSP 3.17 と VS Code が、edit の有無だけで決めている	QuickFixTests	編集を適用してからコマンドを実行する。サーバーがエラーを返したらコマンドだけ実行する
+2026-12-25T22:32:54Z	lsp	必ずあるはずの文字列が null か欠けている返事は、読めない返事として知らせる	そのまま使うと、サーバーの機能か tue が止まる	SyncTests、QuickFixTests	次の問い合わせは続けて使える
+2026-12-25T22:32:54Z	editor	本文の外を押した知らせが本文に届いたら、何もしない	UI ライブラリは、左ボタンを離した知らせが来るまで、すべてを本文に送る。解く公開 API がない	CursorTests、実バイナリ	落ちない。その次のクリックからタブに効く
+2026-12-25T22:32:54Z	ui	パレットと一覧は、打った文字で始まる名前を先に出す	「設定」と打っても「選択の起点を設定」が先に出ていた	PaletteTests	ほかの行の並びは変えない
+2026-12-25T22:32:54Z	review	レビューを5回行い、再現した指摘はすべて直すか、直さない理由をここに残す	書いた人だけでは、続けて届く入力や遅い返事での誤りを見つけられなかった	1と2は Opus、3は Fable、4と5は Opus	名前の変更中に本文が読み直されると古い位置で頼むことと、同じ場所に同じ文字を2回入れる編集がまとまることは、main からあるので残した

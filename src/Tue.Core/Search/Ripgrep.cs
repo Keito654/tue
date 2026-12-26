@@ -143,7 +143,7 @@ public static partial class Ripgrep
     }
 
     // --crlf keeps "$" in front of the whole line break and "\r" out of matches, as the editor shows no "\r" either.
-    static string[] Arguments(TextQuery query) => ["--crlf", query.MatchCase ? "--case-sensitive" : "--ignore-case", .. query.IsRegex ? Array.Empty<string>() : ["--fixed-strings"], "--regexp", query.Pattern];
+    static string[] Arguments(TextQuery query) => ["--crlf", query.MatchCase ? "--case-sensitive" : "--ignore-case", .. query.ForRipgrep()];
 
     static async IAsyncEnumerable<FileMatches> FindAsync(string folder, TextQuery query, string[] options, string[] targets, string? input, int? maxLines, [EnumeratorCancellation] CancellationToken cancel)
     {

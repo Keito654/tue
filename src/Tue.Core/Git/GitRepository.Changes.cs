@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Tue.Files;
 
 namespace Tue.Git;
@@ -98,15 +99,18 @@ public sealed partial class GitRepository
         return files;
     }
 
-    /// <summary>What a commit changed, as text. Without a file it covers the message and every file.</summary>
-    public async Task<string> PatchAsync(Commit commit, Change? file)
+    /// <summary>The whole message of a commit, and what it changed as text. Without a file that covers every file.</summary>
+    public async Task<(string Message, string Patch)> PatchAsync(Commit commit, Change? file)
     {
-        string[] rest = file switch
+        string[] paths = file switch
         {
-            null => ["--stat", "--patch", "--date=format:%Y-%m-%d %H:%M", commit.Id],
-            { OldPath: { } old } => ["--format=", commit.Id, "--", old, file.Path],
-            _ => ["--format=", commit.Id, "--", file.Path],
+            null => [],
+            { OldPath: { } old } => ["--", old, file.Path],
+            _ => ["--", file.Path],
         };
-        return PatchText.Decode((await CheckAsync([.. Show, .. rest]).ConfigureAwait(false)).Output);
+        var output = (await CheckAsync([.. Show, "--format=%B%x00", commit.Id, .. paths]).ConfigureAwait(false)).Output;
+        // A message can have lines that look like those of a patch.
+        var end = Array.IndexOf(output, (byte)0);
+        return (Encoding.UTF8.GetString(output.AsSpan(..end)).Trim('\n'), PatchText.Decode(output[(end + 1)..]).Trim('\n'));
     }
 }
