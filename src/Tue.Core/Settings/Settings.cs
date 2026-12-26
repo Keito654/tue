@@ -395,12 +395,19 @@ public static class SettingsFile
         {
             if (File.Exists(path))
             {
-                using (File.OpenWrite(path)) { }
+                // Windows rejects exclusive opens and moves while another program reads the file, as virus scanners do with every new one.
+                for (var tries = 50; ; tries--)
+                    try { using var _ = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite); break; }
+                    catch (IOException) when (OperatingSystem.IsWindows() && tries > 1) { Thread.Sleep(10); }
                 // The copy brings the permissions along.
-                File.Copy(path, next, overwrite: true);
+                for (var tries = 50; ; tries--)
+                    try { File.Copy(path, next, overwrite: true); break; }
+                    catch (IOException) when (OperatingSystem.IsWindows() && tries > 1) { Thread.Sleep(10); }
             }
             File.WriteAllBytes(next, content);
-            File.Move(next, path, overwrite: true);
+            for (var tries = 50; ; tries--)
+                try { File.Move(next, path, overwrite: true); return; }
+                catch (Exception e) when (OperatingSystem.IsWindows() && tries > 1 && e is (IOException or UnauthorizedAccessException)) { Thread.Sleep(10); }
         }
         finally { File.Delete(next); }
     }
