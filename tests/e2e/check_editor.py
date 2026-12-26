@@ -202,7 +202,7 @@ def check_a_full_disk_keeps_the_old_file(t):
 @contextlib.contextmanager
 def small_disk(t):
     if sys.platform != "darwin":
-        yield "/small"  # linux.sh provides it.
+        yield "/small/" + os.environ.get("KEYS", "xterm")  # linux.sh provides it.
         return
     image, disk = t.base + "/small.dmg", t.base + "/small"
     subprocess.run(["hdiutil", "create", "-quiet", "-size", "1m", "-fs", "HFS+", image], check=True)

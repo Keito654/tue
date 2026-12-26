@@ -3,6 +3,9 @@
 cd "$(dirname "$0")/Tue.Tests" || exit 1
 logs=$(mktemp -d)
 export logs
+REAL_GIT=$(command -v git)
+PATH=$PWD/../slow:$PATH
+export REAL_GIT PATH
 # With more groups at once than processors, tests with a time limit fail on small machines.
 for folder in */; do
   ls "$folder"*Tests.cs >/dev/null 2>&1 && echo "${folder%/}"

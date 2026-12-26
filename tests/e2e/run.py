@@ -1,6 +1,6 @@
 """Runs every check_*.py against a built binary, each check in its own process, folder and pseudo-terminal.
 
-    [KEYS=kitty] python run.py <path to tue> [name filter]
+    [KEYS=kitty] [LAG=0.15] python run.py <path to tue> [name filter]
 """
 import concurrent.futures, glob, importlib, os, shutil, subprocess, sys, tempfile, time, traceback
 

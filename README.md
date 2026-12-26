@@ -78,12 +78,34 @@ pwsh -File scripts/release.ps1 -Version 1.4.0 -LocalOnly   # テスト、ビル�
 ### テスト
 
 ```sh
-dotnet test tests/Tue.Tests                     # 単体テスト (Windows)
-dotnet build tests/Tue.Tests && tests/unit.sh   # 単体テスト (macOS / Linux)
-tests/e2e/linux.sh                                # Linuxでの全テスト (Dockerを使用)
+tests/check.sh   # CIと同じテストをまとめて実行
 ```
 
-macOSのe2eテストは、`tests/e2e/requirements.txt` を入れたPythonで `tests/e2e/run.py <バイナリ>` を実行します。
+コミットしていない変更も含めた今のファイルを `artifacts/check/` に書き出し、実行環境に応じて次のテストを同時に実行します。
+
+| 実行環境 | テスト | 必要なもの |
+| --- | --- | --- |
+| macOS | Linuxの全テスト、macOSの全テスト、リリース用スクリプトのテスト | Docker、PowerShell 7、ripgrep、Python 3、Microsoft公式の.NET SDK |
+| Linux | Linuxの全テスト、リリース用スクリプトのテスト | Docker、PowerShell 7 |
+| Windows (Git Bash) | 単体テスト、リリース用スクリプトのテスト | .NET SDK、PowerShell 7、ripgrep |
+
+次のコマンドをcloneごとに一度実行すると、`tests/check.sh` に通っていない内容のブランチをpushできなくなります。Claude Codeはセッションの開始時に自動で実行します。
+
+```sh
+git config core.hooksPath .githooks
+```
+
+一部のテストだけを実行するには、次のコマンドを使います。
+
+```sh
+dotnet test tests/Tue.Tests                     # 単体テスト (Windows)
+dotnet build tests/Tue.Tests && tests/unit.sh   # 単体テスト (macOS / Linux)
+tests/e2e/linux.sh check_merge                  # Linuxの単体テストと、名前にcheck_mergeを含むe2eテスト
+CPUS=2 LAG=0.5 tests/e2e/linux.sh               # 遅い環境の再現。CPUを2個にし、アプリの出力を0.5秒遅らせる
+tests/e2e/macos.sh                              # macOSの全テスト
+.venv/bin/python tests/e2e/run.py artifacts/macos/tue check_merge   # macOSのe2eテストを名前で絞る。先にmacos.shを実行する
+```
+
 tttとのメモリの比較は、同じPythonで `tests/e2e/memory.py <tueのバイナリ> <tttのバイナリ>` を実行します。
 
 ## 使い方

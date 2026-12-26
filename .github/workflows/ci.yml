@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -43,16 +43,4 @@ jobs:
         with:
           persist-credentials: false
       - run: brew install ripgrep
-      - run: dotnet build tests/Tue.Tests
-      # The runner image keeps .NET in ~/.dotnet, where a built program does not look for it.
-      - run: DOTNET_ROOT=~/.dotnet tests/unit.sh
-      - run: dotnet publish src/Tue -c Release -o artifacts/macos
-      - run: |
-          python3 -m venv .venv
-          .venv/bin/pip install -r tests/e2e/requirements.txt
-      - run: .venv/bin/python tests/e2e/run.py artifacts/macos/tue
-        env:
-          KEYS: xterm
-      - run: .venv/bin/python tests/e2e/run.py artifacts/macos/tue
-        env:
-          KEYS: kitty
+      - run: tests/e2e/macos.sh
