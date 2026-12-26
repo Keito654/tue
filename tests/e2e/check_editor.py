@@ -1,4 +1,4 @@
-import contextlib, errno, fcntl, json, os, random, shutil, subprocess, sys, time
+import contextlib, errno, json, os, random, subprocess, sys, time
 
 CTRL_D, CTRL_S, CTRL_W, CTRL_Q, CTRL_Z, END = "\x04", "\x13", "\x17", "\x11", "\x1a", "\x1b[F"
 
@@ -202,14 +202,7 @@ def check_a_full_disk_keeps_the_old_file(t):
 @contextlib.contextmanager
 def small_disk(t):
     if sys.platform != "darwin":
-        with open("/tmp/tue-small.lock", "w") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
-            try: yield "/small"
-            finally:
-                for name in os.listdir("/small"):
-                    path = os.path.join("/small", name)
-                    if os.path.isdir(path): shutil.rmtree(path, ignore_errors=True)
-                    else: os.unlink(path)
+        yield "/small/" + ("kitty" if t.kitty else "xterm")  # linux.sh and ci.yml provide them.
         return
     image, disk = t.base + "/small.dmg", t.base + "/small"
     subprocess.run(["hdiutil", "create", "-quiet", "-size", "1m", "-fs", "HFS+", image], check=True)

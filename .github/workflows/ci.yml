@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -42,17 +42,20 @@ jobs:
             sudo apt-get -qq update
             sudo DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends $missing
           fi
-          sudo mkdir -p /small
-          sudo mount -t tmpfs -o "size=64k,uid=$(id -u),gid=$(id -g)" tmpfs /small
+          for keys in xterm kitty; do
+            sudo mkdir -p /small/$keys
+            sudo mount -t tmpfs -o "size=64k,uid=$(id -u),gid=$(id -g)" tmpfs /small/$keys
+          done
       - run: dotnet build tests/Tue.Tests
-      - run: DOTNET_ROOT="${DOTNET_ROOT:-$(dirname "$(readlink -f "$(command -v dotnet)")")}" tests/unit.sh
       - run: dotnet publish src/Tue -c Release -o artifacts/linux
       - run: |
           python3 -m venv .venv
           .venv/bin/pip install -q -r tests/e2e/requirements.txt
-      - run: .venv/bin/python tests/e2e/run.py artifacts/linux/tue
-        env:
-          KEYS: xterm,kitty
+      - run: |
+          status=0
+          DOTNET_ROOT="${DOTNET_ROOT:-$(dirname "$(readlink -f "$(command -v dotnet)")")}" tests/unit.sh || status=1
+          KEYS=xterm,kitty LAG=0,0.15 .venv/bin/python tests/e2e/run.py artifacts/linux/tue || status=1
+          exit $status
       - run: docker run --rm -v "$PWD/artifacts/linux:/out:ro" debian:12-slim /out/tue --version
 
   windows:
@@ -90,13 +93,4 @@ jobs:
           key: nuget-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Directory.Build.props', '**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-${{ runner.arch }}-
       - run: command -v rg >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install ripgrep
-      - run: dotnet build tests/Tue.Tests
-      # The runner image keeps .NET in ~/.dotnet, where a built program does not look for it.
-      - run: DOTNET_ROOT=~/.dotnet tests/unit.sh
-      - run: dotnet publish src/Tue -c Release -o artifacts/macos
-      - run: |
-          python3 -m venv .venv
-          .venv/bin/pip install -q -r tests/e2e/requirements.txt
-      - run: .venv/bin/python tests/e2e/run.py artifacts/macos/tue
-        env:
-          KEYS: xterm,kitty
+      - run: tests/e2e/macos.sh

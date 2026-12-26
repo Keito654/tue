@@ -12,6 +12,11 @@ def configured(c, *files, **settings):
 def point(app, x, y, held=False): app.act(f"\x1b[<{32 if held else 35};{x + 1};{y + 1}M")
 
 
+def wait_pointer(app, shape):
+    if app.pointer != shape: app.pump(10, until=lambda a: a.pointer == shape)
+    assert app.pointer == shape, app.pointer
+
+
 def check_the_frame_stays_whole_next_to_japanese(c):
     c.write("a.txt", "日本語の文章が枠のすぐ隣まで続きます。" * 6 + "\n" + "a" + "日本語の文章が枠のすぐ隣まで続きます。" * 6 + "\n")
     app = c.start("a.txt")
@@ -20,8 +25,10 @@ def check_the_frame_stays_whole_next_to_japanese(c):
     drawn = app.text()
     # A new size draws everything from the beginning.
     app.resize(40, 119)
+    app.pump(10, until=lambda a: a.text().split("\n")[38].endswith("╯"))
     app.settle()
     app.resize(40, 120)
+    app.pump(10, until=lambda a: a.text() == drawn)
     app.settle()
     assert app.text() == drawn, f"before a redraw:\n{drawn}"
     assert drawn.count("┬╯") == 1 and drawn.count("┴") == 2, drawn
@@ -49,9 +56,9 @@ def check_a_divider_moves_with_the_mouse_and_the_pointer_shows_it(c):
     c.write("a.txt", "text\n")
     app = c.start("a.txt")
     point(app, 60, 10)
-    assert app.pointer == "text", app.pointer
+    wait_pointer(app, "text")
     point(app, 31, 10)
-    assert app.pointer == "ew-resize", app.pointer
+    wait_pointer(app, "ew-resize")
     app.act("\x1b[<0;32;11M")
     point(app, 45, 10, held=True)
     app.act("\x1b[<0;46;11m")
@@ -64,10 +71,10 @@ def check_nothing_moves_by_itself_unless_animations_are_on(c):
     for is_on in (False, True):
         app = configured(c, "a.txt", appearance={"animations": is_on, "animationDuration": 1000})
         app.settle()
-        before = len(app.frames)
+        before = app.frame_count()
         app.send(CTRL_B)
         app.pump(1.5)
-        steps = len(app.frames) - before
+        steps = app.frame_count() - before
         assert steps > 4 if is_on else steps <= 2, f"{steps} frames with animations {is_on}"
         app.wait_gone("検索")
 

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Answers the app late about the status, as git does on a busy machine. The tests themselves never ask for --porcelain=v2.
+# unit.sh puts this folder first in PATH, and the path of the real git into REAL_GIT.
+case " $* " in *" --porcelain=v2 "*) sleep 0.4 ;; esac
+exec "$REAL_GIT" "$@"

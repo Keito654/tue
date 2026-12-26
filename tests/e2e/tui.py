@@ -3,10 +3,16 @@ import fcntl, os, pty, re, select, signal, struct, subprocess, termios, time
 import pyte
 COLS, ROWS = 120, 40
 STRIP = re.compile(rb"\x1b\[[<>=?][0-9;]*[umpqn]|\x1bP.*?\x1b\\|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;]* q|\x1b\[\?[0-9;]*\$p|\x1b_.*?\x1b\\", re.S)
-SYNC_START, SYNC_END = b"\x1b[?2026h", b"\x1b[?2026l"
 POINTER = re.compile(rb"\x1b\]22;([a-z-]*)\x1b\\")
+SHAPE = re.compile(rb"\x1b\[(\d) q")
+SYNC_START, SYNC_END = b"\x1b[?2026h", b"\x1b[?2026l"
 ASKED = re.compile(rb"\x1b\[(?:6n|\?u|0?c|>1u)")
 
+# With a lag, the app's output reaches the test that many seconds late, as from a slow machine. What follows the first frame after a key takes twice as long,
+# because that frame often shows only that the app is busy. Every read is also cut inside the sequences that need an answer and inside its last one.
+CUTS = re.compile(rb"(?<=\x1b\[)(?=6n|\?u|0?c|>1u|[^\x1b]+\Z)")
+
+# Terminals such as kitty and Ghostty report keys in another form to programs that ask for it.
 KEY = re.compile(r"\x1b\[200~.*?\x1b\[201~|\x1b\[[0-9;<?]*[A-Za-z~]|\x1bO[A-Z]|\x1b[^\x1b]|[\x00-\x1f]", re.S)
 KITTY_KEYS = {"\x1b": "\x1b[27u", "\x1b[Z": "\x1b[9;2u", "\x1bOR": "\x1b[13~", "\x1b[1;2R": "\x1b[13;2~", "\x00": "\x1b[32;5u", "\x1f": "\x1b[47;5u", "\x1c": "\x1b[92;5u", "\r": "\r", "\t": "\t"}
 
@@ -22,9 +28,9 @@ def as_kitty_reports(keys):
 
 
 class Tui:
-    def __init__(self, cmd, home, cwd=None, env=None, kitty=False):
+    def __init__(self, cmd, home, cwd=None, env=None, kitty=False, lag=0):
         extra = env or {}
-        self.kitty = kitty
+        self.kitty, self.lag = kitty, lag
         env = {**os.environ, "HOME": home, "TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "en_US.UTF-8"}
         for k, d in dict(XDG_CONFIG_HOME="c", XDG_DATA_HOME="d", XDG_STATE_HOME="s", XDG_CACHE_HOME="k").items(): env[k] = f"{home}/{d}"
         env.update(extra)
@@ -38,48 +44,63 @@ class Tui:
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, size)
         self.t0 = time.perf_counter()
         self.screen = pyte.Screen(COLS, ROWS); self.stream = pyte.ByteStream(self.screen)
-        self.tail = b""; self.frames = []; self.visible = True; self.bytes = 0; self.alive = True; self.reports_keys = False; self.carry = b""; self.pointer = None; self.shape = None
-    def _feed(self, data):
-        arrived = time.perf_counter()  # before the slow Python screen model runs
+        self.tail = b""; self._frames = []; self.visible = True; self.bytes = 0; self.alive = True; self.reports_keys = False; self.carry = b""; self.late = []; self.is_first_frame = True; self.pointer = None; self.shape = None
+    def _read(self):
+        """Queues what the app has written. Nothing at all marks the end."""
+        try: d = os.read(self.fd, 1 << 16)
+        except OSError: d = b""
+        arrived = time.perf_counter()  # before the lag, and before the slow Python screen model runs
+        due = arrived + (self.lag if self.is_first_frame else 2 * self.lag)
+        if SYNC_END in d: self.is_first_frame = False
+        self.late += [(arrived, due, piece) for piece in (CUTS.split(d) if self.lag else [d])]
+    def _feed(self, data, arrived):
         self.bytes += len(data); self.tail += data
-        if shapes := POINTER.findall(self.tail): self.pointer = shapes[-1].decode()
+        if pointers := POINTER.findall(self.tail): self.pointer = pointers[-1].decode()
+        if shapes := SHAPE.findall(self.tail): self.shape = int(shapes[-1])
         while True:
             i = self.tail.find(SYNC_END)
             if i < 0: break
             part, self.tail = self.tail[:i + len(SYNC_END)], self.tail[i + len(SYNC_END):]
-            self._apply(part); self.frames.append((arrived, self.screen.cursor.x, self.screen.cursor.y, self.visible))
+            self._apply(part); self._frames.append((arrived, self.screen.cursor.x, self.screen.cursor.y, self.visible))
         cut = self.tail.rfind(b"\x1b")
         if SYNC_START not in self.tail and (cut < 0 or len(self.tail) - cut > 64): self._apply(self.tail); self.tail = b""
     def _apply(self, d):
         for m in re.finditer(rb"\x1b\[\?25([hl])", d): self.visible = m.group(1) == b"h"
         self.stream.feed(STRIP.sub(b"", d))
-    def _read_once(self):
-        try: d = os.read(self.fd, 1 << 16)
-        except OSError: self.alive = False; return False
-        if not d: self.alive = False; return False
-        both = self.carry + d
+    def _answer(self, data):
+        """Answers what the app asks the terminal. A sequence can arrive split between two reads."""
+        both = self.carry + data
         asked = {m.group() for m in ASKED.finditer(both) if m.end() > len(self.carry)}
-        for m in re.finditer(rb"\x1b\[(\d) q", both): self.shape = int(m.group(1))
         self.carry = both[-4:]
         if b"\x1b[6n" in asked: os.write(self.fd, b"\x1b[%d;%dR" % (self.screen.cursor.y + 1, self.screen.cursor.x + 1))
         # The answer about keys has to come before the one about the kind of terminal, which every terminal gives.
         if self.kitty and b"\x1b[?u" in asked: os.write(self.fd, b"\x1b[?0u")
         if asked & {b"\x1b[c", b"\x1b[0c"}: os.write(self.fd, b"\x1b[?62;22c")
         if b"\x1b[>1u" in asked: self.reports_keys = True
-        self._feed(d)
-        return True
+    def _take(self, deadline):
+        """Waits until some output is due and takes it in. Tells whether there was any before the deadline."""
+        while self.alive:
+            now = time.perf_counter()
+            if self.late and self.late[0][1] <= now:
+                arrived, _, data = self.late.pop(0)
+                if not data: self.alive = False; return False
+                self._answer(data); self._feed(data, arrived)
+                return True
+            has_ended = self.late and not self.late[-1][2]
+            wake = min(deadline, self.late[0][1]) if self.late else deadline
+            if select.select([] if has_ended else [self.fd], [], [], max(0, wake - now))[0]: self._read()
+            elif now >= deadline: return False
+        return False
     def pump(self, seconds, until=None):
         end = time.perf_counter() + seconds
-        while self.alive:
-            left = end - time.perf_counter()
-            if left <= 0: break
-            if not select.select([self.fd], [], [], min(0.005 if until else 0.02, left))[0]:
-                if until and until(self): return self.frames[-1][0] if self.frames else time.perf_counter()
-                continue
-            if not self._read_once(): return None
-            if until and until(self): return self.frames[-1][0] if self.frames else time.perf_counter()
+        while self.alive and (now := time.perf_counter()) < end:
+            # What is waited for can also be outside of the screen, such as a file.
+            self._take(min(end, now + 0.02) if until else end)
+            if self.alive and until and until(self): return self._frames[-1][0] if self._frames else time.perf_counter()
         return None
-    def send(self, s): os.write(self.fd, (as_kitty_reports(s) if self.reports_keys else s).encode() if isinstance(s, str) else s)
+    def send(self, s):
+        self.is_first_frame = True
+        os.write(self.fd, (as_kitty_reports(s) if self.reports_keys else s).encode() if isinstance(s, str) else s)
     def find(self, text):
         """Cell position just after `text`, or None."""
         for y in range(ROWS):
@@ -92,26 +113,18 @@ class Tui:
                 if n >= i + len(text): return (cells[k + 1][0] if k + 1 < len(cells) else COLS), y
         return None
     def text(self): return "\n".join(line.rstrip() for line in self.screen.display)
-    def cursor(self): return self.frames[-1][1:3]
-    def is_right_after(self, text):
-        """Whether the cursor is on the cell just after `text`. The same text can be on the screen in other places."""
-        x, y = self.cursor()
-        row = self.screen.buffer[y]
-        return "".join(row[i].data for i in range(x)).endswith(text) and (x == COLS or row[x].data != "")
+    def _is_cursor_after(self, text):
+        _, x, y, _ = self._frames[-1]; row = self.screen.buffer[y]
+        is_inside_wide_character = row[x].data == ""
+        return not is_inside_wide_character and "".join(row[i].data for i in range(x)).endswith(text)
     def settle(self, quiet=0.25, limit=5):
         """Reads until the app has been silent for a moment."""
-        now = time.perf_counter()
-        last, end = now, now + limit
-        while self.alive and now < end:
-            wait = min(last + quiet, end) - now
-            timeout = max(0.0, wait if wait > 0 else (end - now if SYNC_START in self.tail else 0.0))
-            if select.select([self.fd], [], [], timeout)[0]:
-                if not self._read_once(): return
-                now = time.perf_counter()
-                last = now
-            else:
-                now = time.perf_counter()
-                if now >= last + quiet and SYNC_START not in self.tail: return
+        last = time.perf_counter()
+        end = last + limit
+        while self.alive and time.perf_counter() < end:
+            is_inside_frame = SYNC_START in self.tail
+            if self._take(end if is_inside_frame else min(last + quiet, end)): last = time.perf_counter()
+            elif not is_inside_frame: return
     def wait(self, text, seconds=10):
         """Waits until text is on the screen and returns the cell just after it."""
         if not self.find(text): self.pump(seconds, until=lambda t: t.find(text))
@@ -122,6 +135,18 @@ class Tui:
     def wait_gone(self, text, seconds=10):
         if self.find(text): self.pump(seconds, until=lambda t: not t.find(text))
         assert not self.find(text), f"{text!r} is still there"
+    def wait_cursor_after(self, text, where="here"):
+        """Waits until the cursor is right after a text, and checks that it stays there."""
+        if not self._is_cursor_after(text): self.pump(10, until=lambda t: t._is_cursor_after(text))
+        self.settle(0.05)
+        assert self._is_cursor_after(text), f"{where}: the cursor is at {self._frames[-1][1:3]}, not after {text!r}"
+    def frame_count(self): return len(self._frames)
+    def next_cursors(self, count):
+        """Waits for that many frames and returns the cell of the cursor in each."""
+        seen = len(self._frames)
+        self.pump(10, until=lambda t: len(t._frames) >= seen + count)
+        assert len(self._frames) >= seen + count, "the screen no longer changes"
+        return [frame[1:3] for frame in self._frames[seen:seen + count]]
     def resize(self, rows, columns):
         self.screen.resize(rows, columns)
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, columns, 0, 0))
@@ -145,9 +170,7 @@ class Tui:
         """Types what an IME commits and checks that the text shows and the cursor stays right after it."""
         for part in parts:
             self.send(part)
-            self.pump(10, until=lambda t: t.is_right_after(part))
-            self.settle(0.05)
-            assert self.is_right_after(part), f"{field}: cursor {self.cursor()} is not after {part!r}, last found at {self.find(part)}"
+            self.wait_cursor_after(part, field)
         return "".join(parts)
     def cpu_seconds(self):
         stat = f"/proc/{self.pid}/stat"

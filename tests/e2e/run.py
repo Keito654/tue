@@ -1,6 +1,8 @@
 """Runs every check_*.py against a built binary, each check in its own process, folder and pseudo-terminal.
 
-    [KEYS=xterm,kitty] python run.py <path to tue> [name filter]
+    [KEYS=xterm,kitty] [LAG=0,0.15] python run.py <path to tue> [name filter]
+
+KEYS names the kinds of terminal to run the checks in. LAG is the lag in each of them, or one for all; see tui.py.
 """
 import concurrent.futures, glob, importlib, os, shutil, subprocess, sys, tempfile, time, traceback
 
@@ -11,9 +13,10 @@ sys.path.insert(0, HERE)
 class Context:
     """What a check gets: a private folder, and a way to start the editor in it."""
 
-    def __init__(self, binary, kitty=False):
+    def __init__(self, binary, kitty=False, lag=0):
         self.binary = binary
         self.kitty = kitty
+        self.lag = lag
         self.base = os.path.realpath(tempfile.mkdtemp(prefix="tue-e2e-"))
         self.root = self.base + "/work"
         self.apps = []
@@ -42,7 +45,7 @@ class Context:
 
     def start(self, *args, wait_for="ファイル(F)", env=None):
         from tui import Tui
-        app = Tui([self.binary, *args], self.base + "/home", cwd=self.root, env=env, kitty=self.kitty)
+        app = Tui([self.binary, *args], self.base + "/home", cwd=self.root, env=env, kitty=self.kitty, lag=self.lag)
         self.apps.append(app)
         app.wait(wait_for)
         if self.kitty and not app.reports_keys: app.pump(5, until=lambda a: a.reports_keys)
@@ -68,8 +71,8 @@ SLOW = (
 )
 
 
-def run_one(binary, mode, module, name):
-    context, started = Context(binary, kitty=mode == "kitty"), time.time()
+def run_one(binary, mode, lag, module, name):
+    context, started = Context(binary, mode == "kitty", lag), time.time()
     tui = importlib.import_module("tui")
     tui.COLS, tui.ROWS = 120, 40
     try:
@@ -85,6 +88,10 @@ def run_one(binary, mode, module, name):
 def main():
     binary, wanted = os.path.abspath(sys.argv[1]), sys.argv[2] if len(sys.argv) > 2 else ""
     modes = [m.strip() for m in os.environ.get("KEYS", "xterm").split(",") if m.strip()] or ["xterm"]
+    lags = [float(lag) for lag in (os.environ.get("LAG") or "0").split(",")]
+    if len(lags) == 1: lags *= len(modes)
+    assert len(lags) == len(modes), "LAG needs one number, or one for each of KEYS"
+    lag_of = dict(zip(modes, lags))
     checks = []
     for file in sorted(glob.glob(HERE + "/check_*.py")):
         module = os.path.basename(file)[:-3]
@@ -99,7 +106,7 @@ def main():
     workers = min(10, max(4, cpus + 2))
     failed = 0
     with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as pool:
-        for done in concurrent.futures.as_completed([pool.submit(run_one, binary, *j) for j in jobs]):
+        for done in concurrent.futures.as_completed([pool.submit(run_one, binary, mode, lag_of[mode], module, name) for mode, module, name in jobs]):
             mode, module, name, error, seconds = done.result()
             failed += error is not None
             label = f"{module}.{name}" + (f" [{mode}]" if len(modes) > 1 else "")

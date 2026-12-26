@@ -22,7 +22,7 @@ def check_preview_shows_the_text_laid_out(c):
     assert app.wait("ﾊﾞﾅﾅ   │")[0] == app.wait("りんご │")[0]
     assert app.wait("│  1")[0] == app.wait("│ 12")[0]
     app.press("\x1b[B", "\x1b[B", "\x1b[F")
-    assert app.wait("位置とカーソ") == app.cursor(), "the cursor is not at the end of the row"
+    app.wait_cursor_after("位置とカーソ", "at the end of the row")
     app.press("\x0b", "V")
     app.wait("**とても長い**")
 

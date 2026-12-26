@@ -4,6 +4,9 @@ cd "$(dirname "$0")/Tue.Tests" || exit 1
 procs=$(getconf _NPROCESSORS_ONLN)
 logs=$(mktemp -d)
 export logs
+REAL_GIT=$(command -v git)
+PATH=$PWD/../slow:$PATH
+export REAL_GIT PATH
 weight() {
   awk '
     { lines++ }

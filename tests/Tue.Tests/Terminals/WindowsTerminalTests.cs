@@ -51,8 +51,7 @@ public class WindowsTerminalTests
         _app.WaitFor(() => Screen.Split('\n').Any(line => line.IndexOf("[>1]") is >= 0 and var at && line[(at + 4)..].Trim(' ', '│').Length > 0), "the shell prompt");
 
         _app.Type("[Console]::OutputEncoding = [Text.Encoding]::UTF8; Write-Output '日本語テスト'; [IO.File]::WriteAllText('done.tmp', '日本語'); [IO.File]::Move('done.tmp', 'done.txt')\r");
-        _app.WaitFor(() => Screen.Contains("日本語テスト") && File.Exists(_app.PathOf("done.txt")), "the Japanese output and marker file");
-        Assert.AreEqual("日本語", _app.Read("done.txt"));
+        _app.WaitFor(() => Screen.Contains("日本語テスト") && _app.Read("done.txt") == "日本語", "the Japanese output and marker file");
 
         _app.Type("exit\r");
         _app.WaitFor(() => !_app.Workbench.IsBottomPanelVisible, "the panel to close");
