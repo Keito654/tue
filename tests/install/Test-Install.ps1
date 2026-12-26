@@ -552,7 +552,11 @@ function Invoke-PwshSubprocess {
         $null = $psi.Environment.Remove($key)
     }
     foreach ($kv in $EnvVars.GetEnumerator()) {
-        $psi.Environment[$kv.Key] = [string]$kv.Value
+        if ($null -eq $kv.Value) {
+            $null = $psi.Environment.Remove($kv.Key)
+        } else {
+            $psi.Environment[$kv.Key] = [string]$kv.Value
+        }
     }
 
     $proc = [System.Diagnostics.Process]::Start($psi)
@@ -1266,21 +1270,33 @@ try {
     } else {
         Invoke-TestCase 'Non-Windows CLI: install.ps1 rejects non-Windows host across -File, iex, and scriptblock modes' {
             $expectedPattern = 'curl -sSfL https://raw\.githubusercontent\.com/Keito654/tue/main/install\.sh \| sh'
-            $unwrap = { param([string]$text) ($text -replace '\r?\n\s*\|\s*', ' ') }
+            $unwrap = {
+                param([string]$text)
+                (($text -replace '\x1b\[[0-9;?]*[ -/]*[@-~]', '') -replace '\r?\n\s*\|\s*', ' ')
+            }
+            $ansiEnv = @{ TERM = 'xterm'; NO_COLOR = $null }
 
-            $resFile = Invoke-PwshSubprocess -Arguments @('-NoProfile', '-File', $installScriptPath)
-            Assert-True ($resFile.ExitCode -ne 0) '-File must exit non-zero on non-Windows'
-            Assert-True ((& $unwrap ($resFile.StdErr + $resFile.StdOut)) -match $expectedPattern) '-File error must point to install.sh'
+            $resFile = Invoke-PwshSubprocess -Arguments @('-NoProfile', '-File', $installScriptPath) -EnvVars $ansiEnv
+            $outFile = & $unwrap ($resFile.StdErr + $resFile.StdOut)
+            Assert-True ($resFile.ExitCode -ne 0) "-File (ANSI) must exit non-zero on non-Windows (output: $outFile)"
+            Assert-True ($outFile -match $expectedPattern) "-File (ANSI) error must point to install.sh (output: $outFile)"
+
+            $resFilePlain = Invoke-PwshSubprocess -Arguments @('-NoProfile', '-File', $installScriptPath) -EnvVars @{ TERM = 'dumb' }
+            $outFilePlain = & $unwrap ($resFilePlain.StdErr + $resFilePlain.StdOut)
+            Assert-True ($resFilePlain.ExitCode -ne 0) "-File (TERM=dumb) must exit non-zero on non-Windows (output: $outFilePlain)"
+            Assert-True ($outFilePlain -match $expectedPattern) "-File (TERM=dumb) error must point to install.sh (output: $outFilePlain)"
 
             $iexCmd = "Get-Content -Raw -LiteralPath '$installScriptPath' | Invoke-Expression"
-            $resIex = Invoke-PwshSubprocess -Arguments @('-NoProfile', '-Command', $iexCmd)
-            Assert-True ($resIex.ExitCode -ne 0) 'iex must exit non-zero on non-Windows'
-            Assert-True ((& $unwrap ($resIex.StdErr + $resIex.StdOut)) -match $expectedPattern) 'iex error must point to install.sh'
+            $resIex = Invoke-PwshSubprocess -Arguments @('-NoProfile', '-Command', $iexCmd) -EnvVars $ansiEnv
+            $outIex = & $unwrap ($resIex.StdErr + $resIex.StdOut)
+            Assert-True ($resIex.ExitCode -ne 0) "iex must exit non-zero on non-Windows (output: $outIex)"
+            Assert-True ($outIex -match $expectedPattern) "iex error must point to install.sh (output: $outIex)"
 
             $sbCmd = "& ([scriptblock]::Create((Get-Content -Raw -LiteralPath '$installScriptPath'))) -Version '1.0.0'"
-            $resSb = Invoke-PwshSubprocess -Arguments @('-NoProfile', '-Command', $sbCmd)
-            Assert-True ($resSb.ExitCode -ne 0) 'scriptblock::Create must exit non-zero on non-Windows'
-            Assert-True ((& $unwrap ($resSb.StdErr + $resSb.StdOut)) -match $expectedPattern) 'scriptblock::Create error must point to install.sh'
+            $resSb = Invoke-PwshSubprocess -Arguments @('-NoProfile', '-Command', $sbCmd) -EnvVars $ansiEnv
+            $outSb = & $unwrap ($resSb.StdErr + $resSb.StdOut)
+            Assert-True ($resSb.ExitCode -ne 0) "scriptblock::Create must exit non-zero on non-Windows (output: $outSb)"
+            Assert-True ($outSb -match $expectedPattern) "scriptblock::Create error must point to install.sh (output: $outSb)"
         }
     }
 } finally {
