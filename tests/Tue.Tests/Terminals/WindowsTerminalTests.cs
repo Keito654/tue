@@ -50,7 +50,7 @@ public class WindowsTerminalTests
         _app.WaitFor(() => _app.Workbench.IsBottomPanelVisible && _app.Workbench.Focused is TerminalPane pane && pane.Title.Contains(PowerShellExecutable()), "the default Windows shell tab");
         _app.WaitFor(() => Screen.Split('\n').Any(line => line.IndexOf("[>1]") is >= 0 and var at && line[(at + 4)..].Trim(' ', '│').Length > 0), "the shell prompt");
 
-        _app.Type("[Console]::OutputEncoding = [Text.Encoding]::UTF8; Write-Output '日本語テスト'; [IO.File]::WriteAllText('done.txt', '日本語')\r");
+        _app.Type("[Console]::OutputEncoding = [Text.Encoding]::UTF8; Write-Output '日本語テスト'; [IO.File]::WriteAllText('done.tmp', '日本語'); [IO.File]::Move('done.tmp', 'done.txt')\r");
         _app.WaitFor(() => Screen.Contains("日本語テスト") && File.Exists(_app.PathOf("done.txt")), "the Japanese output and marker file");
         Assert.AreEqual("日本語", _app.Read("done.txt"));
 
@@ -120,7 +120,7 @@ public class WindowsTerminalTests
     public void Closing_the_terminal_terminates_its_child_shell_process()
     {
         var shell = PowerShellExecutable();
-        _app = new TestApp((".settings/settings.json", $$"""{ "terminal": { "shell": {{JsonSerializer.Serialize(shell)}}, "args": ["-NoProfile", "-Command", "$PID | Set-Content pid.txt; Start-Sleep -Seconds 300"] } }"""));
+        _app = new TestApp((".settings/settings.json", $$"""{ "terminal": { "shell": {{JsonSerializer.Serialize(shell)}}, "args": ["-NoProfile", "-Command", "$PID | Set-Content pid.tmp; Move-Item pid.tmp pid.txt; Start-Sleep -Seconds 300"] } }"""));
         var pid = 0;
         try
         {
