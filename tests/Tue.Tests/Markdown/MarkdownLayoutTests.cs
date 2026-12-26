@@ -13,7 +13,7 @@ public class MarkdownLayoutTests
 
     [TestMethod]
     [DataRow("", "", DisplayName = "Empty")]
-    [DataRow("# 題\n本文\n## 次\n本文", "題\n\n本文\n\n次\n\n本文", DisplayName = "Headings have blank lines around them")]
+    [DataRow("# 題\n本文\n## 次\n本文", "# 題\n\n本文\n\n## 次\n\n本文", DisplayName = "Headings have blank lines around them")]
     [DataRow("*a* **b** ~~c~~ `d` \\*e\\* &amp; &copy;", "a b c d *e* & ©", DisplayName = "Inline marks go")]
     [DataRow("**「強調」**です。**注意！**必ず*（読）*む。", "「強調」です。注意！必ず（読）む。", DisplayName = "Marks next to Japanese punctuation go")]
     [DataRow("a * b, x_y_z, [ ] | c", "a * b, x_y_z, [ ] | c", DisplayName = "What only looks like marks stays")]
@@ -22,18 +22,18 @@ public class MarkdownLayoutTests
     [DataRow("word\n続き\nword\nword", "word 続き word word", DisplayName = "A line break next to Latin text is a space")]
     [DataRow("**強調**\n`続き`", "強調続き", DisplayName = "A line break between styled Japanese adds no space")]
     [DataRow("a  \nb\\\nc", "a\nb\nc", DisplayName = "Hard line breaks")]
-    [DataRow("- a\n- b\n  - c\n    1. d\n- e", "◦ a\n◦ b\n  ◦ c\n    1. d\n◦ e", DisplayName = "Nested lists")]
-    [DataRow("- a\n\n  b\n\n- c", "◦ a\n\n  b\n\n◦ c", DisplayName = "A loose list")]
+    [DataRow("- a\n- b\n  - c\n    1. d\n- e", "• a\n• b\n  • c\n    1. d\n• e", DisplayName = "Nested lists")]
+    [DataRow("- a\n\n  b\n\n- c", "• a\n\n  b\n\n• c", DisplayName = "A loose list")]
     [DataRow("9. a\n9. b\n\n3) c", " 9. a\n10. b\n\n3) c", DisplayName = "Numbers count up and line up")]
-    [DataRow("- [ ] a\n- [x] b", "◦ ☐ a\n◦ ☑ b", DisplayName = "Tasks")]
-    [DataRow("-\n- a", "◦\n◦ a", DisplayName = "An empty item")]
-    [DataRow("> a\n>\n> > b\n> - c\n\nd", "▎ a\n▎\n▎ ▎ b\n▎\n▎ ◦ c\n\nd", DisplayName = "Quotes")]
-    [DataRow("- > a\n  > b", "◦ ▎ a b", DisplayName = "A quote in a list")]
+    [DataRow("- [ ] a\n- [x] b", "• ☐ a\n• ☑ b", DisplayName = "Tasks")]
+    [DataRow("-\n- a", "•\n• a", DisplayName = "An empty item")]
+    [DataRow("> a\n>\n> > b\n> - c\n\nd", "│ a\n│\n│ │ b\n│\n│ • c\n\nd", DisplayName = "Quotes")]
+    [DataRow("- > a\n  > b", "• │ a b", DisplayName = "A quote in a list")]
     [DataRow("[a](b) [b](b) <http://c> www.d.com ![e](f) [g]\n\n[g]: h", "a (b) b http://c www.d.com e (f) g (h)", DisplayName = "Links show their address once")]
     [DataRow("![](a.png) [](b)", "a.png b", DisplayName = "Links without a text")]
     [DataRow("<div>\n <b>x</b>\n</div>\n\na <br> b", "<div>\n <b>x</b>\n</div>\n\na <br> b", DisplayName = "HTML stays as it is")]
     [DataRow("a\n\n```cs\nint  x;\n\n\ty\n```\n\n    b\n     c", "a\n\nint  x;\n\n\ty\n\nb\n c", DisplayName = "Code")]
-    [DataRow("- a\n  ```\n  b\n\n  c\n  ```", "◦ a\n  b\n\n  c", DisplayName = "Code in a list")]
+    [DataRow("- a\n  ```\n  b\n\n  c\n  ```", "• a\n  b\n\n  c", DisplayName = "Code in a list")]
     [DataRow("a\n```\nb\n# c", "a\n\nb\n# c", DisplayName = "A fence that is never closed")]
     [DataRow("---\ntitle: x\n---\n\na", "title: x\n\na", DisplayName = "Front matter")]
     [DataRow("a\n\n***\n\nb", "a\n\n────────────────────────────────────────\n\nb", DisplayName = "A rule")]
@@ -49,7 +49,7 @@ public class MarkdownLayoutTests
         // ﾊﾞ takes two cells, although Unicode counts it as one character.
         Assert.AreEqual("""
             名前   │ 数 │  値段
-            ───────────────────
+            ───────┼────┼──────
             ﾊﾞﾅﾅ   │ 1  │   100
             りんご │ 12 │ 1,000
             a      │ 3  │
@@ -73,21 +73,21 @@ public class MarkdownLayoutTests
     [DataRow("日本語text日本語", 8, "日本語\ntext日本\n語", DisplayName = "Not inside a Latin word")]
     [DataRow("𠮟𠮟𠮟👨‍👩‍👧👨‍👩‍👧", 4, "𠮟𠮟\n𠮟👨‍👩‍👧\n👨‍👩‍👧", DisplayName = "Not inside a character")]
     [DataRow("abcdefghij", 4, "abcd\nefgh\nij", DisplayName = "A word that does not fit")]
-    [DataRow("- あいうえおか\n- > あいうえ", 10, "◦ あいうえ\n  おか\n◦ ▎ あいう\n  ▎ え", DisplayName = "Under its own start")]
-    [DataRow("# あいうえおか\n\n```\nlong code stays\n```", 10, "あいうえお\nか\n\nlong code stays", DisplayName = "Code does not wrap")]
+    [DataRow("- あいうえおか\n- > あいうえ", 10, "• あいうえ\n  おか\n• │ あいう\n  │ え", DisplayName = "Under its own start")]
+    [DataRow("# あいうえおか\n\n```\nlong code stays\n```", 10, "# あいうえ\nおか\n\nlong code stays", DisplayName = "Code does not wrap")]
     public void Wraps(string text, int width, string expected) => Assert.AreEqual(expected, Rows(text, width));
 
     [TestMethod]
     [DataRow(1)]
     [DataRow(0)]
     [DataRow(-5)]
-    public void No_width_is_too_small(int width) => Assert.AreEqual("a\nb\n\n◦ c\n  d", Rows("ab\n\n- cd", width));
+    public void No_width_is_too_small(int width) => Assert.AreEqual("a\nb\n\n• c\n  d", Rows("ab\n\n- cd", width));
 
     [TestMethod]
     public void A_style_goes_on_in_the_next_row()
     {
         var rows = MarkdownLayout.Render("- あい**うえおか**き", 8);
-        Assert.AreEqual("◦ あいう\n  えおか\n  き", string.Join('\n', rows.Select(row => row.Text)));
+        Assert.AreEqual("• あいう\n  えおか\n  き", string.Join('\n', rows.Select(row => row.Text)));
         CollectionAssert.AreEqual(new[] { "う", "えおか", "" }, rows.Select(row => Styled(row, TextStyle.Bold)).ToArray());
     }
 
@@ -95,7 +95,7 @@ public class MarkdownLayoutTests
     [DataRow("a **b *c* d** e", TextStyle.Bold, "b c d")]
     [DataRow("a **b *c* d** e", TextStyle.Italic, "c")]
     [DataRow("a ~~b\nc~~ d", TextStyle.Strikethrough, "b c")]
-    [DataRow("# a *b*", TextStyle.Bold, "a b")]
+    [DataRow("# a *b*", TextStyle.Bold, "# a b")]
     [DataRow("a [b](c) d", TextStyle.Underline, "b")]
     public void Styles_cover_their_text(string text, TextStyle style, string expected)
         => Assert.AreEqual(expected, Styled(MarkdownLayout.Render(text, 40).Single(), style));
@@ -103,11 +103,11 @@ public class MarkdownLayoutTests
     static string Styled(MarkdownRow row, TextStyle style) => string.Concat(row.Spans.Where(span => span.Style.TextStyle.HasFlag(style)).Select(span => row.Text[span.Start..span.End]));
 
     [TestMethod]
-    public void Rows_know_their_source_and_whether_they_are_code()
+    public void Rows_know_their_source_and_the_code_that_they_show()
     {
-        var rows = MarkdownLayout.Render("---\nt: 1\n---\n# a\n\nb\nccc ddd\n\n```\ne\n```\n|f|\n|-|\n|g|", 5);
-        CollectionAssert.AreEqual(new[] { "t: 1:1:True", ":1:False", "a:3:False", ":3:False", "b ccc:5:False", "ddd:6:False", ":6:False", "e:9:True", ":9:False", "f:11:False", "─:11:False", "g:13:False" },
-            rows.Select(row => $"{row.Text}:{row.Source}:{row.IsCode}").ToArray());
+        var rows = MarkdownLayout.Render("---\nt: 1\n---\n# a\n\nb\nccc ddd\n\n```\ne\n```\n|f|\n|-|\n|g|\n\n> ```cs title\n> h\n> i\n> ```", 5);
+        CollectionAssert.AreEqual(new[] { "t: 1:1:yaml 0.0", ":1:", "# a:3:", ":3:", "b ccc:5:", "ddd:6:", ":6:", "e:9:", ":9:", "f:11:", "─:11:", "g:13:", ":13:", "│ h:16:cs 1.0", "│ i:17:cs 1.1" },
+            rows.Select(row => $"{row.Text}:{row.Source}:{(row.Code is var (language, block, line, _) ? $"{language} {block}.{line}" : "")}").ToArray());
     }
 
     [TestMethod]

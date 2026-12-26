@@ -1,6 +1,8 @@
 using Tue.App;
 using Tue.Editing;
 using Tue.Text;
+using XenoAtom.Terminal.UI;
+using XenoAtom.Terminal.UI.Styling;
 
 namespace Tue.Tests.Markdown;
 
@@ -18,13 +20,13 @@ public class PreviewTests
 
     static void Preview(TestApp app, string shown)
     {
-        app.Press("ctrl+k v");
+        app.Press("ctrl+k shift+v");
         app.WaitFor(() => app.Text.Contains(shown), "the preview");
     }
 
     static EditorView PreviewRight(TestApp app, string shown)
     {
-        app.Workbench.Commands["markdown.previewRight"].Execute(app.Workbench.View);
+        app.Workbench.Commands["markdown.previewRight"].Run();
         var preview = app.Workbench.Editors.Groups[^1].Current!.Editor!;
         app.WaitFor(() => TextOf(preview).Contains(shown), "the preview");
         return preview;
@@ -39,12 +41,39 @@ public class PreviewTests
         using var app = Opened("");
         app.Type("# 題");
         Preview(app, "題");
-        Assert.AreEqual("題", app.Text);
-        app.Press("ctrl+k v");
+        Assert.AreEqual("# 題", app.Text);
+        app.Press("ctrl+k shift+v");
         Assert.AreEqual("# 題", app.Text);
         app.Type("名");
         Preview(app, "題名");
         CollectionAssert.AreEqual(new[] { "a.md", "a.md (プレビュー)" }, Titles(app));
+    }
+
+    [TestMethod]
+    [DataRow("cs")]
+    [DataRow("csharp")]
+    [DataRow("C#")]
+    public void Code_has_the_colors_of_its_language(string language)
+    {
+        using var app = Opened($"- a\n  ```{language}\n  int x;\n  ```\n\n```\nint y;\n```\n\n[b]");
+        Preview(app, "[b]");
+        static Color? In(Style style) => style.TryGetForeground(out var color) ? color : null;
+        Color? ColorOf(string text) => app.Find(text) is var (x, y) ? In(app.Driver.Screen[x, y].Style) : null;
+        app.WaitFor(() => ColorOf("int x") != ColorOf("int y"), "the colors");
+        Assert.AreEqual(In(Palette.Syntax("keyword")), ColorOf("int x"));
+        Assert.AreEqual(In(Palette.Syntax("code")), ColorOf("int y"));
+        Assert.AreEqual(ColorOf("int y"), ColorOf(";"));
+        app.Workbench.ChangeSettings(("editor.syntaxHighlight", false));
+        app.Tick();
+        Assert.AreEqual(ColorOf("int y"), ColorOf("int x"));
+    }
+
+    [TestMethod]
+    public void The_text_starts_two_cells_from_the_border_as_in_ttt()
+    {
+        using var app = Opened("- a\n\n|b|c|\n|-|-|\n|d|e|");
+        Preview(app, "b │ c");
+        foreach (var row in (string[])["│  • a", "│  b │ c", "│  ──┼──", "│  d │ e"]) Assert.Contains(row, app.Screen);
     }
 
     [TestMethod]
@@ -55,10 +84,10 @@ public class PreviewTests
     {
         using var app = new TestApp((file ?? "b", "本文"));
         if (file is not null) app.Open(file);
-        app.Press("ctrl+k v");
+        app.Press("ctrl+k shift+v");
         Assert.AreEqual(isMarkdown, app.Screen.Contains("(プレビュー)"));
         Assert.AreEqual(!isMarkdown, app.Screen.Contains("Markdown のファイル"));
-        app.Workbench.Commands["markdown.previewRight"].Execute(app.Workbench.View);
+        app.Workbench.Commands["markdown.previewRight"].Run();
         Assert.HasCount(isMarkdown ? 2 : 1, app.Workbench.Editors.Groups);
     }
 
@@ -70,7 +99,7 @@ public class PreviewTests
         app.Type("*強調*");
         Preview(app, "強調");
         Assert.AreEqual("強調", app.Text);
-        app.Press("ctrl+k v");
+        app.Press("ctrl+k shift+v");
         Assert.AreEqual("*強調*", app.Text);
         Assert.HasCount(2, Titles(app));
     }
@@ -81,11 +110,11 @@ public class PreviewTests
         using var app = Opened("本文");
         var preview = PreviewRight(app, "本文");
         app.Type("- ");
-        app.WaitFor(() => app.Screen.Contains("◦ 本文"), "the list");
+        app.WaitFor(() => app.Screen.Contains("• 本文"), "the list");
         Assert.AreEqual("- 本文", app.Text);
-        app.Press("ctrl+k v");
+        app.Press("ctrl+k shift+v");
         Assert.AreEqual(preview, app.Workbench.ActiveEditor);
-        app.Press("ctrl+k v");
+        app.Press("ctrl+k shift+v");
         Assert.AreEqual("- 本文", app.Text);
         Assert.HasCount(2, Titles(app));
     }
@@ -98,7 +127,7 @@ public class PreviewTests
         Preview(app, "段落100の本文");
         Assert.Contains(" 段落100の本文", app.Screen);
         Assert.AreEqual("段落100の本文", app.Editor.Document.Buffer[app.Editor.Caret.Line]);
-        app.Press("ctrl+k v", "ctrl+home", "ctrl+k v");
+        app.Press("ctrl+k shift+v", "ctrl+home", "ctrl+k shift+v");
         app.WaitFor(() => app.Screen.Contains(" 段落1の本文"), "the other place");
     }
 
@@ -109,7 +138,7 @@ public class PreviewTests
         var preview = PreviewRight(app, "段落200の本文");
         preview.ScrollTo(300, 0);
         var top = preview.Document.Buffer[300];
-        app.Type("新しい\n\n段落\n\n");
+        app.Type("新しい\r\r段落\r\r");
         app.WaitFor(() => TextOf(preview).Contains("新しい"), "the new text");
         Assert.AreEqual(304, preview.TopRow);
         Assert.AreEqual(top, preview.Document.Buffer[preview.TopRow]);
@@ -120,7 +149,7 @@ public class PreviewTests
     {
         using var app = Opened("一\n\n二三四");
         var preview = PreviewRight(app, "二三四");
-        preview.Select(new(new(2, 1), new(2, 3)));
+        preview.Select(new Selection(new(2, 1), new(2, 3)));
         app.Type("〇");
         app.WaitFor(() => TextOf(preview).Contains("〇"), "the new text");
         Assert.AreEqual("三四", preview.SelectedWord);
@@ -130,16 +159,49 @@ public class PreviewTests
     public void Wraps_again_at_another_width_and_stays_at_its_place()
     {
         var paragraphs = Enumerable.Range(1, 60).Select(i => $"第{i}段落" + string.Concat(Enumerable.Repeat("あいうえおかきくけこ", 12)));
-        using var app = Opened(string.Join("\n\n", paragraphs), 160);
+        using var app = Opened(string.Join("\n\n", paragraphs), 161);
         app.Workbench.ShowSidebar(false);
         Preview(app, "第60段落");
         Assert.AreEqual(80, app.Editor.Document.Buffer.Lines.Max(line => CellText.Width(line, 4)));
         app.Editor.ScrollTo(app.Editor.Document.Buffer.Lines.ToList().FindIndex(line => line.StartsWith("第30段落")), 0);
-        foreach (var (columns, widest) in new[] { (40, 35), (12, 7), (160, 80) })
+        foreach (var (columns, widest) in new[] { (43, 36), (15, 8), (161, 80) })
         {
             app.Resize(columns, 30);
             app.WaitFor(() => app.Editor.Document.Buffer.Lines.Max(line => CellText.Width(line, 4)) == widest, $"rows of {widest} cells");
             Assert.StartsWith("第30段", app.Editor.Document.Buffer[app.Editor.TopRow] + app.Editor.Document.Buffer[app.Editor.TopRow + 1]);
+        }
+    }
+
+    [TestMethod]
+    public void Rows_are_as_wide_as_set_when_there_is_room()
+    {
+        using var app = Opened(string.Concat(Enumerable.Repeat("あいうえお", 40)), 163);
+        app.Workbench.ShowSidebar(false);
+        Preview(app, "あ");
+        foreach (var (set, widest) in new[] { (40, 40), (120, 120), (1000, 156) })
+        {
+            app.Write(".settings/settings.json", $$"""{ "markdown": { "wrapWidth": {{set}} } }""");
+            app.Workbench.ChangeSettings();
+            app.WaitFor(() => app.Editor.Document.Buffer.Lines.Max(line => CellText.Width(line, 4)) == widest, $"rows of {widest} cells");
+        }
+    }
+
+    [TestMethod]
+    public void Headings_and_code_have_the_colors_of_the_theme()
+    {
+        using var app = Opened("# 見出し\n\n本文 `code`", 100);
+        Preview(app, "見出し");
+        foreach (var theme in new[] { "dracula", "nord" })
+        {
+            app.Write(".settings/settings.json", $$"""{ "theme": "{{theme}}" }""");
+            app.Workbench.ChangeSettings();
+            Assert.IsTrue(Palette.Syntax("code").TryGetForeground(out var code));
+            foreach (var (text, expected, isBold) in new[] { ("# 見出し", (Color)Palette.Text, true), ("code", code, false) })
+            {
+                Style StyleOf() => app.Find(text) is var (x, y) ? app.Driver.Screen[x, y].Style : default;
+                app.WaitFor(() => StyleOf().TryGetForeground(out var color) && color == expected, $"{text} in {theme}");
+                Assert.AreEqual(isBold, StyleOf().TextStyle.HasFlag(TextStyle.Bold));
+            }
         }
     }
 
@@ -170,7 +232,7 @@ public class PreviewTests
         using var app = Opened("本文");
         app.Type("新しい");
         Preview(app, "新しい本文");
-        app.Press("ctrl+k v", "ctrl+w");
+        app.Press("ctrl+k shift+v", "ctrl+w");
         CollectionAssert.AreEqual(new[] { "a.md (プレビュー)" }, Titles(app));
         app.Press("ctrl+w");
         Assert.Contains("変更を保存しますか", app.Screen);
@@ -197,7 +259,7 @@ public class PreviewTests
         app.Type("新しい");
         app.Press("ctrl+end");
         Preview(app, "段落200の本文");
-        app.Press("ctrl+k v", "ctrl+w", "ctrl+k v");
+        app.Press("ctrl+k shift+v", "ctrl+w", "ctrl+k shift+v");
         CollectionAssert.AreEqual(new[] { "a.md (プレビュー)", "a.md" }, Titles(app));
         Assert.StartsWith("新しい## ", app.Text);
         Assert.AreEqual("段落200の本文", app.Editor.Document.Buffer[app.Editor.Caret.Line]);
@@ -210,7 +272,7 @@ public class PreviewTests
     {
         using var app = Opened("古い本文");
         Preview(app, "古い本文");
-        app.Press("ctrl+k v", "ctrl+w");
+        app.Press("ctrl+k shift+v", "ctrl+w");
         app.Write("a.md", "# 新しい題\n");
         app.WaitFor(() => app.Screen.Contains(" 新しい題"), "the text on the disk");
     }
@@ -220,7 +282,7 @@ public class PreviewTests
     {
         using var app = Opened("本文");
         Preview(app, "本文");
-        app.Press("ctrl+k v");
+        app.Press("ctrl+k shift+v");
         app.Type("新しい");
         app.Press("ctrl+pagedown");
         app.WaitFor(() => app.Text == "新しい本文", "the latest text");
@@ -265,9 +327,9 @@ public class PreviewTests
     {
         using var app = Opened("- 一\n  - 二\n    - 三");
         Preview(app, "三");
-        Assert.AreEqual(app.Workbench.Editors.Bounds.X + 2, app.Find("◦ 一").X);
-        Assert.DoesNotContain("⌄ ◦", app.Screen);
+        Assert.AreEqual(app.Workbench.Editors.Bounds.X + 2, app.Find("• 一").X);
+        Assert.DoesNotContain("⌄ •", app.Screen);
         app.Press("ctrl+k 0");
-        Assert.Contains("◦ 三", app.Screen);
+        Assert.Contains("• 三", app.Screen);
     }
 }

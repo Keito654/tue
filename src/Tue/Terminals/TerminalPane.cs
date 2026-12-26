@@ -1,6 +1,7 @@
 using System.Text;
 using Tue.App;
 using Tue.Editing;
+using Tue.Settings;
 using XenoAtom.Terminal;
 using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Controls;
@@ -16,10 +17,8 @@ using XTerm.Selection;
 
 namespace Tue.Terminals;
 
-sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
+sealed class TerminalPane : Visual, ICursorProvider, IHasScope, ITakesText
 {
-    static readonly Color[] Ansi = [.. ((uint[])[0x000000, 0xCD3131, 0x0DBC79, 0xE5E510, 0x2472C8, 0xBC3FBC, 0x11A8CD, 0xE5E5E5, 0x666666, 0xF14C4C, 0x23D18B, 0xF5F543, 0x3B8EEA, 0xD670D6, 0x29B8DB, 0xFFFFFF]).Select(Rgb)];
-
     readonly Workbench _workbench;
     readonly TerminalSession _session;
     readonly State<int> _version = new(0);
@@ -35,12 +34,14 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
         _session.TitleChanged += () => Retitled?.Invoke();
         _session.Ended += error => { if (error is not null) workbench.Error(error); Ended?.Invoke(); };
         workbench.Closing += StopAndWait;
+        workbench.SettingsChanged += Fit;
         Focusable = true;
         HorizontalAlignment = Align.Stretch;
         VerticalAlignment = Align.Stretch;
     }
 
     public TextGate Gate { get; }
+    public Scope Scope => Scope.Terminal;
     public string Title => _session.Title;
     public Action? Retitled { get; set; }
     public Action? Ended { get; set; }
@@ -48,6 +49,7 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
 
     public async void Stop()
     {
+        _workbench.SettingsChanged -= Fit;
         await _session.Stop().ConfigureAwait(false);
         _workbench.Post(() => _workbench.Closing -= StopAndWait);
     }
@@ -56,6 +58,7 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
 
     XTerm.Terminal Screen => _session.Screen;
     void Redraw() => _version.Value++;
+    public int Version => _version.Value;
 
     protected override void OnTextInput(TextInputEventArgs e) => Gate.OnText(e);
 
@@ -76,8 +79,7 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
             case (TerminalKey.PageUp, _) when shift && !Screen.IsAlternateBufferActive: Scroll(-Screen.Rows / 2); break;
             case (TerminalKey.PageDown, _) when shift && !Screen.IsAlternateBufferActive: Scroll(Screen.Rows / 2); break;
             case (_, TerminalChar.CtrlC) when Screen.Selection.HasSelection: CopySelection(); break;
-            case (_, TerminalChar.CtrlC) when shift: break;
-            case (_, TerminalChar.CtrlV) when shift || _workbench.Settings.Terminal.CtrlVPastes: Paste(_workbench.Copied); break;
+            case (_, TerminalChar.CtrlV) when _workbench.Settings.Terminal.CtrlVPastes: Paste(); break;
             default:
                 if (TerminalKeys.Encode(e, Screen) is { } keys) Type(keys);
                 else e.Handled = false;
@@ -90,6 +92,8 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
         ShowInput();
         _session.Type(text);
     }
+
+    public void Paste() => Paste(_workbench.Copied);
 
     void Paste(string text)
     {
@@ -111,7 +115,7 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
         Redraw();
     }
 
-    void CopySelection()
+    public void CopySelection()
     {
         if (!Screen.Selection.HasSelection) return;
         _workbench.Copy(string.Join('\n', Screen.Selection.GetSelectionText().Split('\n').Select(line => line.TrimEnd())));
@@ -129,7 +133,7 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
         return e.Handled = true;
     }
 
-    (int X, int Y) CellAt(PointerEventArgs e) => (Math.Clamp(e.LocalX, 0, Screen.Cols - 1), Math.Clamp(e.LocalY, 0, Screen.Rows - 1));
+    (int X, int Y) CellAt(PointerEventArgs e) => (Math.Clamp(e.LocalX - Padding, 0, Screen.Cols - 1), Math.Clamp(e.LocalY, 0, Screen.Rows - 1));
 
     static MouseButton ButtonOf(PointerEventArgs e) => e.Button switch
     {
@@ -146,7 +150,7 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
         e.Handled = true;
         if (e.Button == TerminalMouseButton.Right)
         {
-            ContextMenu.Show(this, [new MenuItem("コピー", CopySelection), new MenuItem("貼り付け", () => Paste(_workbench.Copied)), MenuItem.Separator(), .. OwnerMenu()], e.UiX, e.UiY);
+            ContextMenu.Show(this, [new MenuItem("コピー", CopySelection), new MenuItem("貼り付け", Paste), MenuItem.Separator(), .. OwnerMenu()], e.UiX, e.UiY);
             return;
         }
         if (e.Button != TerminalMouseButton.Left) return;
@@ -202,16 +206,21 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
         _workbench.Post(Fit);
     }
 
+    const int LeastColumns = 2;
+    int Padding => Math.Clamp((Bounds.Width - LeastColumns) / 2, 0, _workbench.Settings.Terminal.PaddingX);
+    int Columns => Bounds.Width - 2 * Padding;
+
     void Fit()
     {
-        if (Bounds.Width > 0 && Bounds.Height > 0) _session.StartOrResize(Math.Max(2, Bounds.Width), Bounds.Height);
+        if (Bounds.Width > 0 && Bounds.Height > 0) _session.StartOrResize(Math.Max(LeastColumns, Columns), Bounds.Height);
+        Redraw();
     }
 
     /// <summary>The real cursor follows the program even when it hides its own, because the IME opens there.</summary>
     public bool TryGetCursorCell(out int x, out int y)
     {
         var buffer = Screen.Buffer;
-        (x, y) = (Bounds.X + Math.Clamp(buffer.X, 0, Math.Max(0, Bounds.Width - 1)), Bounds.Y + buffer.YBase + buffer.Y - buffer.YDisp);
+        (x, y) = (Bounds.X + Padding + Math.Clamp(buffer.X, 0, Math.Max(0, Columns - 1)), Bounds.Y + buffer.YBase + buffer.Y - buffer.YDisp);
         return HasFocus && y >= Bounds.Y && y < Bounds.Bottom;
     }
 
@@ -230,6 +239,8 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
         var reversed = screen.ReverseVideo;
         var selection = screen.Selection;
         var hasSelection = selection.HasSelection;
+        var inverts = _workbench.Settings.Terminal.SelectionStyle == SelectionStyle.Invert;
+        var (left, columns, blank) = (Bounds.X + Padding, Columns, Style.None.WithForeground(Palette.TerminalText).WithBackground(Palette.TerminalBackground));
         var hasLast = false;
         AttributeData lastAttr = default;
         var lastSelected = false;
@@ -238,7 +249,9 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
         {
             var line = yDisp + y < lines.Length ? lines[yDisp + y] : null;
             var screenY = Bounds.Y + y;
-            for (var x = 0; x < Bounds.Width; x++)
+            for (var x = Bounds.X; x < left; x++) buffer.SetCell(x, screenY, new Rune(' '), blank);
+            for (var x = left + columns; x < Bounds.Right; x++) buffer.SetCell(x, screenY, new Rune(' '), blank);
+            for (var x = 0; x < columns; x++)
             {
                 var cell = line is not null && x < line.Length ? line[x] : BufferCell.Space;
                 if (cell.Width == 0) continue;
@@ -247,39 +260,39 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
                 if (hasLast && selected == lastSelected && cell.Attributes.Equals(lastAttr)) style = lastStyle;
                 else
                 {
-                    style = StyleOf(cell.Attributes, reversed, selected);
+                    style = StyleOf(cell.Attributes, reversed != (selected && inverts), selected && !inverts);
                     (hasLast, lastAttr, lastSelected, lastStyle) = (true, cell.Attributes, selected, style);
                 }
                 var content = cell.Content;
                 if (cell.Width == 1)
                 {
                     if (content is { Length: 1 } && content[0] is >= ' ' and < '\x7f')
-                        buffer.SetCell(Bounds.X + x, screenY, new Rune(content[0]), style);
+                        buffer.SetCell(left + x, screenY, new Rune(content[0]), style);
                     else
                     {
-                        buffer.SetCell(Bounds.X + x, screenY, new Rune(' '), style);
+                        buffer.SetCell(left + x, screenY, new Rune(' '), style);
                         if (content is { Length: > 0 } && content != " ")
-                            buffer.WriteText(Bounds.X + x, screenY, CellText.Visible(content), style);
+                            buffer.WriteText(left + x, screenY, CellText.Visible(content), style);
                     }
                 }
                 else
                 {
                     // A few scripts are narrower for the framework than for the emulator, so clear every cell first.
-                    for (var i = 0; i < cell.Width && x + i < Bounds.Width; i++) buffer.SetCell(Bounds.X + x + i, screenY, new Rune(' '), style);
-                    if (content is { Length: > 0 } && content != " " && x + cell.Width <= Bounds.Width)
-                        buffer.WriteText(Bounds.X + x, screenY, CellText.Visible(content), style);
+                    for (var i = 0; i < cell.Width && x + i < columns; i++) buffer.SetCell(left + x + i, screenY, new Rune(' '), style);
+                    if (content is { Length: > 0 } && content != " " && x + cell.Width <= columns)
+                        buffer.WriteText(left + x, screenY, CellText.Visible(content), style);
                 }
             }
         }
-        if (!termBuffer.IsAtBottom) DrawScrollBar(buffer);
+        if (!termBuffer.IsAtBottom) new Editing.ScrollBar(Bounds.Height, termBuffer.Lines.Length, termBuffer.YDisp, []).Draw(buffer, Bounds.Right - 1, Bounds.Y, default);
     }
 
     static Style StyleOf(in AttributeData a, bool reversed, bool selected)
     {
-        var text = ColorOf(a.GetFgColorKind(), a.GetFgColor(), Palette.Text);
-        var background = ColorOf(a.GetBgColorKind(), a.GetBgColor(), Palette.Background);
-        if (a.IsInverse() != reversed) (text, background) = (background, text);
-        var style = Style.None.WithForeground(text).WithBackground(selected ? Palette.Selection : background);
+        var text = ColorOf(a.GetFgColorKind(), a.GetFgColor(), Palette.TerminalText);
+        var background = ColorOf(a.GetBgColorKind(), a.GetBgColor(), Palette.TerminalBackground);
+        if (a.IsInverse() != reversed) (text, background) = (background == Color.Default ? Palette.Popup : background, text);
+        var style = Style.None.WithForeground(text).WithBackground(selected ? Palette.TerminalSelection : background);
         if (a.IsBold()) style |= TextStyle.Bold;
         if (a.IsDim()) style |= TextStyle.Dim;
         if (a.IsItalic()) style |= TextStyle.Italic;
@@ -292,19 +305,10 @@ sealed class TerminalPane : Visual, ICursorProvider, ITakesRawKeys, ITakesText
 
     static Color ColorOf(ColorMode kind, int value, Color standard) => kind switch
     {
-        ColorMode.Palette16 or ColorMode.Palette256 => value < Ansi.Length ? Ansi[value] : Color.Indexed256(value),
+        ColorMode.Palette16 or ColorMode.Palette256 => value < Palette.Ansi.Length ? Palette.Ansi[value] : Color.Indexed256(value),
         ColorMode.RGB => Rgb((uint)value),
         _ => standard,
     };
 
     static Color Rgb(uint rgb) => Color.Rgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
-
-    void DrawScrollBar(CellBuffer buffer)
-    {
-        var (height, total) = (Bounds.Height, Screen.Buffer.Lines.Length);
-        var size = Math.Max(1, height * height / total);
-        var top = Screen.Buffer.YDisp * (height - size) / Math.Max(1, Screen.Buffer.YBase);
-        for (var i = 0; i < height; i++)
-            buffer.SetCell(Bounds.Right - 1, Bounds.Y + i, new Rune(' '), Palette.Base.WithBackground(i >= top && i < top + size ? Palette.Muted : Palette.Border));
-    }
 }

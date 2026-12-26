@@ -58,7 +58,7 @@ public readonly record struct FileStamp(DateTime Written, long Size)
     public static FileStamp? Of(string path)
     {
         try { return new FileInfo(TextFile.TargetOf(path)) is { Exists: true } info ? new(info.LastWriteTimeUtc, info.Length) : null; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
     }
 }
 

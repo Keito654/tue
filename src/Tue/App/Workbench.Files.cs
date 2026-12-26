@@ -1,8 +1,8 @@
+using System.Text.Json.Nodes;
 using Tue.Editing;
 using Tue.Files;
 using Tue.Settings;
 using Tue.Text;
-using XenoAtom.Terminal.UI.Controls;
 
 namespace Tue.App;
 
@@ -18,16 +18,19 @@ sealed partial class Workbench
     public Document GetDocument(string path)
     {
         path = FileNames.Canonical(path);
-        return FindDocument(path) ?? Document.Open(path, Settings, Post);
+        return FindDocument(path) ?? Followed(Document.Open(path, Settings, Post));
     }
 
-    public EditorView? OpenFile(string path, Position? at = null, Position? selectTo = null, bool preview = false, bool focus = true)
+    /// <param name="aside">Opens it in the group to the right, which is made when there is none.</param>
+    public EditorView? OpenFile(string path, Position? at = null, Position? selectTo = null, bool preview = false, bool focus = true, bool aside = false)
     {
         try
         {
             var document = GetDocument(path);
+            // Only now, because a file that cannot be opened would leave an empty group behind.
+            if (aside && !TurnToSide()) return null;
             var tab = Editors.Active.Tabs.FirstOrDefault(t => t.Key == FileTab.KeyOf(document.Path!)) ?? new FileTab(document, () => Settings.Editor) { IsPreview = preview };
-            if (!preview) tab.IsPreview = false;
+            if (!preview || !Settings.Editor.PreviewTabs) tab.IsPreview = false;
             OpenTab(tab, focus);
             if (at is { } position) tab.Editor!.GoTo(position, selectTo);
             return tab.Editor;
@@ -51,6 +54,7 @@ sealed partial class Workbench
         else
         {
             if (tab.Editor is { } editor) Watch(editor);
+            tab.IsPreview &= Settings.Editor.PreviewTabs;
             group.Add(tab);
         }
         if (focus) Focus(group.Current!.FocusTarget);
@@ -59,7 +63,10 @@ sealed partial class Workbench
 
     public void Watch(EditorView editor)
     {
+        editor.IsActive = () => ActiveEditor == editor;
         editor.Typed += (typed, text) => Typed?.Invoke(typed, text);
+        editor.Edited += edited => _lastEdit = (NameOf(edited.Document), edited.Caret);
+        editor.MenuWanted += ShowMenu;
         editor.Moved += moved =>
         {
             if (moved != ActiveEditor) return;
@@ -78,16 +85,14 @@ sealed partial class Workbench
 
     public void Close(EditorGroup group, Tab tab)
     {
-        var shownElsewhere = tab.Document is { } document && Editors.Tabs.Any(t => t != tab && t.Document == document);
-        if (!tab.IsDirty || shownElsewhere) { CloseNow(group, tab); return; }
-        Choose($"{tab.Title} の変更を保存しますか？",
-            ("保存", () => Save(tab.Document!, () => CloseNow(group, tab))),
-            ("保存しない", () => CloseNow(group, tab)));
+        if (!tab.IsDirty || IsShownElsewhere(tab)) { CloseNow(group, tab); return; }
+        Ask($"{tab.Title} の変更を保存しますか？", ^1, ("保存しない(N)", () => CloseNow(group, tab)), Cancel, ("保存(S)", () => Save(tab.Document!, () => CloseNow(group, tab))));
     }
 
     public void CloseNow(EditorGroup group, Tab tab)
     {
         var hadFocus = group.HasFocusWithin || Focused is null;
+        RememberClosed(group, tab);
         group.Remove(tab);
         Editors.Collapse(group);
         if (hadFocus) Editors.FocusActive();
@@ -98,26 +103,15 @@ sealed partial class Workbench
         if (Editors.Groups.FirstOrDefault(g => g.Tabs.Contains(tab)) is { } group) CloseNow(group, tab);
     }
 
-    IEnumerable<MenuItem> TabMenu(EditorGroup group)
-    {
-        Editors.Active = group;
-        yield return Commands.Entry("tab.splitRight");
-        yield return Commands.Entry("tab.splitDown");
-        if (group.Current is null) yield break;
-        yield return MenuItem.Separator();
-        yield return Commands.Entry("tab.pin");
-        yield return Commands.Entry("tab.close");
-        yield return new MenuItem("他のタブを閉じる", () => { foreach (var tab in group.Tabs.Where(t => t != group.Current && !t.IsDirty).ToArray()) CloseNow(group, tab); });
-    }
-
     public void Quit()
     {
         var dirty = Documents.Where(d => d.IsDirty).ToArray();
         if (dirty.Length == 0) { Stop(); return; }
-        Choose($"保存していないファイルがあります: {string.Join(", ", dirty.Select(d => d.Title))}",
-            ("すべて保存して終了", () => SaveAll(dirty, Stop)),
-            ("保存せずに終了", Stop));
+        AskToSave(dirty, "終了", Stop);
     }
+
+    void AskToSave(IReadOnlyList<Document> dirty, string what, Action then)
+        => Ask($"保存していないファイルがあります: {string.Join(", ", dirty.Select(document => document.Title))}", ^1, Cancel, ($"保存せずに{what}(N)", then), ($"すべて保存して{what}(S)", () => SaveAll(dirty, then)));
 
     void SaveAll(IReadOnlyList<Document> documents, Action then)
     {
@@ -129,10 +123,13 @@ sealed partial class Workbench
     {
         foreach (var tab in Editors.Tabs.ToArray()) tab.OnClosed();
         Closing?.Invoke();
+        _pointer.Reset();
         _app?.Stop();
     }
 
     public event Action? Closing;
+    /// <summary>A signal ends tue right after this. It comes on another thread and asks nothing, so only what is quick and safe there belongs here.</summary>
+    public event Action? Killed;
 
     public void Save(Document document, Action? then = null)
     {
@@ -143,7 +140,7 @@ sealed partial class Workbench
 
     void WriteBack(Document document, Action? then = null, TextEncoding? encoding = null)
     {
-        if (document.ChangedOnDisk) Choose($"{document.Title} はディスク上で変更されています。上書きしますか？", ("上書き", () => Write(document, null, then, encoding)));
+        if (document.ChangedOnDisk) Choose($"{document.Title} はディスク上で変更されています。上書きしますか？", ("上書き(O)", () => Write(document, null, then, encoding)));
         else Write(document, null, then, encoding);
     }
 
@@ -152,7 +149,7 @@ sealed partial class Workbench
         var path = FileNames.Canonical(Path.GetFullPath(FileNames.ExpandHome(name), Root));
         if (Directory.Exists(path)) Error($"{name} はフォルダです");
         else if (document.Path is { } open && FileNames.IsSame(path, open)) WriteBack(document, then, encoding);
-        else if (File.Exists(path)) Choose($"{name} は既にあります。上書きしますか？", ("上書き", () => Write(document, path, then, encoding)));
+        else if (File.Exists(path)) Choose($"{name} は既にあります。上書きしますか？", ("上書き(O)", () => Write(document, path, then, encoding)));
         else Write(document, path, then, encoding);
     });
 
@@ -161,7 +158,7 @@ sealed partial class Workbench
         try { document.Save(Settings.Editor, newPath, encoding); }
         catch (NotEncodableException e)
         {
-            Choose($"{e.Message}。このファイルを UTF-8 で保存しますか？", ("UTF-8 で保存", () => Write(document, newPath, then, TextEncoding.Utf8)));
+            Ask($"{e.Message}。このファイルを UTF-8 で保存しますか？", ^1, Cancel, ("UTF-8 で保存(S)", () => Write(document, newPath, then, TextEncoding.Utf8)));
             return;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -173,6 +170,7 @@ sealed partial class Workbench
         }
         Info($"{document.Title} を保存しました");
         if (document.Path is { } saved && FileNames.IsSame(saved, SettingsPath)) ReloadSettings();
+        if (document.Path is { } keys && FileNames.IsSame(keys, KeybindingsPath)) ReloadKeybindings();
         FilesChanged?.Invoke();
         then?.Invoke();
     }
@@ -180,13 +178,13 @@ sealed partial class Workbench
     void ChangeEncoding()
     {
         if (ActiveEditor?.Document is not { IsReadOnly: false } document) return;
-        Choose($"{document.Title} の文字コードは {document.Format.EncodingName} です", [
-            ("別の文字コードで保存", () => Pick(encoding => { if (document.Path is null) SaveAs(document, encoding: encoding); else WriteBack(document, encoding: encoding); })),
-            .. document.Stamp is null || document.Storage is not null ? Array.Empty<(string, Action)>() : [("別の文字コードで開き直す", () => Pick(Reopen))],
+        Ask($"{document.Title} の文字コードは {document.Format.EncodingName} です", 1, [
+            Cancel, ("別の文字コードで保存(S)", () => Pick(encoding => { if (document.Path is null) SaveAs(document, encoding: encoding); else WriteBack(document, encoding: encoding); })),
+            .. document.Stamp is null || document.Storage is not null ? Array.Empty<(string, Action)>() : [("別の文字コードで開き直す(R)", () => Pick(Reopen))],
         ]);
 
         void Pick(Action<TextEncoding> then)
-            => Choose("文字コードを選んでください", [.. Enum.GetValues<TextEncoding>().Where(e => e != document.Format.Encoding).Select(e => (TextFormat.NameOf(e), (Action)(() => then(e))))]);
+            => Ask("文字コードを選んでください", 1, [Cancel, .. Enum.GetValues<TextEncoding>().Where(e => e != document.Format.Encoding).Select(e => (TextFormat.NameOf(e), (Action)(() => then(e))))]);
 
         void Reopen(TextEncoding encoding)
         {
@@ -196,13 +194,37 @@ sealed partial class Workbench
         }
     }
 
+    public bool ChangeSettings(params ReadOnlySpan<(string Key, JsonNode? Value)> changes)
+    {
+        foreach (var (key, value) in changes)
+            if (key == "theme" && ThemeFile.Load(ThemeFolder, (string)value!).Error is { } unreadable) { Error(unreadable); return false; }
+        if (SettingsFile.Write(SettingsPath, changes) is { } error) { Error(error); return false; }
+        foreach (var (key, _) in changes)
+            if (key.Split('.') is ["editor", .. var place, "wordWrap"]) _wordWrap.Remove(place is [_, var language] ? language : "");
+        ReloadSettings();
+        return true;
+    }
+
+    readonly Dictionary<string, (bool Saved, bool Shown)> _wordWrap = [];
+
     void ReloadSettings()
     {
         var (settings, error) = SettingsFile.Load(SettingsPath);
-        if (error is not null) { Error(error); return; }
-        Settings = settings;
-        SettingsChanged?.Invoke();
-        foreach (var tab in Editors.Tabs) tab.Editor?.RefreshRows();
+        if (settings is not null)
+        {
+            var editor = settings.Editor;
+            foreach (var (language, (saved, shown)) in _wordWrap)
+            {
+                if ((settings.Editor.OwnerOfWordWrap(language) ?? "") == language && settings.Editor.WordWrapIn(language).IsOn == saved) editor = editor.WithWordWrap(language, shown);
+                else _wordWrap.Remove(language);
+            }
+            Settings = settings with { Editor = editor };
+            PreviewTheme(null);
+            if (Icons.Use(settings.Appearance) is { } refused) Error(refused);
+            SettingsChanged?.Invoke();
+            foreach (var tab in Editors.Tabs) tab.Editor?.RefreshRows();
+        }
+        if (error is not null) Error(error);
     }
 
     public void OpenSettings()
@@ -258,18 +280,18 @@ sealed partial class Workbench
                 continue;
             }
             if (document.Path is { } reloaded && FileNames.IsSame(reloaded, SettingsPath)) ReloadSettings();
+            if (document.Path is { } keys && FileNames.IsSame(keys, KeybindingsPath)) ReloadKeybindings();
         }
     }
 
     public void OnPathRenamed(string from, string to)
     {
-        foreach (var document in Documents)
-        {
-            if (document.Path is not { } open) continue;
-            if (FileNames.IsSame(open, from)) document.Rename(to);
-            else if (FileNames.IsSameOrUnder(open, from)) document.Rename(Path.Combine(to, RelativePathUnder(open, from)));
-        }
+        foreach (var document in Documents) if (document.Path is { } open && NewPathOf(open) is var path && path != open) document.Rename(path);
+        _history.Rename(NewPathOf);
+        for (var i = 0; i < _closed.Count; i++) _closed[i] = _closed[i] with { Path = NewPathOf(_closed[i].Path) };
         FilesChanged?.Invoke();
+
+        string NewPathOf(string path) => FileNames.IsSame(path, from) ? to : FileNames.IsSameOrUnder(path, from) ? Path.Combine(to, RelativePathUnder(path, from)) : path;
     }
 
     static string RelativePathUnder(string path, string folder)
@@ -300,6 +322,7 @@ sealed partial class Workbench
         path = Path.GetFullPath(FileNames.ExpandHome(path), Root);
         if (!Directory.Exists(path)) { Error($"フォルダがありません: {path}"); return; }
         Root = FileNames.Real(path);
+        OpenedFolders = [Root, .. OpenedFolders.Where(folder => folder != Root)];
         RootChanged?.Invoke();
         FilesChanged?.Invoke();
         Info(path);

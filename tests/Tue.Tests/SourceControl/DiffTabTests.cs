@@ -37,9 +37,9 @@ public class DiffTabTests
         Assert.HasCount(2, app.Row("line 41").Split("line 41")[1..]);
         Assert.HasCount(2, app.Row("⋯ 16 行 ⋯").Split("⋯ 16 行 ⋯")[1..]);
         Assert.IsFalse(app.Screen.Contains("line 10"));
-        var gap = app.Find("⋯ 16 行 ⋯");
+        var gap = app.Find("› ⋯ 16 行 ⋯");
         app.ClickOn("⋯ 16 行 ⋯");
-        Assert.AreEqual(gap, app.Find("line 1"), "Opened lines start where the gap was.");
+        Assert.AreEqual((gap.X + 1, gap.Y), app.Find("line 1"), "Opened lines start where the gap was.");
         Assert.HasCount(2, app.Row("line 10").Split("line 10")[1..]);
     }
 
@@ -151,11 +151,11 @@ public class DiffTabTests
         app.Press("f7");
         Assert.AreEqual("line 31", app.Text.Split('\n')[Line() - 1]);
         StringAssert.Contains(app.Screen, "変更 2/3");
-        app.Press("f7");
+        app.Press("alt+f5");
         Assert.AreEqual(39, Line());
         app.Press("f7");
         StringAssert.Contains(app.Screen, "これより下に変更はありません");
-        app.Press("shift+f7", "shift+f7");
+        app.Press("shift+f7", "shift+alt+f5");
         Assert.AreEqual(20, Line());
     }
 
@@ -299,6 +299,32 @@ public class DiffTabTests
     }
 
     [TestMethod]
+    [DataRow("diff.toggleContext")]
+    [DataRow("diff.toggleUnified")]
+    public void A_block_selection_goes_on_after_the_rows_change(string command)
+    {
+        using var app = Changed((20, "new\n"), (50, "x\ny\nz\n"));
+        var tab = app.Unstaged("a.txt");
+        void Toggle() { app.Workbench.Commands[command].Run(); app.Workbench.Focus(tab.Editor!); app.Tick(); }
+        string Selected() => string.Join(' ', app.Editor.Selections.Select(s => $"{s.Caret.Line}:{s.Anchor.Column}-{s.Caret.Column}"));
+
+        app.Editor.GoTo(new(21, 2));
+        app.Press("ctrl+shift+alt+up");
+        Toggle();
+        app.Press("ctrl+shift+alt+right");
+        Assert.AreEqual("20:2-3 21:2-3", Selected());
+        Toggle();
+        app.Press("ctrl+shift+alt+down", "ctrl+shift+alt+down");
+        Assert.AreEqual("21:2-3 22:2-3", Selected());
+
+        if (command == "diff.toggleContext") Toggle();
+        app.Press("ctrl+end", "ctrl+shift+alt+up");
+        Toggle();
+        app.Press("ctrl+shift+alt+right", "ctrl+shift+alt+left", "ctrl+shift+alt+up");
+        Assert.IsTrue(app.Editor.Selections.All(s => s.Caret == app.Editor.Document.Buffer.Clamp(s.Caret)));
+    }
+
+    [TestMethod]
     public void Random_edits_keep_rows_and_cursor_right()
     {
         var random = new Random(7);
@@ -317,7 +343,7 @@ public class DiffTabTests
             Assert.IsFalse(editor.Document.IsReadOnly);
             if (app.Cursor is not var (x, y)) { Assert.Fail($"step {step}: no cursor\n{app.Screen}"); return; }
             var line = buffer[editor.Caret.Line];
-            if (editor.Caret.Column < line.Length && !app.Rows()[y - 2].Contains('⋯'))
+            if (editor.Caret.Column < line.Length && !app.Screen.Split('\n')[y].Contains('⋯'))
             {
                 var expected = CellText.Visible(line.AsSpan(editor.Caret.Column..CellText.Next(line, editor.Caret.Column))).ToString();
                 Assert.AreEqual(expected[..1], app.Driver.Screen[x, y].Text[..1], $"step {step}\n{app.Screen}");
@@ -325,6 +351,36 @@ public class DiffTabTests
         }
         while (app.Editor.Document.Buffer.CanUndo) app.Editor.Undo();
         Assert.AreEqual(app.Read("a.txt"), app.Text);
+    }
+
+    [TestMethod]
+    public void The_text_is_compared_with_what_was_saved()
+    {
+        using var app = new TestApp(100, 30, ("メモ.txt", "一\n二\n三\n"));
+        app.Workbench.ShowSidebar(false);
+        app.Open("メモ.txt");
+        app.Press("down");
+        app.Type("新しい");
+        app.Press("ctrl+k d");
+        app.WaitForText("変更 1/1");
+        Assert.Contains("メモ.txt (保存した内容と比較)", app.Screen);
+        Assert.Contains("保存した内容 → 編集中の内容", app.Screen);
+        StringAssert.Matches(app.Screen, new("二 .*新しい二"));
+        Assert.AreEqual("一\n二\n三\n", app.Read("メモ.txt"));
+
+        app.Type("もっと");
+        app.WaitForText("もっと新しい二");
+        app.Press("ctrl+s");
+        app.WaitForText("違いはありません");
+        Assert.AreEqual("一\nもっと新しい二\n三\n", app.Read("メモ.txt"));
+    }
+
+    [TestMethod]
+    public void A_file_that_was_never_saved_has_nothing_to_be_compared_with()
+    {
+        using var app = new TestApp();
+        app.Press("ctrl+n", "ctrl+k d");
+        Assert.Contains("まだ保存していないファイル", app.Screen);
     }
 
     [TestMethod]
@@ -336,7 +392,7 @@ public class DiffTabTests
         using var app = Repo.Create((name, "日本\n"), (other, "different\n"));
         app.Write(name, "日本語\n");
         app.Open(name);
-        app.Press("ctrl+k d");
+        app.Workbench.Commands["diff.open"].Run();
         app.WaitForText("変更 1/1");
         Assert.DoesNotContain("different", app.Screen);
         StringAssert.Matches(app.Screen, new("日本 .*日本語"));

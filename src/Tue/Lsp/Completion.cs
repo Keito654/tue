@@ -55,7 +55,7 @@ sealed class Completion
     {
         (_workbench, _servers) = (workbench, servers);
         // Many terminals send a zero for Ctrl+Space.
-        workbench.Commands.Add("editor.autocomplete", "補完候補を表示", "ctrl+space|ctrl+u|ctrl+@", Scope.Editor, () => Ask(workbench.ActiveEditor!, null, isCommand: true));
+        workbench.Commands.Add("editor.autocomplete", "補完候補を表示", "ctrl+space|ctrl+i|cmd+i|mac:alt+escape|ctrl+k space", Scope.Editor, () => Ask(workbench.ActiveEditor!, null, isCommand: true));
         workbench.Typed += OnTyped;
         workbench.CaretMoved += OnMoved;
     }
@@ -117,15 +117,20 @@ sealed class Completion
 
     void Show(Request request)
     {
-        const int widest = 70, longestDetail = 34;
+        const int widest = 58, longestDetail = 34;
         _word = request.Word;
         CompletionItem[] items = [.. from item in request.Items let rank = request.RankOf(item) where rank is not null orderby rank select item];
         if (items.Length == 0) { request.Editor.ClosePopup(); _list = null; return; }
-        ListRow[] rows = [.. items.Select(item => new ListRow((item.Label, Palette.Text)) { Right = [(CellText.Fit(item.Detail, longestDetail), Palette.Muted), (item.Detail.Length > 0 ? "  " : "", Palette.Muted), (item.Kind, Palette.Muted)] })];
+        ListRow[] rows = [.. items.Select(item => new ListRow(("  ", Palette.Text), (item.Label, Palette.Text)) { Right = [(CellText.Fit(item.Detail.Length > 0 ? item.Detail : item.Kind.NameOf(), longestDetail), Palette.SyntaxComment)] })];
         RowList list = null!;
         list = _list = new RowList
         {
-            IsPopup = true, Count = () => rows.Length, Draw = (buffer, row, area, style) => rows[row].Draw(buffer, area, style),
+            IsPopup = true, Count = () => rows.Length, Draw = (buffer, row, area, style) =>
+            {
+                rows[row].Draw(buffer, area, style);
+                var (icon, color) = items[row].Kind.LookOf();
+                buffer.Write(area.X + 1, area.Y, Icons.OfCompletion(icon), style.WithForeground(color));
+            },
             Pressed = (row, e) => { if (row >= 0 && e.Button == TerminalMouseButton.Left) Accept(request, items[row]); },
             Key = e =>
             {
@@ -145,7 +150,7 @@ sealed class Completion
                 return true;
             },
         };
-        request.Editor.ShowPopup(list, request.At with { Column = request.Start }, Math.Min(widest, rows.Max(row => row.Width) + 4));
+        request.Editor.ShowPopup(list, request.At with { Column = request.Start }, Math.Min(widest, rows.Max(row => row.Width) + 3), new(TextStart: 3));
         // Enter after a space must stay a new line, even though some servers send a list then.
         if (request.Word.Length > 0 || request.IsCommand || request.Asks == ".") list.Select(0);
     }
@@ -155,11 +160,19 @@ sealed class Completion
         Close();
         var (editor, server) = (request.Editor, request.Known.Server);
         var resolved = item.Additional is null && server.Capabilities.ResolvesItems ? server.ResolveAsync(item) : null;
-        editor.Edit((buffer, selection) =>
+        editor.Edit((buffer, selections) =>
         {
-            var end = selection.Caret;
-            buffer.Edit(end, () => end = buffer.Replace(request.SpanOf(item), item.Text));
-            return Selection.At(end);
+            var (caret, span) = (selections.Main.Caret, request.SpanOf(item));
+            var (left, right) = (buffer.GetText(new(span.Start, caret)), buffer.GetText(new(caret, span.End)));
+            return buffer.EditEach(selections, s => Selection.At(buffer.Replace(WordAt(s), item.Text)));
+
+            // The other carets take the item as well, but only replace the text that the list was made for.
+            TextSpan WordAt(Selection s)
+            {
+                var ((line, column), text) = (s.Caret, buffer[s.Caret.Line]);
+                var isSame = s.IsEmpty && text.AsSpan(0, column).EndsWith(left) && text.AsSpan(column).StartsWith(right);
+                return isSame ? new(new(line, column - left.Length), new(line, column + right.Length)) : s.Span;
+            }
         });
         if (item.Additional is { Count: > 0 } additional) Add(additional);
         if (resolved is not null) _workbench.Start(() => resolved, answer => Add(answer.Additional ?? []));
@@ -170,7 +183,7 @@ sealed class Completion
             var mapped = edits.Select(edit => (Start: _servers.Map(editor.Document, request.Version, edit.Span.Start), End: _servers.Map(editor.Document, request.Version, edit.Span.End), edit.Text)).ToArray();
             if (mapped.Any(edit => edit.Start is null || edit.End is null)) throw new IOException("候補に付いていた変更 (using や import など) を追加できませんでした");
             var fitting = TextEdits.Fit(editor.Document.Buffer.Lines, mapped.Select(edit => new TextEdit(new(edit.Start!.Value, edit.End!.Value), edit.Text)));
-            editor.Edit((buffer, selection) => { TextEdits.Apply(buffer, selection.Caret, fitting); return editor.Selection; });
+            editor.Edit((buffer, selections) => buffer.EditAround(selections, () => TextEdits.Apply(buffer, editor.Caret, fitting)));
         }
     }
 }

@@ -10,7 +10,7 @@ using XenoAtom.Terminal.UI.Styling;
 
 namespace Tue.App;
 
-sealed class RowList : Visual, ITakesText
+sealed class RowList : Visual, IHasScope, ITakesText, IHasMenu
 {
     readonly State<int> _version = new(0);
     int _top;
@@ -26,13 +26,17 @@ sealed class RowList : Visual, ITakesText
     }
 
     public TextGate Gate { get; }
+    public Scope Scope { get; init; } = Scope.App;
     public required Func<int> Count { get; init; }
     public required Action<CellBuffer, int, Rectangle, Style> Draw { get; init; }
     public Action<int, PointerEventArgs>? Pressed { get; init; }
     public Action<int, PointerEventArgs>? DoubleClicked { get; init; }
     public Func<KeyEventArgs, bool>? Key { get; init; }
     public Action<string>? Typed { get; init; }
+    public Action<int>? Moved { get; init; }
     public Func<string> Placeholder { get; init; } = () => "";
+    public Func<bool>? ShowsSelection { get; init; }
+    public Func<int, bool>? IsMarked { get; init; }
 
     public bool IsPopup { get; init { field = value; Focusable = !value; } }
 
@@ -42,9 +46,11 @@ sealed class RowList : Visual, ITakesText
 
     public void Select(int row, bool reveal = true)
     {
+        var before = Selected;
         Selected = Math.Clamp(row, Math.Min(0, Count() - 1), Count() - 1);
         _reveal |= reveal;
         Redraw();
+        if (Selected != before) Moved?.Invoke(Selected);
     }
 
     public void Redraw() => _version.Value++;
@@ -70,11 +76,11 @@ sealed class RowList : Visual, ITakesText
     void OnKey(KeyEventArgs e)
     {
         e.Handled = true;
-        var isAtTop = e.Key == TerminalKey.Up && Selected <= 0;
-        if (!isAtTop && Move(e.Key)) return;
+        var isAtEnd = e.Key == TerminalKey.Up && Selected <= 0 || e.Key == TerminalKey.Down && Selected == Count() - 1;
+        if (!isAtEnd && Move(e.Key)) return;
         if (e.Key == TerminalKey.Home) Select(0);
         else if (e.Key == TerminalKey.End) Select(Count() - 1);
-        else e.Handled = Key?.Invoke(e) == true || isAtTop;
+        else e.Handled = Key?.Invoke(e) == true || isAtEnd;
     }
 
     protected override void OnTextInput(TextInputEventArgs e) => Gate.OnText(e);
@@ -91,6 +97,12 @@ sealed class RowList : Visual, ITakesText
         if (e.IsSecondReport()) { if (row >= 0 && e.Button == TerminalMouseButton.Left) DoubleClicked?.Invoke(row, e); return; }
         if (row >= 0) Select(row);
         Pressed?.Invoke(row, e);
+    }
+
+    public void OpenMenu()
+    {
+        var (x, y) = (Bounds.X + 4, Bounds.Y + Math.Max(0, Selected - _top) + 1);
+        Pressed?.Invoke(Selected, new() { RawEvent = new() { X = x, Y = y, Kind = TerminalMouseKind.Down, Button = TerminalMouseButton.Right }, UiX = x, UiY = y });
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
@@ -134,23 +146,24 @@ sealed class RowList : Visual, ITakesText
         _top = Math.Clamp(_top, 0, Math.Max(0, count - height));
         var width = RowWidth;
         var plain = IsPopup ? Palette.PopupBase : Palette.PanelBase;
+        var showsSelection = IsPopup || (ShowsSelection?.Invoke() ?? HasFocus);
         for (var y = 0; y < height; y++)
         {
             var row = _top + y;
-            var style = row == Selected && row < count ? plain.WithBackground(HasFocus || IsPopup ? Palette.Selection : Palette.Border) : plain;
+            var isSelected = row < count && (row == Selected && showsSelection || IsMarked?.Invoke(row) == true);
+            var style = !isSelected ? plain : IsPopup ? Palette.PopupSelectedRow : Palette.SelectedRow;
             for (var x = 0; x < Bounds.Width; x++) buffer.SetCell(Bounds.X + x, Bounds.Y + y, new Rune(' '), x < width ? style : plain);
             if (row < count) Draw(buffer, row, new Rectangle(Bounds.X, Bounds.Y + y, width, 1), style);
         }
         if (count == 0) Note.Draw(buffer, Bounds, Placeholder());
-        if (!HasScrollBar) return;
-        var size = Math.Max(1, height * height / count);
-        var top = (int)((long)_top * (height - size) / (count - height));
-        for (var i = top; i < top + size; i++) buffer.SetCell(Bounds.Right - 1, Bounds.Y + i, new Rune(' '), Palette.PanelBase.WithBackground(Palette.Muted));
+        if (HasScrollBar) new ScrollBar(height, count, _top, []).Draw(buffer, Bounds.Right - 1, Bounds.Y, default);
     }
 }
 
 sealed class Note(Func<string> text) : Visual
 {
+    public static int HeightOf(string text, int cells) => Wrap(text, cells - 2).Count();
+
     static IEnumerable<string> Wrap(string text, int cells)
     {
         foreach (var line in text.Split('\n'))
@@ -158,6 +171,9 @@ sealed class Note(Func<string> text) : Visual
             var rest = line;
             while (CellText.Width(rest, 4) > cells && CellText.ColumnAt(rest, cells, 4) is > 0 and var end)
             {
+                var word = end;
+                while (word > 0 && char.IsAsciiLetterOrDigit(rest[word - 1]) && char.IsAsciiLetterOrDigit(rest[word])) word--;
+                if (word > 0) end = word;
                 yield return rest[..end];
                 rest = rest[end..];
             }
@@ -177,33 +193,44 @@ sealed class Note(Func<string> text) : Visual
     }
 }
 
-sealed record ListRow(params (string Text, Color Color)[] Left)
+sealed record ListRow(params (string Text, Tone Color)[] Left)
 {
-    public (string Text, Color Color)[] Right { get; init; } = [];
+    public (string Text, Tone Color)[] Right { get; init; } = [];
+    public string Detail { get; init; } = "";
     public Action? Open { get; init; }
+    public string? Completion { get; init; }
+    public Action? Preview { get; init; }
+    public Action? OpenAside { get; init; }
+    public Action? Show { get; init; }
 
     public int Width => Left.Concat(Right).Sum(part => CellText.Width(part.Text, 4));
 
-    public bool Contains(string[] words)
-    {
-        var text = string.Concat(Left.Concat(Right).Select(part => part.Text));
-        return words.All(word => text.Contains(word, StringComparison.OrdinalIgnoreCase));
-    }
+    string Text => string.Concat(Left.Concat(Right).Select(part => part.Text)) + Detail;
+
+    public bool Contains(string[] words) => Text is var text && words.All(word => text.Contains(word, StringComparison.OrdinalIgnoreCase));
+
+    public bool SaysTheSameAs(ListRow other) => Text == other.Text;
+
+    /// <summary>0 when a part on the left side is the text, 1 when one starts with it, and 2 for all others.</summary>
+    public int RankOf(string text) => Left.Min(part => !part.Text.AsSpan().Trim().StartsWith(text, StringComparison.OrdinalIgnoreCase) ? 2 : part.Text.AsSpan().Trim().Length > text.Length ? 1 : 0);
 
     public void Draw(CellBuffer buffer, Rectangle area, Style style)
     {
         var right = area.Right - 1 - Right.Sum(part => CellText.Width(part.Text, 4));
-        Draw(Left, area.X + 1, Right.Length > 0 ? right - 1 : right);
+        var end = Draw(Left, area.X + 1, Right.Length > 0 ? right - 1 : right);
         Draw(Right, Math.Max(right, area.X + 1), area.Right);
+        var detail = CellText.FitEnd(Detail, right - end - 3);
+        Draw([(detail, Palette.Muted)], right - CellText.Width(detail, 4), right);
 
-        void Draw((string Text, Color Color)[] parts, int x, int limit)
+        int Draw((string Text, Tone Color)[] parts, int x, int limit)
         {
             foreach (var (text, color) in parts)
             {
                 var shown = CellText.Fit(text, limit - x);
-                buffer.Write(x, area.Y, shown, style.WithForeground(color));
+                buffer.Write(x, area.Y, shown, Palette.Tint(style, color));
                 x += CellText.Width(shown, 4);
             }
+            return x;
         }
     }
 }

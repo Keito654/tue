@@ -28,9 +28,12 @@ public sealed class JsonRpc(Stream input, Stream output)
     volatile IOException? _end;
     int _lastId;
 
-    /// <summary>Answers a request of the other side, or throws an <see cref="RpcException"/>.</summary>
-    public required Func<string, JsonElement, JsonNode?> OnRequest { get; init; }
+    /// <summary>Answers a request of the other side, or throws an <see cref="RpcException"/>. Other messages go on while an answer takes longer.</summary>
+    public required Func<string, JsonElement, Task<JsonNode?>> OnRequest { get; init; }
     public required Action<string, JsonElement> OnNotification { get; init; }
+
+    /// <summary>Is true before the first request fails because of the end, while the task of <see cref="RunAsync"/> may complete after that.</summary>
+    public bool HasEnded => _end is not null;
 
     /// <summary>Reads and writes until the connection ends, and returns the reason.</summary>
     public async Task<IOException> RunAsync()
@@ -155,7 +158,7 @@ public sealed class JsonRpc(Stream input, Stream output)
         if (message.TryGetProperty("method", out var named) && named.ValueKind == JsonValueKind.String)
         {
             var method = named.GetString()!;
-            if (hasId) Answer(id, method, parameters);
+            if (hasId) _ = AnswerAsync(id, method, parameters);
             else
                 try { OnNotification(method, parameters); }
                 catch (Exception e) when (IsMalformed(e)) { /* Nobody waits for an answer. */ }
@@ -167,10 +170,10 @@ public sealed class JsonRpc(Stream input, Stream output)
         }
     }
 
-    void Answer(JsonElement id, string method, JsonElement parameters)
+    async Task AnswerAsync(JsonElement id, string method, JsonElement parameters)
     {
         var reply = new JsonObject { ["id"] = JsonNode.Parse(id.GetRawText()) };
-        try { reply["result"] = OnRequest(method, parameters); }
+        try { reply["result"] = await OnRequest(method, parameters).ConfigureAwait(false); }
         catch (RpcException e) { reply["error"] = new JsonObject { ["code"] = e.Code, ["message"] = e.Message }; }
         catch (Exception e) when (IsMalformed(e)) { reply["error"] = new JsonObject { ["code"] = RpcException.InvalidParams, ["message"] = e.Message }; }
         Send(reply);
@@ -185,5 +188,5 @@ public sealed class JsonRpc(Stream input, Stream output)
     }
 
     /// <summary>What reading a <see cref="JsonElement"/> throws when it is not as expected.</summary>
-    static bool IsMalformed(Exception e) => e is InvalidOperationException or KeyNotFoundException or FormatException or JsonException or ArgumentException;
+    static bool IsMalformed(Exception e) => e is InvalidOperationException or KeyNotFoundException or IndexOutOfRangeException or FormatException or JsonException or ArgumentException;
 }

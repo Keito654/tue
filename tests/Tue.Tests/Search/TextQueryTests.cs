@@ -40,6 +40,30 @@ public class TextQueryTests
         Assert.AreEqual("a", buffer[0]);
     }
 
+    internal static IEnumerable<object[]> WholeWords =>
+    [
+        ["foo", "foo food foo_1 (foo) foo", false, new[] { 0, 16, 21 }],
+        ["foo", "日本foo foo日本 foo。", false, new[] { 12 }],
+        ["日本", "日本語 日本 日本", false, new[] { 4, 7 }],
+        ["𠮟る", "𠮟る 𠮟𠮟る", false, new[] { 0 }],
+        ["foo(", "foo(a) xfoo(a)", false, new[] { 0 }],
+        [".b", "a.b a.bc", false, new[] { 1 }],
+        ["++", "i++ j++k", false, new[] { 1, 5 }],
+        ["foo|food", "food foods xfoo foo", true, new[] { 0, 16 }],
+        [@"\w+o", "foot foo", true, new[] { 5 }],
+    ];
+
+    [TestMethod]
+    [DynamicData(nameof(WholeWords))]
+    public void Whole_words_end_where_a_word_ends(string pattern, string text, bool isRegex, int[] expected)
+    {
+        var matcher = new TextQuery(pattern, IsRegex: isRegex, IsWholeWord: true).Compile().Matcher!;
+        CollectionAssert.AreEqual(expected, matcher.FindAll([text])!.Select(match => match.Start.Column).ToArray());
+        var buffer = new TextBuffer(text);
+        Assert.AreEqual(expected.Length, matcher.ReplaceAll(buffer, "#"));
+        Assert.AreEqual(expected.Length, buffer.GetText().Count(c => c == '#'));
+    }
+
     [TestMethod]
     [DataRow("〜", "10～20〜30", 2)]
     [DataRow("～", "10～20〜30", 2)]

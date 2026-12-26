@@ -49,11 +49,31 @@ public class MergeTabTests
         app.Tick();
         StringAssert.Contains(app.Row("(先)"), "(後)");
         StringAssert.Contains(string.Join('\n', app.Workbench.ActiveTab!.Document!.Buffer.Lines), "\n二 theirs\n二 ours\n3");
-        app.Workbench.Commands["merge.swap"].Execute(app.Workbench.View);
+        app.Workbench.Commands["merge.swap"].Run();
         StringAssert.Contains(string.Join('\n', app.Workbench.ActiveTab!.Document!.Buffer.Lines), "\n二 ours\n二 theirs\n3");
         app.Press("ctrl+z", "ctrl+z", "ctrl+z");
         StringAssert.Contains(app.Screen, "結果 0/2 確認済み", "Undo works from the read-only panes too.");
         Assert.IsFalse(app.Workbench.ActiveTab!.IsDirty);
+    }
+
+    [TestMethod]
+    public void A_block_selection_goes_on_after_undo_takes_a_conflict_away()
+    {
+        const string path = "a.txt";
+        using var app = Repo.Conflict(path, Base, Current, Incoming);
+        app.Write(path, app.Read(path).Replace("<<<<<<< HEAD\n二 ours\n=======\n二 theirs\n>>>>>>> topic\n", "二\n"));
+        app.OpenConflict(path);
+        StringAssert.Contains(app.Screen, "0/1 確認済み");
+        app.Workbench.Commands["merge.reset"].Run();
+        app.Tick();
+        StringAssert.Contains(app.Screen, "0/2 確認済み");
+        foreach (var side in app.Workbench.ActiveTab!.Panes.OfType<EditorView>())
+        {
+            app.Workbench.Focus(side);
+            app.Press("ctrl+end", "ctrl+shift+alt+up", "ctrl+z", "ctrl+shift+alt+right");
+            StringAssert.Contains(app.Screen, "0/1 確認済み");
+            app.Press("ctrl+y");
+        }
     }
 
     [TestMethod]
@@ -189,7 +209,7 @@ public class MergeTabTests
     {
         using var app = Repo.Conflict("a.txt", Base, Current, Incoming);
         app.Open("a.txt");
-        app.Type("私の行\n");
+        app.Type("私の行\r");
         Tue.SourceControl.Comparisons.OpenConflict(app.Workbench, new(app.Root), "a.txt");
         app.Tick();
         app.ClickOn("保存して開く");

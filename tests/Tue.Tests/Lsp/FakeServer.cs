@@ -10,7 +10,7 @@ namespace Tue.Tests.Lsp;
 /// <remarks>
 /// The script is a JSON object. "capabilities" is what the server announces. Every other name is a method with its answer, in which "$uri" stands
 /// for the document and "$text" for the text that the server has of it. An answer { "#error": "message" } is an error, and { "#wait": "file", "then": answer }
-/// waits until the file exists. "#notify" sends { "method": parameters } after a document was opened or changed. "#exit" is a code to end with at the
+/// waits until the file exists. { "#apply": edit, "then": answer } asks the editor to make an edit before it answers. "#notify" sends { "method": parameters } after a document was opened or changed. "#exit" is a code to end with at the
 /// start, and "#exitOn" the method that ends the process.
 /// Everything that arrives is written to the file "log" next to the script, one message in a line.
 /// </remarks>
@@ -42,12 +42,7 @@ static class FakeServer
 
         while (Receive(input) is { } message)
         {
-            var (method, parameters) = ((string?)message["method"] ?? "answer", message["params"]);
-            var uri = (string?)parameters?["textDocument"]?["uri"] ?? "";
-            if (method == "textDocument/didOpen") texts[uri] = (string)parameters!["textDocument"]!["text"]!;
-            if (method == "textDocument/didChange") foreach (var change in parameters!["contentChanges"]!.AsArray()) texts[uri] = Changed(texts[uri], change!);
-            if (method is "textDocument/didOpen" or "textDocument/didChange") message["text"] = texts[uri];
-            File.AppendAllText(log, message.ToJsonString() + "\n");
+            var (method, uri) = Note(message);
             if (method is "textDocument/didOpen" or "textDocument/didChange" && script["#notify"] is JsonObject notes)
                 foreach (var (name, note) in notes) Send(new() { ["method"] = name, ["params"] = Filled(note, uri) });
             if (method == "exit") return;
@@ -59,13 +54,29 @@ static class FakeServer
                 _ => Filled(script[method], uri),
             };
             if (script["#exitOn"] is { } fatal && (string?)fatal == method) Environment.Exit(3);
-            while (answer is JsonObject waiting && waiting["#wait"] is { } file)
+            while (answer is JsonObject first && (first["#wait"] ?? first["#apply"]) is { } given)
             {
-                while (!File.Exists(Path.Combine(Path.GetDirectoryName(scriptPath)!, (string)file!))) Thread.Sleep(5);
-                answer = waiting["then"]?.DeepClone();
+                if (first.ContainsKey("#wait")) while (!File.Exists(Path.Combine(Path.GetDirectoryName(scriptPath)!, (string)given!))) Thread.Sleep(5);
+                else
+                {
+                    Send(new() { ["id"] = "apply", ["method"] = "workspace/applyEdit", ["params"] = new JsonObject { ["edit"] = given.DeepClone() } });
+                    while (Receive(input) is { } next && Note(next).Method != "answer") { }
+                }
+                answer = first["then"]?.DeepClone();
             }
             if (answer is JsonObject failed && failed["#error"] is { } error) Send(new() { ["id"] = id.DeepClone(), ["error"] = new JsonObject { ["code"] = -32603, ["message"] = (string)error! } });
             else Send(new() { ["id"] = id.DeepClone(), ["result"] = answer });
+        }
+
+        (string Method, string Uri) Note(JsonNode message)
+        {
+            var (method, parameters) = ((string?)message["method"] ?? "answer", message["params"]);
+            var uri = (string?)parameters?["textDocument"]?["uri"] ?? "";
+            if (method == "textDocument/didOpen") texts[uri] = (string)parameters!["textDocument"]!["text"]!;
+            if (method == "textDocument/didChange") foreach (var change in parameters!["contentChanges"]!.AsArray()) texts[uri] = Changed(texts[uri], change!);
+            if (method is "textDocument/didOpen" or "textDocument/didChange") message["text"] = texts[uri];
+            File.AppendAllText(log, message.ToJsonString() + "\n");
+            return (method, uri);
         }
 
         JsonNode? Filled(JsonNode? answer, string uri)

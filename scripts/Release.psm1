@@ -7,19 +7,19 @@ $TargetSpecs = [ordered]@{
         Rid           = 'win-x64'
         ArchiveFormat = 'zip'
         Executable    = 'tue.exe'
-        RuntimeFiles  = [string[]]@('conpty.dll', 'x64/OpenConsole.exe')
+        RuntimeFiles  = [string[]]@('conpty.dll', 'x64/OpenConsole.exe', 'ttt-LICENSE.txt')
     }
     'linux-x64' = [pscustomobject]@{
         Rid           = 'linux-x64'
         ArchiveFormat = 'tar.gz'
         Executable    = 'tue'
-        RuntimeFiles  = [string[]]@('libporta_pty.so')
+        RuntimeFiles  = [string[]]@('libporta_pty.so', 'ttt-LICENSE.txt')
     }
     'osx-arm64' = [pscustomobject]@{
         Rid           = 'osx-arm64'
         ArchiveFormat = 'tar.gz'
         Executable    = 'tue'
-        RuntimeFiles  = [string[]]@('libporta_pty.dylib')
+        RuntimeFiles  = [string[]]@('libporta_pty.dylib', 'ttt-LICENSE.txt')
     }
 }
 

@@ -85,6 +85,9 @@ static class CellText
         return Math.Max(1, TerminalTextUtility.GetWidth(element, TerminalWideRuneResolvers.Default));
     }
 
+    public static bool IsOneCell(string text)
+        => text.EnumerateRunes().Count() == 1 && !char.IsControl(text[0]) && TerminalTextUtility.GetWidth(text, TerminalWideRuneResolvers.Default) == 1;
+
     public static int Width(ReadOnlySpan<char> line, int tabSize) => CellAt(line, line.Length, tabSize);
 
     public static int CellAt(ReadOnlySpan<char> line, int column, int tabSize)
@@ -158,6 +161,16 @@ static class CellText
         if (cells <= 0) return "";
         if (Width(text, 4) <= cells) return text;
         return text[..ColumnAt(text, cells - 1, 4)] + "…";
+    }
+
+    public static string FitEnd(string text, int cells)
+    {
+        if (cells <= 0) return "";
+        var excess = Width(text, 4) - cells;
+        if (excess <= 0) return text;
+        var cut = ColumnAt(text, excess + 1, 4);
+        while (Width(text.AsSpan(cut), 4) >= cells) cut = Next(text, cut);
+        return "…" + text[cut..];
     }
 
     public static bool HasWideRune(string text) => text.EnumerateRunes().Any(r => TerminalTextUtility.GetRuneWidth(r, TerminalWideRuneResolvers.Default) > 1);

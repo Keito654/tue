@@ -59,7 +59,7 @@ public class TextBufferTests
     public void Typing_undoes_word_by_word_and_stops_at_a_save()
     {
         var buffer = new TextBuffer();
-        void Type(string text) { foreach (var c in text) buffer.Replace(TextSpan.At(buffer.End), c.ToString(), typing: true); }
+        void Type(string text) { foreach (var c in text) buffer.Edit(Selection.At(buffer.End), () => Selection.At(buffer.Replace(TextSpan.At(buffer.End), c.ToString())), typing: true); }
         Type("one two");
         buffer.Undo();
         Assert.AreEqual("one ", buffer.GetText());
