@@ -13,8 +13,43 @@ macOSで動作を確認したのはmacOS 26だけです。`tue` はmacOS 14.0以
 
 ## インストール
 
-[リリース](#リリース)から取得したバイナリか、自分でビルドしたバイナリを、任意のパスに配置し実行してください。
-統合ターミナルを使うには、OSに応じて次のファイルを同じフォルダに置いてください。
+### macOS (Appleシリコン) と Linux (x64)
+
+```sh
+curl -sSfL https://raw.githubusercontent.com/Keito654/tue/main/install.sh | sh
+```
+
+バージョンを指定する場合は引数で渡します。
+
+```sh
+curl -sSfL https://raw.githubusercontent.com/Keito654/tue/main/install.sh | sh -s -- v1.0.0
+```
+
+本体と共有ライブラリは `~/.local/share/tue` に配置され、`~/.local/bin/tue` にシンボリックリンクが作られます。`~/.local/bin` が `PATH` になければ、シェルの設定ファイルに自動で追記されます。
+
+配置先を変えるには環境変数 `TUE_INSTALL_DIR` と `TUE_BIN_DIR` を指定してください。シェルの設定ファイルを変更しない場合は `--no-modify-path` (または `TUE_NO_MODIFY_PATH=1`) を付けます。
+
+### Windows (x64・PowerShell)
+
+```powershell
+irm https://raw.githubusercontent.com/Keito654/tue/main/install.ps1 | iex
+```
+
+バージョンを指定する場合は `TUE_VERSION` を設定します。
+
+```powershell
+$env:TUE_VERSION='v1.0.0'; irm https://raw.githubusercontent.com/Keito654/tue/main/install.ps1 | iex
+```
+
+`%LOCALAPPDATA%\Programs\tue` に配置され、ユーザー環境変数 `PATH` に自動で追加されます。配置先を変えるには `TUE_INSTALL_DIR` を指定してください。`PATH` を変更しない場合は `TUE_NO_MODIFY_PATH=1` を設定するか、`-NoModifyPath` を渡して実行します。
+
+### インストーラーの動作
+
+どちらのスクリプトもファイルを置き換える前にSHA-256チェックサムと `--version` の出力を検証します。公開リリースはHTTPSで取得します。公開リリースが見つからない場合はGitHub CLI (`gh`) にフォールバックし、下書きリリースを取得します。`gh` を使うには事前の `gh auth login` が必要です。
+
+### 手動配置
+
+[リリース](#リリース)から取得したバイナリか自分でビルドしたバイナリを、任意のフォルダに配置して使うこともできます。統合ターミナルを使うには、OSに応じて次のファイルを同じフォルダに置いてください。
 
 - Linux: `tue` と `libporta_pty.so`
 - macOS: `tue` と `libporta_pty.dylib`
@@ -22,9 +57,7 @@ macOSで動作を確認したのはmacOS 26だけです。`tue` はmacOS 14.0以
 
 `ttt-LICENSE.txt` は、tttのカラーテーマとファイルのアイコンの表 (どちらもMITライセンス) の著作権表示です。バイナリを再配布するときは一緒に置いてください。
 
-macOS用のバイナリはアドホック署名だけで、公証を受けていないため、`spctl --assess` は拒否します。
-`gh release download` で取得したファイルには `com.apple.quarantine` 属性が付かないので、そのまま起動できます。
-ブラウザでダウンロードすると属性が付くので、展開したフォルダで外してください。
+macOS用のバイナリはアドホック署名だけで、公証を受けていないため、`spctl --assess` は拒否します。`install.sh` や `gh release download` で取得したファイルには `com.apple.quarantine` 属性が残らないため、そのまま起動できます。ブラウザでダウンロードすると属性が付くので、展開したフォルダで外してください。
 
 ```sh
 xattr -d com.apple.quarantine tue libporta_pty.dylib
