@@ -1,15 +1,20 @@
 """Language servers, with fake_server.py in the place of a real one."""
 import json, os, sys, time
 
-from tui import IS_KITTY
-
 F8, F12, SHIFT_F12, CTRL_SPACE, CTRL_T, SAVE, END = "\x1b[19~", "\x1b[24~", "\x1b[24;2~", "\x00", "\x14", "\x13", "\x1b[1;5F"
-# Ctrl+Shift+O and Ctrl+. arrive only with the kitty protocol.
-SYMBOLS, QUICK_FIX = (("\x1b[111;6u",), ("\x1b[46;5u",)) if IS_KITTY else (("\x0b", "O"), ("\x0b", "."))
 HOVER, BACK, RENAME, SHIFT_ALT_F = ("\x0b", "i"), ("\x0b", "-"), ("\x0b", "n"), "\x1bF"
-# As in VS Code. Without the kitty protocol, Ctrl+- of macOS does not arrive.
-WAY_BACK = ("\x1b[1;3D",) if sys.platform != "darwin" else ("\x1b[45;5u",) if IS_KITTY else BACK
 SERVER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fake_server.py")
+
+
+# Ctrl+Shift+O and Ctrl+. arrive only with the kitty protocol.
+def symbols(t): return ("\x1b[111;6u",) if t.kitty else ("\x0b", "O")
+def quick_fix(t): return ("\x1b[46;5u",) if t.kitty else ("\x0b", ".")
+
+
+def way_back(t):
+    """As in VS Code. Without the kitty protocol, Ctrl+- of macOS does not arrive."""
+    if sys.platform != "darwin": return ("\x1b[1;3D",)
+    return ("\x1b[45;5u",) if t.kitty else BACK
 
 
 def start(t, *files, command=(sys.executable, SERVER)):
@@ -79,7 +84,7 @@ def check_references_stay_in_the_panel_and_lead_there_and_back(t):
     app.wait("a.fk:1  👍 名前 = 1")
     app.click("a.fk:1")
     app.wait("a.fk ✕")
-    app.press(*WAY_BACK)
+    app.press(*way_back(t))
     app.wait("b.fk ✕")
     app.wait("Ln 2, Col 1")
     # The key of the terminal goes there first, and hides the panel only from there.
@@ -104,7 +109,7 @@ def check_a_problem_is_fixed_by_the_server(t):
     t.write("a.fk", "ok\n👍 bad\n")
     app = start(t, "a.fk")
     app.wait("エラー 1")
-    app.press(F8, *QUICK_FIX)
+    app.press(F8, *quick_fix(t))
     app.wait("good に直す")
     app.press("\r")
     app.wait("👍 good")
@@ -117,7 +122,7 @@ def check_symbols_are_shown_while_choosing(t):
     t.write("a.fk", "def 始め\n" + "一\n" * 80 + "def 終わり\n")
     app = start(t, "a.fk")
     app.wait("(LSP)")
-    app.press(*SYMBOLS)
+    app.press(*symbols(t))
     app.wait("関数")
     app.press("\x1b[B")
     app.wait("def 終わり")

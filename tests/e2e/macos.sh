@@ -18,11 +18,8 @@ PATH=$DOTNET_ROOT:$PATH
 dotnet build tests/Tue.Tests
 dotnet publish src/Tue -c Release -o artifacts/macos
 python3 -m venv .venv
-.venv/bin/pip install -r tests/e2e/requirements.txt
+.venv/bin/pip install -q -r tests/e2e/requirements.txt
 status=0
 tests/unit.sh || status=1
-for terminal in "KEYS=xterm LAG=0" "KEYS=kitty LAG=${LAG:-0.15}"; do
-  echo "== $terminal"
-  env $terminal .venv/bin/python tests/e2e/run.py artifacts/macos/tue || status=1
-done
+KEYS=xterm,kitty LAG="0,${LAG:-0.15}" .venv/bin/python tests/e2e/run.py artifacts/macos/tue || status=1
 exit $status

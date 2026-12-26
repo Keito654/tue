@@ -25,8 +25,10 @@ def check_the_frame_stays_whole_next_to_japanese(c):
     drawn = app.text()
     # A new size draws everything from the beginning.
     app.resize(40, 119)
+    app.pump(10, until=lambda a: a.text().split("\n")[38].endswith("╯"))
     app.settle()
     app.resize(40, 120)
+    app.pump(10, until=lambda a: a.text() == drawn)
     app.settle()
     assert app.text() == drawn, f"before a redraw:\n{drawn}"
     assert drawn.count("┬╯") == 1 and drawn.count("┴") == 2, drawn

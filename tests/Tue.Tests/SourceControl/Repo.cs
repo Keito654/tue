@@ -31,26 +31,36 @@ static class Repo
         return Conflict(path, Bytes(@base), Bytes(current), Bytes(incoming), operation);
     }
 
-    public static TestApp Conflict(string path, byte[]? @base, byte[]? current, byte[]? incoming, string operation = "merge", string branch = "topic")
+    public static TestApp Conflict(string path, byte[]? @base, byte[]? current, byte[]? incoming, string operation = "merge", string branch = "topic") => new(100, 30, root =>
     {
-        var app = Create(("other.txt", "other\n"));
-        void Commit(byte[]? bytes)
+        var full = Path.Combine(root, path);
+        void Write(byte[]? bytes)
         {
-            if (bytes is null) File.Delete(app.PathOf(path)); else File.WriteAllBytes(app.PathOf(path), bytes);
-            app.Git("add", "-A", "--", ".", ":!.settings");
-            app.Git("commit", "-qm", "変更", "--allow-empty");
+            if (bytes is null) File.Delete(full);
+            else
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+                File.WriteAllBytes(full, bytes);
+            }
         }
-        if (@base is not null) Commit(@base);
-        app.Git("switch", "-qc", branch);
+        void Commit(byte[]? bytes, string message = "変更")
+        {
+            Write(bytes);
+            TestGit.Run(root, "add", "-A", "--", ".", ":!.settings");
+            TestGit.Run(root, "commit", "-qm", message, "--allow-empty");
+        }
+        TestGit.Run(root, "init", "-q", "-b", "main");
+        if (@base is not null) Write(@base);
+        TestGit.Run(root, "add", "-A", "--", ".", ":!.settings");
+        TestGit.Run(root, "commit", "-qm", "init");
+        TestGit.Run(root, "switch", "-qc", branch);
         Commit(incoming);
-        app.Git("switch", "-q", "main");
+        TestGit.Run(root, "switch", "-q", "main");
         Commit(current);
-        // The side that is being replayed on the other one is the incoming one.
-        if (operation == "rebase") { app.Git("switch", "-q", branch); app.TryGit("rebase", "main"); }
-        else app.TryGit(operation, branch);
-        Assert.AreNotEqual("", app.Git("ls-files", "-u"), "Git resolved everything itself.");
-        return app;
-    }
+        if (operation == "rebase") { TestGit.Run(root, "switch", "-q", branch); Cli.RunAsync("git", root, ["rebase", "main"]).GetAwaiter().GetResult(); }
+        else Cli.RunAsync("git", root, [operation, branch]).GetAwaiter().GetResult();
+        Assert.AreNotEqual("", TestGit.Run(root, "ls-files", "-u"), "Git resolved everything itself.");
+    }, ("other.txt", "other\n"));
 
     public static Tab OpenConflict(this TestApp app, string path)
     {

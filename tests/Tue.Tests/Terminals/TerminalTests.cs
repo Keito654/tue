@@ -78,6 +78,7 @@ public class TerminalTests
         WaitFor("ready>");
         _app.Write("a.txt", string.Concat(Enumerable.Repeat("日本語日本語日本語日本語日本語日本語日本語日本語日本語\n", 40)));
         _app.Open("a.txt");
+        WaitFor("│  a.txt"); // The explorer finds the new file a little later.
         _app.Workbench.Commands["tab.splitRight"].Run();
         _app.Press("ctrl+t");
         var (x, y) = _app.Find(" + ");
@@ -150,7 +151,7 @@ public class TerminalTests
     [DataRow("a\u001c\u007fb\u0000\u007f")]
     public void Keys_that_arrive_together_reach_the_program_in_their_order(string keys)
     {
-        Start("stty raw -echo; printf 'ready>'; exec cat > out.txt");
+        Start("stty raw -echo; : > out.txt; printf 'ready>'; exec cat > out.txt");
         WaitFor("ready>");
         _app.Type(keys + "終");
         _app.WaitFor(() => _app.Read("out.txt").Contains('終'), "the keys");
@@ -504,6 +505,7 @@ public class TerminalTests
     public void New_output_does_not_move_the_older_lines_being_read()
     {
         Start("seq 1 200; while [ ! -e go ]; do sleep 0.05; done; seq 201 210; touch done; sleep 100", ", \"scrollback\": 50");
+        _app.Workbench.ShowSidebar(false);
         WaitFor("200\n");
         var (x, y) = _app.Find("200");
         _app.Driver.Wheel(x, y, 1);

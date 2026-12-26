@@ -214,10 +214,10 @@ public class ExplorerTests
     {
         using var app = Start([("a.txt", "new"), ("資料/a.txt", "old"), ("資料/深い/x.txt", "x")]);
         app.Press("end", "ctrl+c", "home", "down", "ctrl+v");
-        app.WaitFor(() => File.Exists(app.PathOf("資料/a copy.txt")), "the copy");
+        app.WaitFor(() => app.Screen.Contains("a copy.txt を作成しました"), "the copy");
         app.WaitFor(() => Shows(app, "a copy.txt"), "its row");
         app.Press("ctrl+v");
-        app.WaitFor(() => File.Exists(app.PathOf("資料/a copy 2.txt")), "another copy");
+        app.WaitFor(() => app.Screen.Contains("a copy 2.txt を作成しました"), "another copy");
         CollectionAssert.AreEqual(new[] { "new", "old", "new", "new" }, new[] { "a.txt", "資料/a.txt", "資料/a copy.txt", "資料/a copy 2.txt" }.Select(app.Read).ToArray());
     }
 

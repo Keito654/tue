@@ -162,9 +162,10 @@ public class MergeSessionTests
                 }
 
                 var file = Git(((string[])["-q", "--diff3", "--zdiff3"])[round % 3]).Split('\n');
+                var ours = Git("--ours");
                 var session = new MergeSession(@base, current, incoming, file);
                 var context = $"round {round}\nbase {string.Join(' ', @base)}\ncurrent {string.Join(' ', current)}\nincoming {string.Join(' ', incoming)}\nfile {string.Join(' ', file)}";
-                Assert.AreEqual(Git("--ours"), string.Join('\n', session.Result.Lines), context);
+                Assert.AreEqual(ours, string.Join('\n', session.Result.Lines), context);
                 if (file.Any(line => line.StartsWith("<<<<<<<"))) Assert.IsLessThan(session.Blocks.Count, session.Confirmed, context);
 
                 void Has(Choice choice, params string[][] sides)
@@ -174,7 +175,7 @@ public class MergeSessionTests
                         Assert.AreEqual(1, session.Result.Lines.Count(l => l == line), $"{choice}: {line}\n{context}\nresult {string.Join(' ', session.Result.Lines)}");
                 }
                 Has(Choice.Current, current);
-                Assert.AreEqual(Git("--ours"), string.Join('\n', session.Result.Lines), context);
+                Assert.AreEqual(ours, string.Join('\n', session.Result.Lines), context);
                 Has(Choice.Incoming, incoming);
                 Assert.AreEqual(Git("--theirs"), string.Join('\n', session.Result.Lines), context);
                 Has(Choice.IncomingThenCurrent, incoming, current);

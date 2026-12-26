@@ -67,7 +67,6 @@ def check_diff_fits_a_small_screen(t):
 
 
 def check_the_changes_panel_opens_files_in_their_encoding(t):
-    """From the rows of the panel through diffs and a conflict into the index, compared as bytes."""
     files = {"表.txt": "cp932", "印.txt": "utf-8-sig", "競合.txt": "cp932"}
 
     def write(name, text): t.write_bytes(name, text.replace("\n", "\r\n").encode(files[name]))
@@ -89,7 +88,7 @@ def check_the_changes_panel_opens_files_in_their_encoding(t):
     app = t.start(".")
     app.press(CTRL_K, "c")
     typed = {}
-    for name in ("表.txt", "印.txt"):
+    for i, name in enumerate(("表.txt", "印.txt"), 1):
         app.click(f"M {name}")
         app.wait(f"{name} (差分)")
         app.wait("予定の行")
@@ -99,7 +98,7 @@ def check_the_changes_panel_opens_files_in_their_encoding(t):
         app.press(CTRL_S)
         app.wait("保存しました")
         app.press(CTRL_K, "c", " ")
-        app.wait(f"M {name}")
+        app.wait(f"ステージ済み ({i})")
         expected = f"表示\r\n予定の行{typed[name]}\r\n".encode(files[name])
         assert t.read_bytes(name) == expected, t.read_bytes(name)
         assert staged(name) == expected, staged(name)

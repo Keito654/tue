@@ -6,7 +6,10 @@ namespace Tue.Tests.Search;
 [TestClass]
 public class SearchPanelTests
 {
-    static TestApp Start(params (string, string)[] files) => new(files);
+    static TestApp Start(params (string Path, string Text)[] files) => new(
+        files.Any(f => f.Path == ".settings/settings.json")
+            ? files
+            : [.. files, (".settings/settings.json", """{ "search": { "debounce": 0 } }""")]);
 
     static void Search(TestApp app, string text, string summary)
     {

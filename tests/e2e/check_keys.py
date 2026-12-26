@@ -1,17 +1,16 @@
 """Keyboard shortcuts."""
-from tui import IS_KITTY
 
 F1, CTRL_SHIFT_P, CTRL_SHIFT_E = "\x1bOP", "\x1b[112;6u", "\x1b[101;6u"
 
 
 def check_the_screen_shows_keys_that_arrive(c):
     app = c.start(".")
-    app.wait("コマンドパレット" + ("Ctrl+Shift+P" if IS_KITTY else "F1").rjust(18))
-    app.press(CTRL_SHIFT_P if IS_KITTY else F1)
+    app.wait("コマンドパレット" + ("Ctrl+Shift+P" if c.kitty else "F1").rjust(18))
+    app.press(CTRL_SHIFT_P if c.kitty else F1)
     app.wait("新しいファイル  file.new")
     app.press("\x1b", "\x02")
     app.wait_gone("ファイル  検索")
-    app.press(*([CTRL_SHIFT_E] if IS_KITTY else ["\x0b", "e"]))
+    app.press(*([CTRL_SHIFT_E] if c.kitty else ["\x0b", "e"]))
     app.wait("ファイル  検索")
 
 

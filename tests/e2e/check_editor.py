@@ -1,4 +1,4 @@
-import contextlib, errno, json, os, random, subprocess, sys
+import contextlib, errno, json, os, random, subprocess, sys, time
 
 CTRL_D, CTRL_S, CTRL_W, CTRL_Q, CTRL_Z, END = "\x04", "\x13", "\x17", "\x11", "\x1a", "\x1b[F"
 
@@ -49,7 +49,7 @@ def check_replace_and_open_folder_accept_japanese(t):
     app.press("\r", "\x1b", CTRL_S)
     app.wait("a.txt を保存しました")
     assert t.read("a.txt") == text + "\n", t.read("a.txt")
-    app.press(CTRL_W, "\x0f", "\x01", t.path("sub") + "/")
+    app.press(CTRL_W, "\x0f", t.path("sub") + "/")
     assert app.type_japanese("open folder") == name
     app.press("\r")
     app.wait("中のファイル.txt")
@@ -202,13 +202,18 @@ def check_a_full_disk_keeps_the_old_file(t):
 @contextlib.contextmanager
 def small_disk(t):
     if sys.platform != "darwin":
-        yield "/small/" + os.environ.get("KEYS", "xterm")  # linux.sh provides it.
+        yield "/small/" + ("kitty" if t.kitty else "xterm")  # linux.sh and ci.yml provide them.
         return
     image, disk = t.base + "/small.dmg", t.base + "/small"
     subprocess.run(["hdiutil", "create", "-quiet", "-size", "1m", "-fs", "HFS+", image], check=True)
-    subprocess.run(["hdiutil", "attach", "-quiet", "-nobrowse", "-mountpoint", disk, image], check=True)
+    subprocess.run(["hdiutil", "attach", "-quiet", "-nobrowse", "-noautoopen", "-mountpoint", disk, image], check=True)
     try: yield disk
-    finally: subprocess.run(["hdiutil", "detach", "-quiet", "-force", disk], check=True)
+    finally:
+        for attempt in range(5):
+            result = subprocess.run(["hdiutil", "detach", "-quiet", "-force", disk])
+            if result.returncode == 0 or not os.path.ismount(disk): break
+            if attempt == 4: result.check_returncode()
+            time.sleep(0.2)
 
 
 def fill(path):

@@ -14,12 +14,12 @@ namespace Tue.App;
 
 sealed partial class Workbench
 {
-    static readonly TimeSpan TickInterval = TimeSpan.FromSeconds(2);
-
     readonly StatusBar _status = new();
     readonly MenuBar _menuBar = new();
     readonly List<Action> _beforeAttach = [];
+    CancellationTokenSource? _tickStop;
     TerminalApp? _app;
+    volatile bool _stopped;
 
     public Workbench(string root, string settingsPath, bool? isMac = null)
     {
@@ -67,6 +67,7 @@ sealed partial class Workbench
 
     public string Root { get; private set; }
     public string[] OpenedFolders { get; private set; }
+    internal TimeSpan TickInterval { get; init; } = TimeSpan.FromSeconds(2);
 
     // On Unix the title goes into an escape sequence as it is, and a folder name may hold control characters.
     string Title => "tue:" + string.Concat((Path.GetFileName(Root) is { Length: > 0 } name ? name : Root).Select(c => char.IsControl(c) ? '\uFFFD' : c));
@@ -119,8 +120,12 @@ sealed partial class Workbench
         }
         UseCursorStyle(Settings.Editor.CursorStyle);
         SettingsChanged += () => UseCursorStyle(Settings.Editor.CursorStyle);
-        _ = TickForever();
-        _ = WaitForKeyEncoding();
+        if (!_stopped)
+        {
+            _tickStop = new();
+            _ = TickForever(_tickStop.Token);
+            _ = WaitForKeyEncoding();
+        }
     }
 
     /// <summary>The terminal tells soon after the start which keys it sends. The slowest ones are left to <see cref="TickForever"/>.</summary>
@@ -133,10 +138,15 @@ sealed partial class Workbench
         }
     }
 
-    async Task TickForever()
+    async Task TickForever(CancellationToken token)
     {
         using var timer = new PeriodicTimer(TickInterval);
-        while (await timer.WaitForNextTickAsync().ConfigureAwait(false)) Deliver(() => { ReloadChangedFiles(byOthers: true); Commands.Refresh(); Tick?.Invoke(); });
+        try
+        {
+            while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false))
+                Deliver(() => { if (!_stopped) { ReloadChangedFiles(byOthers: true); Commands.Refresh(); Tick?.Invoke(); } });
+        }
+        catch (OperationCanceledException) { }
     }
 
     public void Post(Action action)

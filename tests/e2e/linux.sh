@@ -11,19 +11,12 @@ if [ "$(docker info --format '{{.NCPU}}')" -gt "$cpus" ]; then
   echo "0-$((cpus - 1))" >"$root/artifacts/cpus"
   set -- --cpuset-cpus "0-$((cpus - 1))" -v "$root/artifacts/cpus":/sys/devices/system/cpu/online:ro
 fi
-docker run --rm --init "$@" -e LAG="${LAG:-0.15}" --tmpfs /small/xterm:size=64k --tmpfs /small/kitty:size=64k -v "$root":/src:ro -v "$root/artifacts/linux":/out -v tue-nuget:/root/.nuget tue-check sh -ec '
+docker run --rm --init "$@" -e LAG="0,${LAG:-0.15}" --tmpfs /small/xterm:size=64k --tmpfs /small/kitty:size=64k -v "$root":/src:ro -v "$root/artifacts/linux":/out -v tue-nuget:/root/.nuget tue-check sh -ec '
   mkdir /w && cd /src && tar cf - --exclude=bin --exclude=obj --exclude=artifacts --exclude=.git --exclude=spikes . | tar xf - -C /w && cd /w
   dotnet build tests/Tue.Tests -v q --nologo 2>&1 | grep -E "error|warn" | sort -u || true
   dotnet publish src/Tue -c Release -o /out -v q --nologo 2>&1 | grep -E "error|warn" | sort -u || true
-  tests/unit.sh > /tmp/unit 2>&1 & unit=$!
-  KEYS=xterm LAG=0 /venv/bin/python tests/e2e/run.py /out/tue "$0" > /tmp/xterm 2>&1 & xterm=$!
-  KEYS=kitty /venv/bin/python tests/e2e/run.py /out/tue "$0" > /tmp/kitty 2>&1 & kitty=$!
   status=0
-  wait $xterm || status=1
-  echo "== KEYS=xterm LAG=0"; cat /tmp/xterm
-  wait $kitty || status=1
-  echo "== KEYS=kitty LAG=$LAG"; cat /tmp/kitty
-  wait $unit || status=1
-  tail -n 60 /tmp/unit
+  tests/unit.sh || status=1
+  KEYS=xterm,kitty /venv/bin/python tests/e2e/run.py /out/tue "$0" || status=1
   exit $status' "$filter"
 docker run --rm -v "$root/artifacts/linux":/out:ro debian:12-slim /out/tue --version
