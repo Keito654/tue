@@ -150,7 +150,7 @@ public class TerminalTests
     [DataRow("a\u001c\u007fb\u0000\u007f")]
     public void Keys_that_arrive_together_reach_the_program_in_their_order(string keys)
     {
-        Start("stty raw -echo; printf 'ready>'; exec cat > out.txt");
+        Start("stty raw -echo; : > out.txt; printf 'ready>'; exec cat > out.txt");
         WaitFor("ready>");
         _app.Type(keys + "終");
         _app.WaitFor(() => _app.Read("out.txt").Contains('終'), "the keys");

@@ -243,6 +243,8 @@ public class PairTests
 
         var on = closes ? "true" : "false";
         using var app = Opened("", $$"""{ "editor": { "autoClosing": { "brackets": {{on}}, "quotes": {{on}}, "inStrings": true } } }""", encoding);
+        // Nothing is closed before the language is there, and it could come between the two that are compared.
+        app.WaitFor(() => app.Editor.Document.Highlighter.HasLanguage, "the language");
         foreach (var typed in pairs.Concat(triples))
             Assert.AreEqual(After([.. typed.Select(key => key.Sent)]), After([string.Concat(typed.Select(key => key.Sent))]), string.Join(' ', typed.Select(key => key.Name)));
 
