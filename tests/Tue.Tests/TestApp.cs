@@ -32,7 +32,7 @@ sealed class TestApp : IDisposable
         Root = new DirectoryInfo(Root).ResolveLinkTarget(true)?.FullName ?? (Root.StartsWith("/var/") ? "/private" + Root : Root);
         foreach (var (path, text) in files) Write(path, text);
         prepare(Root);
-        Workbench = new Workbench(Root, PathOf(".settings/settings.json"), isMac) { TickInterval = TimeSpan.FromMilliseconds(200) };
+        Workbench = new Workbench(Root, PathOf(".settings/settings.json"), isMac) { TickInterval = TimeSpan.FromMilliseconds(200), RunBackground = SlowWork() };
         Features.Register(Workbench);
         _terminal = new TerminalInstance(_backend = new InMemoryTerminalBackend(new TerminalSize(columns, rows)));
         Driver = new TerminalAppDriver(new TerminalApp(Workbench.View, _terminal, Workbench.Options));
@@ -199,5 +199,27 @@ sealed class TestApp : IDisposable
         _terminal.Dispose();
         try { if (Directory.Exists(Root)) FileOperations.Delete(Root); }
         catch (IOException) { }
+    }
+
+    static Func<Func<Task>, Task>? SlowWork()
+    {
+        if (Environment.GetEnvironmentVariable("TUE_SLOW_WORK") is not { Length: > 0 } setting) return null;
+        var parts = setting.Split(',');
+        var baseMs = int.Parse(parts[0]);
+        var overlapMs = parts.Length > 1 ? int.Parse(parts[1]) : baseMs;
+        if (baseMs <= 0 && overlapMs <= 0) return null;
+        var nextId = 0;
+        return async run =>
+        {
+            var id = Interlocked.Increment(ref nextId);
+            var task = run();
+            await task.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            if (!task.IsCanceled)
+            {
+                if (baseMs > 0) await Task.Delay(baseMs).ConfigureAwait(false);
+                if (overlapMs > 0 && Volatile.Read(ref nextId) != id) await Task.Delay(overlapMs).ConfigureAwait(false);
+            }
+            await task.ConfigureAwait(false);
+        };
     }
 }
