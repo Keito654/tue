@@ -1,4 +1,5 @@
 using Tue.Editing;
+using XenoAtom.Terminal;
 using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Controls;
 
@@ -23,7 +24,7 @@ sealed class PointerShapes : ContentVisual
         (Content, _isOn) = (content, isOn);
         HorizontalAlignment = Align.Stretch;
         VerticalAlignment = Align.Stretch;
-        AddHandler(PointerMovedEvent, (_, e) => Show(_isOn() ? ShapeAt(e.OriginalSource as Visual, e.UiX, e.UiY) : Default), handledEventsToo: true);
+        AddHandler(PointerMovedEvent, (_, e) => Show(_isOn() ? ShapeAt(e.RawEvent.Kind == TerminalMouseKind.Move ? content.HitTest(e.UiX, e.UiY) : e.OriginalSource as Visual, e.UiX, e.UiY) : Default), handledEventsToo: true);
         AddHandler(PointerReleasedEvent, (_, e) => { if (_isOn()) Show(ShapeAt(content.HitTest(e.UiX, e.UiY), e.UiX, e.UiY)); }, handledEventsToo: true);
     }
 
