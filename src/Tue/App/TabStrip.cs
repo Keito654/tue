@@ -127,7 +127,12 @@ sealed class TabStrip : Visual, IFramed, IHasPointerShape
         if (x < layout.Left) return layout.HasMoreLeft ? (Part.ToLeft, layout.Selected - 1) : null;
         if (x >= layout.Right) return layout.HasMoreRight && x < layout.Right + ArrowCells ? (Part.ToRight, layout.Selected + 1) : null;
         foreach (var (tab, _, start, end) in layout.Places)
-            if (x >= start && x < end) return (tab == layout.Selected && layout.Tabs[tab].CanClose && x == end - 3 ? Part.Close : Part.Tab, tab);
+            if (x >= start && x < end)
+            {
+                var close = end - 3;
+                var isClose = tab == layout.Selected && layout.Tabs[tab].CanClose && close >= layout.Left && close < layout.Right && x >= close - 1 && x <= close + 1;
+                return (isClose ? Part.Close : Part.Tab, tab);
+            }
         return null;
     }
 

@@ -270,4 +270,97 @@ public class TabTests
         Assert.IsFalse(app.Workbench.IsBottomPanelVisible);
         Assert.AreEqual(app.Editor, app.Workbench.Focused);
     }
+
+    [TestMethod]
+    [DataRow(-1, DisplayName = "left padding")]
+    [DataRow(0, DisplayName = "cross")]
+    [DataRow(1, DisplayName = "right padding")]
+    public void Clicking_the_close_button_or_its_padding_closes_the_tab_on_the_first_click(int offset)
+    {
+        using var app = Start("a", "b");
+        var (x, y) = app.Find("✕");
+        app.ClickLikeATerminal(x + offset, y);
+        Assert.AreEqual("*[a]", Tabs(app));
+        Assert.AreEqual(app.Editor, app.Workbench.Focused);
+
+        app.ClickOn("b.txt");
+        Assert.IsTrue(app.Workbench.Sidebar.HasFocusWithin);
+        (x, y) = app.Find("✕");
+        app.ClickLikeATerminal(x + offset, y);
+        Assert.AreEqual("*[a]", Tabs(app));
+        Assert.IsTrue(app.Workbench.Sidebar.HasFocusWithin);
+    }
+
+    [TestMethod]
+    public void Clicking_the_tab_title_selects_and_a_clipped_tab_does_not_close_where_the_cross_is_hidden()
+    {
+        using (var app = Start("a", "b"))
+        {
+            var (tx, ty) = app.Find("a.txt");
+            app.ClickLikeATerminal(tx, ty);
+            Assert.AreEqual("*[a] b", Tabs(app));
+        }
+
+        using var narrow = new TestApp(18, 16, ("12345.txt", "x"));
+        narrow.Workbench.Commands["sidebar.toggle"].Run();
+        narrow.Open("12345.txt");
+        Assert.DoesNotContain("✕", narrow.Screen);
+        var (nx, ny) = narrow.Find("12345.txt");
+        narrow.ClickLikeATerminal(nx + "12345.txt".Length, ny);
+        Assert.AreEqual("*[1]", Tabs(narrow));
+    }
+
+    [TestMethod]
+    [DataRow(false, DisplayName = "without move")]
+    [DataRow(true, DisplayName = "with move")]
+    public void Clicking_close_after_a_lost_release_in_the_editor_closes_on_the_first_click(bool withMove)
+    {
+        using var app = Start("a", "b");
+        var (ex, ey) = app.Find("one b");
+        app.Type($"\e[<0;{ex + 1};{ey + 1}M");
+        var (cx, cy) = app.Find("✕");
+        if (withMove) app.Point(cx, cy);
+        app.ClickLikeATerminal(cx, cy);
+        Assert.AreEqual("*[a]", Tabs(app));
+        Assert.AreEqual(app.Editor, app.Workbench.Focused);
+
+        app.Open("b.txt");
+        (ex, ey) = app.Find("one b");
+        app.Type($"\e[<0;{ex + 1};{ey + 1}M");
+        app.Press("ctrl+shift+e");
+        var explorer = app.Workbench.Sidebar.Current!.FocusTarget;
+        Assert.AreEqual(explorer, app.Workbench.Focused);
+        (cx, cy) = app.Find("✕");
+        if (withMove) app.Point(cx, cy);
+        app.ClickLikeATerminal(cx, cy);
+        Assert.AreEqual("*[a]", Tabs(app));
+        Assert.AreEqual(explorer, app.Workbench.Focused);
+
+        app.Workbench.Editors.FocusActive();
+        app.Tick();
+        (ex, ey) = app.Find("one a");
+        app.Type($"\e[<0;{ex + 1};{ey + 1}M");
+        (cx, cy) = app.Find("✕");
+        if (withMove) app.Point(cx, cy);
+        app.ClickLikeATerminal(cx, cy);
+        Assert.AreEqual("*", Tabs(app));
+        Assert.AreEqual(app.Workbench.Editors.Active.FocusTarget, app.Workbench.Focused);
+    }
+
+    [TestMethod]
+    [DataRow(false, DisplayName = "without move")]
+    [DataRow(true, DisplayName = "with move")]
+    public void Clicking_close_after_a_lost_release_in_the_explorer_closes_on_the_first_click_and_keeps_focus(bool withMove)
+    {
+        using var app = Start("a", "b");
+        var explorer = app.Workbench.Sidebar.Current!.FocusTarget;
+        var (ex, ey) = (explorer.Bounds.X + 2, explorer.Bounds.Bottom - 1);
+        app.Type($"\e[<0;{ex + 1};{ey + 1}M");
+        Assert.AreEqual(explorer, app.Workbench.Focused);
+        var (cx, cy) = app.Find("✕");
+        if (withMove) app.Point(cx, cy);
+        app.ClickLikeATerminal(cx, cy);
+        Assert.AreEqual("*[a]", Tabs(app));
+        Assert.AreEqual(explorer, app.Workbench.Focused);
+    }
 }

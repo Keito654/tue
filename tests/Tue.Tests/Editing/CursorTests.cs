@@ -31,12 +31,13 @@ public class CursorTests
         app.Open("a.md");
         var (x, y) = app.Find("two");
         app.Type($"\e[<0;{x + 1};{y + 1}M");
-        var before = app.Editor.Selections;
+        var editor = app.Editor;
+        var before = editor.Selections;
         (x, y) = app.Find("b.md");
         app.Type($"\e[<{button};{x + 1};{y + 1}M");
-        Assert.AreEqual(before, app.Editor.Selections);
+        Assert.AreEqual(before, editor.Selections);
         app.Type($"\e[<32;{x + 1};{y + 4}M");
-        Assert.AreEqual(before, app.Editor.Selections);
+        Assert.AreEqual(before, editor.Selections);
         app.Type($"\e[<0;{x + 1};{y + 1}m");
         app.ClickLikeATerminal(x, y);
         Assert.AreEqual("x", app.Text);

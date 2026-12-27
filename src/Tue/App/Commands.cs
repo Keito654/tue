@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Tue.Editing;
 using XenoAtom.Terminal;
 using XenoAtom.Terminal.UI;
@@ -181,8 +182,12 @@ sealed class CommandRoot : ContentVisual
 {
     readonly CommandTable _commands;
     bool _wasEscape;
+    Visual? _captured;
+    bool _replaying;
 
     public Action? EscapedTwice { get; init; }
+    public Func<(Visual? From, Visual? To)?>? TakeFocusChange { get; init; }
+    public Action? ClearFocusChange { get; init; }
 
     public CommandRoot(CommandTable commands, Visual content)
     {
@@ -191,6 +196,7 @@ sealed class CommandRoot : ContentVisual
         VerticalAlignment = Align.Stretch;
         AddHandler(KeyDownEvent, (_, e) =>
         {
+            ClearFocusChange?.Invoke();
             var isEscape = e.Key == TerminalKey.Escape && e.Modifiers == TerminalModifiers.None;
             if (isEscape && _wasEscape && !e.Handled) EscapedTwice?.Invoke();
             _wasEscape = isEscape;
@@ -198,7 +204,78 @@ sealed class CommandRoot : ContentVisual
             if (e.OriginalSource is ITakesText) return;
             if (e.Handled) commands.EndShortcut();
             else e.Handled = commands.Press(e.RawEvent);
+            ClearFocusChange?.Invoke();
         }, handledEventsToo: true);
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        if (e.RoutingPhase != RoutingPhase.Preview || _replaying) return;
+        ClearFocusChange?.Invoke();
+        if (e.RawEvent.Kind != TerminalMouseKind.Move || _captured is null || App is not { } app) return;
+        _captured = null;
+        e.Handled = true;
+        Replay(app, ReleaseEvent(e.RawEvent));
+        Replay(app, e.RawEvent);
+    }
+
+    protected override void OnPointerPressed(PointerEventArgs e)
+    {
+        if (e.RoutingPhase != RoutingPhase.Preview || _replaying || e.Button != TerminalMouseButton.Left || e.IsSecondReport()) return;
+        if (_captured is { } stuck && ReferenceEquals(e.OriginalSource, stuck) && App is { } app)
+        {
+            _captured = null;
+            e.Handled = true;
+            RestoreFocusIfMovedTo(app, stuck);
+            Replay(app, ReleaseEvent(e.RawEvent));
+            DispatchMouseEvent(app, e.RawEvent);
+            return;
+        }
+        ClearFocusChange?.Invoke();
+        _captured = e.OriginalSource as Visual;
+    }
+
+    protected override void OnPointerReleased(PointerEventArgs e)
+    {
+        if (e.RoutingPhase != RoutingPhase.Preview || _replaying) return;
+        ClearFocusChange?.Invoke();
+        if (e.Button == TerminalMouseButton.Left) _captured = null;
+    }
+
+    void RestoreFocusIfMovedTo(TerminalApp app, Visual stuck)
+    {
+        if (TakeFocusChange?.Invoke() is var (from, to)
+            && ReferenceEquals(to, app.FocusedElement)
+            && ReferenceEquals(to, FocusableAncestor(stuck))
+            && (from is null || ReferenceEquals(from.App, app) && from.IsVisible && from.IsEnabled))
+            app.Focus(from);
+        ClearFocusChange?.Invoke();
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "DispatchMouseEvent")]
+    extern static void DispatchMouseEvent(TerminalApp app, TerminalMouseEvent mouseEvent);
+
+    void Replay(TerminalApp app, TerminalMouseEvent mouseEvent)
+    {
+        _replaying = true;
+        try { DispatchMouseEvent(app, mouseEvent); }
+        finally { _replaying = false; }
+    }
+
+    static TerminalMouseEvent ReleaseEvent(TerminalMouseEvent e) => new()
+    {
+        X = e.X,
+        Y = e.Y,
+        Kind = TerminalMouseKind.Up,
+        Button = TerminalMouseButton.Left,
+        Modifiers = e.Modifiers,
+    };
+
+    static Visual? FocusableAncestor(Visual? visual)
+    {
+        for (; visual is not null; visual = visual.Parent)
+            if (visual.Focusable && visual.IsVisible && visual.IsEnabled) return visual;
+        return null;
     }
 
     static CommandTable? Above(Visual? visual)

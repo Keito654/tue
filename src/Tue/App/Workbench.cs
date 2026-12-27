@@ -46,7 +46,12 @@ sealed partial class Workbench
         Commands.Missed += keys => Info($"{keys.Shown} は割り当てられていません");
         _status.Hint = () => Commands.IsShortcutOpen ? "次のキーを待っています (Esc で取り消し)" : "";
         _status.IsHidden = () => IsZen;
-        View = new CommandRoot(Commands, _pointer = new PointerShapes(new DockLayout(_menuBar, _frame, _status), () => Settings.Appearance.PointerShapes)) { EscapedTwice = () => { if (IsZen) ToggleZen(); } };
+        View = new CommandRoot(Commands, _pointer = new PointerShapes(new DockLayout(_menuBar, _frame, _status), () => Settings.Appearance.PointerShapes))
+        {
+            EscapedTwice = () => { if (IsZen) ToggleZen(); },
+            TakeFocusChange = TakeFocusChange,
+            ClearFocusChange = ClearFocusChange,
+        };
         var (badTheme, badIcons) = (UseTheme(Settings.Theme), Icons.Use(Settings.Appearance));
         if ((error ?? badTheme ?? badIcons) is { } problem) _status.Show(problem, true, Post);
         _laidOutFor = Settings;
@@ -188,6 +193,7 @@ sealed partial class Workbench
         for (var above = visual; above is not null; above = above.Parent)
             if (above == Editors) Editors.IsVisible = true;
         _app?.Focus(visual);
+        _focusChange = null;
     }
 
     void FocusMain()
@@ -205,17 +211,31 @@ sealed partial class Workbench
     }
 
     Visual? _lastFocus;
+    Visual? _focused;
+    (Visual? From, Visual? To)? _focusChange;
+
+    (Visual? From, Visual? To)? TakeFocusChange()
+    {
+        var change = _focusChange;
+        _focusChange = null;
+        return change;
+    }
+
+    void ClearFocusChange() => _focusChange = null;
 
     void OnFocusChanged()
     {
+        var previous = _focused;
+        _focused = Focused;
+        if (!ReferenceEquals(previous, _focused)) _focusChange = (previous, _focused);
         var isInEditors = false;
-        for (var visual = Focused; visual is not null; visual = visual.Parent)
+        for (var visual = _focused; visual is not null; visual = visual.Parent)
         {
             if (visual is EditorGroup group) Editors.Active = group;
             isInEditors |= visual == Editors;
-            if (visual == _frame) (_lastFocus, Editors.HadFocus) = (Focused, isInEditors);
+            if (visual == _frame) (_lastFocus, Editors.HadFocus) = (_focused, isInEditors);
         }
-        if (Focused != _lastFocus) Commands.EndShortcut();
+        if (_focused != _lastFocus) Commands.EndShortcut();
         _status.Redraw();
     }
 
