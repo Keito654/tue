@@ -8,6 +8,7 @@ if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
     [Console]::Error.WriteLine("Missing $exe. Build tests/Tue.Tests first.")
     exit 1
 }
+if (-not $env:TUE_SLOW_WORK) { $env:TUE_SLOW_WORK = '250,150' }
 
 function Get-GroupWeight([System.IO.FileInfo[]]$Files) {
     $lines = 0; $conf = 0; $mf = 0; $git = 0; $app = 0
@@ -18,7 +19,7 @@ function Get-GroupWeight([System.IO.FileInfo[]]$Files) {
             if ($line -cmatch 'Repo\.Conflict\(') { $conf++ }
             if ($line -cmatch 'merge-file') { $mf++ }
             if ($line -cmatch 'AppWithCommit|Repo\.Create|Git\(|LspApp') { $git++ }
-            if ($line -cmatch 'new TestApp|Start\(') { $app++ }
+            if ($line -cmatch 'new TestApp|Start\(|Opened\(|Open\(') { $app++ }
         }
     }
     return $conf * 1500 + $mf * 8000 + $git * 250 + $app * 100 + $lines

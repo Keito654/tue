@@ -68,7 +68,7 @@ echo "$tree を確認します。ログ: $run/*.log"
 for leg in $legs; do
   case $leg in
     linux | macos) set -- "tests/e2e/$leg.sh" ;;
-    windows) set -- dotnet test tests/Tue.Tests ;;
+    windows) set -- sh -c 'dotnet build tests/Tue.Tests && pwsh -NoProfile tests/unit.ps1' ;;
     release) set -- pwsh -NoProfile -File tests/release/Test-Release.ps1 ;;
   esac
   # A session of its own has no terminal, as in CI, and is a process group that stop can signal.

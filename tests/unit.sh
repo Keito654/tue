@@ -4,16 +4,15 @@ cd "$(dirname "$0")/Tue.Tests" || exit 1
 procs=$(getconf _NPROCESSORS_ONLN)
 logs=$(mktemp -d)
 export logs
-REAL_GIT=$(command -v git)
-PATH=$PWD/../slow:$PATH
-export REAL_GIT PATH
+TUE_SLOW_WORK=${TUE_SLOW_WORK:-250,150}
+export TUE_SLOW_WORK
 weight() {
   awk '
     { lines++ }
     /Repo\.Conflict\(/ { conf++ }
     /merge-file/ { mf++ }
     /AppWithCommit|Repo\.Create|Git\(|LspApp/ { git++ }
-    /new TestApp|Start\(/ { app++ }
+    /new TestApp|Start\(|Opened\(|Open\(/ { app++ }
     END { print conf * 1500 + mf * 8000 + git * 250 + app * 100 + lines }
   ' "$@"
 }

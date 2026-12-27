@@ -16,7 +16,7 @@
 | --- | --- |
 | `tests/check.sh` に通った内容だけをpushする | `.githooks/pre-push` |
 | アプリの出力が150ミリ秒遅れて届いても、e2eテストが通る | `tests/e2e/linux.sh` と `tests/e2e/macos.sh` の `LAG=0.15` |
-| gitが遅くても、単体テストが通る | `tests/unit.sh` が使う `tests/slow/git` |
+| gitや非同期処理が遅くても、単体テストが通る | `tests/unit.sh` と `tests/unit.ps1` の `TUE_SLOW_WORK` |
 | テストでは、画面に出るはずの変化を待ってから、次のキー入力や検証に進む。決まった時間だけ待つ方法は使わない | 上の2行の仕組み。ただし、見つかるのは待ち時間が足りないテストだけ |
 | 修正をすべて集めてマージし、1回のCIで確認する | `ci.yml` の `concurrency`。mainへの新しいpushが、実行中の古いCIを止める |
 | CIが失敗したら、再実行の前に手元で再現する。`CPUS=2 LAG=0.5 tests/e2e/linux.sh` のように、CPUを減らすか遅れを増やす | なし。各自で判断する |
