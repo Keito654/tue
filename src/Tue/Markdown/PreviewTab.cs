@@ -93,6 +93,7 @@ sealed class PreviewTab : Tab
     void Show(IReadOnlyList<MarkdownRow> rows, int width)
     {
         var (caret, top, isWrappedAnew) = (SourceOf(_view.Caret.Line), SourceOf(_view.TopRow), width != _width);
+        var topOffset = _view.TopRow - RowOf(top);
         (_rows, _width) = (rows, width);
         _code.Read(rows);
         _view.Document.Replace([.. rows.Select(row => row.Text)], Document.Format);
@@ -104,7 +105,10 @@ sealed class PreviewTab : Tab
         else if (isWrappedAnew)
         {
             if (_view.Selection.IsEmpty) _view.Select(Selection.At(new(RowOf(caret), 0)), reveal: false);
-            _view.ScrollTo(RowOf(top), _view.LeftCell);
+            var start = RowOf(top);
+            var end = start;
+            while (end + 1 < _rows.Count && _rows[end + 1].Source == top) end++;
+            _view.ScrollTo(Math.Min(start + topOffset, end), _view.LeftCell);
         }
     }
 

@@ -154,6 +154,7 @@ public class PullRequestTests
         app.ClickOn("続きを表示");
         app.Press("end", "up");
         Features.Open(app.Workbench, Url);
+        app.Tick();
         app.WaitFor(() => !app.Screen.Contains("読み込んでいます"), "the pull request");
         app.Press("enter");
         app.WaitFor(() => app.Screen.Contains("bye"), "the file that was selected");

@@ -227,7 +227,7 @@ public class ExplorerTests
         using var app = Start([("a.txt", "a"), ("to/x.txt", "")]);
         app.Press("end", "ctrl+c", "up");
         app.Type("\x16\x16");
-        app.WaitFor(() => Shows(app, "a.txt") && Shows(app, "a copy.txt") && app.Screen.Contains("を作成しました"), "both copies");
+        app.WaitFor(() => Shows(app, "a copy.txt") && File.Exists(app.PathOf("to/a.txt")) && File.Exists(app.PathOf("to/a copy.txt")) && app.Read("to/a.txt") == "a" && app.Read("to/a copy.txt") == "a" && app.Screen.Contains("を作成しました"), "both copies");
         Assert.AreEqual("aa", app.Read("to/a.txt") + app.Read("to/a copy.txt"));
     }
 
@@ -312,14 +312,15 @@ public class ExplorerTests
     {
         using var app = Start([.. Files, ("資料/x.txt", "")]);
         app.Press("down", "ctrl+c", "ctrl+v");
-        app.WaitFor(() => Shows(app, "src copy"), "the copy");
+        app.WaitFor(() => app.Screen.Contains("src copy を作成しました"), "the copy");
         Assert.AreEqual("x", app.Read("src copy/deep/x.cs"));
         app.Press("up", "right", "down", "ctrl+v");
         app.WaitForText("src を自分の中にコピーすることはできません");
         CollectionAssert.AreEqual(new[] { "x.cs" }, Directory.GetFileSystemEntries(app.PathOf("src/deep")).Select(Path.GetFileName).ToArray());
         ShowMenu(app, "資料");
         app.ClickOn("貼り付け");
-        app.WaitFor(() => File.Exists(app.PathOf("資料/src/deep/x.cs")), "the copy elsewhere");
+        app.WaitFor(() => app.Screen.Contains("src を作成しました"), "the copy elsewhere");
+        Assert.AreEqual("x", app.Read("資料/src/deep/x.cs"));
     }
 
     [TestMethod]
@@ -434,7 +435,9 @@ public class ExplorerTests
         app.Press("m");
         app.ClickOn("削除");
         app.Type("d");
-        app.WaitFor(() => !Directory.Exists(app.PathOf("src")) && !Shows(app, "src"), "the deletion");
+        app.WaitForText("src を削除しました");
+        Assert.IsFalse(Directory.Exists(app.PathOf("src")));
+        Assert.IsFalse(Shows(app, "src"));
         Assert.IsNull(app.Workbench.ActiveTab);
     }
 

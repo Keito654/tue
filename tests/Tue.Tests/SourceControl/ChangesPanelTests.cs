@@ -260,6 +260,7 @@ public class ChangesPanelTests
         app.Write("b.txt", "2\n");
         app.Write("c.txt", "2\n");
         app.OpenChanges("変更 (3)");
+        app.WaitForText("● 最初");
         foreach (var (row, shown) in (ReadOnlySpan<(string, string)>)[("M a.txt", "変更 1/1"), ("U c.txt", " c.txt ✕"), ("● 最初", "山田 太郎 が ")])
         {
             app.ClickOn(row);

@@ -73,6 +73,7 @@ sealed partial class Workbench
     public string Root { get; private set; }
     public string[] OpenedFolders { get; private set; }
     internal TimeSpan TickInterval { get; init; } = TimeSpan.FromSeconds(2);
+    internal Func<Func<Task>, Task>? RunBackground { get; init; }
 
     // On Unix the title goes into an escape sequence as it is, and a folder name may hold control characters.
     string Title => "tue:" + string.Concat((Path.GetFileName(Root) is { Length: > 0 } name ? name : Root).Select(c => char.IsControl(c) ? '\uFFFD' : c));
@@ -172,7 +173,10 @@ sealed partial class Workbench
     {
         try
         {
-            var result = await Task.Run(work).ConfigureAwait(false);
+            T result = default!;
+            async Task Run() => result = await Task.Run(work).ConfigureAwait(false);
+            if (RunBackground is not null) await RunBackground(Run).ConfigureAwait(false);
+            else await Run().ConfigureAwait(false);
             Deliver(() => then(result));
         }
         catch (OperationCanceledException) { }

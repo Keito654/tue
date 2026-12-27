@@ -130,10 +130,12 @@ public class SymbolTests
         using var lsp = StartSlow();
         lsp.App.Press("ctrl+p");
         lsp.App.Type("@");
+        lsp.WaitForMessage("textDocument/documentSymbol");
         lsp.App.Press("backspace");
         Answer(lsp);
         lsp.App.Type("@");
-        Assert.Contains("■ main", lsp.App.Screen);
+        WaitFor(lsp, "■ main");
+        Assert.HasCount(1, lsp.Got("textDocument/documentSymbol"));
     }
 
     [TestMethod]

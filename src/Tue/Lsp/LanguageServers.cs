@@ -83,7 +83,7 @@ sealed class LanguageServers
 
     public void Restart(Document document)
     {
-        if (ServerOf(document).Server is { } server) Stop(server);
+        if (ServerOf(document) is { } server) Stop(server);
         _choices = [];
         Sync();
     }
@@ -92,12 +92,7 @@ sealed class LanguageServers
     {
         var wanted = new Dictionary<Document, LanguageServer>();
         foreach (var document in _workbench.Editors.Tabs.Select(tab => tab.Document).OfType<Document>().Distinct())
-        {
-            var (isKnown, server) = ServerOf(document);
-            // While the choice is open, the last one goes on.
-            if (!isKnown) server = _open.GetValueOrDefault(document)?.Server;
-            if (server?.State == ServerState.Ready) wanted[document] = server;
-        }
+            if (ServerOf(document) is { State: ServerState.Ready } server) wanted[document] = server;
         foreach (var (document, known) in _open.ToArray())
             if (known.Server != wanted.GetValueOrDefault(document) || known.Path != document.Path) Close(known);
         foreach (var (document, server) in wanted)
@@ -110,14 +105,15 @@ sealed class LanguageServers
         }
     }
 
-    (bool IsKnown, LanguageServer? Server) ServerOf(Document document)
+    LanguageServer? ServerOf(Document document)
     {
-        if (!_workbench.Settings.Lsp.Enabled || document is not { IsReadOnly: false, Storage: null, Path: { } path, Stamp: not { Size: > LargestFile } }) return (true, null);
+        if (!_workbench.Settings.Lsp.Enabled || document is not { IsReadOnly: false, Storage: null, Path: { } path, Stamp: not { Size: > LargestFile } }) return null;
         var fitting = _definitions.Where(definition => definition.LanguageOf(path) is not null).ToArray();
-        if (fitting.Length == 0) return (true, null);
+        if (fitting.Length == 0) return null;
         var key = string.Join(' ', fitting.Select(definition => definition.Name));
         if (!_choices.TryGetValue(key, out var choice)) Choose(key, fitting);
-        return (choice.IsKnown, choice.Server is { } name ? _servers.GetValueOrDefault(name) : null);
+        if (!choice.IsKnown) return _open.GetValueOrDefault(document)?.Server;
+        return choice.Server is { } name ? _servers.GetValueOrDefault(name) : null;
     }
 
     void Choose(string key, ServerDefinition[] fitting)
@@ -165,7 +161,7 @@ sealed class LanguageServers
         foreach (var known in _open.Values) known.Send();
     }
 
-    public string WhyNot(Document document, string feature) => ServerOf(document).Server switch
+    public string WhyNot(Document document, string feature) => ServerOf(document) switch
     {
         null => "このファイルに使える言語サーバーがありません",
         { State: ServerState.Starting } => "言語サーバーを起動しています。少し待ってからやり直してください",
@@ -192,10 +188,10 @@ sealed class LanguageServers
 
     public Text.Position? Map(Document document, int version, Text.Position position) => _open.GetValueOrDefault(document)?.Map(version, position);
 
-    public string Describe(Document document) => ServerOf(document).Server?.State switch
+    public string Describe(Document document) => ServerOf(document)?.State switch
     {
         ServerState.Starting => "(LSP 起動中)", ServerState.Ready => "(LSP)", ServerState.Failed => "(LSP エラー)", _ => "",
     };
 
-    public string? ProblemOf(Document document) => ServerOf(document).Server is { State: ServerState.Failed } server ? server.Problem : null;
+    public string? ProblemOf(Document document) => ServerOf(document) is { State: ServerState.Failed } server ? server.Problem : null;
 }
