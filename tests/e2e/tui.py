@@ -8,8 +8,10 @@ SHAPE = re.compile(rb"\x1b\[(\d) q")
 SYNC_START, SYNC_END = b"\x1b[?2026h", b"\x1b[?2026l"
 ASKED = re.compile(rb"\x1b\[(?:6n|\?u|0?c|>1u)")
 
-# With a lag, the app's output reaches the test that many seconds late, as from a slow machine. What follows the first frame after a key takes twice as long,
+# With a lag, the app's output reaches the test that many seconds late, as from a slow machine. What follows the first frame after some input takes twice as long,
 # because that frame often shows only that the app is busy. Every read is also cut inside the sequences that need an answer and inside its last one.
+# Keys reach the app late as well, and act() returns before they do. Otherwise the app could have saved a file by then, and a check that reads it
+# without waiting would pass here and fail on a slow machine.
 CUTS = re.compile(rb"(?<=\x1b\[)(?=6n|\?u|0?c|>1u|[^\x1b]+\Z)")
 
 # Terminals such as kitty and Ghostty report keys in another form to programs that ask for it.
@@ -46,7 +48,14 @@ class Tui:
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, size)
         self.t0 = time.perf_counter()
         self.screen = pyte.Screen(COLS, ROWS); self.stream = pyte.ByteStream(self.screen)
-        self.tail = b""; self._frames = []; self.visible = True; self.bytes = 0; self.alive = True; self.reports_keys = False; self.carry = b""; self.late = []; self.is_first_frame = True; self.pointer = None; self.shape = None
+        self.tail = b""; self._frames = []; self.visible = True; self.bytes = 0; self.alive = True; self.reports_keys = False; self.carry = b""; self.late = []; self.typed = []; self.is_first_frame = True; self.pointer = None; self.shape = None
+    def _type(self, data):
+        self.typed.append((time.perf_counter() + self.lag, data))
+        self._deliver()
+    def _deliver(self):
+        while self.typed and self.typed[0][0] <= time.perf_counter():
+            self.is_first_frame = True
+            os.write(self.fd, self.typed.pop(0)[1])
     def _read(self):
         """Queues what the app has written. Nothing at all marks the end."""
         try: d = os.read(self.fd, 1 << 16)
@@ -74,14 +83,15 @@ class Tui:
         both = self.carry + data
         asked = {m.group() for m in ASKED.finditer(both) if m.end() > len(self.carry)}
         self.carry = both[-4:]
-        if b"\x1b[6n" in asked: os.write(self.fd, b"\x1b[%d;%dR" % (self.screen.cursor.y + 1, self.screen.cursor.x + 1))
+        if b"\x1b[6n" in asked: self._type(b"\x1b[%d;%dR" % (self.screen.cursor.y + 1, self.screen.cursor.x + 1))
         # The answer about keys has to come before the one about the kind of terminal, which every terminal gives.
-        if self.kitty and b"\x1b[?u" in asked: os.write(self.fd, b"\x1b[?0u")
-        if asked & {b"\x1b[c", b"\x1b[0c"}: os.write(self.fd, b"\x1b[?62;22c")
+        if self.kitty and b"\x1b[?u" in asked: self._type(b"\x1b[?0u")
+        if asked & {b"\x1b[c", b"\x1b[0c"}: self._type(b"\x1b[?62;22c")
         if b"\x1b[>1u" in asked: self.reports_keys = True
     def _take(self, deadline):
         """Waits until some output is due and takes it in. Tells whether there was any before the deadline."""
         while self.alive:
+            self._deliver()
             now = time.perf_counter()
             if self.late and self.late[0][1] <= now:
                 arrived, _, data = self.late.pop(0)
@@ -89,7 +99,7 @@ class Tui:
                 self._answer(data); self._feed(data, arrived)
                 return True
             has_ended = self.late and not self.late[-1][2]
-            wake = min(deadline, self.late[0][1]) if self.late else deadline
+            wake = min([deadline, *(due for _, due, _ in self.late[:1]), *(due for due, _ in self.typed[:1])])
             if select.select([] if has_ended else [self.fd], [], [], max(0, wake - now))[0]: self._read()
             elif now >= deadline: return False
         return False
@@ -101,8 +111,7 @@ class Tui:
             if self.alive and until and until(self): return self._frames[-1][0] if self._frames else time.perf_counter()
         return None
     def send(self, s):
-        self.is_first_frame = True
-        os.write(self.fd, (as_kitty_reports(s) if self.reports_keys else s).encode() if isinstance(s, str) else s)
+        self._type((as_kitty_reports(s) if self.reports_keys else s).encode() if isinstance(s, str) else s)
     def find(self, text):
         """Cell position just after `text`, or None."""
         for y in range(ROWS):
@@ -120,7 +129,9 @@ class Tui:
         is_inside_wide_character = row[x].data == ""
         return not is_inside_wide_character and "".join(row[i].data for i in range(x)).endswith(text)
     def settle(self, quiet=0.25, limit=5):
-        """Reads until the app has been silent for a moment."""
+        """Reads until the app has been silent for a moment. A key and the answer to it can be under way for three times the lag."""
+        self._read_until_quiet(quiet + 3 * self.lag, limit)
+    def _read_until_quiet(self, quiet, limit=5):
         last = time.perf_counter()
         end = last + limit
         while self.alive and time.perf_counter() < end:
@@ -130,7 +141,7 @@ class Tui:
     def wait(self, text, seconds=10):
         """Waits until text is on the screen and returns the cell just after it."""
         if not self.find(text): self.pump(seconds, until=lambda t: t.find(text))
-        self.settle(0.01)
+        self._read_until_quiet(0.01)
         at = self.find(text)
         assert at, f"{text!r} did not appear"
         return at
@@ -140,7 +151,7 @@ class Tui:
     def wait_cursor_after(self, text, where="here"):
         """Waits until the cursor is right after a text, and checks that it stays there."""
         if not self._is_cursor_after(text): self.pump(10, until=lambda t: t._is_cursor_after(text))
-        self.settle(0.05)
+        self._read_until_quiet(0.05)
         assert self._is_cursor_after(text), f"{where}: the cursor is at {self._frames[-1][1:3]}, not after {text!r}"
     def frame_count(self): return len(self._frames)
     def next_cursors(self, count):
@@ -153,13 +164,13 @@ class Tui:
         self.screen.resize(rows, columns)
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, columns, 0, 0))
     def act(self, keys):
-        """Sends raw key bytes and waits for the app's reaction. Some keys have none."""
+        """Sends raw key bytes. The app may not have reacted yet afterwards, so a check that needs the reaction has to wait for what it shows."""
         seen = self.bytes
         self.send(keys)
-        self.pump(0.5, until=lambda t: t.bytes > seen and SYNC_START not in t.tail)
-        self.settle(0.015)
+        self.pump(0 if self.lag else 0.5, until=lambda t: t.bytes > seen and SYNC_START not in t.tail)
+        self._read_until_quiet(0.015)
     def press(self, *keys):
-        """Sends raw key bytes one by one, letting the app react to each."""
+        """Sends raw key bytes apart from each other, as act does."""
         for key in keys: self.act(key)
     def run(self, command):
         """Runs a command that has no key."""

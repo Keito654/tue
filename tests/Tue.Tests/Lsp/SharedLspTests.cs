@@ -50,7 +50,9 @@ static class TestDaemonEntry
         }
         var fileUri = DocumentUri.From(Path.Combine(root, "a.fk"));
         server.Open(fileUri, "fake", 1, "from external client");
-        File.WriteAllText(readyFile, Environment.ProcessId.ToString());
+        // The test reads the file as soon as it is there.
+        File.WriteAllText(readyFile + ".new", Environment.ProcessId.ToString());
+        File.Move(readyFile + ".new", readyFile);
         Thread.Sleep(Timeout.Infinite);
     }
 }
@@ -239,7 +241,7 @@ public class SharedLspTests
     public void Two_editors_share_one_server_for_disjoint_files_and_deduplicate_handshake()
     {
         using var ws = new SharedWorkspace(
-            answers: """ "textDocument/hover": { "contents": { "kind": "plaintext", "value": "$text" } } """,
+            answers: """ "#exitAfter": 400, "textDocument/hover": { "contents": { "kind": "plaintext", "value": "$text" } } """,
             files: [("a.fk", "alpha"), ("b.fk", "beta")]);
 
         var c1 = ws.AddClient();
@@ -272,6 +274,7 @@ public class SharedLspTests
 
         c2.Press("escape", "ctrl+s");
         c2.Quit();
+        ws.WaitFor(() => ws.Got("exit").Any(), "the server to end with the last editor");
         Assert.HasCount(1, ws.Got("shutdown"));
         Assert.HasCount(1, ws.Got("exit"));
     }
@@ -676,7 +679,7 @@ public class SharedLspTests
     {
         var ipcDir = CreateShortTempDir();
         using var ws = new SharedWorkspace(
-            answers: """ "#pidFile": "upstream.pid", "#child": true, "textDocument/hover": { "contents": "$text" } """,
+            answers: """ "#pidFile": "upstream.pid", "#child": true, "#exitAfter": 400, "textDocument/hover": { "contents": "$text" } """,
             files: [("a.fk", "hello"), ("b.fk", "world")]);
         var options = new LspDaemonOptions(ipcDir, [Environment.ProcessPath!, TestDaemonEntry.DaemonOption]);
         var readyFile = Path.Combine(ws.Root, ".server", "client1.ready");
@@ -732,8 +735,8 @@ public class SharedLspTests
             var hover = await client2.HoverAsync(bUri, new Position(0, 0)).WaitAsync(TimeSpan.FromSeconds(10));
             Assert.AreEqual("world", hover.Text);
 
-            await client2.StopAsync().WaitAsync(TimeSpan.FromSeconds(5));
-            await WaitUntilAsync(() => !IsProcessAlive(upstreamPid) && !IsProcessAlive(childPid) && !IsProcessAlive(daemonPid), TimeSpan.FromSeconds(5), "upstream tree exited after last client");
+            await client2.StopAsync().WaitAsync(TimeSpan.FromSeconds(15));
+            await WaitUntilAsync(() => !IsProcessAlive(upstreamPid) && !IsProcessAlive(childPid) && !IsProcessAlive(daemonPid), TimeSpan.FromSeconds(15), "upstream tree exited after last client");
             Assert.HasCount(1, ws.Got("shutdown"));
             Assert.HasCount(1, ws.Got("exit"));
         }
@@ -773,7 +776,7 @@ public class SharedLspTests
 
             externalClient.Kill(entireProcessTree: false);
             await externalClient.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
-            await WaitUntilAsync(() => !IsProcessAlive(upstreamPid), TimeSpan.FromSeconds(5), "hanging upstream killed after last client SIGKILL");
+            await WaitUntilAsync(() => !IsProcessAlive(upstreamPid), TimeSpan.FromSeconds(15), "hanging upstream killed after last client SIGKILL");
         }
         finally
         {

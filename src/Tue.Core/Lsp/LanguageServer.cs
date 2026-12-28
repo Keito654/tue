@@ -17,7 +17,9 @@ public delegate Task<LspConnection> SharedLspConnector(ServerDefinition definiti
 
 public sealed class LanguageServer
 {
-    static readonly TimeSpan LongestStart = TimeSpan.FromSeconds(30), LongestAnswer = TimeSpan.FromSeconds(10), LongestSharedStop = TimeSpan.FromMilliseconds(600);
+    static readonly TimeSpan LongestStart = TimeSpan.FromSeconds(30), LongestAnswer = TimeSpan.FromSeconds(10);
+    /// <summary>The daemon answers only after it has stopped the server.</summary>
+    static TimeSpan LongestSharedStop => 2 * LspProcess.LongestStop;
     /// <summary>While a server loads a project, it lets the question for problems wait.</summary>
     static readonly TimeSpan LongestDiagnosis = TimeSpan.FromMinutes(5);
     /// <summary>The server waits for the user when its command changes files that are not open.</summary>

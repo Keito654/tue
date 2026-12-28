@@ -83,9 +83,10 @@ public class SyncTests
     [TestMethod]
     public void The_server_ends_with_the_editor()
     {
-        using var lsp = new LspApp(files: ("a.fk", ""));
+        using var lsp = new LspApp(""" "#exitAfter": 400 """, files: ("a.fk", ""));
         lsp.Open("a.fk");
         lsp.App.Workbench.Quit();
+        lsp.WaitForMessage("exit");
         Assert.HasCount(1, lsp.Got("shutdown"));
         Assert.HasCount(1, lsp.Got("exit"));
     }

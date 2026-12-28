@@ -137,7 +137,7 @@ git config core.hooksPath .githooks
 dotnet test tests/Tue.Tests                     # 単体テスト (Windows)
 dotnet build tests/Tue.Tests && tests/unit.sh   # 単体テスト (macOS / Linux)
 tests/e2e/linux.sh check_merge                  # Linuxの単体テストと、名前にcheck_mergeを含むe2eテスト
-CPUS=2 LAG=0.5 tests/e2e/linux.sh               # 遅い環境の再現。CPUを2個にし、アプリの出力を0.5秒遅らせる
+CPUS=2 LAG=0.5 tests/e2e/linux.sh               # 遅い環境の再現。CPUを2個にし、キー入力とアプリの出力をそれぞれ0.5秒遅らせる
 tests/e2e/macos.sh                              # macOSの全テスト
 .venv/bin/python tests/e2e/run.py artifacts/macos/tue check_merge   # macOSのe2eテストを名前で絞る。先にmacos.shを実行する
 ```

@@ -4,6 +4,7 @@
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Tue.Tests" />
     <EmbeddedResource Include="Settings/Themes/*.json" LogicalName="themes/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

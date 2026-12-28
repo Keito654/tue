@@ -140,7 +140,7 @@ def check_flood_keeps_the_editor_responsive(t):
         app.send(typed[-1])
         shown = app.pump(3, until=lambda a: a.find("1  " + typed))
         assert shown, "typing did not show"
-        slowest = max(slowest, shown - started)
+        slowest = max(slowest, shown - started - app.lag)  # The key itself was that late.
     grown = app.rss_mb() - before
     app.send("\x1b[17~" + CTRL_C + CTRL_U + "echo do''ne\r")
     see(app, "│ done")
