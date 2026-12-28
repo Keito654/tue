@@ -16,7 +16,7 @@
 | --- | --- |
 | `tests/check.sh` に通った内容だけをpushする | `.githooks/pre-push` |
 | macOSのテストとリリースビルドは手元のMacで確認する。GitHub ActionsのmacOSジョブはコメントアウトしている | macOSで `tests/check.sh` を実行し、`.githooks/pre-push` で未確認のpushを止める |
-| アプリの出力が150ミリ秒遅れて届いても、e2eテストが通る | `tests/e2e/linux.sh` と `tests/e2e/macos.sh` の `LAG=0.15` |
+| キー入力とアプリの出力がそれぞれ150ミリ秒遅れて届いても、e2eテストが通る | `tests/e2e/linux.sh` と `tests/e2e/macos.sh` の `LAG=0.15` |
 | gitや非同期処理が遅くても、単体テストが通る | `tests/unit.sh` と `tests/unit.ps1` の `TUE_SLOW_WORK` |
 | テストでは、画面に出るはずの変化を待ってから、次のキー入力や検証に進む。決まった時間だけ待つ方法は使わない | 上の2行の仕組み。ただし、見つかるのは待ち時間が足りないテストだけ |
 | 修正をすべて集めてマージし、1回のCIで確認する | `ci.yml` の `concurrency`。mainへの新しいpushが、実行中の古いCIを止める |
