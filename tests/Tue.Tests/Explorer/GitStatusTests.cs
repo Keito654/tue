@@ -104,4 +104,26 @@ public class GitStatusTests
         app.WaitFor(() => !app.Screen.Contains("a.log"), "ignored files to go");
         StringAssert.Contains(app.Screen, "new");
     }
+
+    [TestMethod]
+    public void The_explorer_notices_a_file_that_changes_while_git_reads_the_others()
+    {
+        using var app = new TestApp((".gitattributes", "b.txt filter=slow\n"), ("a.txt", "1"), ("b.txt", "1"), ("new.txt", ""));
+        Color ColorOf(string name) { var (x, y) = app.Find(name); return app.Driver.Screen[x, y].Style.TryGetForeground(out var color) ? color : default; }
+        Git(app, "init", "-q");
+        Git(app, "add", ".gitattributes", "a.txt", "b.txt");
+        Git(app, "commit", "-qm", "first");
+        app.Workbench.NotifyFilesChanged();
+        app.WaitFor(() => ColorOf("new.txt") == Palette.Success, "the first colors");
+
+        // Git reads the files by name. The filter holds it at the second one, after it is done with the first.
+        Git(app, "config", "filter.slow.clean", "touch .git/reached; while [ ! -e .git/go ]; do sleep 0.05; done; cat");
+        app.Write("b.txt", "2");
+        app.WaitFor(() => File.Exists(app.PathOf(".git/reached")), "git to reach b.txt");
+        app.Write("a.txt", "2");
+        app.Write(".git/go", "");
+
+        app.WaitFor(() => ColorOf("b.txt") == Palette.Warning, "the color of b.txt");
+        app.WaitFor(() => ColorOf("a.txt") == Palette.Warning, "the color of a.txt");
+    }
 }

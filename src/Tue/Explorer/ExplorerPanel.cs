@@ -138,14 +138,16 @@ sealed class ExplorerPanel : IPanel
         _askGitAgain = _isAskingGit;
         if (_isAskingGit) return;
         _isAskingGit = true;
-        var (root, previous) = (_workbench.Root, _status);
+        var (root, previous, asked) = (_workbench.Root, _status, CurrentSeen());
         _workbench.Start(() => GitStatus.ReadAsync(root, previous), status =>
         {
             _isAskingGit = false;
             if (root == _workbench.Root)
             {
+                // Git may have read a file before it changed. Then the next tick has to find the difference.
+                var isCurrent = asked == CurrentSeen();
                 Change(() => { _status = status; _tree.InvalidateRows(); });
-                _seen = CurrentSeen();
+                if (isCurrent) _seen = CurrentSeen();
             }
             if (_askGitAgain) AskGit();
         });
