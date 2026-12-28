@@ -61,6 +61,30 @@ public class LspPartsTests
         finally { Programs.SearchPath = before; Directory.Delete(root, true); }
     }
 
+    [TestMethod]
+    public void A_broken_link_on_the_path_does_not_hide_a_program_behind_it()
+    {
+        var root = Directory.CreateTempSubdirectory("tue-").FullName;
+        var (before, name) = (Programs.SearchPath, OperatingSystem.IsWindows() ? "tool.cmd" : "tool");
+        try
+        {
+            var (broken, later) = (Path.Combine(root, "broken"), Path.Combine(root, "later"));
+            Directory.CreateDirectory(broken);
+            Directory.CreateDirectory(later);
+            try { File.CreateSymbolicLink(Path.Combine(broken, name), Path.Combine(root, "nowhere", name)); }
+            catch (Exception e) when (OperatingSystem.IsWindows() && e is IOException or UnauthorizedAccessException)
+            {
+                Assert.Inconclusive("Links need a privilege on Windows.");
+            }
+            var good = Path.Combine(later, name);
+            File.WriteAllText(good, "");
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(good, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            Programs.SearchPath = string.Join(Path.PathSeparator, [broken, later]);
+            Assert.AreEqual(good, Programs.Find("tool"));
+        }
+        finally { Programs.SearchPath = before; Directory.Delete(root, true); }
+    }
+
     static (IReadOnlyList<ServerDefinition> Servers, string? Error) Merged(string servers)
     {
         var path = Path.GetTempFileName();
@@ -77,15 +101,22 @@ public class LspPartsTests
     [TestMethod]
     public void Settings_replace_the_parts_of_a_built_in_server_that_they_state()
     {
-        var (servers, error) = Merged("""{ "csharp-ls": {}, "pyright": { "settings": { "python": { "analysis": { "typeCheckingMode": "strict" } } } }, "mine": { "command": ["my-server", "--x"], "languages": { ".MY": "my", "Makefile": "make" } } }""");
+        var (servers, error) = Merged("""{ "csharp-ls": {}, "pyright": { "env": { "PYTHONPATH": "/src", "EMPTY": "" }, "settings": { "python": { "analysis": { "typeCheckingMode": "strict" } } } }, "mine": { "command": ["my-server", "--x"], "languages": { ".MY": "my", "Makefile": "make" } } }""");
         Assert.IsNull(error);
         Assert.AreEqual("csharp-ls", servers.First(s => s.LanguageOf("a.cs") is not null).Name);
         var pyright = servers.Single(s => s.Name == "pyright");
         CollectionAssert.AreEqual(new[] { "pyright-langserver", "--stdio" }, pyright.Command.ToArray());
         Assert.AreEqual("python", pyright.LanguageOf("/x/a.PY"));
+        Assert.AreEqual("/src", pyright.Env!["PYTHONPATH"]);
+        Assert.AreEqual("", pyright.Env["EMPTY"]);
+        Assert.IsTrue(pyright.RunsLike(pyright with { Env = new Dictionary<string, string> { ["EMPTY"] = "", ["PYTHONPATH"] = "/src" } }));
+        Assert.IsFalse(pyright.RunsLike(pyright with { Env = new Dictionary<string, string> { ["PYTHONPATH"] = "/other", ["EMPTY"] = "" } }));
+        Assert.IsFalse(pyright.RunsLike(pyright with { Env = null }));
         Assert.AreEqual("strict", (string?)ServerCatalog.Section(pyright.Settings, "python.analysis")!["typeCheckingMode"]);
         Assert.IsNull(ServerCatalog.Section(pyright.Settings, "python.missing.deep"));
         var mine = servers.Single(s => s.Name == "mine");
+        Assert.IsNull(mine.Env);
+        Assert.IsTrue(mine.RunsLike(mine with { Env = new Dictionary<string, string>() }));
         Assert.AreEqual("my", mine.LanguageOf("a.my"));
         Assert.AreEqual("make", mine.LanguageOf("/x/Makefile"));
         Assert.IsNull(mine.LanguageOf("Makefile.txt"));
@@ -101,6 +132,10 @@ public class LspPartsTests
     [DataRow("""{ "x": { "command": ["./x"], "languages": { ".x": "x" } } }""")]
     [DataRow("""{ "x": { "command": ["x"], "languages": { ".x": null } } }""")]
     [DataRow("""{ "x": { "command": ["x"], "languages": {} } }""")]
+    [DataRow("""{ "x": { "command": ["x"], "languages": { ".x": "x" }, "env": { "": "1" } } }""")]
+    [DataRow("""{ "x": { "command": ["x"], "languages": { ".x": "x" }, "env": { "A": null } } }""")]
+    [DataRow("""{ "pyright": { "env": { "": "1" } } }""")]
+    [DataRow("""{ "pyright": { "env": { "A": null } } }""")]
     [DataRow("""{ "pyright": { "settings": 1 } }""")]
     public void A_wrong_entry_is_left_out_and_explained(string servers)
     {

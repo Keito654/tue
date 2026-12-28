@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Tue.App;
 using Tue.Editing;
 using Tue.Files;
@@ -14,8 +15,10 @@ sealed class LanguageServers
     readonly Workbench _workbench;
     readonly Debounce _pause;
     readonly Dictionary<string, LanguageServer> _servers = [];
+    readonly Dictionary<LanguageServer, long> _unusedSince = [];
     readonly Dictionary<Document, OpenDocument> _open = [];
     readonly Dictionary<string, (LanguageServer Server, IReadOnlyList<Diagnostic> Problems)> _elsewhere = [];
+    volatile LanguageServer[] _running = [];
     IReadOnlyList<ServerDefinition> _definitions = [];
     /// <summary>By the names of all servers that fit, the first that is installed.</summary>
     Dictionary<string, Choice> _choices = [];
@@ -31,7 +34,9 @@ sealed class LanguageServers
         workbench.Editors.TabChanged += Sync;
         workbench.SettingsChanged += Configure;
         workbench.RootChanged += () => { foreach (var server in _servers.Values.ToArray()) Stop(server); Sync(); };
+        workbench.Tick += StopIdle;
         workbench.Closing += () => Task.WaitAll([.. _servers.Values.Select(server => server.StopAsync())], TimeSpan.FromSeconds(1));
+        workbench.Killed += () => { foreach (var server in _running) server.Kill(); };
         Configure();
     }
 
@@ -47,12 +52,18 @@ sealed class LanguageServers
         ProblemsChanged?.Invoke();
     }
 
+    void Snapshot() => _running = [.. _servers.Values];
+
+    SharedLspConnector? SharedConnector => _workbench.Settings.Lsp.Shared ? _workbench.SharedLsp : null;
+
     void Configure()
     {
         (_definitions, var error) = ServerCatalog.Merge(_workbench.Settings.Lsp);
         if (error is not null) _workbench.Error(error);
+        var isShared = SharedConnector is not null;
         foreach (var server in _servers.Values.ToArray())
-            if (!_workbench.Settings.Lsp.Enabled || _definitions.FirstOrDefault(d => d.Name == server.Name)?.RunsLike(server.Definition) != true) Stop(server);
+            if (!_workbench.Settings.Lsp.Enabled || server.IsShared != isShared || server.MaxThreads != _workbench.Settings.Lsp.MaxThreads
+                || _definitions.FirstOrDefault(d => d.Name == server.Name)?.RunsLike(server.Definition) != true) Stop(server);
         _choices = [];
         Sync();
     }
@@ -60,16 +71,30 @@ sealed class LanguageServers
     void Stop(LanguageServer server)
     {
         _ = server.StopAsync();
-        _servers.Remove(server.Name);
+        _unusedSince.Remove(server);
+        if (_servers.GetValueOrDefault(server.Name) == server)
+        {
+            _servers.Remove(server.Name);
+            Snapshot();
+        }
         _choices = [];
         Forget(server);
     }
 
     void Forget(LanguageServer server)
     {
+        _unusedSince.Remove(server);
         foreach (var known in _open.Values.Where(known => known.Server == server).ToArray()) Close(known);
         foreach (var (path, _) in _elsewhere.Where(file => file.Value.Server == server).ToArray()) _elsewhere.Remove(path);
         OnProblemsChanged();
+    }
+
+    void StopIdle()
+    {
+        if (_unusedSince.Count == 0 || _workbench.Settings.Lsp.IdleTimeout is not (> 0 and var timeout)) return;
+        foreach (var (server, since) in _unusedSince.ToArray())
+            if (_servers.ContainsValue(server) && Stopwatch.GetElapsedTime(since).TotalSeconds >= timeout)
+                Stop(server);
     }
 
     void Close(OpenDocument known)
@@ -83,16 +108,36 @@ sealed class LanguageServers
 
     public void Restart(Document document)
     {
-        if (ServerOf(document) is { } server) Stop(server);
+        if (ServerOf(document) is not { } server) return;
+        _unusedSince.Remove(server);
+        if (_servers.GetValueOrDefault(server.Name) == server)
+        {
+            _servers.Remove(server.Name);
+            Snapshot();
+        }
         _choices = [];
-        Sync();
+        Forget(server);
+        if (server.IsShared)
+        {
+            var restarting = server.RestartSharedAsync();
+            _workbench.Start(async () => { await restarting.ConfigureAwait(false); return true; }, _ => Sync());
+        }
+        else { _ = server.StopAsync(); Sync(); }
     }
 
     void Sync()
     {
         var wanted = new Dictionary<Document, LanguageServer>();
+        var needed = new HashSet<LanguageServer>();
         foreach (var document in _workbench.Editors.Tabs.Select(tab => tab.Document).OfType<Document>().Distinct())
-            if (ServerOf(document) is { State: ServerState.Ready } server) wanted[document] = server;
+            if (ServerOf(document) is { } server)
+            {
+                needed.Add(server);
+                if (server.State == ServerState.Ready) wanted[document] = server;
+            }
+        foreach (var server in _servers.Values)
+            if (needed.Contains(server)) _unusedSince.Remove(server);
+            else _unusedSince.TryAdd(server, Stopwatch.GetTimestamp());
         foreach (var (document, known) in _open.ToArray())
             if (known.Server != wanted.GetValueOrDefault(document) || known.Path != document.Path) Close(known);
         foreach (var (document, server) in wanted)
@@ -131,10 +176,12 @@ sealed class LanguageServers
 
     void Launch(ServerDefinition definition, string program)
     {
-        var server = _servers[definition.Name] = new(definition, program, _workbench.Root, _workbench.Post);
+        var server = _servers[definition.Name] = new(definition, program, _workbench.Root, _workbench.Post, _workbench.Settings.Lsp.MaxThreads, SharedConnector);
+        Snapshot();
         server.StateChanged += () =>
         {
-            if (server.State == ServerState.Failed) Forget(server);
+            if (server is { State: ServerState.Failed, WasRestarted: true }) Stop(server);
+            else if (server.State == ServerState.Failed) Forget(server);
             Sync();
             OnProblemsChanged();
         };

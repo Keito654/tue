@@ -42,6 +42,7 @@ class Tui:
             fcntl.ioctl(0, termios.TIOCSWINSZ, size)
             if cwd: os.chdir(cwd)
             os.execvpe(cmd[0], cmd, env)
+        os.set_inheritable(self.fd, False)
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, size)
         self.t0 = time.perf_counter()
         self.screen = pyte.Screen(COLS, ROWS); self.stream = pyte.ByteStream(self.screen)

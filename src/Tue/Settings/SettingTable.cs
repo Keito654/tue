@@ -61,7 +61,7 @@ static class SettingTable
                 Toggle("editor.lineNumbers", "行番号", "options.toggleLineNumbers"), Toggle("editor.indentGuides", "インデントの縦線", "options.toggleIndentGuides"), Toggle("editor.highlightFirstIndentGuide", "外側のインデントの縦線も強調", "options.toggleHighlightFirstIndentGuide"),
                 Toggle("editor.showTrailingNewline", "末尾の改行の後ろの空行", "options.toggleShowTrailingNewline"), Toggle("editor.inlineBlame", "行ごとの変更者", "options.toggleInlineBlame"),
                 Number("editor.scrollLines", "コマンドで動く行数 (0 は半画面)"), Number("editor.mouseScrollLines", "ホイールで動く行数", 1, 20)),
-            new("開き方", Toggle("editor.previewTabs", "仮のタブ"), Toggle("editor.focusOnOpen", "1回のクリックでエディタへ移る")),
+            new("開き方", Toggle("editor.previewTabs", "仮のタブ"), Toggle("editor.focusOnOpen", "1回のクリックでエディタへ移る"), Toggle("editor.reuseWindow", "既に開いている画面を使う")),
             new("保存", Toggle("editor.insertFinalNewline", "末尾に改行を付ける"), Toggle("editor.trimTrailingWhitespace", "行末の空白を消す"))),
         new("Markdown",
             new("エディタ",
@@ -113,7 +113,13 @@ static class SettingTable
                 Toggle("editor.diffGutterHighlight", "行番号の背景の色", "options.toggleDiffGutterHighlight"), Toggle("editor.diffColorGutterNumbers", "行番号の文字の色", "options.toggleDiffColorGutterNumbers"),
                 Toggle("editor.diffEmphasizeCollapsedRows", "隠した行の見出しを強調", "options.toggleDiffCollapsedEmphasis"), Toggle("editor.diffScrollbarGitMarks", "差分のスクロールバーの印", "options.toggleDiffScrollbarGitMarks"))),
         new("言語サーバー",
-            new SettingSection("言語サーバー", Toggle("lsp.enabled", "言語サーバー", "options.toggleLSP"), Toggle("autocomplete.signatureHelp", "入力中に引数の説明を表示"), File("lsp.servers", "サーバーの追加と変更"))),
+            new SettingSection("言語サーバー",
+                Toggle("lsp.enabled", "言語サーバー", "options.toggleLSP"),
+                Toggle("lsp.shared", "複数の画面でサーバーを共有"),
+                Number("lsp.idleTimeout", "使わないサーバーを止める秒数"),
+                Number("lsp.maxThreads", "サーバーのスレッド数の上限"),
+                Toggle("autocomplete.signatureHelp", "入力中に引数の説明を表示"),
+                File("lsp.servers", "サーバーの追加と変更"))),
     ];
 
     public static IEnumerable<SettingItem> Items => Pages.SelectMany(page => page.Sections).SelectMany(section => section.Items);

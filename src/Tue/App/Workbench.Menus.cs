@@ -91,7 +91,7 @@ sealed partial class Workbench
             "explorer.showHidden", "explorer.showGitIgnored", "explorer.compactFolders", "explorer.autoReveal", "-",
             "explorer.gitStatusColors", "explorer.dimStagedGitColors"),
         new("コード支援",
-            "lsp.enabled", "autocomplete.signatureHelp", "-",
+            "lsp.enabled", "lsp.shared", "autocomplete.signatureHelp", "-",
             "editor.autoClosing.brackets", "editor.autoClosing.quotes", "editor.autoSurround.enabled"),
         new("差分表示",
             "editor.diffMode", "-",

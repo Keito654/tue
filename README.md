@@ -150,6 +150,8 @@ tttとのメモリの比較は、同じPythonで `tests/e2e/memory.py <tueのバ
 tue                    # 現在のフォルダを開く
 tue ~/src/app          # フォルダを開く
 tue main.cs:10:5       # ファイルの10行目、5文字目を開く
+tue -r main.cs:10:5    # 既に開いている画面があればそこに開く
+tue -n main.cs         # 新しい画面で開く
 tue --config team.json # 設定ファイルを指定する
 tue https://github.com/<所有者>/<リポジトリ>/pull/<番号>  # プルリクエストを開く
 ```

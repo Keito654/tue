@@ -94,6 +94,7 @@ def handle(message):
 
 def main():
     with open("server.pid", "w") as f: f.write(str(os.getpid()))
+    with open("server.pids", "a") as f: f.write(f"{os.getpid()}\n")
     while message := receive():
         if message.get("method") == "exit": return
         handle(message)

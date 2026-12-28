@@ -16,18 +16,26 @@ public sealed class GitStatus
 
     /// <summary>The folder with the index and HEAD, or null outside of git.</summary>
     public string? GitFolder { get; private init; }
+    internal string? Prefix { get; private init; }
 
     /// <summary>Asks git. Outside of a working tree, or without git, nothing has a state.</summary>
-    public static async Task<GitStatus> ReadAsync(string folder)
+    public static async Task<GitStatus> ReadAsync(string folder, GitStatus? previous = null)
     {
         try
         {
-            var place = await Cli.RunAsync("git", folder, ["rev-parse", "--absolute-git-dir", "--show-prefix"]).ConfigureAwait(false);
-            if (!place.Ok || place.Text.Split('\n') is not [var git, var prefix, ..]) return new();
-            (git, prefix) = (git.TrimEnd('\r'), prefix.TrimEnd('\r'));
-            var status = new GitStatus { GitFolder = git };
+            string git, prefix;
+            if (previous is { GitFolder: { } knownGit, Prefix: { } knownPrefix } && Directory.Exists(knownGit) && (knownPrefix.Length == 0 || !Path.Exists(Path.Combine(folder, ".git"))))
+                (git, prefix) = (knownGit, knownPrefix);
+            else
+            {
+                var place = await Cli.RunAsync("git", folder, ["rev-parse", "--absolute-git-dir", "--show-prefix"]).ConfigureAwait(false);
+                if (!place.Ok || place.Text.Split('\n') is not [var g, var p, ..]) return new();
+                (git, prefix) = (g.TrimEnd('\r'), p.TrimEnd('\r'));
+            }
+            var status = new GitStatus { GitFolder = git, Prefix = prefix };
             var result = await Cli.RunAsync("git", folder, ["status", "--porcelain=v2", "-z", "--ignored", "--", "."]).ConfigureAwait(false);
             if (result.Ok) status.Add(RepositoryStatus.Parse(result.Text), prefix);
+            else if (previous is not null) return await ReadAsync(folder).ConfigureAwait(false);
             return status;
         }
         catch (IOException) { return new(); }

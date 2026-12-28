@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
@@ -23,7 +25,8 @@ static class FakeServer
     {
         // Servers that happen to be installed on this computer must not take part in the tests.
         Programs.SearchPath = "";
-        if (Environment.GetCommandLineArgs() is not [_, Option, var script]) return;
+        if (Environment.GetCommandLineArgs() is [_, Option, "--sleep"]) Thread.Sleep(Timeout.Infinite);
+        if (Environment.GetCommandLineArgs() is not [_, Option, var script, ..]) return;
         Run(script);
         Environment.Exit(0);
     }
@@ -38,7 +41,14 @@ static class FakeServer
         using var input = Console.OpenStandardInput();
         using var output = Console.OpenStandardOutput();
         Console.Error.WriteLine("fake server started");
+        if (script["#pidFile"] is { } pidFile) File.AppendAllText(Path.Combine(Path.GetDirectoryName(scriptPath)!, (string)pidFile!), $"{Environment.ProcessId}\n");
         if (script["#exit"] is { } atOnce) Environment.Exit((int)atOnce);
+        using var child = script["#child"] is { } spawn && (bool)spawn
+            ? Process.Start(new ProcessStartInfo(Environment.ProcessPath!, [Option, "--sleep"])
+            {
+                RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
+            })
+            : null;
 
         while (Receive(input) is { } message)
         {
@@ -54,12 +64,19 @@ static class FakeServer
                 _ => Filled(script[method], uri),
             };
             if (script["#exitOn"] is { } fatal && (string?)fatal == method) Environment.Exit(3);
-            while (answer is JsonObject first && (first["#wait"] ?? first["#apply"]) is { } given)
+            while (answer is JsonObject first && (first["#wait"] ?? first["#apply"] ?? first["#ask"] ?? first["#send"]) is { } given)
             {
                 if (first.ContainsKey("#wait")) while (!File.Exists(Path.Combine(Path.GetDirectoryName(scriptPath)!, (string)given!))) Thread.Sleep(5);
+                else if (first.ContainsKey("#send")) Send((JsonObject)given.DeepClone());
+                else if (first.ContainsKey("#ask"))
+                {
+                    Send((JsonObject)given.DeepClone());
+                    while (Receive(input) is { } next && Note(next).Method != "answer") { }
+                }
                 else
                 {
-                    Send(new() { ["id"] = "apply", ["method"] = "workspace/applyEdit", ["params"] = new JsonObject { ["edit"] = given.DeepClone() } });
+                    var applyId = first["#applyId"]?.DeepClone() ?? JsonValue.Create("apply");
+                    Send(new() { ["id"] = applyId, ["method"] = "workspace/applyEdit", ["params"] = new JsonObject { ["edit"] = given.DeepClone() } });
                     while (Receive(input) is { } next && Note(next).Method != "answer") { }
                 }
                 answer = first["then"]?.DeepClone();
@@ -67,11 +84,24 @@ static class FakeServer
             if (answer is JsonObject failed && failed["#error"] is { } error) Send(new() { ["id"] = id.DeepClone(), ["error"] = new JsonObject { ["code"] = -32603, ["message"] = (string)error! } });
             else Send(new() { ["id"] = id.DeepClone(), ["result"] = answer });
         }
+        if (child is not null) Thread.Sleep(Timeout.Infinite);
 
         (string Method, string Uri) Note(JsonNode message)
         {
             var (method, parameters) = ((string?)message["method"] ?? "answer", message["params"]);
             var uri = (string?)parameters?["textDocument"]?["uri"] ?? "";
+            if (method == "initialize")
+            {
+                message["pid"] = Environment.ProcessId;
+                if (child is not null) message["childPid"] = child.Id;
+                message["args"] = new JsonArray([.. Environment.GetCommandLineArgs().Skip(3).Select(a => (JsonNode)a)]);
+                var env = new JsonObject();
+                foreach (var name in (string[])["GOMAXPROCS", "RAYON_NUM_THREADS", "OMP_NUM_THREADS", "UV_THREADPOOL_SIZE", "NoDefaultCurrentDirectoryInExePath"])
+                    if (Environment.GetEnvironmentVariable(name) is { } value) env[name] = value;
+                foreach (DictionaryEntry entry in Environment.GetEnvironmentVariables())
+                    if (entry.Key is string key && key.StartsWith("TUE_", StringComparison.Ordinal) && entry.Value is string value) env[key] = value;
+                message["env"] = env;
+            }
             if (method == "textDocument/didOpen") texts[uri] = (string)parameters!["textDocument"]!["text"]!;
             if (method == "textDocument/didChange") foreach (var change in parameters!["contentChanges"]!.AsArray()) texts[uri] = Changed(texts[uri], change!);
             if (method is "textDocument/didOpen" or "textDocument/didChange") message["text"] = texts[uri];

@@ -4,11 +4,21 @@ using Tue.Settings;
 
 namespace Tue.Lsp;
 
-public sealed record ServerDefinition(string Name, IReadOnlyList<string> Command, IReadOnlyDictionary<string, string> Languages, string? InitializationOptions = null, string? Settings = null)
+public sealed record ServerDefinition(string Name, IReadOnlyList<string> Command, IReadOnlyDictionary<string, string> Languages, string? InitializationOptions = null, string? Settings = null, IReadOnlyDictionary<string, string>? Env = null)
 {
     public string? LanguageOf(string path) => Languages.GetValueOrDefault(Path.GetExtension(path)) ?? Languages.GetValueOrDefault(Path.GetFileName(path));
 
-    public bool RunsLike(ServerDefinition other) => Command.SequenceEqual(other.Command) && (InitializationOptions, Settings) == (other.InitializationOptions, other.Settings);
+    public bool RunsLike(ServerDefinition other) => Command.SequenceEqual(other.Command) && (InitializationOptions, Settings) == (other.InitializationOptions, other.Settings) && EnvEquals(Env, other.Env);
+
+    static bool EnvEquals(IReadOnlyDictionary<string, string>? first, IReadOnlyDictionary<string, string>? second)
+    {
+        var (firstCount, secondCount) = (first?.Count ?? 0, second?.Count ?? 0);
+        if (firstCount != secondCount) return false;
+        if (firstCount == 0 || ReferenceEquals(first, second)) return true;
+        foreach (var (name, value) in first!)
+            if (!second!.TryGetValue(name, out var other) || value != other) return false;
+        return true;
+    }
 }
 
 public static class ServerCatalog
@@ -72,7 +82,8 @@ public static class ServerCatalog
             var known = Array.Find(BuiltIn, server => server.Name == name);
             if (Problem(entry, known) is { } problem) error ??= $"settings.json の lsp.servers.{name}: {problem}";
             else servers.Add(new(name, entry.Command ?? known!.Command, entry.Languages is { } languages ? Endings(languages) : known!.Languages,
-                entry.InitializationOptions is { } options ? options.GetRawText() : known?.InitializationOptions, entry.Settings?.GetRawText()));
+                entry.InitializationOptions is { } options ? options.GetRawText() : known?.InitializationOptions, entry.Settings?.GetRawText(),
+                entry.Env is { } env ? new Dictionary<string, string>(env) : known?.Env));
         }
         return ([.. servers, .. BuiltIn.Where(server => !settings.Servers.ContainsKey(server.Name))], error);
     }
@@ -83,6 +94,7 @@ public static class ServerCatalog
         if (entry.Command is { } command ? command is [] or ["", ..] || command.Contains(null) : known is null) return "command にプログラムの名前を書いてください";
         if (entry.Command is [var program, ..] && Path.GetFileName(program) != program && !Path.IsPathFullyQualified(program)) return "command は、名前だけか絶対パスで書いてください";
         if (entry.Languages is { } languages ? languages.Count == 0 || languages.ContainsValue(null!) : known is null) return "languages に { \".py\": \"python\" } のような組を書いてください";
+        if (entry.Env is { } env && (env.ContainsKey("") || env.ContainsValue(null!))) return "env は { \"NAME\": \"VALUE\" } で書いてください";
         return entry.Settings is { ValueKind: not JsonValueKind.Object } ? "settings は { } で書いてください" : null;
     }
 

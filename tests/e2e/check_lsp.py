@@ -178,3 +178,28 @@ def check_a_server_that_fails_leaves_the_editor_alone(t):
     app.click("(LSP エラー")
     app.wait("終了コード 5")
     app.wait("壊れています")
+
+
+def check_two_editors_share_one_server_and_survive_window_close(t):
+    t.write("a.fk", "ok\n👍 bad\n")
+    t.write("b.fk", "名前\n")
+    first = start(t, "a.fk")
+    first.wait("エラー 1")
+    second = t.start("--config", t.path("settings.json"), "b.fk")
+    second.wait("(LSP)")
+    second.wait("エラー 1")
+    pids = t.read("server.pids").strip().splitlines()
+    assert len(pids) == 1, f"expected 1 server process, got {pids}"
+    pid = int(pids[0])
+    first.close_window()
+    assert is_running(pid), "the shared server ended with the first editor"
+    second.press(*HOVER)
+    second.wait("「名前」の説明")
+    second.press("\x1b", "\x11")
+    second.pump(5, until=lambda _: False)
+    assert not second.alive, "the second editor is still there"
+    deadline = time.perf_counter() + 0.5
+    while time.perf_counter() < deadline:
+        if not is_running(pid): return
+        time.sleep(0.01)
+    assert not is_running(pid), "the shared server outlived the last editor"

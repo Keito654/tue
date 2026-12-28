@@ -97,15 +97,18 @@ public sealed class JsonRpc(Stream input, Stream output)
         {
             await using (output.ConfigureAwait(false))
                 await foreach (var message in _outgoing.Reader.ReadAllAsync().ConfigureAwait(false))
-                {
-                    content.ResetWrittenCount();
-                    using (var json = new Utf8JsonWriter(content, Compact)) message.WriteTo(json);
-                    await output.WriteAsync(Encoding.ASCII.GetBytes($"Content-Length: {content.WrittenCount}\r\n\r\n")).ConfigureAwait(false);
-                    await output.WriteAsync(content.WrittenMemory).ConfigureAwait(false);
-                    await output.FlushAsync().ConfigureAwait(false);
-                }
+                    await WriteFrameAsync(output, message, content).ConfigureAwait(false);
         }
         catch (Exception e) when (e is IOException or ObjectDisposedException) { /* The other side is gone. The reading side finds out why. */ }
+    }
+
+    internal static async Task WriteFrameAsync(Stream output, JsonObject message, ArrayBufferWriter<byte> content, CancellationToken cancel = default)
+    {
+        content.ResetWrittenCount();
+        using (var json = new Utf8JsonWriter(content, Compact)) message.WriteTo(json);
+        await output.WriteAsync(Encoding.ASCII.GetBytes($"Content-Length: {content.WrittenCount}\r\n\r\n"), cancel).ConfigureAwait(false);
+        await output.WriteAsync(content.WrittenMemory, cancel).ConfigureAwait(false);
+        await output.FlushAsync(cancel).ConfigureAwait(false);
     }
 
     async Task ReadAsync()
@@ -122,7 +125,7 @@ public sealed class JsonRpc(Stream input, Stream output)
         }
     }
 
-    static JsonElement? Take(ref ReadOnlySequence<byte> buffer)
+    internal static JsonElement? Take(ref ReadOnlySequence<byte> buffer)
     {
         // Whatever a server prints by mistake would otherwise wait for the rest of a header that never comes.
         var name = "Content-"u8;
@@ -148,7 +151,7 @@ public sealed class JsonRpc(Stream input, Stream output)
         return null;
     }
 
-    static IOException Unreadable(ReadOnlySequence<byte> buffer) => new($"言語サーバーの出力を読めません: {Encoding.UTF8.GetString(buffer.Slice(0, Math.Min(buffer.Length, 200)))}");
+    internal static IOException Unreadable(ReadOnlySequence<byte> buffer) => new($"言語サーバーの出力を読めません: {Encoding.UTF8.GetString(buffer.Slice(0, Math.Min(buffer.Length, 200)))}");
 
     void Handle(JsonElement message)
     {
@@ -188,5 +191,5 @@ public sealed class JsonRpc(Stream input, Stream output)
     }
 
     /// <summary>What reading a <see cref="JsonElement"/> throws when it is not as expected.</summary>
-    static bool IsMalformed(Exception e) => e is InvalidOperationException or KeyNotFoundException or IndexOutOfRangeException or FormatException or JsonException or ArgumentException;
+    internal static bool IsMalformed(Exception e) => e is InvalidOperationException or KeyNotFoundException or IndexOutOfRangeException or FormatException or JsonException or ArgumentException;
 }
