@@ -10,7 +10,8 @@ namespace Tue.Lsp;
 
 internal sealed partial class LspProcess : IDisposable
 {
-    public static readonly TimeSpan LongestStop = TimeSpan.FromMilliseconds(300);
+    /// <summary>How long to wait for a server to end by itself, and for the rest of its output. Only the tests change it.</summary>
+    public static TimeSpan LongestStop { get; set; } = TimeSpan.FromMilliseconds(300);
 
     readonly Lock _gate = new();
     readonly List<Process> _descendants = [];

@@ -13,7 +13,7 @@ namespace Tue.Tests.Lsp;
 /// The script is a JSON object. "capabilities" is what the server announces. Every other name is a method with its answer, in which "$uri" stands
 /// for the document and "$text" for the text that the server has of it. An answer { "#error": "message" } is an error, and { "#wait": "file", "then": answer }
 /// waits until the file exists. { "#apply": edit, "then": answer } asks the editor to make an edit before it answers. "#notify" sends { "method": parameters } after a document was opened or changed. "#exit" is a code to end with at the
-/// start, and "#exitOn" the method that ends the process.
+/// start, "#exitOn" the method that ends the process, and "#exitAfter" the milliseconds that it needs for "exit".
 /// Everything that arrives is written to the file "log" next to the script, one message in a line.
 /// </remarks>
 static class FakeServer
@@ -25,6 +25,8 @@ static class FakeServer
     {
         // Servers that happen to be installed on this computer must not take part in the tests.
         Programs.SearchPath = "";
+        // On a slow machine a server needs longer to end than users are made to wait.
+        LspProcess.LongestStop = TimeSpan.FromSeconds(3);
         if (Environment.GetCommandLineArgs() is [_, Option, "--sleep"]) Thread.Sleep(Timeout.Infinite);
         if (Environment.GetCommandLineArgs() is not [_, Option, var script, ..]) return;
         Run(script);
@@ -52,6 +54,7 @@ static class FakeServer
 
         while (Receive(input) is { } message)
         {
+            if ((string?)message["method"] == "exit" && script["#exitAfter"] is { } delay) Thread.Sleep((int)delay);
             var (method, uri) = Note(message);
             if (method is "textDocument/didOpen" or "textDocument/didChange" && script["#notify"] is JsonObject notes)
                 foreach (var (name, note) in notes) Send(new() { ["method"] = name, ["params"] = Filled(note, uri) });
