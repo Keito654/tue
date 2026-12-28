@@ -16,7 +16,8 @@ public class TerminalTests
 
     void Start(string? script = null, string settings = "")
     {
-        script ??= "export PS1='> ' BASH_SILENCE_DEPRECATION_WARNING=1; exec /bin/bash --norc --noprofile";
+        var locale = OperatingSystem.IsMacOS() ? "en_US.UTF-8" : "C.UTF-8";
+        script ??= $"export PS1='> ' BASH_SILENCE_DEPRECATION_WARNING=1 LC_ALL={locale}; exec /bin/bash --norc --noprofile";
         _app = new TestApp((".settings/settings.json", $$"""{ "terminal": { "shell": "/bin/bash", "args": ["-c", {{JsonSerializer.Serialize(script)}}]{{settings}} } }"""));
         _app.Press("ctrl+t");
         if (script.EndsWith("noprofile")) WaitFor("│ >");
