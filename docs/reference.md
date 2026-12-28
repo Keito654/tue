@@ -767,6 +767,8 @@ JSON として読めないときは、ステータスバーに理由を表示し
 | `markdown.editing` | `false` | Markdown ファイル編集時の整形、リスト編集、テーブル整形を有効にする |
 | `markdown.wrapWidth` | `80` | Markdown プレビューの行の最大の幅 |
 | `lsp.enabled` | `true` | 言語サーバーを使う |
+| `lsp.idleTimeout` | `60` | 対応するタブをすべて閉じてから言語サーバーを止めるまでの秒数。`0` は止めない |
+| `lsp.maxThreads` | `0` | 言語サーバーが使うスレッド数の上限の目安。`0` は制限しない |
 | `lsp.servers` | `{}` | 言語サーバーの追加と変更 |
 | `autocomplete.signatureHelp` | `true` | `(` や `,` を打ったときに引数の説明を出す |
 
@@ -849,6 +851,7 @@ Ctrl+K Ctrl+T で一覧から選べます。選んでいる間は画面の色が
 |---|---|
 | `command` | プログラムと引数。プログラムは `PATH` にある名前か絶対パス |
 | `languages` | 拡張子かファイル名と、LSP の言語 ID の組 |
+| `env` | サーバーに渡す環境変数の組 |
 | `initializationOptions` | 起動するときにサーバーへ渡す値 |
 | `settings` | サーバーが読む設定 |
 

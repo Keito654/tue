@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -26,18 +27,21 @@ public sealed partial class LanguageServer
     readonly Task _running;
     JsonRpc? _rpc;
     Action<IReadOnlyList<FileEdit>, Action<bool>>? _apply;
+    volatile Process? _process;
+    volatile ServerState _state;
     volatile IOException? _refusal;
 
     /// <param name="program">The path that <see cref="Programs.Find"/> found for the command.</param>
-    public LanguageServer(ServerDefinition definition, string program, string root, Action<Action> post)
+    public LanguageServer(ServerDefinition definition, string program, string root, Action<Action> post, int maxThreads = 0)
     {
-        (Definition, _program, _root, _post) = (definition, program, root, post);
+        (Definition, _program, _root, _post, MaxThreads) = (definition, program, root, post, maxThreads);
         _running = Task.Run(RunAsync);
     }
 
     public ServerDefinition Definition { get; }
+    public int MaxThreads { get; }
     public string Name => Definition.Name;
-    public ServerState State { get; private set; }
+    public ServerState State { get => _state; private set => _state = value; }
     public string Problem { get; private set; } = "";
     public ServerCapabilities Capabilities { get; private set; } = ServerCapabilities.None;
 
@@ -55,14 +59,30 @@ public sealed partial class LanguageServer
         return _running;
     }
 
+    public void Kill()
+    {
+        State = ServerState.Stopped;
+        if (_process is { } running) Kill(running);
+        _stop.Cancel();
+        if (_process is { } started) Kill(started);
+    }
+
     async Task RunAsync()
     {
         string problem;
         try
         {
-            using var process = Launch();
-            try { problem = await TalkAsync(process).ConfigureAwait(false); }
-            finally { Kill(process); }
+            using var process = _process = Launch();
+            try
+            {
+                if (_stop.IsCancellationRequested) return;
+                problem = await TalkAsync(process).ConfigureAwait(false);
+            }
+            finally
+            {
+                _process = null;
+                Kill(process);
+            }
         }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested) { return; }
         catch (Exception e) { problem = e.Message; }
@@ -88,6 +108,20 @@ public sealed partial class LanguageServer
         // The scripts of npm start "node" by its name. The opened folder must not be able to supply it.
         start.Environment["NoDefaultCurrentDirectoryInExePath"] = "1";
         start.Environment["PATH"] = string.Join(Path.PathSeparator, Programs.Folders);
+        if (MaxThreads > 0)
+        {
+            var threads = MaxThreads.ToString(CultureInfo.InvariantCulture);
+            start.Environment["GOMAXPROCS"] = threads;
+            start.Environment["RAYON_NUM_THREADS"] = threads;
+            start.Environment["OMP_NUM_THREADS"] = threads;
+            start.Environment["UV_THREADPOOL_SIZE"] = threads;
+            if (Path.GetFileNameWithoutExtension(_program).Equals("clangd", StringComparison.OrdinalIgnoreCase)
+                && !Definition.Command.Skip(1).Any(a => a.StartsWith("-j", StringComparison.Ordinal)))
+                start.ArgumentList.Add($"-j={threads}");
+        }
+        if (Definition.Env is { } env)
+            foreach (var (name, value) in env)
+                if (name != "NoDefaultCurrentDirectoryInExePath") start.Environment[name] = value;
         return Process.Start(start)!;
     }
 
@@ -132,7 +166,7 @@ public sealed partial class LanguageServer
     static void Kill(Process process)
     {
         try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
-        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException) { /* It ended meanwhile. */ }
+        catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException or System.ComponentModel.Win32Exception or AggregateException) { /* It ended meanwhile. */ }
     }
 
     async Task KeepErrorsAsync(StreamReader from)

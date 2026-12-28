@@ -227,6 +227,8 @@ public sealed record MarkdownSettings
 public sealed record LspSettings
 {
     public bool Enabled { get; init; } = true;
+    public int IdleTimeout { get; init => field = Math.Max(value, 0); } = 60;
+    public int MaxThreads { get; init => field = Math.Max(value, 0); }
     /// <summary>Servers by name. One with the name of a built-in server replaces the parts that it states.</summary>
     public Dictionary<string, ServerSettings> Servers { get; init; } = [];
 }
@@ -241,6 +243,7 @@ public sealed record ServerSettings
     public string[]? Command { get; init; }
     /// <summary>File endings such as ".py", or whole file names, to the language ids of the protocol.</summary>
     public Dictionary<string, string>? Languages { get; init; }
+    public Dictionary<string, string>? Env { get; init; }
     public JsonElement? InitializationOptions { get; init; }
     /// <summary>What the server gets when it asks for its configuration.</summary>
     public JsonElement? Settings { get; init; }

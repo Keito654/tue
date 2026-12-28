@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Reflection;
 using System.Text.Json.Nodes;
 
 namespace Tue.Tests.Lsp;
@@ -166,5 +168,111 @@ public class SyncTests
         lsp.App.Workbench.OpenFolder("sub");
         lsp.WaitForMessage("initialize", 2);
         Assert.EndsWith("/sub", (string)lsp.Got("initialize").Last()["params"]!["rootUri"]!);
+    }
+
+    [TestMethod]
+    public void An_unused_server_stops_after_the_idle_timeout_and_starts_again_when_needed()
+    {
+        using var lsp = new LspApp(files: ("a.fk", "first"));
+        Assert.IsTrue(lsp.App.Workbench.ChangeSettings(("lsp.idleTimeout", 1)));
+        lsp.Open("a.fk");
+        var firstPid = (int)lsp.Got("initialize").Single()["pid"]!;
+
+        lsp.App.Press("ctrl+w");
+        lsp.WaitForMessage("textDocument/didClose");
+        lsp.WaitForMessage("shutdown");
+        lsp.WaitForMessage("exit");
+
+        lsp.Open("a.fk");
+        Assert.HasCount(2, lsp.Got("initialize"));
+        Assert.AreNotEqual(firstPid, (int)lsp.Got("initialize").Last()["pid"]!);
+        lsp.App.Type("!");
+        lsp.App.WaitFor(() => lsp.TextAtServer == "!first", "the edit on the fresh server");
+    }
+
+    [TestMethod]
+    public void Thread_limits_and_server_environment_reach_the_server_and_restart_it_on_change()
+    {
+        using var lsp = new LspApp(files: [("a.fk", ""), ("b.c", "")]);
+        var wrapper = lsp.App.PathOf(OperatingSystem.IsWindows() ? ".server/clangd.cmd" : ".server/clangd");
+        File.WriteAllText(wrapper, OperatingSystem.IsWindows()
+            ? $"@\"{Environment.ProcessPath}\" %*\r\n"
+            : $"#!/bin/sh\nexec \"{Environment.ProcessPath}\" \"$@\"\n");
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(wrapper, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+
+        var fakeCommand = new JsonArray([.. FakeServer.CommandFor(lsp.App.PathOf(".server/script")).Select(p => (JsonNode)p!)]);
+        var clangdCommand = new JsonArray((JsonNode)wrapper, "--fake-language-server", lsp.App.PathOf(".server/script"));
+        lsp.App.Write(".settings/settings.json", $$"""
+            {
+              "lsp": {
+                "maxThreads": 3,
+                "servers": {
+                  "fake": {
+                    "command": {{fakeCommand.ToJsonString()}},
+                    "languages": { ".fk": "fake" },
+                    "env": { "TUE_TEST_ENV": "日本語", "NoDefaultCurrentDirectoryInExePath": "0" }
+                  },
+                  "clangd": {
+                    "command": {{clangdCommand.ToJsonString()}}
+                  }
+                }
+              }
+            }
+            """);
+        lsp.App.Workbench.ChangeSettings();
+
+        lsp.Open("a.fk");
+        var firstEnv = lsp.Got("initialize").Single()["env"]!;
+        Assert.AreEqual("3", (string?)firstEnv["GOMAXPROCS"]);
+        Assert.AreEqual("3", (string?)firstEnv["RAYON_NUM_THREADS"]);
+        Assert.AreEqual("3", (string?)firstEnv["OMP_NUM_THREADS"]);
+        Assert.AreEqual("3", (string?)firstEnv["UV_THREADPOOL_SIZE"]);
+        Assert.AreEqual("日本語", (string?)firstEnv["TUE_TEST_ENV"]);
+        Assert.AreEqual("1", (string?)firstEnv["NoDefaultCurrentDirectoryInExePath"]);
+
+        Assert.IsTrue(lsp.App.Workbench.ChangeSettings(("lsp.maxThreads", 5)));
+        lsp.WaitForMessage("initialize", 2);
+        var secondEnv = lsp.Got("initialize").Last()["env"]!;
+        Assert.AreEqual("5", (string?)secondEnv["GOMAXPROCS"]);
+        Assert.AreEqual("日本語", (string?)secondEnv["TUE_TEST_ENV"]);
+
+        lsp.App.Write(".settings/settings.json", lsp.App.Read(".settings/settings.json")
+            .Replace("\"TUE_TEST_ENV\": \"日本語\"", "\"TUE_TEST_ENV\": \"変更後\", \"GOMAXPROCS\": \"8\""));
+        lsp.App.Workbench.ChangeSettings();
+        lsp.WaitForMessage("initialize", 3);
+        var thirdEnv = lsp.Got("initialize").Last()["env"]!;
+        Assert.AreEqual("8", (string?)thirdEnv["GOMAXPROCS"]);
+        Assert.AreEqual("5", (string?)thirdEnv["RAYON_NUM_THREADS"]);
+        Assert.AreEqual("変更後", (string?)thirdEnv["TUE_TEST_ENV"]);
+
+        lsp.Open("b.c");
+        Assert.HasCount(4, lsp.Got("initialize"));
+        CollectionAssert.AreEqual(new[] { "-j=5" }, lsp.Got("initialize").Last()["args"]!.AsArray().Select(a => (string)a!).ToArray());
+    }
+
+    [TestMethod]
+    public void A_killed_editor_kills_the_whole_server_process_tree_at_once()
+    {
+        using var lsp = new LspApp("\"#child\": true", files: ("a.fk", ""));
+        lsp.Open("a.fk");
+        var started = lsp.Got("initialize").Single();
+        using var server = Process.GetProcessById((int)started["pid"]!);
+        using var child = Process.GetProcessById((int)started["childPid"]!);
+        try
+        {
+            Assert.IsFalse(server.HasExited);
+            Assert.IsFalse(child.HasExited);
+
+            var killed = (Action?)typeof(Tue.App.Workbench).GetField("Killed", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(lsp.App.Workbench);
+            killed!.Invoke();
+
+            lsp.App.WaitFor(() => server.HasExited && child.HasExited, "the killed server process tree");
+            Assert.IsEmpty(lsp.Got("shutdown"));
+        }
+        finally
+        {
+            try { if (!child.HasExited) child.Kill(entireProcessTree: true); } catch { }
+            try { if (!server.HasExited) server.Kill(entireProcessTree: true); } catch { }
+        }
     }
 }
