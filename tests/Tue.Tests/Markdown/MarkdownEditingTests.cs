@@ -262,7 +262,7 @@ public class MarkdownEditingTests
     [TestMethod]
     public void BuiltIn_table_formatter_runs_on_formatDocument_and_formatSelection_and_appears_in_context_menu()
     {
-        const string initial = """
+        var initial = """
             | 名前 | 数 | 印 |
             |---|--:|:---:|
             | ﾊﾞﾅﾅ | 1 | 👍 |
@@ -271,18 +271,18 @@ public class MarkdownEditingTests
             | x | y |
             |---|---|
             | 1 | 222 |
-            """;
-        const string firstFormatted = """
+            """.ReplaceLineEndings("\n");
+        var firstFormatted = """
             | 名前   |  数 | 印  |
             | ------ | --: | :-: |
             | ﾊﾞﾅﾅ   |   1 | 👍  |
             | りんご |  12 |  a  |
-            """;
-        const string secondFormatted = """
+            """.ReplaceLineEndings("\n");
+        var secondFormatted = """
             | x   | y   |
             | --- | --- |
             | 1   | 222 |
-            """;
+            """.ReplaceLineEndings("\n");
 
         using var app = Opened(KeyEncoding.Vt, "a.md", initial);
 
@@ -348,7 +348,7 @@ public class MarkdownEditingTests
     {
         Assert.IsFalse(new AppSettings().Markdown.Editing);
 
-        const string initial = """
+        var initial = """
             hello world
             parent
                 child
@@ -358,7 +358,7 @@ public class MarkdownEditingTests
             | a | b |
             |---|---|
             | 1 | 222 |
-            """;
+            """.ReplaceLineEndings("\n");
 
         using (var kitty = Opened(KeyEncoding.Kitty, "a.md", initial, """{ "lsp": { "enabled": false } }"""))
         {
