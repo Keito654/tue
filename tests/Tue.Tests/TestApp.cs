@@ -29,7 +29,7 @@ sealed class TestApp : IDisposable
         // On Windows .NET makes the name six characters longer, which would take room from what stands next to it on the screen.
         Root = (OperatingSystem.IsWindows() ? Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"tue-{Path.GetRandomFileName()[..6]}")) : Directory.CreateTempSubdirectory("tue-")).FullName;
         // macOS reports the temporary folder through a link. Git and the file system then disagree about paths.
-        Root = new DirectoryInfo(Root).ResolveLinkTarget(true)?.FullName ?? (Root.StartsWith("/var/") ? "/private" + Root : Root);
+        Root = FileNames.Real(Root);
         foreach (var (path, text) in files) Write(path, text);
         prepare(Root);
         Workbench = new Workbench(Root, PathOf(".settings/settings.json"), isMac) { TickInterval = TimeSpan.FromMilliseconds(200), RunBackground = SlowWork() };

@@ -38,6 +38,7 @@ class Tui:
         size = struct.pack("HHHH", ROWS, COLS, 0, 0)
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
+            signal.signal(signal.SIGHUP, signal.SIG_DFL)
             fcntl.ioctl(0, termios.TIOCSWINSZ, size)
             if cwd: os.chdir(cwd)
             os.execvpe(cmd[0], cmd, env)
