@@ -1,5 +1,5 @@
 #!/bin/sh
-# usage: check.sh     Runs what this system can run of CI, on the files as they are now. The pre-push hook accepts only what passed here.
+# usage: check.sh     Runs the tests this system can run, on the files as they are now. The pre-push hook accepts only what passed here.
 { # sh reads a block to its end before it runs it, so that this file can be edited during a run.
 set -e
 cd "$(dirname "$0")/.."
@@ -19,15 +19,18 @@ finish() {
 }
 if [ -e "$passed" ]; then echo "確認済みの内容です ($tree)。"; finish; fi
 
-case $(uname) in
-  Darwin) legs='linux macos release' ;;
-  Linux) legs='linux release' ;;
-  MINGW* | MSYS*) legs='windows release' ;;
-  *) echo "$(uname) では実行できません。" >&2; exit 1 ;;
+host=$(uname)
+case $host in
+  Darwin) legs='linux macos install release' ;;
+  Linux) legs='linux install release' ;;
+  MINGW* | MSYS*) legs='windows install release' ;;
+  *) echo "$host では実行できません。" >&2; exit 1 ;;
 esac
 
-missing=
+missing= checked=
 need() {
+  case " $checked " in *" $1 "*) return 0 ;; esac
+  checked="$checked $1"
   command -v "$1" >/dev/null || { echo "$1 が見つかりません。$2を入れてください。" >&2; missing=1; }
 }
 for leg in $legs; do
@@ -35,6 +38,10 @@ for leg in $legs; do
     linux) docker info >/dev/null 2>&1 || { echo 'docker infoが失敗しました。Dockerを起動してください。' >&2; missing=1; } ;;
     macos) need rg ripgrep; need python3 'Python 3' ;;
     windows) need rg ripgrep; need dotnet '.NET SDK 11' ;;
+    install)
+      need pwsh 'PowerShell 7'
+      case $host in MINGW* | MSYS*) ;; *) need python3 'Python 3'; need curl curl ;; esac
+      ;;
     release) need pwsh 'PowerShell 7' ;;
   esac
 done
@@ -69,6 +76,12 @@ for leg in $legs; do
   case $leg in
     linux | macos) set -- "tests/e2e/$leg.sh" ;;
     windows) set -- sh -c 'dotnet build tests/Tue.Tests && pwsh -NoProfile tests/unit.ps1' ;;
+    install)
+      case $host in
+        MINGW* | MSYS*) set -- sh -c 'status=0; pwsh -NoProfile -File tests/install/Test-Install.ps1 || status=1; powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/install/Test-Install.ps1 || status=1; exit $status' ;;
+        *) set -- sh -c 'status=0; (sh -n install.sh && sh -n tests/install/test-install.sh && sh tests/install/test-install.sh) || status=1; pwsh -NoProfile -File tests/install/Test-Install.ps1 || status=1; exit $status' ;;
+      esac
+      ;;
     release) set -- pwsh -NoProfile -File tests/release/Test-Release.ps1 ;;
   esac
   # A session of its own has no terminal, as in CI, and is a process group that stop can signal.
@@ -98,7 +111,14 @@ rm -rf "$run/src"
 mkdir -p "${passed%/*}"
 : >"$passed"
 for system in linux macos windows; do
-  case " $legs " in *" $system "*) ;; *) echo "$system はここでは確認していません。CIだけが確認します。" ;; esac
+  case " $legs " in
+    *" $system "*) ;;
+    *)
+      case $system in
+        macos) echo 'macos はここでは確認していません。CIも止めてあるため、macOS端末で確認してください。' ;;
+        *) echo "$system はここでは確認していません。CIだけが確認します。" ;;
+      esac ;;
+  esac
 done
 finish
 }

@@ -61,7 +61,11 @@ jobs:
       fail-fast: false
       matrix:
         # A Linux binary needs at least the glibc version of the image that builds it.
-        os: [windows-latest, ubuntu-22.04, macos-latest]
+        # macOS builds locally (scripts/release.ps1) because hosted macOS runners stall in queue.
+        os:
+          - windows-latest
+          - ubuntu-22.04
+          # - macos-latest
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     permissions:

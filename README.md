@@ -90,14 +90,17 @@ HomebrewのSDKはリンクに失敗します。ライブラリの場所を指定
 
 #### リリース
 
-`v1.4.0` のようなタグをpushすると、GitHub ActionsがWindows、Linux、macOS用のアーカイブと `.sha256` ファイルを作り、GitHub Releaseの下書きに追加します。`v1.4.0-rc.1` のように `-` を含むタグはプレリリースになります。
+`v1.4.0` のようなタグをpushすると、GitHub ActionsがWindowsとLinux用のアーカイブと `.sha256` ファイルを作り、GitHub Releaseの下書きに追加します。`v1.4.0-rc.1` のように `-` を含むタグはプレリリースになります。
+
+GitHub ActionsのmacOSジョブは、ホスト型ランナーのキュー待ちで止まるためコメントアウトしています。macOS用の `osx-arm64` アーカイブは、下書きが作られたあとに手元のMacで `pwsh -File scripts/release.ps1 -Version 1.4.0` を実行してビルドし、既存の下書きリリースに追加します。
 
 ```sh
 git tag v1.4.0 && git push origin v1.4.0
-gh release download v1.4.0   # Actionsの完了後に、下書きから取得
+pwsh -File scripts/release.ps1 -Version 1.4.0   # 下書きの作成後に、Macでosx-arm64をビルドして追加
+gh release download v1.4.0                      # Actionsとアップロードの完了後に、下書きから取得
 ```
 
-下書きを取得できるのは、リポジトリに書き込めるアカウントで `gh auth login` を済ませた人だけです。
+下書きの取得やアップロードができるのは、リポジトリに書き込めるアカウントで `gh auth login` を済ませた人だけです。
 
 手元でビルドするときは、PowerShell 7で `scripts/release.ps1` を実行します。対象RIDは `win-x64`、`linux-x64`、`osx-arm64` です。省略すると実行環境のRIDを使います。
 
@@ -111,16 +114,16 @@ pwsh -File scripts/release.ps1 -Version 1.4.0 -LocalOnly   # テスト、ビル�
 ### テスト
 
 ```sh
-tests/check.sh   # CIと同じテストをまとめて実行
+tests/check.sh   # 実行環境で動かせるテストをまとめて実行
 ```
 
-コミットしていない変更も含めた今のファイルを `artifacts/check/` に書き出し、実行環境に応じて次のテストを同時に実行します。
+コミットしていない変更も含めた今のファイルを `artifacts/check/` に書き出し、実行環境に応じて次のテストを同時に実行します。GitHub ActionsのmacOSジョブはコメントアウトしているため、macOSは手元のMacで `tests/check.sh` を実行して確認します。
 
 | 実行環境 | テスト | 必要なもの |
 | --- | --- | --- |
-| macOS | Linuxの全テスト、macOSの全テスト、リリース用スクリプトのテスト | Docker、PowerShell 7、ripgrep、Python 3、Microsoft公式の.NET SDK |
-| Linux | Linuxの全テスト、リリース用スクリプトのテスト | Docker、PowerShell 7 |
-| Windows (Git Bash) | 単体テスト、リリース用スクリプトのテスト | .NET SDK、PowerShell 7、ripgrep |
+| macOS | Linuxの全テスト、macOSの全テスト、インストーラーのテスト、リリース用スクリプトのテスト | Docker、PowerShell 7、ripgrep、Python 3、Microsoft公式の.NET SDK |
+| Linux | Linuxの全テスト、インストーラーのテスト、リリース用スクリプトのテスト | Docker、PowerShell 7、Python 3、curl |
+| Windows (Git Bash) | 単体テスト、インストーラーのテスト、リリース用スクリプトのテスト | .NET SDK、PowerShell 7、ripgrep |
 
 次のコマンドをcloneごとに一度実行すると、`tests/check.sh` に通っていない内容のブランチをpushできなくなります。Claude Codeはセッションの開始時に自動で実行します。
 
