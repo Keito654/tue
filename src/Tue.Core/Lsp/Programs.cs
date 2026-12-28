@@ -23,7 +23,12 @@ public static class Programs
     {
         const UnixFileMode anyone = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
         if (!File.Exists(path)) return false;
-        if (OperatingSystem.IsWindows()) return true;
+        if (OperatingSystem.IsWindows())
+        {
+            // Here a link exists even when it leads nowhere. The aliases of the Microsoft Store cannot be resolved, but run.
+            try { return File.ResolveLinkTarget(path, returnFinalTarget: true) is not { Exists: false }; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return true; }
+        }
         try { return (File.GetUnixFileMode(path) & anyone) != 0; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }

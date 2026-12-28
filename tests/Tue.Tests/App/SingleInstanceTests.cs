@@ -20,7 +20,7 @@ public class SingleInstanceTests
 
         Assert.IsTrue(reused);
         app1.WaitFor(() => app1.Workbench.ActiveEditor is not null, "opened sub/a.txt");
-        Assert.AreEqual(app1.PathOf("sub/a.txt"), app1.Editor.Document.Path);
+        Assert.AreEqual(app1.PathOf(Path.Combine("sub", "a.txt")), app1.Editor.Document.Path);
         Assert.AreEqual("first\nsecond", app1.Text);
         Assert.AreEqual(new Position(1, 2), app1.Editor.Caret);
     }
@@ -120,7 +120,7 @@ public class SingleInstanceTests
         using var app = new TestApp(("sub/a.cs", "code"));
         const string pr = "https://github.com/octo/app/pull/42";
         Assert.AreEqual(pr, Features.ResolveTarget(app.Root, pr));
-        Assert.AreEqual(app.PathOf("sub/a.cs") + ":10:5", Features.ResolveTarget(app.PathOf("sub"), "a.cs:10:5"));
+        Assert.AreEqual(app.PathOf(Path.Combine("sub", "a.cs")) + ":10:5", Features.ResolveTarget(app.PathOf("sub"), "a.cs:10:5"));
     }
 
     [TestMethod]
