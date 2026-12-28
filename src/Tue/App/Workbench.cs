@@ -74,6 +74,7 @@ sealed partial class Workbench
 
     public string Root { get; private set; }
     public string[] OpenedFolders { get; private set; }
+    public bool IsStopped => _stopped;
     internal TimeSpan TickInterval { get; init; } = TimeSpan.FromSeconds(2);
     internal Func<Func<Task>, Task>? RunBackground { get; init; }
     internal Func<string, Task>? OpenUrl { get; set; }

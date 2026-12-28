@@ -61,7 +61,7 @@ static class SettingTable
                 Toggle("editor.lineNumbers", "行番号", "options.toggleLineNumbers"), Toggle("editor.indentGuides", "インデントの縦線", "options.toggleIndentGuides"), Toggle("editor.highlightFirstIndentGuide", "外側のインデントの縦線も強調", "options.toggleHighlightFirstIndentGuide"),
                 Toggle("editor.showTrailingNewline", "末尾の改行の後ろの空行", "options.toggleShowTrailingNewline"), Toggle("editor.inlineBlame", "行ごとの変更者", "options.toggleInlineBlame"),
                 Number("editor.scrollLines", "コマンドで動く行数 (0 は半画面)"), Number("editor.mouseScrollLines", "ホイールで動く行数", 1, 20)),
-            new("開き方", Toggle("editor.previewTabs", "仮のタブ"), Toggle("editor.focusOnOpen", "1回のクリックでエディタへ移る")),
+            new("開き方", Toggle("editor.previewTabs", "仮のタブ"), Toggle("editor.focusOnOpen", "1回のクリックでエディタへ移る"), Toggle("editor.reuseWindow", "既に開いている画面を使う")),
             new("保存", Toggle("editor.insertFinalNewline", "末尾に改行を付ける"), Toggle("editor.trimTrailingWhitespace", "行末の空白を消す"))),
         new("Markdown",
             new("エディタ",

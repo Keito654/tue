@@ -75,6 +75,7 @@ public sealed record EditorSettings
     public bool BracketPairColorization { get; init; }
     public bool PreviewTabs { get; init; } = true;
     public bool FocusOnOpen { get; init; }
+    public bool ReuseWindow { get; init; }
     public AutoClosingSettings AutoClosing { get; init; } = new();
     public AutoSurroundSettings AutoSurround { get; init; } = new();
     /// <summary>Takes over what other programs write to an open file, unless it has unsaved changes.</summary>
