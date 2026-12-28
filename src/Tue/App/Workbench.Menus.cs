@@ -71,7 +71,7 @@ sealed partial class Workbench
             new("分割", "tab.splitRight", "tab.splitDown", "editor.closeSplit", "-", "editor.equalizeGroups", "editor.maximizeGroup", "-", "focus.nextGroup", "focus.prevGroup"),
             new("折りたたみ", "fold.toggle", "fold.toggleRecursively", "-", "fold.collapseAll", "fold.expandAll", "-", "fold.level1", "fold.level2", "fold.level3"),
             new("差分", "diff.nextHunk", "diff.prevHunk", "-", "diff.toggleUnified", "diff.toggleContext"),
-            new("Markdown", "markdown.preview", "markdown.previewRight"),
+            new("Markdown", "markdown.preview", "markdown.previewRight", "markdown.previewBrowser"),
             "options.toggleWordWrap", "view.toggleZenMode", "-",
             "view.keybindings", "settings.open",
         ]),

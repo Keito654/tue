@@ -1,4 +1,5 @@
 """Markdown preview."""
+import json, os, re, sys, time, urllib.parse, urllib.request
 
 TEXT = """# 果物の一覧
 
@@ -94,3 +95,90 @@ def check_markdown_editing_and_table_formatting(c):
 | りんご |  12 |
 """
     assert c.read("edit.md") == expected, repr(c.read("edit.md"))
+
+
+def check_browser_preview_serves_markdown_and_syncs_unsaved_edits(c):
+    if sys.platform == "darwin": return
+    doc = """# ブラウザ確認
+
+<details><summary>開閉</summary><p>HTML本文</p></details>
+
+```csharp
+int n = 1;
+```
+
+```mermaid
+graph TD
+  A --> B
+```
+
+![pic](./pic.png)
+"""
+    png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x00"
+    c.write("doc.md", doc)
+    c.write_bytes("pic.png", png)
+    c.write("../bin/xdg-open", "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$0.log\"\n")
+    os.chmod(c.path("../bin/xdg-open"), 0o755)
+    os.makedirs(c.path("../empty"))
+    log = c.path("../bin/xdg-open.log")
+
+    app = c.start(".", "doc.md", env={"PATH": f"{c.path('../bin')}:{os.environ['PATH']}"})
+    app.wait("# ブラウザ確認")
+    app.press("\x0b", "B")
+    app.wait("ブラウザでプレビューを開きました")
+    end = time.time() + 10
+    while time.time() < end and not (os.path.exists(log) and os.path.getsize(log)): app.pump(0.05)
+    url = c.read("../bin/xdg-open.log").strip()
+    assert url.startswith("http://127.0.0.1:") and url.endswith("/"), repr(url)
+
+    parsed = urllib.parse.urlparse(url)
+    segments = parsed.path.strip("/").split("/")
+    token, preview_id = segments[0], segments[2]
+    origin = f"{parsed.scheme}://{parsed.netloc}"
+
+    with urllib.request.urlopen(url, timeout=5) as res:
+        assert res.status == 200
+        csp = res.headers["Content-Security-Policy"]
+        m = re.search(r"'nonce-([0-9a-f]{32})'", csp)
+        assert m, csp
+        nonce = m.group(1)
+        page = res.read().decode("utf-8")
+        assert f'<script id="initial-payload" type="application/json" nonce="{nonce}">' in page
+        assert 'id="sync-button"' in page and "<span>同期</span>" in page
+        assert f"/{token}/assets/purify.min.js" in page
+        assert f"/{token}/assets/highlight.min.js" in page
+        payload_match = re.search(rf'<script id="initial-payload" type="application/json" nonce="{nonce}">(.*?)</script>', page, re.S)
+        assert payload_match
+        initial = json.loads(payload_match.group(1))
+        assert initial["dirty"] is False
+        assert "<details><summary>開閉</summary><p>HTML本文</p></details>" in initial["html"]
+        assert "language-mermaid" in initial["html"]
+        assert "A --&gt; B" in initial["html"]
+
+    for asset in ("github-markdown-light.css", "github-markdown-dark.css", "hljs-github.min.css", "hljs-github-dark.min.css", "purify.min.js", "highlight.min.js"):
+        with urllib.request.urlopen(f"{origin}/{token}/assets/{asset}", timeout=5) as res:
+            assert res.status == 200 and len(res.read()) > 0
+
+    with urllib.request.urlopen(url + "pic.png", timeout=5) as res:
+        assert res.status == 200
+        assert res.headers["Content-Type"] == "image/png"
+        assert res.headers["Content-Security-Policy"] == "sandbox"
+        assert res.read() == png
+
+    app.press("未保存の追記 ")
+    app.wait("未保存の追記 # ブラウザ確認")
+    synced = None
+    end = time.time() + 10
+    while time.time() < end:
+        with urllib.request.urlopen(f"{origin}/{token}/api/preview/{preview_id}", timeout=5) as res:
+            assert res.status == 200
+            synced = json.loads(res.read().decode("utf-8"))
+        if synced["dirty"] is True and "未保存の追記" in synced["html"]:
+            break
+        app.pump(0.05)
+    assert synced is not None and synced["dirty"] is True and "未保存の追記" in synced["html"], repr(synced)
+
+    missing = c.start(".", "doc.md", env={"PATH": c.path("../empty")})
+    missing.wait("# ブラウザ確認")
+    missing.press("\x0b", "B")
+    missing.wait("xdg-open を実行できません")
