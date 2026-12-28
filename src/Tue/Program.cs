@@ -1,8 +1,11 @@
 using System.Text;
 using Tue.App;
 using Tue.Files;
+using Tue.Lsp;
 using Tue.Settings;
 using Tue.Text;
+
+if (args is [LspDaemon.DaemonArgument]) return LspDaemon.Run();
 
 const string help = """
     使い方: tue [オプション] [フォルダ | ファイル[:行[:列]]]...
@@ -61,7 +64,7 @@ if (shouldReuse && SingleInstance.TryOpenInExisting(settingsPath, currentDirecto
     return 0;
 
 var root = Path.GetFullPath(folder ?? currentDirectory);
-var workbench = new Workbench(root, settingsPath);
+var workbench = new Workbench(root, settingsPath) { SharedLsp = LspDaemon.ConnectAsync };
 Features.Register(workbench);
 using var instance = SingleInstance.Host(workbench);
 workbench.Post(() =>

@@ -2,6 +2,7 @@ using System.Text;
 using Tue.App;
 using Tue.Editing;
 using Tue.Files;
+using Tue.Lsp;
 using XenoAtom.Terminal;
 using XenoAtom.Terminal.Backends;
 using XenoAtom.Terminal.UI;
@@ -15,6 +16,7 @@ sealed class TestApp : IDisposable
     readonly InMemoryTerminalBackend _backend;
     readonly TerminalInstance _terminal;
     readonly KeyEncoding _keys;
+    readonly bool _ownsRoot;
 
     public TestApp(params (string Path, string Text)[] files) : this(100, 30, _ => { }, files) { }
     public TestApp(int columns, int rows, params (string Path, string Text)[] files) : this(columns, rows, _ => { }, files) { }
@@ -24,15 +26,25 @@ sealed class TestApp : IDisposable
     public TestApp(KeyEncoding keys, params (string Path, string Text)[] files) : this(keys, false, 100, 30, _ => { }, files) { }
 
     public TestApp(KeyEncoding keys, bool isMac, int columns, int rows, Action<string> prepare, params (string Path, string Text)[] files)
+        : this(keys, isMac, columns, rows, CreateTempRoot(), ownsRoot: true, sharedLsp: null, prepare, files) { }
+
+    public TestApp(string existingRoot, SharedLspConnector? sharedLsp, int columns = 100, int rows = 30)
+        : this(KeyEncoding.Vt, false, columns, rows, FileNames.Real(existingRoot), ownsRoot: false, sharedLsp, _ => { }) { }
+
+    static string CreateTempRoot()
     {
-        _keys = keys;
         // On Windows .NET makes the name six characters longer, which would take room from what stands next to it on the screen.
-        Root = (OperatingSystem.IsWindows() ? Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"tue-{Path.GetRandomFileName()[..6]}")) : Directory.CreateTempSubdirectory("tue-")).FullName;
+        var root = (OperatingSystem.IsWindows() ? Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"tue-{Path.GetRandomFileName()[..6]}")) : Directory.CreateTempSubdirectory("tue-")).FullName;
         // macOS reports the temporary folder through a link. Git and the file system then disagree about paths.
-        Root = FileNames.Real(Root);
+        return FileNames.Real(root);
+    }
+
+    TestApp(KeyEncoding keys, bool isMac, int columns, int rows, string root, bool ownsRoot, SharedLspConnector? sharedLsp, Action<string> prepare, params (string Path, string Text)[] files)
+    {
+        (_keys, Root, _ownsRoot) = (keys, root, ownsRoot);
         foreach (var (path, text) in files) Write(path, text);
         prepare(Root);
-        Workbench = new Workbench(Root, PathOf(".settings/settings.json"), isMac) { TickInterval = TimeSpan.FromMilliseconds(200), RunBackground = SlowWork() };
+        Workbench = new Workbench(Root, PathOf(".settings/settings.json"), isMac) { TickInterval = TimeSpan.FromMilliseconds(200), RunBackground = SlowWork(), SharedLsp = sharedLsp };
         Features.Register(Workbench);
         _terminal = new TerminalInstance(_backend = new InMemoryTerminalBackend(new TerminalSize(columns, rows)));
         Driver = new TerminalAppDriver(new TerminalApp(Workbench.View, _terminal, Workbench.Options));
@@ -197,7 +209,7 @@ sealed class TestApp : IDisposable
         Workbench.Quit();
         Driver.Dispose();
         _terminal.Dispose();
-        try { if (Directory.Exists(Root)) FileOperations.Delete(Root); }
+        try { if (_ownsRoot && Directory.Exists(Root)) FileOperations.Delete(Root); }
         catch (IOException) { }
     }
 

@@ -1,19 +1,24 @@
-using System.Diagnostics;
-using System.Globalization;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using Tue.Text;
 
 namespace Tue.Lsp;
 
 public enum ServerState { Starting, Ready, Failed, Stopped }
 
-/// <summary>Everything public belongs to the thread that <c>post</c> leads to.</summary>
-public sealed partial class LanguageServer
+public sealed class LspConnection(Stream input, Stream output, Func<ValueTask>? disposeAsync = null) : IAsyncDisposable
 {
-    static readonly TimeSpan LongestStart = TimeSpan.FromSeconds(30), LongestAnswer = TimeSpan.FromSeconds(10), LongestStop = TimeSpan.FromMilliseconds(300);
+    public Stream Input { get; } = input;
+    public Stream Output { get; } = output;
+    public ValueTask DisposeAsync() => disposeAsync?.Invoke() ?? ValueTask.CompletedTask;
+}
+
+public delegate Task<LspConnection> SharedLspConnector(ServerDefinition definition, string program, string root, int maxThreads, CancellationToken cancel);
+
+/// <summary>Everything public belongs to the thread that <c>post</c> leads to.</summary>
+public sealed class LanguageServer
+{
+    static readonly TimeSpan LongestStart = TimeSpan.FromSeconds(30), LongestAnswer = TimeSpan.FromSeconds(10), LongestSharedStop = TimeSpan.FromMilliseconds(600);
     /// <summary>While a server loads a project, it lets the question for problems wait.</summary>
     static readonly TimeSpan LongestDiagnosis = TimeSpan.FromMinutes(5);
     /// <summary>The server waits for the user when its command changes files that are not open.</summary>
@@ -22,25 +27,28 @@ public sealed partial class LanguageServer
     readonly string _program;
     readonly string _root;
     readonly Action<Action> _post;
+    readonly SharedLspConnector? _shared;
     readonly CancellationTokenSource _stop = new();
-    readonly StringBuilder _errors = new();
+    readonly List<(string Path, int? Version, IReadOnlyList<Diagnostic> Diagnostics)> _earlyDiagnostics = [];
     readonly Task _running;
     JsonRpc? _rpc;
     Action<IReadOnlyList<FileEdit>, Action<bool>>? _apply;
-    volatile Process? _process;
+    volatile LspProcess? _process;
+    volatile LspConnection? _activeShared;
     volatile ServerState _state;
     volatile IOException? _refusal;
 
     /// <param name="program">The path that <see cref="Programs.Find"/> found for the command.</param>
-    public LanguageServer(ServerDefinition definition, string program, string root, Action<Action> post, int maxThreads = 0)
+    public LanguageServer(ServerDefinition definition, string program, string root, Action<Action> post, int maxThreads = 0, SharedLspConnector? shared = null)
     {
-        (Definition, _program, _root, _post, MaxThreads) = (definition, program, root, post, maxThreads);
+        (Definition, _program, _root, _post, MaxThreads, _shared) = (definition, program, root, post, maxThreads, shared);
         _running = Task.Run(RunAsync);
     }
 
     public ServerDefinition Definition { get; }
     public int MaxThreads { get; }
     public string Name => Definition.Name;
+    public bool IsShared => _shared is not null;
     public ServerState State { get => _state; private set => _state = value; }
     public string Problem { get; private set; } = "";
     public ServerCapabilities Capabilities { get; private set; } = ServerCapabilities.None;
@@ -62,9 +70,24 @@ public sealed partial class LanguageServer
     public void Kill()
     {
         State = ServerState.Stopped;
-        if (_process is { } running) Kill(running);
+        if (_process is { } running) running.Kill();
         _stop.Cancel();
-        if (_process is { } started) Kill(started);
+        if (_process is { } started) started.Kill();
+        if (_shared is not null)
+        {
+            _rpc?.End(new("言語サーバーを終了しました"));
+            if (_activeShared is { } conn) _ = conn.DisposeAsync();
+        }
+    }
+
+    public async Task RestartSharedAsync()
+    {
+        if (_shared is not null && _rpc is { HasEnded: false } rpc)
+        {
+            try { await rpc.RequestAsync(LspMultiplexer.RestartMethod, null, _ => true, LongestSharedStop).ConfigureAwait(false); }
+            catch (Exception e) when (e is IOException or OperationCanceledException) { }
+        }
+        await StopAsync().ConfigureAwait(false);
     }
 
     async Task RunAsync()
@@ -72,21 +95,29 @@ public sealed partial class LanguageServer
         string problem;
         try
         {
-            using var process = _process = Launch();
-            try
+            if (_shared is { } shared)
             {
-                if (_stop.IsCancellationRequested) return;
-                problem = await TalkAsync(process).ConfigureAwait(false);
+                problem = await TalkSharedAsync(shared).ConfigureAwait(false);
             }
-            finally
+            else
             {
-                _process = null;
-                Kill(process);
+                using var process = _process = LspProcess.Start(Definition, _program, _root, MaxThreads);
+                try
+                {
+                    if (_stop.IsCancellationRequested) return;
+                    problem = await TalkDirectAsync(process).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (_stop.IsCancellationRequested) { return; }
+                catch (Exception e) { problem = process.FormatProblem(e.Message); }
+                finally
+                {
+                    _process = null;
+                    process.Kill();
+                }
             }
         }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested) { return; }
         catch (Exception e) { problem = e.Message; }
-        lock (_errors) problem = $"{problem}\n\n{OtherControls().Replace(_errors.ToString(), "")}".Trim();
         Become(ServerState.Failed, () => Problem = problem);
     }
 
@@ -98,95 +129,111 @@ public sealed partial class LanguageServer
         StateChanged?.Invoke();
     });
 
-    Process Launch()
+    void BecomeReady(ServerCapabilities capabilities) => _post(() =>
     {
-        var start = new ProcessStartInfo(_program, Definition.Command.Skip(1))
-        {
-            WorkingDirectory = _root, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
-        };
-        start.Environment["NO_COLOR"] = "1";
-        // The scripts of npm start "node" by its name. The opened folder must not be able to supply it.
-        start.Environment["NoDefaultCurrentDirectoryInExePath"] = "1";
-        start.Environment["PATH"] = string.Join(Path.PathSeparator, Programs.Folders);
-        if (MaxThreads > 0)
-        {
-            var threads = MaxThreads.ToString(CultureInfo.InvariantCulture);
-            start.Environment["GOMAXPROCS"] = threads;
-            start.Environment["RAYON_NUM_THREADS"] = threads;
-            start.Environment["OMP_NUM_THREADS"] = threads;
-            start.Environment["UV_THREADPOOL_SIZE"] = threads;
-            if (Path.GetFileNameWithoutExtension(_program).Equals("clangd", StringComparison.OrdinalIgnoreCase)
-                && !Definition.Command.Skip(1).Any(a => a.StartsWith("-j", StringComparison.Ordinal)))
-                start.ArgumentList.Add($"-j={threads}");
-        }
-        if (Definition.Env is { } env)
-            foreach (var (name, value) in env)
-                if (name != "NoDefaultCurrentDirectoryInExePath") start.Environment[name] = value;
-        return Process.Start(start)!;
-    }
+        if (State == ServerState.Stopped) return;
+        Capabilities = capabilities;
+        State = ServerState.Ready;
+        StateChanged?.Invoke();
+        if (_earlyDiagnostics.Count == 0) return;
+        foreach (var (path, version, diagnostics) in _earlyDiagnostics) Reported?.Invoke(path, version, diagnostics);
+        _earlyDiagnostics.Clear();
+    });
 
-    async Task<string> TalkAsync(Process process)
+    async Task<string> TalkDirectAsync(LspProcess process)
     {
-        var errors = KeepErrorsAsync(process.StandardError);
-        var rpc = _rpc = new JsonRpc(process.StandardOutput.BaseStream, process.StandardInput.BaseStream) { OnRequest = Answer, OnNotification = OnNotification };
+        var rpc = _rpc = new JsonRpc(process.Input, process.Output) { OnRequest = Answer, OnNotification = OnNotification };
         var connection = rpc.RunAsync();
         // A process that the server started may keep the output open after the server is gone.
-        _ = process.WaitForExitAsync().ContinueWith(_ => Task.Delay(LongestStop).ContinueWith(_ => rpc.End(new("言語サーバーが終了しました")), TaskScheduler.Default), TaskScheduler.Default);
+        _ = process.Process.WaitForExitAsync().ContinueWith(_ => Task.Delay(LspProcess.LongestStop).ContinueWith(_ => rpc.End(new("言語サーバーが終了しました")), TaskScheduler.Default), TaskScheduler.Default);
         try
         {
             ServerCapabilities capabilities;
             try { capabilities = await rpc.RequestAsync("initialize", Introduction(), Protocol.ReadCapabilities, LongestStart, _stop.Token).ConfigureAwait(false); }
-            catch (IOException e) when (rpc.HasEnded) { return await ReasonAsync(process, errors, e).ConfigureAwait(false); }
+            catch (IOException e) when (rpc.HasEnded) { return await process.FormatProblemAsync(e).ConfigureAwait(false); }
             rpc.Notify("initialized", new JsonObject());
             if (Definition.Settings is { } settings) rpc.Notify("workspace/didChangeConfiguration", new JsonObject { ["settings"] = JsonNode.Parse(settings) });
-            Become(ServerState.Ready, () => Capabilities = capabilities);
-            return await ReasonAsync(process, errors, await connection.WaitAsync(_stop.Token).ConfigureAwait(false)).ConfigureAwait(false);
+            BecomeReady(capabilities);
+            return await process.FormatProblemAsync(await connection.WaitAsync(_stop.Token).ConfigureAwait(false)).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
-            using var patience = new CancellationTokenSource(LongestStop);
+            process.PrepareStop();
+            using var patience = new CancellationTokenSource(LspProcess.LongestStop);
             try
             {
-                await rpc.RequestAsync("shutdown", null, _ => true, LongestStop, patience.Token).ConfigureAwait(false);
+                await rpc.RequestAsync("shutdown", null, _ => true, LspProcess.LongestStop, patience.Token).ConfigureAwait(false);
                 rpc.Notify("exit", null);
                 rpc.End(new("言語サーバーを終了しました"));
-                await process.WaitForExitAsync(patience.Token).ConfigureAwait(false);
+                await process.Process.WaitForExitAsync(patience.Token).ConfigureAwait(false);
             }
-            catch (Exception e) when (e is IOException or OperationCanceledException) { /* It is killed instead. */ }
+            catch (Exception e) when (e is IOException or OperationCanceledException) { }
             throw;
         }
     }
 
-    static async Task<string> ReasonAsync(Process process, Task errors, IOException end)
+    async Task<string> TalkSharedAsync(SharedLspConnector connector)
     {
-        await Task.WhenAny(Task.WhenAll(process.WaitForExitAsync(), errors), Task.Delay(LongestStop)).ConfigureAwait(false);
-        return process.HasExited ? $"言語サーバーが終了しました (終了コード {process.ExitCode})" : end.Message;
-    }
-
-    static void Kill(Process process)
-    {
-        try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
-        catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException or System.ComponentModel.Win32Exception or AggregateException) { /* It ended meanwhile. */ }
-    }
-
-    async Task KeepErrorsAsync(StreamReader from)
-    {
-        const int longest = 4000;
-        var part = new char[1024];
-        try
+        for (var attempt = 0; ; attempt++)
         {
-            while (await from.ReadAsync(part).ConfigureAwait(false) is > 0 and var read)
-                lock (_errors)
+            _stop.Token.ThrowIfCancellationRequested();
+            await using var conn = _activeShared = await connector(Definition, _program, _root, MaxThreads, _stop.Token).ConfigureAwait(false);
+            try
+            {
+                var attached = false;
+                string? endedProblem = null;
+                var rpc = _rpc = new JsonRpc(conn.Input, conn.Output)
                 {
-                    _errors.Append(part, 0, read);
-                    if (_errors.Length > longest) _errors.Remove(0, _errors.Length - longest);
+                    OnRequest = Answer,
+                    OnNotification = (method, parameters) =>
+                    {
+                        if (method == LspMultiplexer.AttachedMethod) attached = true;
+                        else if (method == LspMultiplexer.ServerEndedMethod
+                            && parameters.ValueKind == JsonValueKind.Object
+                            && parameters.TryGetProperty("problem", out var problem)
+                            && problem.ValueKind == JsonValueKind.String)
+                            endedProblem = problem.GetString();
+                        else OnNotification(method, parameters);
+                    },
+                };
+                var connection = rpc.RunAsync();
+                try
+                {
+                    ServerCapabilities capabilities;
+                    try { capabilities = await rpc.RequestAsync("initialize", Introduction(), Protocol.ReadCapabilities, LongestStart, _stop.Token).ConfigureAwait(false); }
+                    catch (IOException e) when (rpc.HasEnded)
+                    {
+                        await connection.ConfigureAwait(false);
+                        if (endedProblem is not null) return endedProblem;
+                        if (!attached && attempt < 5 && !_stop.IsCancellationRequested)
+                        {
+                            await Task.Delay(25 * (attempt + 1), _stop.Token).ConfigureAwait(false);
+                            continue;
+                        }
+                        return e.Message;
+                    }
+                    rpc.Notify("initialized", new JsonObject());
+                    if (Definition.Settings is { } settings) rpc.Notify("workspace/didChangeConfiguration", new JsonObject { ["settings"] = JsonNode.Parse(settings) });
+                    BecomeReady(capabilities);
+                    var end = await connection.WaitAsync(_stop.Token).ConfigureAwait(false);
+                    return endedProblem ?? end.Message;
                 }
+                catch (OperationCanceledException)
+                {
+                    using var patience = new CancellationTokenSource(LongestSharedStop);
+                    try
+                    {
+                        await rpc.RequestAsync("shutdown", null, _ => true, LongestSharedStop, patience.Token).ConfigureAwait(false);
+                        rpc.Notify("exit", null);
+                        rpc.End(new("言語サーバーを終了しました"));
+                    }
+                    catch (Exception e) when (e is IOException or OperationCanceledException) { rpc.End(new("言語サーバーを終了しました")); }
+                    throw;
+                }
+            }
+            finally { _activeShared = null; }
         }
-        catch (Exception e) when (e is IOException or ObjectDisposedException) { /* The process is gone. */ }
     }
-
-    [GeneratedRegex(@"\e\[[0-9;?]*[A-Za-z]|[\x00-\x08\x0b-\x1f\x7f]")]
-    private static partial Regex OtherControls();
 
     JsonObject Introduction() => new()
     {
@@ -253,7 +300,11 @@ public sealed partial class LanguageServer
     void OnNotification(string method, JsonElement parameters)
     {
         if (method != "textDocument/publishDiagnostics" || Protocol.ReadPublished(parameters) is not ({ } path, var version, var diagnostics)) return;
-        _post(() => { if (State == ServerState.Ready) Reported?.Invoke(path, version, diagnostics); });
+        _post(() =>
+        {
+            if (State == ServerState.Ready) Reported?.Invoke(path, version, diagnostics);
+            else if (State == ServerState.Starting) _earlyDiagnostics.Add((path, version, diagnostics));
+        });
     }
 
     static JsonObject Named(string uri) => new() { ["uri"] = uri };

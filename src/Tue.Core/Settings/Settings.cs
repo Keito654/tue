@@ -228,6 +228,7 @@ public sealed record MarkdownSettings
 public sealed record LspSettings
 {
     public bool Enabled { get; init; } = true;
+    public bool Shared { get; init; } = true;
     public int IdleTimeout { get; init => field = Math.Max(value, 0); } = 60;
     public int MaxThreads { get; init => field = Math.Max(value, 0); }
     /// <summary>Servers by name. One with the name of a built-in server replaces the parts that it states.</summary>

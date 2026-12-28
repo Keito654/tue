@@ -54,12 +54,15 @@ sealed class LanguageServers
 
     void Snapshot() => _running = [.. _servers.Values];
 
+    SharedLspConnector? SharedConnector => _workbench.Settings.Lsp.Shared ? _workbench.SharedLsp : null;
+
     void Configure()
     {
         (_definitions, var error) = ServerCatalog.Merge(_workbench.Settings.Lsp);
         if (error is not null) _workbench.Error(error);
+        var isShared = SharedConnector is not null;
         foreach (var server in _servers.Values.ToArray())
-            if (!_workbench.Settings.Lsp.Enabled || server.MaxThreads != _workbench.Settings.Lsp.MaxThreads
+            if (!_workbench.Settings.Lsp.Enabled || server.IsShared != isShared || server.MaxThreads != _workbench.Settings.Lsp.MaxThreads
                 || _definitions.FirstOrDefault(d => d.Name == server.Name)?.RunsLike(server.Definition) != true) Stop(server);
         _choices = [];
         Sync();
@@ -105,9 +108,17 @@ sealed class LanguageServers
 
     public void Restart(Document document)
     {
-        if (ServerOf(document) is { } server) Stop(server);
+        if (ServerOf(document) is not { } server) return;
+        _unusedSince.Remove(server);
+        if (_servers.GetValueOrDefault(server.Name) == server)
+        {
+            _servers.Remove(server.Name);
+            Snapshot();
+        }
         _choices = [];
-        Sync();
+        Forget(server);
+        if (server.IsShared) _workbench.Start(async () => { await server.RestartSharedAsync().ConfigureAwait(false); return true; }, _ => Sync());
+        else { _ = server.StopAsync(); Sync(); }
     }
 
     void Sync()
@@ -161,7 +172,7 @@ sealed class LanguageServers
 
     void Launch(ServerDefinition definition, string program)
     {
-        var server = _servers[definition.Name] = new(definition, program, _workbench.Root, _workbench.Post, _workbench.Settings.Lsp.MaxThreads);
+        var server = _servers[definition.Name] = new(definition, program, _workbench.Root, _workbench.Post, _workbench.Settings.Lsp.MaxThreads, SharedConnector);
         Snapshot();
         server.StateChanged += () =>
         {

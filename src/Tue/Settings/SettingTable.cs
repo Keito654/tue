@@ -115,6 +115,7 @@ static class SettingTable
         new("言語サーバー",
             new SettingSection("言語サーバー",
                 Toggle("lsp.enabled", "言語サーバー", "options.toggleLSP"),
+                Toggle("lsp.shared", "複数の画面でサーバーを共有"),
                 Number("lsp.idleTimeout", "使わないサーバーを止める秒数"),
                 Number("lsp.maxThreads", "サーバーのスレッド数の上限"),
                 Toggle("autocomplete.signatureHelp", "入力中に引数の説明を表示"),
