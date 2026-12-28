@@ -11,6 +11,7 @@ public sealed class LspMultiplexer
     internal const string AttachedMethod = "$/tue/attached";
     internal const string ServerEndedMethod = "$/tue/serverEnded";
     internal const string RestartMethod = "$/tue/restart";
+    internal const string RestartedMethod = "$/tue/restarted";
 
     static readonly TimeSpan LongestStart = TimeSpan.FromSeconds(30);
     static readonly TimeSpan FlushTimeout = TimeSpan.FromMilliseconds(500);
@@ -103,7 +104,8 @@ public sealed class LspMultiplexer
                     var read = await reader.ReadAsync(cancel).ConfigureAwait(false);
                     var buffer = read.Buffer;
                     while (JsonRpc.Take(ref buffer) is { } message)
-                        await onMessage(message).ConfigureAwait(false);
+                        try { await onMessage(message).ConfigureAwait(false); }
+                        catch (Exception e) when (JsonRpc.IsMalformed(e)) { /* The messages after it still count. */ }
                     if (read.IsCompleted && buffer.Length > 0) return JsonRpc.Unreadable(buffer);
                     reader.AdvanceTo(buffer.Start, buffer.End);
                     if (read.IsCompleted) return new IOException("言語サーバーとの接続が切れました");
@@ -539,7 +541,7 @@ public sealed class LspMultiplexer
         await StopUpstreamAsync().ConfigureAwait(false);
         client.Channel.Send(new JsonObject { ["id"] = replyId, ["result"] = true });
         foreach (var other in others)
-            other.Channel.Send(new JsonObject { ["method"] = ServerEndedMethod, ["params"] = new JsonObject { ["problem"] = "言語サーバーを再起動しました" } });
+            other.Channel.Send(new JsonObject { ["method"] = RestartedMethod });
         await Task.WhenAll([client.Channel.FlushAndCloseAsync(), .. others.Select(o => o.Channel.FlushAndCloseAsync())]).ConfigureAwait(false);
         _done.TrySetResult();
     }

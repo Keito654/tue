@@ -770,7 +770,7 @@ JSON として読めないときは、ステータスバーに理由を表示し
 | `markdown.editing` | `false` | Markdown ファイル編集時の整形、リスト編集、テーブル整形を有効にする |
 | `markdown.wrapWidth` | `80` | Markdown プレビューの行の最大の幅 |
 | `lsp.enabled` | `true` | 言語サーバーを使う |
-| `lsp.shared` | `true` | 同じフォルダを開く複数の tue で言語サーバーを共有する |
+| `lsp.shared` | `true` | 同じフォルダを開く複数の tue で言語サーバーを共有する。1つの tue で再起動すると、ほかの tue も新しいサーバーにつながる |
 | `lsp.idleTimeout` | `60` | 対応するタブをすべて閉じてから言語サーバーを止めるまでの秒数。`0` は止めない |
 | `lsp.maxThreads` | `0` | 言語サーバーが使うスレッド数の上限の目安。`0` は制限しない |
 | `lsp.servers` | `{}` | 言語サーバーの追加と変更 |

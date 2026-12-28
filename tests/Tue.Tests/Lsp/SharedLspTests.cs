@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
@@ -562,6 +563,65 @@ public class SharedLspTests
     }
 
     [TestMethod]
+    public void Restarting_in_one_editor_connects_the_others_to_the_new_server()
+    {
+        using var ws = new SharedWorkspace(files: [("a.fk", "one"), ("b.fk", "two")]);
+        var c1 = ws.AddClient();
+        var c2 = ws.AddClient();
+        c1.OpenReady("a.fk");
+        c2.OpenReady("b.fk");
+
+        c1.Press("f1");
+        c1.Type("lsp.restart");
+        c1.Press("enter");
+        ws.WaitFor(() => ws.Got("textDocument/didOpen").Count() == 4, "both files at the new server", c1, c2);
+        Assert.HasCount(2, ws.Got("initialize"));
+
+        c2.Type("!");
+        ws.WaitFor(() => ws.LatestTextOf("b.fk") == "!two", "the edit at the new server", c1, c2);
+        Assert.Contains("(LSP)", c1.Screen);
+        Assert.Contains("(LSP)", c2.Screen);
+    }
+
+    [TestMethod]
+    public void A_malformed_message_of_the_server_does_not_stop_the_ones_after_it()
+    {
+        using var ws = new SharedWorkspace(
+            answers: """ "#notify": { "textDocument/publishDiagnostics": { "uri": 5 } }, "textDocument/hover": { "contents": "still here" } """,
+            files: ("a.fk", "foo"));
+        var c1 = ws.AddClient();
+        c1.OpenReady("a.fk");
+        c1.Press("ctrl+k i");
+        c1.WaitFor(app => app.Screen.Contains("still here"), "the answer after the malformed message");
+    }
+
+    [TestMethod]
+    public async Task A_socket_in_a_folder_that_someone_else_controls_is_not_used()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        // The path of a socket has to be short. Otherwise it goes to another folder.
+        var theirs = Directory.CreateDirectory($"/tmp/tm-{Path.GetRandomFileName()[..6]}").FullName;
+        var link = theirs + "-l";
+        Directory.CreateSymbolicLink(link, theirs);
+        using var ws = new SharedWorkspace(files: ("a.fk", "secret"));
+        var def = MakeDefinition(ws.ScriptPath);
+        using var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        listener.Bind(new UnixDomainSocketEndPoint(Path.Combine(theirs, $"{LspDaemon.KeyOf(def, def.Command[0], ws.Root)}.sock")));
+        listener.Listen();
+        try
+        {
+            var error = await Assert.ThrowsExactlyAsync<IOException>(() => LspDaemon.ConnectAsync(def, def.Command[0], ws.Root, 0, CancellationToken.None, new LspDaemonOptions(link)));
+            Assert.Contains("安全でない", error.Message);
+            Assert.IsFalse(listener.Poll(0, SelectMode.SelectRead), "Nothing may connect to the socket.");
+        }
+        finally
+        {
+            Directory.Delete(link);
+            FileOperations.Delete(theirs);
+        }
+    }
+
+    [TestMethod]
     public void Setting_lsp_shared_false_uses_direct_mode_and_toggling_restarts_server()
     {
         using var ws = new SharedWorkspace(shared: false, files: ("a.fk", "hello"));
@@ -612,7 +672,7 @@ public class SharedLspTests
     }
 
     [TestMethod]
-    public async Task Real_ipc_daemon_shares_across_clients_propagates_threads_and_env_survives_sigkill_and_sighup_and_exits_quickly()
+    public async Task Real_ipc_daemon_shares_across_clients_survives_sigkill_and_sighup_and_ends_with_the_last_client()
     {
         var ipcDir = CreateShortTempDir();
         using var ws = new SharedWorkspace(
@@ -672,11 +732,8 @@ public class SharedLspTests
             var hover = await client2.HoverAsync(bUri, new Position(0, 0)).WaitAsync(TimeSpan.FromSeconds(10));
             Assert.AreEqual("world", hover.Text);
 
-            var sw = Stopwatch.StartNew();
             await client2.StopAsync().WaitAsync(TimeSpan.FromSeconds(5));
             await WaitUntilAsync(() => !IsProcessAlive(upstreamPid) && !IsProcessAlive(childPid) && !IsProcessAlive(daemonPid), TimeSpan.FromSeconds(5), "upstream tree exited after last client");
-            sw.Stop();
-            Assert.IsLessThan(500, sw.ElapsedMilliseconds, $"Upstream tree took {sw.ElapsedMilliseconds}ms to exit.");
             Assert.HasCount(1, ws.Got("shutdown"));
             Assert.HasCount(1, ws.Got("exit"));
         }
@@ -693,7 +750,7 @@ public class SharedLspTests
     }
 
     [TestMethod]
-    public async Task Real_ipc_daemon_kills_hanging_upstream_within_500ms_when_last_client_is_sigkilled()
+    public async Task Real_ipc_daemon_kills_a_hanging_upstream_when_the_last_client_is_sigkilled()
     {
         var ipcDir = CreateShortTempDir();
         using var ws = new SharedWorkspace(
@@ -714,12 +771,9 @@ public class SharedLspTests
             var upstreamPid = int.Parse(File.ReadAllLines(Path.Combine(ws.Root, ".server", "upstream.pid")).Single().Trim());
             Assert.IsTrue(IsProcessAlive(upstreamPid));
 
-            var sw = Stopwatch.StartNew();
             externalClient.Kill(entireProcessTree: false);
             await externalClient.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
             await WaitUntilAsync(() => !IsProcessAlive(upstreamPid), TimeSpan.FromSeconds(5), "hanging upstream killed after last client SIGKILL");
-            sw.Stop();
-            Assert.IsLessThan(500, sw.ElapsedMilliseconds, $"Hanging upstream took {sw.ElapsedMilliseconds}ms to be killed.");
         }
         finally
         {

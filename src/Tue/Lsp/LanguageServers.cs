@@ -180,7 +180,8 @@ sealed class LanguageServers
         Snapshot();
         server.StateChanged += () =>
         {
-            if (server.State == ServerState.Failed) Forget(server);
+            if (server is { State: ServerState.Failed, WasRestarted: true }) Stop(server);
+            else if (server.State == ServerState.Failed) Forget(server);
             Sync();
             OnProblemsChanged();
         };

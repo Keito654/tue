@@ -35,6 +35,7 @@ public sealed class LanguageServer
     volatile LspProcess? _process;
     volatile LspConnection? _activeShared;
     volatile ServerState _state;
+    volatile bool _wasRestarted;
     volatile IOException? _refusal;
 
     /// <param name="program">The path that <see cref="Programs.Find"/> found for the command.</param>
@@ -49,6 +50,8 @@ public sealed class LanguageServer
     public string Name => Definition.Name;
     public bool IsShared => _shared is not null;
     public ServerState State { get => _state; private set => _state = value; }
+    /// <summary>True when another window restarted the shared server, so that this one only has to connect again.</summary>
+    public bool WasRestarted => _wasRestarted;
     public string Problem { get; private set; } = "";
     public ServerCapabilities Capabilities { get; private set; } = ServerCapabilities.None;
 
@@ -194,6 +197,7 @@ public sealed class LanguageServer
                     OnNotification = (method, parameters) =>
                     {
                         if (method == LspMultiplexer.AttachedMethod) attached = true;
+                        else if (method == LspMultiplexer.RestartedMethod) _wasRestarted = true;
                         else if (method == LspMultiplexer.ServerEndedMethod
                             && parameters.ValueKind == JsonValueKind.Object
                             && parameters.TryGetProperty("problem", out var problem)

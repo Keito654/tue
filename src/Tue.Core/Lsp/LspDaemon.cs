@@ -109,9 +109,7 @@ public static class LspDaemon
         var key = KeyOf(definition, program, root, maxThreads);
         var (ipcDir, endpoint, lockPath) = ResolveEndpoint(key, options?.IpcDirectory);
 
-        if (await TryConnectDirectAsync(endpoint, FastConnectTimeout, cancel).ConfigureAwait(false) is { } existing)
-            return existing;
-
+        // Anyone can create folders in /tmp. The text of the files must not go to a socket of another user.
         EnsurePrivateDirectory(ipcDir);
         if (!OperatingSystem.IsWindows())
             EnsurePrivateDirectory(Path.GetDirectoryName(endpoint)!);

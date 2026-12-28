@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
+using Microsoft.Win32.SafeHandles;
 
 namespace Tue.Lsp;
 
@@ -15,10 +16,12 @@ internal sealed partial class LspProcess : IDisposable
     readonly List<Process> _descendants = [];
     readonly StringBuilder _errors = new();
     readonly Task _errorReader;
+    readonly SafeFileHandle? _job;
 
     LspProcess(Process process)
     {
         Process = process;
+        if (OperatingSystem.IsWindows()) _job = JobOf(process);
         _errorReader = KeepErrorsAsync(process.StandardError);
     }
 
@@ -102,6 +105,8 @@ internal sealed partial class LspProcess : IDisposable
     {
         try { if (!Process.HasExited) Process.Kill(entireProcessTree: true); }
         catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException or Win32Exception or AggregateException) { }
+        try { if (_job is not null) TerminateJobObject(_job, 1); }
+        catch (ObjectDisposedException) { }
 
         Process[] tracked;
         lock (_gate)
@@ -120,7 +125,18 @@ internal sealed partial class LspProcess : IDisposable
     public void Dispose()
     {
         Kill();
+        _job?.Dispose();
         Process.Dispose();
+    }
+
+    /// <summary>On Windows nothing leads from a process that has exited to the ones that it started. A job still knows them.</summary>
+    static SafeFileHandle? JobOf(Process process)
+    {
+        var job = CreateJobObject(0, null);
+        try { if (!job.IsInvalid && AssignProcessToJobObject(job, process.SafeHandle)) return job; }
+        catch (InvalidOperationException) { }
+        job.Dispose();
+        return null;
     }
 
     static List<int> SnapshotDescendantPids(int rootPid)
@@ -250,4 +266,15 @@ internal sealed partial class LspProcess : IDisposable
 
     [DllImport("libc")]
     static extern int kill(int pid, int sig);
+
+    [DllImport("kernel32.dll", EntryPoint = "CreateJobObjectW", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    static extern SafeFileHandle CreateJobObject(nint attributes, string? name);
+
+    [DllImport("kernel32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool AssignProcessToJobObject(SafeFileHandle job, SafeProcessHandle process);
+
+    [DllImport("kernel32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool TerminateJobObject(SafeFileHandle job, uint exitCode);
 }
