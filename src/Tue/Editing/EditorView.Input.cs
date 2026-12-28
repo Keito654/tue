@@ -1,4 +1,5 @@
 using Tue.App;
+using Tue.Markdown;
 using Tue.Text;
 using XenoAtom.Terminal;
 using XenoAtom.Terminal.UI;
@@ -48,14 +49,27 @@ sealed partial class EditorView
             case TerminalKey.End: Move(s => LineEnd(s.Caret), shift); break;
             case TerminalKey.Enter when GapOver(Caret.Line) is { } gap: Decorations.OpenGap(gap); break;
             case TerminalKey.Enter when Document.IsReadOnly: Decorations.Activate(Caret.Line); break;
-            case TerminalKey.Enter: Edit((buffer, s) => LineEdits.NewLine(buffer, s, Document.Indentation, Settings().AutoIndent)); break;
+            case TerminalKey.Enter:
+                Edit((buffer, s) => (UsesMarkdownEditing() ? MarkdownEdits.TryEnter(buffer, s, Document.Indentation, Settings().AutoIndent, shift) : null)
+                    ?? LineEdits.NewLine(buffer, s, Document.Indentation, Settings().AutoIndent));
+                break;
             case TerminalKey.Backspace when word: DeleteWordLeft(); break;
-            case TerminalKey.Backspace: Edit((buffer, s) => LineEdits.Delete(buffer, s, DoomedBefore)); break;
+            case TerminalKey.Backspace:
+                Edit((buffer, s) => (UsesMarkdownEditing() ? MarkdownEdits.TryBackspace(buffer, s, TabSize) : null)
+                    ?? LineEdits.Delete(buffer, s, DoomedBefore));
+                break;
             case TerminalKey.Delete when word: DeleteWordRight(); break;
             case TerminalKey.Delete: DeleteTo(NextInText); break;
-            case TerminalKey.Tab when shift: Edit((buffer, s) => LineEdits.Outdent(buffer, s, Document.Indentation)); break;
-            case TerminalKey.Tab when _selections.Any(s => s.Span.Start.Line != s.Span.End.Line): Edit((buffer, s) => LineEdits.Indent(buffer, s, Document.Indentation)); break;
-            case TerminalKey.Tab: Edit((buffer, selections) => buffer.EditEach(selections, s => Selection.At(buffer.Replace(s.Span, TabText(s.Span.Start))), typing: true)); break;
+            case TerminalKey.Tab when shift:
+                Edit((buffer, s) => (UsesMarkdownEditing() ? MarkdownEdits.TryIndent(buffer, s, Document.Indentation, outdent: true) : null)
+                    ?? LineEdits.Outdent(buffer, s, Document.Indentation));
+                break;
+            case TerminalKey.Tab:
+                Edit((buffer, s) => (UsesMarkdownEditing() ? MarkdownEdits.TryIndent(buffer, s, Document.Indentation, outdent: false) : null)
+                    ?? (s.Any(sel => sel.Span.Start.Line != sel.Span.End.Line)
+                        ? LineEdits.Indent(buffer, s, Document.Indentation)
+                        : buffer.EditEach(s, sel => Selection.At(buffer.Replace(sel.Span, TabText(sel.Span.Start))), typing: true)));
+                break;
             case TerminalKey.Escape when CallHint is not null: CallHint = null; CallHintClosed?.Invoke(); break;
             case TerminalKey.Escape when _mark is not null: _mark = null; break;
             case TerminalKey.Escape when _selections.Count > 1: Select(Selection, onGap: true); break;

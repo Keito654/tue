@@ -135,7 +135,16 @@ sealed class Refactoring
 
     void Format(EditorView editor, string feature, Func<EditorView, TextSpan?[]> parts)
     {
-        if (_servers.Get(editor.Document, feature) is not { } known) return;
+        var builtIn = _workbench.BuiltInFormatter is { } f && f.CanFormat(editor.Document) ? f : (DocumentFormatter?)null;
+        if (_servers.Get(editor.Document, feature, isQuiet: builtIn is not null) is not { } known)
+        {
+            if (builtIn is { } fallback)
+            {
+                var changed = fallback.Format(editor, feature == "documentRangeFormatting");
+                _workbench.Info(changed ? "整形しました" : "整形する場所はありませんでした");
+            }
+            return;
+        }
         var (buffer, version) = (editor.Document.Buffer, editor.Document.Buffer.Version);
         var answers = Task.WhenAll(parts(editor).Select(part => known.Server.FormatAsync(known.Uri, editor.Document.Indentation, part)));
         _workbench.Start(() => answers, edits =>

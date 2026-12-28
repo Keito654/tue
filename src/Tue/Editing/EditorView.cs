@@ -86,6 +86,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
 
     public Func<RowMap>? RowSource { get; set; }
     public Func<bool> IsActive { get; set; } = () => false;
+    public Func<bool> UsesMarkdownEditing { get; set; } = () => false;
 
     public event Action<EditorView>? Moved;
     /// <summary>Raised when the view comes on the screen or may have another size.</summary>

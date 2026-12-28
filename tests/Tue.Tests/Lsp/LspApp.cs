@@ -12,22 +12,22 @@ sealed class LspApp : IDisposable
         """;
 
     /// <param name="answers">The script of the server, without its braces and "capabilities".</param>
-    public LspApp(string answers = "", string capabilities = AllFeatures, string sync = "2", params (string Path, string Text)[] files)
+    public LspApp(string answers = "", string capabilities = AllFeatures, string sync = "2", string languages = """{ ".fk": "fake" }""", params (string Path, string Text)[] files)
     {
         App = new TestApp(100, 30, root =>
         {
             Directory.CreateDirectory(Path.Combine(root, ".server"));
             File.WriteAllText(Path.Combine(root, ".server", "script"), $$"""{ "capabilities": { "textDocumentSync": {{sync}}, {{capabilities}} } {{(answers.Length > 0 ? "," : "")}} {{answers.Replace("$root", Tue.Lsp.DocumentUri.From(root))}} }""");
-            WriteSettings(root);
+            WriteSettings(root, languages);
         }, files);
         App.Workbench.ShowSidebar(false);
     }
 
-    void WriteSettings(string root)
+    void WriteSettings(string root, string languages)
     {
         Directory.CreateDirectory(Path.Combine(root, ".settings"));
         var command = new JsonArray([.. FakeServer.CommandFor(Path.Combine(root, ".server", "script")).Select(part => JsonValue.Create(part))]);
-        File.WriteAllText(Path.Combine(root, ".settings", "settings.json"), $$"""{ "lsp": { "servers": { "fake": { "command": {{command.ToJsonString()}}, "languages": { ".fk": "fake" }, "initializationOptions": { "o": 1 }, "settings": { "a": { "b": 2 } } } } } }""");
+        File.WriteAllText(Path.Combine(root, ".settings", "settings.json"), $$"""{ "lsp": { "servers": { "fake": { "command": {{command.ToJsonString()}}, "languages": {{languages}}, "initializationOptions": { "o": 1 }, "settings": { "a": { "b": 2 } } } } } }""");
     }
 
     public TestApp App { get; }
