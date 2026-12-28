@@ -39,6 +39,24 @@ public sealed partial class GitRepository(string root)
         return null;
     }
 
+    public static string? ResolveGitDirectory(string repoRoot)
+    {
+        if (string.IsNullOrEmpty(repoRoot)) return null;
+        if (Environment.GetEnvironmentVariable("GIT_DIR") is { Length: > 0 } gitDirEnv) return NormalizeDrive(Path.GetFullPath(gitDirEnv, repoRoot));
+        var dotGit = Path.Combine(repoRoot, ".git");
+        if (Directory.Exists(dotGit)) return NormalizeDrive(dotGit);
+        if (File.Exists(dotGit))
+        {
+            try
+            {
+                if (File.ReadLines(dotGit).FirstOrDefault() is { } line && line.StartsWith("gitdir:", StringComparison.Ordinal) && line["gitdir:".Length..].Trim() is { Length: > 0 } gitDir)
+                    return NormalizeDrive(Path.GetFullPath(gitDir, repoRoot));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+        return null;
+    }
+
     /// <summary>Git reports the root with links resolved. Keeping the way the user came in gives a file the same path everywhere in the editor.</summary>
     static string? RootAbove(string folder, string prefix)
     {

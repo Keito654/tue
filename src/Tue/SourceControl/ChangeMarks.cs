@@ -9,20 +9,25 @@ namespace Tue.SourceControl;
 
 sealed class ChangeMarks
 {
+    sealed record StagedCache(string TargetPath, string Stamp, byte[]? Bytes);
+
     sealed class Entry(Workbench workbench)
     {
         public bool? IsTracked;
         public int Latest;
+        public volatile StagedCache? Cached;
         public readonly Debounce Typing = new(workbench, 200);
     }
 
     readonly Workbench _workbench;
     readonly ConditionalWeakTable<Document, Entry> _entries = [];
+    int _epoch;
 
     public ChangeMarks(Workbench workbench, RepositoryModel model)
     {
         _workbench = workbench;
-        model.Changed += UpdateVisible;
+        model.Changed += () => { Interlocked.Increment(ref _epoch); UpdateVisible(); };
+        workbench.FilesChanged += () => Interlocked.Increment(ref _epoch);
         workbench.ActiveEditorChanged += UpdateVisible;
     }
 
@@ -40,7 +45,7 @@ sealed class ChangeMarks
         if (document is not { IsReadOnly: false, Path: { } path }) return;
         var entry = _entries.GetValue(document, Watch);
         var (request, version, lines) = (++entry.Latest, document.Buffer.Version, document.Buffer.Lines.ToArray());
-        _workbench.Start(() => ComputeAsync(path, lines), marks =>
+        _workbench.Start(() => ComputeAsync(entry, path, lines), marks =>
         {
             if (request != entry.Latest) return;
             var wasTracked = entry.IsTracked;
@@ -58,34 +63,52 @@ sealed class ChangeMarks
         return entry;
     }
 
-    static async Task<LineMark[]?> ComputeAsync(string path, string[] lines)
+    async Task<LineMark[]?> ComputeAsync(Entry entry, string path, string[] lines)
     {
         try
         {
             // Git stores a link as the path that it leads to. The text here is that of the file behind it.
-            path = TextFile.TargetOf(path);
-            var repoRoot = GitRepository.FindRootDirectory(path);
+            var targetPath = TextFile.TargetOf(path);
+            var repoRoot = GitRepository.FindRootDirectory(targetPath);
             GitRepository repo;
             string name;
+            string? gitDir = null;
             if (repoRoot is not null)
             {
                 repo = new GitRepository(repoRoot);
-                name = repo.Relative(path);
+                name = repo.Relative(targetPath);
+                gitDir = GitRepository.ResolveGitDirectory(repoRoot);
             }
-            else if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GIT_DIR")) && Path.GetDirectoryName(path) is { Length: > 0 } folder)
+            else if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GIT_DIR")) && Path.GetDirectoryName(targetPath) is { Length: > 0 } folder)
             {
                 repo = new GitRepository(folder);
-                name = "./" + Path.GetFileName(path);
+                name = "./" + Path.GetFileName(targetPath);
             }
             else return null;
-            // A file in conflict has no staged version. Then our side stands in.
-            var staged = await ReadStagedAsync(repo, name).ConfigureAwait(false);
-            if (staged is null && repoRoot is not null && OperatingSystem.IsWindows() && await repo.ResolveTrackedPathAsync(name).ConfigureAwait(false) is { } tracked && tracked != name)
-                staged = await ReadStagedAsync(repo, tracked).ConfigureAwait(false);
+
+            var epoch = Volatile.Read(ref _epoch);
+            var stamp = repoRoot is not null && gitDir is not null ? StampOf(epoch, repoRoot, gitDir) : null;
+            byte[]? staged;
+            if (stamp is not null && entry.Cached is { } cached && cached.TargetPath == targetPath && cached.Stamp == stamp)
+            {
+                staged = cached.Bytes;
+            }
+            else
+            {
+                // A file in conflict has no staged version. Then our side stands in.
+                staged = await ReadStagedAsync(repo, name).ConfigureAwait(false);
+                if (staged is null && repoRoot is not null && OperatingSystem.IsWindows() && await repo.ResolveTrackedPathAsync(name).ConfigureAwait(false) is { } tracked && tracked != name)
+                    staged = await ReadStagedAsync(repo, tracked).ConfigureAwait(false);
+                if (stamp is not null && Volatile.Read(ref _epoch) == epoch && StampOf(epoch, repoRoot!, gitDir!) == stamp)
+                    entry.Cached = new(targetPath, stamp, staged);
+            }
             return staged is not null && TextFile.Decode(staged, lines) is var (old, _) ? ToMarks(LineDiff.Compute(old, lines), lines.Length) : null;
         }
         catch (IOException) { return null; }
     }
+
+    static string StampOf(int epoch, string repoRoot, string gitDir)
+        => $"{epoch}|{FileStamp.Of(Path.Combine(gitDir, "index"))}|{FileStamp.Of(Path.Combine(gitDir, "HEAD"))}|{FileStamp.Of(Path.Combine(gitDir, "MERGE_HEAD"))}|{FileStamp.Of(Path.Combine(repoRoot, ".gitattributes"))}";
 
     static async Task<byte[]?> ReadStagedAsync(GitRepository repo, string name)
         => await Versions.ReadForDiskAsync(repo, GitRepository.Index, name).ConfigureAwait(false)

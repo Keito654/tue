@@ -1,4 +1,5 @@
 using Tue.Editing;
+using Tue.Files;
 
 namespace Tue.Tests.SourceControl;
 
@@ -119,5 +120,72 @@ public class ChangeMarksTests
         app.Press("down");
         app.Type("x");
         WaitForMarks(app, ".~..");
+    }
+
+    [TestMethod]
+    public void Linked_worktree_tracks_edits_restores_author_on_undo_and_clears_marks_on_stage()
+    {
+        var mainRepo = FileNames.Real((OperatingSystem.IsWindows()
+            ? Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"tue-{Path.GetRandomFileName()[..6]}"))
+            : Directory.CreateTempSubdirectory("tue-")).FullName);
+        try
+        {
+            File.WriteAllText(Path.Combine(mainRepo, "a.txt"), "1\n2\n3\n4\n5\n");
+            TestGit.Run(mainRepo, "init", "--initial-branch=main");
+            TestGit.Run(mainRepo, "add", "--all");
+            TestGit.Run(mainRepo, "commit", "--message=最初");
+            File.WriteAllText(Path.Combine(mainRepo, "a.txt"), "1\n二\n3\n4\n5\n");
+            TestGit.Run(mainRepo, "commit", "--all", "--message=二つ目");
+
+            using var app = new TestApp(100, 30, root =>
+            {
+                Directory.Delete(root);
+                TestGit.Run(mainRepo, "worktree", "add", root, "-b", "other");
+            });
+            Assert.IsTrue(File.Exists(app.PathOf(".git")));
+
+            app.Open("a.txt");
+            app.WaitForText("山田 太郎, たった今, 最初");
+            WaitForMarks(app, "......");
+
+            app.Press("down");
+            app.WaitForText("山田 太郎, たった今, 二つ目");
+
+            app.Press("end");
+            app.Type("甲");
+            app.WaitForText("未コミット");
+            WaitForMarks(app, ".~....");
+
+            app.Press("delete");
+            WaitForMarks(app, ".~...");
+            StringAssert.Contains(app.Screen, "未コミット");
+
+            app.Press("ctrl+z");
+            WaitForMarks(app, ".~....");
+            app.Press("ctrl+z");
+            WaitForMarks(app, "......");
+            app.WaitForText("山田 太郎, たった今, 二つ目");
+
+            app.Type("改");
+            app.WaitForText("未コミット");
+            WaitForMarks(app, ".~....");
+
+            app.Press("ctrl+s");
+            app.Write("b.txt", "1\n");
+            app.Git("add", "--all");
+            app.Press("down", "end");
+            app.Type("追");
+            WaitForMarks(app, "..~...");
+
+            app.Press("ctrl+s");
+            app.Git("add", "--all");
+            app.Workbench.NotifyFilesChanged();
+            WaitForMarks(app, "......");
+        }
+        finally
+        {
+            try { if (Directory.Exists(mainRepo)) FileOperations.Delete(mainRepo); }
+            catch (IOException) { }
+        }
     }
 }

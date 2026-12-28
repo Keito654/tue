@@ -57,6 +57,7 @@ sealed class ChangesPanel : IPanel
     public void OnShown()
     {
         Render();
+        _polled = Stopwatch.GetTimestamp();
         _model.Refresh();
     }
 

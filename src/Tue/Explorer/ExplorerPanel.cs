@@ -96,6 +96,7 @@ sealed class ExplorerPanel : IPanel
     {
         Refresh();
         FollowActiveFile();
+        _seen = CurrentSeen();
         AskGit();
     }
 
@@ -113,9 +114,8 @@ sealed class ExplorerPanel : IPanel
         AskGit();
     }
 
-    void OnTick()
+    int CurrentSeen()
     {
-        if (!IsShown) return;
         var seen = new HashCode();
         if (_status.GitFolder is { } git)
         {
@@ -124,7 +124,13 @@ sealed class ExplorerPanel : IPanel
         }
         var (start, count) = _list.Visible.GetOffsetAndLength(_tree.Rows.Count);
         foreach (var node in _tree.Rows.Skip(start).Take(count)) seen.Add(File.GetLastWriteTimeUtc(node.Path));
-        if (Refresh() | _seen != (_seen = seen.ToHashCode())) AskGit();
+        return seen.ToHashCode();
+    }
+
+    void OnTick()
+    {
+        if (!IsShown) return;
+        if (Refresh() | _seen != (_seen = CurrentSeen())) AskGit();
     }
 
     void AskGit()
@@ -132,11 +138,15 @@ sealed class ExplorerPanel : IPanel
         _askGitAgain = _isAskingGit;
         if (_isAskingGit) return;
         _isAskingGit = true;
-        var root = _workbench.Root;
-        _workbench.Start(() => GitStatus.ReadAsync(root), status =>
+        var (root, previous) = (_workbench.Root, _status);
+        _workbench.Start(() => GitStatus.ReadAsync(root, previous), status =>
         {
             _isAskingGit = false;
-            if (root == _workbench.Root) Change(() => { _status = status; _tree.InvalidateRows(); });
+            if (root == _workbench.Root)
+            {
+                Change(() => { _status = status; _tree.InvalidateRows(); });
+                _seen = CurrentSeen();
+            }
             if (_askGitAgain) AskGit();
         });
     }
