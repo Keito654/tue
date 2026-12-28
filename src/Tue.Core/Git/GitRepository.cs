@@ -94,7 +94,7 @@ public sealed partial class GitRepository(string root)
         return result.Ok ? result : throw new IOException($"{result.Error.Trim()}\n{result.Text.Trim()}".Trim());
     }
 
-    public const string Index = ":0";
+    public const string Index = ":0", ConflictOurs = ":2";
 
     /// <summary>True while a merge waits to be committed, even one that changes no file.</summary>
     public bool IsMerging => File.Exists(Path.Combine(GitFolder, "MERGE_HEAD"));

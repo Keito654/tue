@@ -117,7 +117,11 @@ sealed class LanguageServers
         }
         _choices = [];
         Forget(server);
-        if (server.IsShared) _workbench.Start(async () => { await server.RestartSharedAsync().ConfigureAwait(false); return true; }, _ => Sync());
+        if (server.IsShared)
+        {
+            var restarting = server.RestartSharedAsync();
+            _workbench.Start(async () => { await restarting.ConfigureAwait(false); return true; }, _ => Sync());
+        }
         else { _ = server.StopAsync(); Sync(); }
     }
 

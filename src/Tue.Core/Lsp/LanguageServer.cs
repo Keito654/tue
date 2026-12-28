@@ -15,7 +15,6 @@ public sealed class LspConnection(Stream input, Stream output, Func<ValueTask>? 
 
 public delegate Task<LspConnection> SharedLspConnector(ServerDefinition definition, string program, string root, int maxThreads, CancellationToken cancel);
 
-/// <summary>Everything public belongs to the thread that <c>post</c> leads to.</summary>
 public sealed class LanguageServer
 {
     static readonly TimeSpan LongestStart = TimeSpan.FromSeconds(30), LongestAnswer = TimeSpan.FromSeconds(10), LongestSharedStop = TimeSpan.FromMilliseconds(600);
@@ -80,14 +79,21 @@ public sealed class LanguageServer
         }
     }
 
-    public async Task RestartSharedAsync()
+    public Task RestartSharedAsync()
+    {
+        State = ServerState.Stopped;
+        return SendRestartAndStopAsync();
+    }
+
+    async Task SendRestartAndStopAsync()
     {
         if (_shared is not null && _rpc is { HasEnded: false } rpc)
         {
             try { await rpc.RequestAsync(LspMultiplexer.RestartMethod, null, _ => true, LongestSharedStop).ConfigureAwait(false); }
             catch (Exception e) when (e is IOException or OperationCanceledException) { }
         }
-        await StopAsync().ConfigureAwait(false);
+        _stop.Cancel();
+        await _running.ConfigureAwait(false);
     }
 
     async Task RunAsync()

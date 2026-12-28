@@ -95,10 +95,9 @@ sealed class ChangeMarks
             }
             else
             {
-                // A file in conflict has no staged version. Then our side stands in.
-                staged = await ReadStagedAsync(repo, name).ConfigureAwait(false);
+                staged = await ReadStagedOrConflictOursAsync(repo, name).ConfigureAwait(false);
                 if (staged is null && repoRoot is not null && OperatingSystem.IsWindows() && await repo.ResolveTrackedPathAsync(name).ConfigureAwait(false) is { } tracked && tracked != name)
-                    staged = await ReadStagedAsync(repo, tracked).ConfigureAwait(false);
+                    staged = await ReadStagedOrConflictOursAsync(repo, tracked).ConfigureAwait(false);
                 if (stamp is not null && Volatile.Read(ref _epoch) == epoch && StampOf(epoch, repoRoot!, gitDir!) == stamp)
                     entry.Cached = new(targetPath, stamp, staged);
             }
@@ -110,9 +109,9 @@ sealed class ChangeMarks
     static string StampOf(int epoch, string repoRoot, string gitDir)
         => $"{epoch}|{FileStamp.Of(Path.Combine(gitDir, "index"))}|{FileStamp.Of(Path.Combine(gitDir, "HEAD"))}|{FileStamp.Of(Path.Combine(gitDir, "MERGE_HEAD"))}|{FileStamp.Of(Path.Combine(repoRoot, ".gitattributes"))}";
 
-    static async Task<byte[]?> ReadStagedAsync(GitRepository repo, string name)
+    static async Task<byte[]?> ReadStagedOrConflictOursAsync(GitRepository repo, string name)
         => await Versions.ReadForDiskAsync(repo, GitRepository.Index, name).ConfigureAwait(false)
-        ?? await Versions.ReadForDiskAsync(repo, ":2", name).ConfigureAwait(false);
+        ?? await Versions.ReadForDiskAsync(repo, GitRepository.ConflictOurs, name).ConfigureAwait(false);
 
     static LineMark[] ToMarks(List<Hunk> hunks, int lineCount)
     {
