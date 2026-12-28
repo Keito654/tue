@@ -444,10 +444,12 @@ public sealed class LspMultiplexer
         var end = await channel.ReadLoopAsync(HandleUpstreamMessageAsync, readStop.Token).ConfigureAwait(false);
         channel.End();
 
-        bool wasExpected;
-        lock (_gate) wasExpected = _state is UpstreamState.Stopping or UpstreamState.Failed;
-        if (wasExpected)
+        UpstreamState state;
+        lock (_gate) state = _state;
+        if (state is UpstreamState.Stopping or UpstreamState.Failed)
         {
+            // The stop closes the connection before the server has ended. Disposing of the process here would kill it in the middle of "exit".
+            if (state == UpstreamState.Stopping) await StopUpstreamAsync().ConfigureAwait(false);
             process.Dispose();
             readStop.Dispose();
             return;
