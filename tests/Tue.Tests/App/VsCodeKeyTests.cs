@@ -284,6 +284,15 @@ public class VsCodeKeyTests
            ]
            select (entry.Tue, entry.Key, $"macOS の VS Code では{entry.VsCode}。Cmd が届かない端末でも使えるよう、どの OS でも同じ働きにした"),
         ("sidebar.changes", "ctrl+k c", "クリップボードとの比較がない。Ctrl+Shift+G が届かない端末で使う ttt のキー"),
+        ("markdown.toggleBold", "ctrl+b", "Markdown ファイルのエディタ内だけ。VS Code の Markdown All in One に合わせた。それ以外ではサイドバーを切り替える"),
+        ("markdown.toggleBold", "cmd+b", "Ctrl+B と同じ"),
+        ("markdown.toggleItalic", "ctrl+i", "Markdown ファイルのエディタ内だけ。VS Code の Markdown All in One に合わせた。補完は Ctrl+Space や Ctrl+K Space を使う"),
+        ("markdown.toggleItalic", "cmd+i", "Ctrl+I と同じ"),
+        ("markdown.toggleTaskList", "alt+c", "Markdown ファイルのエディタ内だけ。VS Code の Markdown All in One に合わせた。検索欄では大文字と小文字の区別になる"),
+        ("markdown.headingUp", "ctrl+shift+]", "Markdown ファイルのエディタ内だけ。VS Code の Markdown All in One に合わせた。それ以外では折りたたみの展開になる"),
+        ("markdown.headingUp", "alt+cmd+]", "Ctrl+Shift+] と同じ"),
+        ("markdown.headingDown", "ctrl+shift+[", "Markdown ファイルのエディタ内だけ。VS Code の Markdown All in One に合わせた。それ以外では折りたたみになる"),
+        ("markdown.headingDown", "alt+cmd+[", "Ctrl+Shift+[ と同じ"),
     ];
 
     /// <summary>Commands whose keys do not all arrive, and that have no other key for that terminal.</summary>

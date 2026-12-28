@@ -12,6 +12,8 @@ using XenoAtom.Terminal.UI.Input;
 
 namespace Tue.App;
 
+readonly record struct DocumentFormatter(Func<Document, bool> CanFormat, Func<EditorView, bool, bool> Format);
+
 sealed partial class Workbench
 {
     readonly StatusBar _status = new();
@@ -254,6 +256,7 @@ sealed partial class Workbench
     public Func<Document, string> DescribeLanguage { get; set; } = document => document.Highlighter.LanguageName;
     public event Action? LanguageClicked;
     public Func<Document, Task<IReadOnlyList<Symbol>>> SymbolsOf { get; set; } = _ => Task.FromException<IReadOnlyList<Symbol>>(new IOException("シンボルを調べられません"));
+    public DocumentFormatter? BuiltInFormatter { get; set; }
 
     void FocusNextArea(int step)
     {

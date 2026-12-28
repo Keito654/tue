@@ -39,3 +39,48 @@ def check_preview_on_the_right_follows_typing(c):
     app.press("\x1b[17~", "\x13")
     app.wait("保存しました")
     assert c.read("a.md") == "- 日本語𠮟る👍ﾊﾞﾅﾅが本文\n"
+
+
+EDIT_TEXT = """hello
+- first
+
+| 名前 | 数 |
+|---|--:|
+| ﾊﾞﾅﾅ | 1 |
+| りんご | 12 |
+"""
+
+
+def check_markdown_editing_and_table_formatting(c):
+    c.write("edit.md", EDIT_TEXT)
+    app = c.start(".", "edit.md")
+    app.wait("hello")
+    app.press("\x02")
+    app.wait("**hello**")
+    app.press("\x1b[B", "\x1b[F")
+    app.wait_cursor_after("- first", "end of list item")
+    app.press("\r")
+    app.wait_cursor_after("- ", "continued list item")
+    app.press("\t")
+    app.wait_cursor_after("  - ", "nested list item")
+    app.send("child")
+    app.wait("  - child")
+    app.press("\x1bc")
+    app.wait("  - [ ] child")
+    app.press("\x1bc")
+    app.wait("  - [x] child")
+    app.press("\x1bF")
+    app.wait("整形しました")
+    app.wait("| ﾊﾞﾅﾅ   |   1 |")
+    app.press("\x13")
+    app.wait("保存しました")
+    expected = """**hello**
+- first
+  - [x] child
+
+| 名前   |  数 |
+| ------ | --: |
+| ﾊﾞﾅﾅ   |   1 |
+| りんご |  12 |
+"""
+    assert c.read("edit.md") == expected, repr(c.read("edit.md"))
