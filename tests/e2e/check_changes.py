@@ -16,6 +16,7 @@ def choose(app, entry):
     """Picks an entry of the panel's "⋮" menu. The editor has a "⋮" of its own further right."""
     x, y = app.wait("⋮ │")
     app.press(f"\x1b[<0;{x - 2};{y + 1}M\x1b[<0;{x - 2};{y + 1}m")
+    app.wait("すべてステージ解除")  # A message on the screen can also contain the text of the entry.
     app.click(entry)
 
 

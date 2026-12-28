@@ -11,7 +11,10 @@ def check_japanese_is_typed_saved_and_undone(t):
     app.press(CTRL_S)
     app.wait("保存しました")
     assert t.read("a.cs") == f"class 日本{typed}\n{{\n}}\n", t.read("a.cs")
-    app.press(CTRL_Z, CTRL_S)
+    app.press(CTRL_Z)
+    app.wait("●")
+    app.press(CTRL_S)
+    app.wait_gone("●")
     assert t.read("a.cs") == "class 日本\n{\n}\n", t.read("a.cs")
 
 
@@ -84,8 +87,12 @@ def check_several_carets_type_japanese(t):
     app.wait("3 カーソル")
     app.send("合計"); app.wait("合計 = 合計 + 合計;")
     app.press("\x1b", CTRL_S)
+    app.wait("a.cs を保存しました")
     assert t.read("a.cs") == "合計 = 合計 + 合計;\n", t.read("a.cs")
-    app.press(CTRL_Z, CTRL_S)
+    app.press(CTRL_Z)
+    app.wait("●")
+    app.press(CTRL_S)
+    app.wait_gone("●")
     assert t.read("a.cs") == "値 = 値 + 値;\n", t.read("a.cs")
 
 
@@ -94,6 +101,7 @@ def check_brackets_and_quotes_come_in_pairs(t):
     t.write("a.cs", "\n値;\n")
     app = t.start("--config", t.path("settings.json"), "a.cs", wait_for="C#")
     app.press("f", "(", '"', "あ", '"', ")", "[", "\x7f", "\x1b[B", "\x1b[H", CTRL_D, "{", CTRL_S)
+    app.wait("a.cs を保存しました")
     assert t.read("a.cs") == 'f("あ")\n{値};\n', t.read("a.cs")
 
 

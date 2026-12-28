@@ -34,7 +34,10 @@ def check_quick_open(c):
 def check_what_was_used_last_is_known_after_the_window_was_closed(c):
     files(c)
     app = c.start(".", "README.md", "docs/notes.txt")
-    app.press("\x1bOP", "wordWrap", "\r")
+    app.press("\x1bOP", "wordWrap")
+    app.wait("右端での折り返しの切り替え")
+    app.press("\r")
+    app.wait_gone("右端での折り返しの切り替え")
     app.close_window()
     app = c.start(".")
     app.press(CTRL_P, "\r")

@@ -62,7 +62,7 @@ def check_a_divider_moves_with_the_mouse_and_the_pointer_shows_it(c):
     app.act("\x1b[<0;32;11M")
     point(app, 45, 10, held=True)
     app.act("\x1b[<0;46;11m")
-    app.settle()
+    app.pump(10, until=lambda a: a.screen.buffer[10][45].data == "│")
     assert app.screen.buffer[10][45].data == "│" and app.screen.buffer[3][45].data == "┼", app.text()
 
 
@@ -73,7 +73,7 @@ def check_nothing_moves_by_itself_unless_animations_are_on(c):
         app.settle()
         before = app.frame_count()
         app.send(CTRL_B)
-        app.pump(1.5)
+        app.pump(1.5 + 3 * app.lag)
         steps = app.frame_count() - before
         assert steps > 4 if is_on else steps <= 2, f"{steps} frames with animations {is_on}"
         app.wait_gone("検索")
