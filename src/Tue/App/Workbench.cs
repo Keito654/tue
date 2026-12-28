@@ -76,6 +76,7 @@ sealed partial class Workbench
     public string[] OpenedFolders { get; private set; }
     internal TimeSpan TickInterval { get; init; } = TimeSpan.FromSeconds(2);
     internal Func<Func<Task>, Task>? RunBackground { get; init; }
+    internal Func<string, Task>? OpenUrl { get; set; }
 
     // On Unix the title goes into an escape sequence as it is, and a folder name may hold control characters.
     string Title => "tue:" + string.Concat((Path.GetFileName(Root) is { Length: > 0 } name ? name : Root).Select(c => char.IsControl(c) ? '\uFFFD' : c));
