@@ -194,7 +194,7 @@ sealed partial class EditorView
     public void Paste(string text) => Edit((buffer, selections) =>
     {
         var copied = Clipboard.Recall(TextBuffer.WithLineFeeds(text));
-        if (MarkdownFeature.IsMarkdownFile(Document) && copied.Pieces is null && MarkdownEdits.TryPasteLink(buffer, selections, copied.Text) is { } linked)
+        if (UsesMarkdownEditing() && copied.Pieces is null && MarkdownEdits.TryPasteLink(buffer, selections, copied.Text) is { } linked)
             return linked;
         var pieces = copied.Pieces?.Count == selections.Count ? copied.Pieces : selections.Count > 1 && !copied.IsLine ? LineEach() : null;
         return buffer.EditEach(selections, (s, i) =>

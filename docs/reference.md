@@ -341,7 +341,9 @@ Ctrl+F と Ctrl+H は、選択した文字を検索欄に入れます。選択�
 
 ### Markdown の編集
 
-`.md` と `.markdown` のファイルを開いているときに、エディタ内で次のキーが使えます。それ以外のファイルや、サイドバーなどにフォーカスがあるときは、元のキーの働きになります。
+この機能は既定で無効です (`markdown.editing` は `false`)。使うには、`markdown.editing` を `true` にしてください。「オプション」メニューの「Markdown」、設定画面 (Ctrl+K ,)、コマンドパレット (`Markdown の編集支援の切り替え`)、または `settings.json` から切り替えられます。
+
+`markdown.editing` が有効なとき、`.md` と `.markdown` のファイルのエディタ内で次のキーが使えます。設定が無効なときや、それ以外のファイル、サイドバーなどにフォーカスがあるときは、元のキーの働きになります。
 
 | キー | Cmd を使うキー | 操作 |
 |---|---|---|
@@ -759,6 +761,7 @@ JSON として読めないときは、ステータスバーに理由を表示し
 | `terminal.ctrlVPastes` | `true` | Ctrl+V で貼り付ける。`false` はプログラムへ送る |
 | `terminal.padding_x` | `1` | ターミナルの左右の余白の桁数 |
 | `terminal.selectionStyle` | `"background"` | ターミナルの選択範囲の見せ方。`"invert"` は文字と背景の色を入れ替える |
+| `markdown.editing` | `false` | Markdown ファイル編集時の整形、リスト編集、テーブル整形を有効にする |
 | `markdown.wrapWidth` | `80` | Markdown プレビューの行の最大の幅 |
 | `lsp.enabled` | `true` | 言語サーバーを使う |
 | `lsp.servers` | `{}` | 言語サーバーの追加と変更 |

@@ -1,11 +1,15 @@
 using Tue.App;
 using Tue.Editing;
+using Tue.Settings;
 using Tue.Text;
 
 namespace Tue.Markdown;
 
 static class MarkdownFeature
 {
+    public static bool IsEditingEnabled(AppSettings settings, Document? document)
+        => settings.Markdown.Editing && IsMarkdownFile(document);
+
     public static bool IsMarkdownFile(Document? document)
         => document is { IsReadOnly: false, Storage: null, Path: { } path } && IsMarkdownExtension(path);
 
@@ -58,7 +62,7 @@ static class MarkdownFeature
             workbench.Info(!found ? "カーソルの位置にテーブルがありません" : changed ? "テーブルを整形しました" : "テーブルはすでに整形されています");
         });
 
-        workbench.BuiltInFormatter = new(IsMarkdownFile, FormatMarkdown);
+        workbench.BuiltInFormatter = new(document => IsEditingEnabled(workbench.Settings, document), FormatMarkdown);
 
         void EditMarkdown(string id, string title, string? keys, Func<TextBuffer, Selections, Selections> edit)
             => MarkdownCommand(id, title, keys, editor => editor.Edit(edit));
@@ -66,9 +70,10 @@ static class MarkdownFeature
         void MarkdownCommand(string id, string title, string? keys, Action<EditorView> action)
             => workbench.Commands.Add(id, title, keys, Scope.Editor, () =>
             {
-                if (workbench.ActiveEditor is { } editor && IsMarkdownSource(editor.Document)) action(editor);
+                if (!workbench.Settings.Markdown.Editing) workbench.Info("設定 markdown.editing をオンにすると使えます");
+                else if (workbench.ActiveEditor is { } editor && IsMarkdownSource(editor.Document)) action(editor);
                 else workbench.Info("Markdown のファイルを開いているときに使えます");
-            }, when: () => IsMarkdownFile(workbench.ActiveEditor?.Document));
+            }, when: () => IsEditingEnabled(workbench.Settings, workbench.ActiveEditor?.Document));
 
         static bool FormatMarkdown(EditorView editor, bool selectionOnly)
         {

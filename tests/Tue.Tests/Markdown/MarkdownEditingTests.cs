@@ -1,4 +1,5 @@
 using Tue.App;
+using Tue.Settings;
 using Tue.Tests.Lsp;
 using Tue.Text;
 
@@ -7,7 +8,9 @@ namespace Tue.Tests.Markdown;
 [TestClass]
 public class MarkdownEditingTests
 {
-    static TestApp Opened(KeyEncoding encoding, string path, string text, string settings = """{ "lsp": { "enabled": false } }""")
+    const string EnabledSettings = """{ "lsp": { "enabled": false }, "markdown": { "editing": true } }""";
+
+    static TestApp Opened(KeyEncoding encoding, string path, string text, string settings = EnabledSettings)
     {
         var app = new TestApp(encoding, (".settings/settings.json", settings), (path, text));
         app.Open(path);
@@ -23,7 +26,7 @@ public class MarkdownEditingTests
     public void Ctrl_B_toggles_bold_in_Markdown_and_sidebar_elsewhere(object encoding)
     {
         var keys = (KeyEncoding)encoding;
-        using var app = new TestApp(keys, ("a.md", "hello world"), ("b.txt", "hello world"));
+        using var app = new TestApp(keys, (".settings/settings.json", EnabledSettings), ("a.md", "hello world"), ("b.txt", "hello world"));
         var sidebarBefore = app.Workbench.Sidebar.IsVisible;
 
         app.Open("a.md");
@@ -238,7 +241,7 @@ public class MarkdownEditingTests
     [TestMethod]
     public void Pasting_URL_over_selection_creates_Markdown_link_only_in_Markdown()
     {
-        using var app = new TestApp(("a.md", "example"), ("b.txt", "example"));
+        using var app = new TestApp((".settings/settings.json", EnabledSettings), ("a.md", "example"), ("b.txt", "example"));
         app.Workbench.Copy("https://example.com");
 
         app.Open("a.md");
@@ -318,6 +321,7 @@ public class MarkdownEditingTests
             languages: """{ ".md": "markdown" }""",
             files: ("a.md", table)))
         {
+            Assert.IsTrue(lsp.App.Workbench.ChangeSettings(("markdown.editing", true)));
             lsp.Open("a.md");
             lsp.App.Press("shift+alt+f");
             lsp.App.WaitFor(() => lsp.App.Screen.Contains("整形しました"), "LSP format");
@@ -330,11 +334,160 @@ public class MarkdownEditingTests
             languages: """{ ".md": "markdown" }""",
             files: ("a.md", table)))
         {
+            Assert.IsTrue(lsp.App.Workbench.ChangeSettings(("markdown.editing", true)));
             lsp.Open("a.md");
             lsp.App.Press("shift+alt+f");
             lsp.App.WaitFor(() => lsp.App.Screen.Contains("整形しました"), "built-in format");
             Assert.AreEqual("| a   | b   |\n| --- | --- |\n| 1   | 222 |", lsp.App.Text);
             Assert.AreEqual(0, lsp.Got("textDocument/formatting").Count());
         }
+    }
+
+    [TestMethod]
+    public void Markdown_editing_is_disabled_by_default_and_preserves_existing_keys_and_preview()
+    {
+        Assert.IsFalse(new AppSettings().Markdown.Editing);
+
+        const string initial = """
+            hello world
+            parent
+                child
+            - first
+            example
+
+            | a | b |
+            |---|---|
+            | 1 | 222 |
+            """;
+
+        using (var kitty = Opened(KeyEncoding.Kitty, "a.md", initial, """{ "lsp": { "enabled": false } }"""))
+        {
+            Assert.IsFalse(kitty.Workbench.Settings.Markdown.Editing);
+
+            var sidebarBefore = kitty.Workbench.Sidebar.IsVisible;
+            kitty.Press("ctrl+b");
+            Assert.AreEqual(!sidebarBefore, kitty.Workbench.Sidebar.IsVisible);
+            Assert.AreEqual("hello world", kitty.Editor.Document.Buffer[0]);
+
+            kitty.Press("ctrl+i");
+            Assert.AreEqual("hello world", kitty.Editor.Document.Buffer[0]);
+
+            kitty.Press("alt+s");
+            Assert.Contains("すべて選択", kitty.Screen);
+            kitty.Press("escape");
+            Assert.AreEqual("hello world", kitty.Editor.Document.Buffer[0]);
+
+            kitty.Press("alt+c");
+            Assert.AreEqual("hello world", kitty.Editor.Document.Buffer[0]);
+
+            kitty.Editor.GoTo(new(1, 0));
+            kitty.Press("ctrl+shift+[");
+            Assert.IsTrue(kitty.Editor.Folds.IsCollapsed(1));
+            Assert.AreEqual("parent", kitty.Editor.Document.Buffer[1]);
+            kitty.Press("ctrl+shift+]");
+            Assert.IsFalse(kitty.Editor.Folds.IsCollapsed(1));
+            Assert.AreEqual("parent", kitty.Editor.Document.Buffer[1]);
+
+            kitty.Editor.GoTo(new(3, 7));
+            kitty.Press("enter");
+            Assert.AreEqual("", kitty.Editor.Document.Buffer[4]);
+            kitty.Press("ctrl+z");
+
+            kitty.Editor.GoTo(new(3, 2));
+            kitty.Press("backspace");
+            Assert.AreEqual("-first", kitty.Editor.Document.Buffer[3]);
+            kitty.Press("ctrl+z");
+
+            kitty.Editor.GoTo(new(3, 0));
+            kitty.Press("tab");
+            Assert.AreEqual("    - first", kitty.Editor.Document.Buffer[3]);
+            kitty.Press("ctrl+z");
+
+            kitty.Workbench.Copy("https://example.com");
+            kitty.Editor.GoTo(new(4, 0), new(4, 7));
+            kitty.Press("ctrl+v");
+            Assert.AreEqual("https://example.com", kitty.Editor.Document.Buffer[4]);
+            kitty.Press("ctrl+z");
+
+            kitty.Editor.GoTo(new(6, 2));
+            kitty.Press("shift+f10");
+            Assert.DoesNotContain("ドキュメントの整形", kitty.Screen);
+            Assert.DoesNotContain("選択範囲の整形", kitty.Screen);
+            kitty.Press("escape");
+
+            kitty.Press("shift+alt+f");
+            Assert.AreEqual(initial, kitty.Text);
+            kitty.Press("ctrl+k ctrl+f");
+            Assert.AreEqual(initial, kitty.Text);
+
+            kitty.Editor.GoTo(new(0, 0));
+            kitty.Workbench.Commands["markdown.toggleBold"].Run();
+            kitty.Tick();
+            Assert.AreEqual(initial, kitty.Text);
+            Assert.Contains("設定 markdown.editing をオンにすると使えます", kitty.Screen);
+
+            kitty.Editor.GoTo(new(6, 0));
+            kitty.Workbench.Commands["markdown.formatTable"].Run();
+            kitty.Tick();
+            Assert.AreEqual(initial, kitty.Text);
+            Assert.Contains("設定 markdown.editing をオンにすると使えます", kitty.Screen);
+
+            kitty.Press("ctrl+k shift+v");
+            kitty.WaitFor(() => kitty.Screen.Contains("a.md (プレビュー)"), "preview still works when markdown.editing is false");
+        }
+
+        using (var vt = Opened(KeyEncoding.Vt, "a.md", "hello", """{ "lsp": { "enabled": false } }"""))
+        {
+            vt.Press("alt+i");
+            Assert.AreEqual("hello", vt.Text);
+        }
+    }
+
+    [TestMethod]
+    public void Toggling_markdown_editing_at_runtime_via_menu_command_and_settings_tab_takes_effect_immediately()
+    {
+        const string initial = "hello\n- first\n\n| a | b |\n|---|---|\n| 1 | 222 |";
+        using var app = Opened(KeyEncoding.Vt, "a.md", initial, """{ "lsp": { "enabled": false } }""");
+
+        app.ClickOn("オプション(O)");
+        app.ClickOn("Markdown");
+        Assert.Contains("  Markdown の編集支援", app.Screen);
+        app.ClickOn("Markdown の編集支援");
+        Assert.IsTrue(app.Workbench.Settings.Markdown.Editing);
+        Assert.Contains("\"editing\": true", app.Read(".settings/settings.json"));
+
+        app.Editor.GoTo(new(0, 0));
+        app.Press("ctrl+b");
+        Assert.AreEqual("**hello**", app.Editor.Document.Buffer[0]);
+
+        app.Editor.GoTo(new(1, 7));
+        app.Press("enter");
+        Assert.AreEqual("- ", app.Editor.Document.Buffer[2]);
+
+        app.Press("shift+alt+f");
+        Assert.Contains("整形しました", app.Screen);
+        Assert.AreEqual("| a   | b   |", app.Editor.Document.Buffer[4]);
+
+        var sidebarBefore = app.Workbench.Sidebar.IsVisible;
+        app.Workbench.Commands["options.toggleMarkdownEditing"].Run();
+        app.Tick();
+        Assert.IsFalse(app.Workbench.Settings.Markdown.Editing);
+
+        app.Editor.GoTo(new(0, 2));
+        app.Press("ctrl+b");
+        Assert.AreEqual(!sidebarBefore, app.Workbench.Sidebar.IsVisible);
+        Assert.AreEqual("**hello**", app.Editor.Document.Buffer[0]);
+
+        app.Press("ctrl+k ,");
+        app.ClickOn("Markdown");
+        app.ClickOn("Markdown の編集支援");
+        app.ClickOn(" 適用 ");
+        Assert.IsTrue(app.Workbench.Settings.Markdown.Editing);
+        Assert.Contains("\"editing\": true", app.Read(".settings/settings.json"));
+
+        app.Press("ctrl+w");
+        app.Editor.GoTo(new(0, 2));
+        app.Press("ctrl+b");
+        Assert.AreEqual("hello", app.Editor.Document.Buffer[0]);
     }
 }

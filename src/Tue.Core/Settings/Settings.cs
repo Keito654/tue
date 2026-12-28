@@ -220,6 +220,7 @@ public sealed record TerminalSettings
 
 public sealed record MarkdownSettings
 {
+    public bool Editing { get; init; }
     public int WrapWidth { get; init => field = Math.Max(value, 1); } = 80;
 }
 

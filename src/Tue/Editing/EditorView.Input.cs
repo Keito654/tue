@@ -50,22 +50,22 @@ sealed partial class EditorView
             case TerminalKey.Enter when GapOver(Caret.Line) is { } gap: Decorations.OpenGap(gap); break;
             case TerminalKey.Enter when Document.IsReadOnly: Decorations.Activate(Caret.Line); break;
             case TerminalKey.Enter:
-                Edit((buffer, s) => (MarkdownFeature.IsMarkdownFile(Document) ? MarkdownEdits.TryEnter(buffer, s, Document.Indentation, Settings().AutoIndent, shift) : null)
+                Edit((buffer, s) => (UsesMarkdownEditing() ? MarkdownEdits.TryEnter(buffer, s, Document.Indentation, Settings().AutoIndent, shift) : null)
                     ?? LineEdits.NewLine(buffer, s, Document.Indentation, Settings().AutoIndent));
                 break;
             case TerminalKey.Backspace when word: DeleteWordLeft(); break;
             case TerminalKey.Backspace:
-                Edit((buffer, s) => (MarkdownFeature.IsMarkdownFile(Document) ? MarkdownEdits.TryBackspace(buffer, s, TabSize) : null)
+                Edit((buffer, s) => (UsesMarkdownEditing() ? MarkdownEdits.TryBackspace(buffer, s, TabSize) : null)
                     ?? LineEdits.Delete(buffer, s, DoomedBefore));
                 break;
             case TerminalKey.Delete when word: DeleteWordRight(); break;
             case TerminalKey.Delete: DeleteTo(NextInText); break;
             case TerminalKey.Tab when shift:
-                Edit((buffer, s) => (MarkdownFeature.IsMarkdownFile(Document) ? MarkdownEdits.TryIndent(buffer, s, Document.Indentation, outdent: true) : null)
+                Edit((buffer, s) => (UsesMarkdownEditing() ? MarkdownEdits.TryIndent(buffer, s, Document.Indentation, outdent: true) : null)
                     ?? LineEdits.Outdent(buffer, s, Document.Indentation));
                 break;
             case TerminalKey.Tab:
-                Edit((buffer, s) => (MarkdownFeature.IsMarkdownFile(Document) ? MarkdownEdits.TryIndent(buffer, s, Document.Indentation, outdent: false) : null)
+                Edit((buffer, s) => (UsesMarkdownEditing() ? MarkdownEdits.TryIndent(buffer, s, Document.Indentation, outdent: false) : null)
                     ?? (s.Any(sel => sel.Span.Start.Line != sel.Span.End.Line)
                         ? LineEdits.Indent(buffer, s, Document.Indentation)
                         : buffer.EditEach(s, sel => Selection.At(buffer.Replace(sel.Span, TabText(sel.Span.Start))), typing: true)));

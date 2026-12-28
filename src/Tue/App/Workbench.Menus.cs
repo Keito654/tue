@@ -98,7 +98,7 @@ sealed partial class Workbench
             "editor.diffContext", "-",
             "editor.diffWordWrap", "editor.diffHighContrast", "editor.diffSigns", "editor.diffSignsColor", "editor.diffGutterHighlight", "editor.diffColorGutterNumbers", "editor.diffEmphasizeCollapsedRows", "editor.diffScrollbarGitMarks"),
         new("Git のファイル", "git.fileView", "-", "explorer.folderIcons"),
-        new("Markdown", "editor.languageOverrides.markdown.wordWrap", "editor.languageOverrides.markdown.wordWrapColumn", "-", new("markdown.wrapWidth") { Label = "プレビューの行の最大の幅" }),
+        new("Markdown", "markdown.editing", "-", "editor.languageOverrides.markdown.wordWrap", "editor.languageOverrides.markdown.wordWrapColumn", "-", new("markdown.wrapWidth") { Label = "プレビューの行の最大の幅" }),
         new("ターミナル", "terminal.ctrlVPastes", "-", "terminal.selectionStyle"),
         "-",
         "theme.switch",

@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Tue.Editing;
 using Tue.Files;
+using Tue.Markdown;
 using Tue.Settings;
 using Tue.Text;
 
@@ -64,6 +65,7 @@ sealed partial class Workbench
     public void Watch(EditorView editor)
     {
         editor.IsActive = () => ActiveEditor == editor;
+        editor.UsesMarkdownEditing = () => MarkdownFeature.IsEditingEnabled(Settings, editor.Document);
         editor.Typed += (typed, text) => Typed?.Invoke(typed, text);
         editor.Edited += edited => _lastEdit = (NameOf(edited.Document), edited.Caret);
         editor.MenuWanted += ShowMenu;
