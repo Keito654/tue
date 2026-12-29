@@ -165,10 +165,11 @@ sealed class LanguageServers
     {
         var choices = _choices;
         choices[key] = default;
-        _workbench.Start(() => Task.FromResult(fitting.Select(definition => (Definition: definition, Program: Programs.Find(definition.Command[0]))).FirstOrDefault(found => found.Program is not null)), found =>
+        var root = _workbench.Root;
+        _workbench.Start(() => ServerCatalog.FindAsync(fitting, root), found =>
         {
             if (choices != _choices) return;
-            choices[key] = new(true, found.Definition?.Name);
+            choices[key] = new(true, found?.Definition.Name);
             if (found is ({ } definition, { } program) && !_servers.ContainsKey(definition.Name)) Launch(definition, program);
             Sync();
         });

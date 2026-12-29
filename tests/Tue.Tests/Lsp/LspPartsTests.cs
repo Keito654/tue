@@ -85,6 +85,34 @@ public class LspPartsTests
         finally { Programs.SearchPath = before; Directory.Delete(root, true); }
     }
 
+    [TestMethod]
+    [DataRow("7.0.2", "tsc")]
+    [DataRow("7.1.0-dev.20261201.1", "tsc")]
+    [DataRow("10.0.0", "tsc")]
+    [DataRow("6.0.3", "typescript-language-server")]
+    [DataRow("", "typescript-language-server")]
+    public async Task TypeScript_itself_is_the_server_unless_it_is_too_old(string version, string expected)
+    {
+        var root = Directory.CreateTempSubdirectory("tue-").FullName;
+        var before = Programs.SearchPath;
+        try
+        {
+            foreach (var program in (string[])["tsc", "typescript-language-server"])
+            {
+                var path = Path.Combine(root, OperatingSystem.IsWindows() ? program + ".cmd" : program);
+                File.WriteAllText(path, OperatingSystem.IsWindows() ? $"@echo Version {version}\r\n" : $"#!/bin/sh\necho \"Version {version}\"\n");
+                if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            }
+            Programs.SearchPath = root;
+            var found = await ServerCatalog.FindAsync(Merged("{}").Servers.Where(server => server.LanguageOf("a.ts") is not null), root);
+            Assert.AreEqual(expected, found?.Definition.Name);
+            // Who names a program in the settings knows what it is.
+            found = await ServerCatalog.FindAsync(Merged("""{ "tsc": { "command": ["tsc", "--lsp", "--stdio"] } }""").Servers.Where(server => server.LanguageOf("a.ts") is not null), root);
+            Assert.AreEqual("tsc", found?.Definition.Name);
+        }
+        finally { Programs.SearchPath = before; Directory.Delete(root, true); }
+    }
+
     static (IReadOnlyList<ServerDefinition> Servers, string? Error) Merged(string servers)
     {
         var path = Path.GetTempFileName();

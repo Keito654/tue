@@ -1,10 +1,14 @@
+using System.ComponentModel;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Tue.Settings;
 
 namespace Tue.Lsp;
 
-public sealed record ServerDefinition(string Name, IReadOnlyList<string> Command, IReadOnlyDictionary<string, string> Languages, string? InitializationOptions = null, string? Settings = null, IReadOnlyDictionary<string, string>? Env = null)
+/// <param name="OldestMajor">The first major version of the program that is a language server, or null when every version is one.</param>
+public sealed record ServerDefinition(string Name, IReadOnlyList<string> Command, IReadOnlyDictionary<string, string> Languages, string? InitializationOptions = null, string? Settings = null, IReadOnlyDictionary<string, string>? Env = null, int? OldestMajor = null)
 {
     public string? LanguageOf(string path) => Languages.GetValueOrDefault(Path.GetExtension(path)) ?? Languages.GetValueOrDefault(Path.GetFileName(path));
 
@@ -21,8 +25,9 @@ public sealed record ServerDefinition(string Name, IReadOnlyList<string> Command
     }
 }
 
-public static class ServerCatalog
+public static partial class ServerCatalog
 {
+    static readonly TimeSpan LongestVersion = TimeSpan.FromSeconds(10);
     const string TypeScript = ".ts=typescript .tsx=typescriptreact .js=javascript .jsx=javascriptreact .mjs=javascript .mts=typescript .cjs=javascript .cts=typescript";
     const string WithFormatter = """{"provideFormatter":true}""";
 
@@ -33,8 +38,9 @@ public static class ServerCatalog
         Server("csharp-ls", "csharp-ls", ".cs=csharp"),
         Server("pyright", "pyright-langserver --stdio", ".py=python .pyi=python"),
         Server("ruff", "ruff server", ".py=python .pyi=python"),
+        // The other one needs the tsserver of TypeScript 6 or older, which does not have --lsp.
+        Server("tsc", "tsc --lsp --stdio", TypeScript) with { OldestMajor = 7 },
         Server("typescript-language-server", "typescript-language-server --stdio", TypeScript),
-        Server("tsc", "tsc --lsp --stdio", TypeScript),
         Server("bash-language-server", "bash-language-server start", ".sh=sh .bash=bash"),
         Server("clangd", "clangd", ".c=c .h=c .cpp=cpp .hpp=cpp .cc=cpp .cxx=cpp"),
         Server("gopls", "gopls", ".go=go"),
@@ -83,10 +89,37 @@ public static class ServerCatalog
             if (Problem(entry, known) is { } problem) error ??= $"settings.json の lsp.servers.{name}: {problem}";
             else servers.Add(new(name, entry.Command ?? known!.Command, entry.Languages is { } languages ? Endings(languages) : known!.Languages,
                 entry.InitializationOptions is { } options ? options.GetRawText() : known?.InitializationOptions, entry.Settings?.GetRawText(),
-                entry.Env is { } env ? new Dictionary<string, string>(env) : known?.Env));
+                entry.Env is { } env ? new Dictionary<string, string>(env) : known?.Env, entry.Command is null ? known!.OldestMajor : null));
         }
         return ([.. servers, .. BuiltIn.Where(server => !settings.Servers.ContainsKey(server.Name))], error);
     }
+
+    /// <summary>The first server that is installed in a version that works.</summary>
+    /// <param name="root">The folder that the server would run in. Version managers choose the version by it.</param>
+    public static async Task<(ServerDefinition Definition, string Program)?> FindAsync(IEnumerable<ServerDefinition> servers, string root)
+    {
+        foreach (var server in servers)
+            if (Programs.Find(server.Command[0]) is { } program && await IsNewEnoughAsync(server, program, root).ConfigureAwait(false)) return (server, program);
+        return null;
+    }
+
+    static async Task<bool> IsNewEnoughAsync(ServerDefinition server, string program, string root)
+    {
+        if (server.OldestMajor is not { } oldest) return true;
+        try
+        {
+            using var process = LspProcess.Start(server with { Command = [server.Command[0], "--version"] }, program, root);
+            process.Output.Close();
+            var answer = await new StreamReader(process.Input).ReadLineAsync().WaitAsync(LongestVersion).ConfigureAwait(false);
+            return int.TryParse(MajorVersion().Match(answer ?? "").Value, CultureInfo.InvariantCulture, out var major) && major >= oldest;
+        }
+        // A slow computer says nothing about the version. If the server does not start either, the user learns why.
+        catch (TimeoutException) { return true; }
+        catch (Exception e) when (e is IOException or Win32Exception) { return false; }
+    }
+
+    [GeneratedRegex(@"\d+(?=\.\d)")]
+    private static partial Regex MajorVersion();
 
     static string? Problem(ServerSettings? entry, ServerDefinition? known)
     {

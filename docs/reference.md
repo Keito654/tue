@@ -428,12 +428,15 @@ Up、Down、PageUp、PageDown で選び、Enter か Tab で決定します。Esc
 |---|---|
 | C# | `dotnet tool install --global roslyn-language-server --prerelease` |
 | Python | `npm install --global pyright` |
-| TypeScript、JavaScript | `npm install --global typescript-language-server typescript` |
+| TypeScript、JavaScript | `npm install --global typescript` |
 | HTML、CSS、JSON | `npm install --global vscode-langservers-extracted` |
 | Bash | `npm install --global bash-language-server` |
 | Go | `go install golang.org/x/tools/gopls@latest` |
 | Rust | `rustup component add rust-analyzer` |
 | C、C++ | OS のパッケージの `clangd` |
+
+TypeScript と JavaScript には、TypeScript 7 以降の `tsc` を使います。`PATH` の `tsc` が 6 以前なら、`typescript-language-server` を使います。
+TypeScript 6 以前を使い続けるときは、`npm install --global typescript-language-server typescript@6` で入れてください。
 
 ほかに Dart、Dockerfile、Elixir、Haskell、Java、Kotlin、Lua、Markdown、PHP、Ruby、Svelte、Terraform、Vue、YAML、Zig のサーバーを知っています。
 それ以外のサーバーは[設定](#言語サーバーの設定)で追加できます。
@@ -877,12 +880,12 @@ Ctrl+K Ctrl+T で一覧から選べます。選んでいる間は画面の色が
 
 次の名前は組み込みなので、変える項目だけを書けば足ります。ほかの名前では `command` と `languages` が必要です。
 
-`roslyn`、`csharp-ls`、`pyright`、`ruff`、`typescript-language-server`、`tsc`、`bash-language-server`、`clangd`、`gopls`、`rust-analyzer`、
+`roslyn`、`csharp-ls`、`pyright`、`ruff`、`tsc`、`typescript-language-server`、`bash-language-server`、`clangd`、`gopls`、`rust-analyzer`、
 `vscode-css-language-server`、`vscode-html-language-server`、`vscode-json-language-server`、`yaml-language-server`、`marksman`、`docker-langserver`、
 `dart`、`elixir-ls`、`haskell-language-server`、`lathe`、`jdtls`、`kotlin-language-server`、`lua-language-server`、`phpactor`、`ruby-lsp`、
 `svelteserver`、`terraform-ls`、`vue-language-server`、`zls`
 
-1つのファイルに使うサーバーは1つです。複数が当てはまるときは `lsp.servers` に書いた順、次に上の順で、最初に見つかったものを使います。
+1つのファイルに使うサーバーは1つです。複数が当てはまるときは `lsp.servers` に書いた順、次に上の順で、最初に見つかったものを使います。ただし、`tsc` は 6 以前なら飛ばします。`command` を書くと、バージョンは確かめません。
 設定を保存すると、内容が変わったサーバーだけが起動し直します。
 
 ## ファイルの保存
