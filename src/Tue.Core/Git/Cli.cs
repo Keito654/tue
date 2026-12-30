@@ -44,12 +44,8 @@ public static class Cli
             var (output, error) = (new Chunks(), new Chunks());
             var listing = CollectAsync(process.StandardOutput.BaseStream, output, mostNames);
             var reading = Task.WhenAll(listing, CollectAsync(process.StandardError.BaseStream, error));
-            try
-            {
-                await using var stdin = process.StandardInput.BaseStream;
-                await stdin.WriteAsync(input, cancel).ConfigureAwait(false);
-            }
-            catch (IOException) { /* The program ended before it read everything. Its exit code tells why. */ }
+            // Nobody waits for this. The program may never read, and on Windows a write that has begun cannot be cancelled.
+            _ = WriteAsync(process.StandardInput.BaseStream, input);
             var exit = process.WaitForExitAsync(cancel);
             if (await Task.WhenAny(listing, exit).ConfigureAwait(false) == listing && await listing.ConfigureAwait(false)) Kill(process);
             await exit.ConfigureAwait(false);
@@ -66,6 +62,12 @@ public static class Cli
     static void Kill(Process process)
     {
         try { process.Kill(entireProcessTree: true); } catch (Exception e) when (e is InvalidOperationException or Win32Exception) { }
+    }
+
+    static async Task WriteAsync(Stream to, byte[] input)
+    {
+        try { await using (to) await to.WriteAsync(input).ConfigureAwait(false); }
+        catch (IOException) { /* The program ended before it read everything. Its exit code tells why. */ }
     }
 
     static async Task<bool> CollectAsync(Stream from, Chunks to, int mostNames = int.MaxValue)
