@@ -42,7 +42,7 @@ public class ExternalPreviewTests
         app.Type("追記 ");
         app.Press("ctrl+k shift+b");
         var call = CallOf(app);
-        CollectionAssert.AreEqual(new[] { "-", $"--stdin-filepath={app.PathOf("docs/a b.md")}" }, call.Args);
+        CollectionAssert.AreEqual(new[] { "-", $"--stdin-filepath={app.PathOf(Path.Combine("docs", "a b.md"))}" }, call.Args);
         AssertGot("追記 # 題\n本文𠮟\n", call);
         Assert.AreEqual(app.PathOf("docs"), call.Folder);
         Assert.AreEqual("# 題\r\n本文𠮟\r\n", app.Read("docs/a b.md"));
@@ -69,7 +69,7 @@ public class ExternalPreviewTests
         app.Open("new/a.md");
         app.Press("ctrl+k shift+b");
         var call = CallOf(app);
-        CollectionAssert.AreEqual(new[] { app.PathOf("new/a.md") }, call.Args);
+        CollectionAssert.AreEqual(new[] { app.PathOf(Path.Combine("new", "a.md")) }, call.Args);
         Assert.AreEqual(app.Root, call.Folder);
     }
 
