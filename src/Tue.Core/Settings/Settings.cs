@@ -223,6 +223,8 @@ public sealed record MarkdownSettings
 {
     public bool Editing { get; init; }
     public int WrapWidth { get; init => field = Math.Max(value, 1); } = 80;
+    /// <summary>Program and arguments that show a document outside the terminal. "${file}" stands for its path. Without a path, the arguments that have it are left out.</summary>
+    public string[] PreviewCommand { get; init => field = value is [] or ["", ..] || value.Contains(null) ? throw new JsonException() : value; } = ["tmv", "-", "--stdin-filepath=${file}"];
 }
 
 public sealed record LspSettings

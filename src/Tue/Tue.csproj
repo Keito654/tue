@@ -12,7 +12,6 @@
     <InternalsVisibleTo Include="Tue.Tests" />
     <EmbeddedResource Include="App/file-icons.txt" LogicalName="file-icons.txt" />
     <EmbeddedResource Include="../../docs/reference.md" LogicalName="reference.md" />
-    <EmbeddedResource Include="Markdown/Assets/*.css;Markdown/Assets/*.js" LogicalName="markdown-preview/%(Filename)%(Extension)" />
     <None Include="../Tue.Core/Settings/Themes/LICENSE" Link="ttt-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>

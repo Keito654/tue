@@ -52,7 +52,7 @@ public class ReferenceTests
     [TestMethod]
     public void Lists_every_setting_with_its_default()
     {
-        using var defaults = JsonDocument.Parse(SettingsFile.ToJson(new()).ToString());
+        using var defaults = JsonDocument.Parse(SettingsFile.ToJson(new()).ToJsonString());
         AssertHas(RowsOf(defaults.RootElement, ""));
     }
 

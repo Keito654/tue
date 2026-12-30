@@ -265,6 +265,15 @@ public class GitRepositoryTests
     }
 
     [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public async Task The_end_of_a_program_counts_even_when_a_process_it_left_holds_the_input()
+    {
+        var run = Cli.RunAsync("/bin/sh", _root, ["-c", "sleep 15 <&0 >/dev/null 2>&1 & echo reason >&2; exit 3"], new byte[1_000_000]);
+        var result = await run.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.AreEqual((3, "reason"), (result.ExitCode, result.Message));
+    }
+
+    [TestMethod]
     [OSCondition(ConditionMode.Include, OperatingSystems.Windows)]
     public async Task Discarding_removes_read_only_untracked_files()
     {

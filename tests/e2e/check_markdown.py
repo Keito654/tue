@@ -1,5 +1,5 @@
 """Markdown preview."""
-import json, os, re, sys, time, urllib.parse, urllib.request
+import json, os, signal, time
 
 TEXT = """# 果物の一覧
 
@@ -97,88 +97,85 @@ def check_markdown_editing_and_table_formatting(c):
     assert c.read("edit.md") == expected, repr(c.read("edit.md"))
 
 
-def check_browser_preview_serves_markdown_and_syncs_unsaved_edits(c):
-    if sys.platform == "darwin": return
-    doc = """# ブラウザ確認
-
-<details><summary>開閉</summary><p>HTML本文</p></details>
-
-```csharp
-int n = 1;
-```
-
-```mermaid
-graph TD
-  A --> B
-```
-
-![pic](./pic.png)
+# It ignores the hangup that every program gets when the terminal closes, so that only tue can end it.
+PREVIEWER = """#!/bin/sh
+trap '' HUP
+[ "$1" != --fail ] || { echo '理由はこれです' >&2; exit 3; }
+echo '画面に出てはいけない出力'; echo '画面に出てはいけない出力' >&2
+printf '%s\\n' "$PWD" "$@" >"$0.args"
+cat >"$0.input"
+echo $$ >"$0.pid"
+exec sleep 600
 """
-    png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x00"
-    c.write("doc.md", doc)
-    c.write_bytes("pic.png", png)
-    c.write("../bin/xdg-open", "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$0.log\"\n")
-    os.chmod(c.path("../bin/xdg-open"), 0o755)
-    os.makedirs(c.path("../empty"))
-    log = c.path("../bin/xdg-open.log")
 
-    app = c.start(".", "doc.md", env={"PATH": f"{c.path('../bin')}:{os.environ['PATH']}"})
-    app.wait("# ブラウザ確認")
+
+def start_with_previewer(c, setting=None):
+    c.write("../bin/tmv", PREVIEWER)
+    os.chmod(c.path("../bin/tmv"), 0o755)
+    c.write("題 名.md", "# 題\n")
+    if setting: c.write("../settings.json", json.dumps({"markdown": {"previewCommand": setting}}))
+    app = c.start(*(("--config", c.path("../settings.json")) if setting else ()), ".", "題 名.md", env={"PATH": f"{c.path('../bin')}:{os.environ['PATH']}"})
+    app.wait("# 題")
+    return app
+
+
+def is_running(pid):
+    try: os.kill(pid, 0)
+    except ProcessLookupError: return False
+    return True
+
+
+def open_browser_preview(c, app):
     app.press("\x0b", "B")
-    app.wait("ブラウザでプレビューを開きました")
-    end = time.time() + 10
-    while time.time() < end and not (os.path.exists(log) and os.path.getsize(log)): app.pump(0.05)
-    url = c.read("../bin/xdg-open.log").strip()
-    assert url.startswith("http://127.0.0.1:") and url.endswith("/"), repr(url)
+    app.wait("tmv でプレビューを開いています")
+    pid = c.path("../bin/tmv.pid")
+    app.pump(10, until=lambda _: os.path.exists(pid) and os.path.getsize(pid))
+    return int(c.read(pid))
 
-    parsed = urllib.parse.urlparse(url)
-    segments = parsed.path.strip("/").split("/")
-    token, preview_id = segments[0], segments[2]
-    origin = f"{parsed.scheme}://{parsed.netloc}"
 
-    with urllib.request.urlopen(url, timeout=5) as res:
-        assert res.status == 200
-        csp = res.headers["Content-Security-Policy"]
-        m = re.search(r"'nonce-([0-9a-f]{32})'", csp)
-        assert m, csp
-        nonce = m.group(1)
-        page = res.read().decode("utf-8")
-        assert f'<script id="initial-payload" type="application/json" nonce="{nonce}">' in page
-        assert 'id="sync-button"' in page and "<span>同期</span>" in page
-        assert f"/{token}/assets/purify.min.js" in page
-        assert f"/{token}/assets/highlight.min.js" in page
-        payload_match = re.search(rf'<script id="initial-payload" type="application/json" nonce="{nonce}">(.*?)</script>', page, re.S)
-        assert payload_match
-        initial = json.loads(payload_match.group(1))
-        assert initial["dirty"] is False
-        assert "<details><summary>開閉</summary><p>HTML本文</p></details>" in initial["html"]
-        assert "language-mermaid" in initial["html"]
-        assert "A --&gt; B" in initial["html"]
+def check_browser_preview_hands_unsaved_text_to_tmv(c):
+    app = start_with_previewer(c)
+    app.press("追記 ")
+    app.wait("追記 # 題")
+    pid = open_browser_preview(c, app)
+    assert c.read("../bin/tmv.args").splitlines() == [c.root, "-", f"--stdin-filepath={c.path('題 名.md')}"], c.read("../bin/tmv.args")
+    assert c.read_bytes("../bin/tmv.input") == "追記 # 題\n".encode(), c.read_bytes("../bin/tmv.input")
+    assert c.read("題 名.md") == "# 題\n"
 
-    for asset in ("github-markdown-light.css", "github-markdown-dark.css", "hljs-github.min.css", "hljs-github-dark.min.css", "purify.min.js", "highlight.min.js"):
-        with urllib.request.urlopen(f"{origin}/{token}/assets/{asset}", timeout=5) as res:
-            assert res.status == 200 and len(res.read()) > 0
+    app.press("続き ")
+    app.wait("追記 続き # 題")
+    app.press("\x13")
+    app.wait("保存しました")
+    assert "画面に出てはいけない" not in app.text()
 
-    with urllib.request.urlopen(url + "pic.png", timeout=5) as res:
-        assert res.status == 200
-        assert res.headers["Content-Type"] == "image/png"
-        assert res.headers["Content-Security-Policy"] == "sandbox"
-        assert res.read() == png
+    app.press("\x11")
+    app.pump(5, until=lambda _: False)
+    assert not app.alive, "the editor is still there"
+    end = time.time() + 5
+    while is_running(pid) and time.time() < end: time.sleep(0.05)
+    assert not is_running(pid), "the command is still there"
 
-    app.press("未保存の追記 ")
-    app.wait("未保存の追記 # ブラウザ確認")
-    synced = None
-    end = time.time() + 10
-    while time.time() < end:
-        with urllib.request.urlopen(f"{origin}/{token}/api/preview/{preview_id}", timeout=5) as res:
-            assert res.status == 200
-            synced = json.loads(res.read().decode("utf-8"))
-        if synced["dirty"] is True and "未保存の追記" in synced["html"]:
-            break
-        app.pump(0.05)
-    assert synced is not None and synced["dirty"] is True and "未保存の追記" in synced["html"], repr(synced)
 
-    missing = c.start(".", "doc.md", env={"PATH": c.path("../empty")})
-    missing.wait("# ブラウザ確認")
-    missing.press("\x0b", "B")
-    missing.wait("xdg-open を実行できません")
+def check_the_preview_command_ends_when_tue_is_terminated(c):
+    app = start_with_previewer(c)
+    pid = open_browser_preview(c, app)
+    os.kill(app.pid, signal.SIGTERM)
+    end = time.time() + 5
+    while is_running(pid) and time.time() < end: time.sleep(0.05)
+    assert not is_running(pid), "the command is still there"
+
+
+def check_a_preview_command_that_fails_says_why(c):
+    app = start_with_previewer(c, ["tmv", "--fail"])
+    app.press("\x0b", "B")
+    app.wait("tmv が失敗しました: 理由はこれです")
+    app.press("続き ")
+    app.wait("続き # 題")
+
+
+def check_a_missing_preview_command_is_named(c):
+    app = start_with_previewer(c, ["no-such-previewer", "${file}"])
+    app.press("\x0b", "B")
+    app.wait("no-such-previewer を実行できません。インストールするか、設定 markdown.previewCommand を変えてください")
+    app.press("続き ")
+    app.wait("続き # 題")

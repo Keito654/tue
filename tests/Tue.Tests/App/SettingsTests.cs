@@ -141,6 +141,9 @@ public class SettingsTests
     [DataRow("""{ "editor": { "tabSize": 2 }, "theme": "nord", "terminal": 5 }""", "terminal 5")]
     [DataRow("""{ "editor": { "tabSize": 2 }, "theme": "nord", "appearance": { "overrides": { "close": null, "more": "M" } } }""", "appearance.overrides.close null")]
     [DataRow("""{ "editor": { "tabSize": 2 }, "theme": "nord", "terminal": { "args": "-l" } }""", "terminal.args \"-l\"")]
+    [DataRow("""{ "editor": { "tabSize": 2 }, "theme": "nord", "markdown": { "previewCommand": [] } }""", "markdown.previewCommand []")]
+    [DataRow("""{ "editor": { "tabSize": 2 }, "theme": "nord", "markdown": { "previewCommand": ["", "-"] } }""", "markdown.previewCommand [\"\",\"-\"]")]
+    [DataRow("""{ "editor": { "tabSize": 2 }, "theme": "nord", "markdown": { "previewCommand": ["tmv", null] } }""", "markdown.previewCommand [\"tmv\",null]")]
     [DataRow("""{ "editor": { "tabSize": 2 }, "theme": "nord", "lsp": { "servers": { "good": { "command": ["x"], "languages": { ".x": "x" } }, "bad": { "command": "x" } } } }""", "lsp.servers.bad {\"command\":\"x\"}")]
     [DataRow("""{ "editor": { "tabSize": "2", "tabSize": 2 }, "theme": 3, "theme": "nord", "sidebar": { "width": 1.5 } }""", "editor.tabSize \"2\"、theme 3、sidebar.width 1.5")]
     public void A_value_that_cannot_be_used_leaves_the_others_alone_and_is_named(string settings, string named)
