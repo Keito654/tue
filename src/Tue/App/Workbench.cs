@@ -77,7 +77,6 @@ sealed partial class Workbench
     public bool IsStopped => _stopped;
     internal TimeSpan TickInterval { get; init; } = TimeSpan.FromSeconds(2);
     internal Func<Func<Task>, Task>? RunBackground { get; init; }
-    internal Func<string, Task>? OpenUrl { get; set; }
     internal SharedLspConnector? SharedLsp { get; init; }
 
     // On Unix the title goes into an escape sequence as it is, and a folder name may hold control characters.
