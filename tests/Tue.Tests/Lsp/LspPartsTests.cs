@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Tue.Lsp;
 using Tue.Settings;
@@ -110,7 +111,18 @@ public class LspPartsTests
             found = await ServerCatalog.FindAsync(Merged("""{ "tsc": { "command": ["tsc", "--lsp", "--stdio"] } }""").Servers.Where(server => server.LanguageOf("a.ts") is not null), root);
             Assert.AreEqual("tsc", found?.Definition.Name);
         }
-        finally { Programs.SearchPath = before; Directory.Delete(root, true); }
+        finally { Programs.SearchPath = before; await DeleteAsync(root); }
+    }
+
+    /// <summary>Tries again while a program that was just stopped still holds the folder that it ran in. Windows does not let go of it at once.</summary>
+    static async Task DeleteAsync(string folder)
+    {
+        const int sharingViolation = unchecked((int)0x80070020);
+        for (var since = Stopwatch.StartNew(); ; await Task.Delay(50))
+        {
+            try { Directory.Delete(folder, true); return; }
+            catch (IOException e) when (e.HResult == sharingViolation && since.Elapsed < TimeSpan.FromSeconds(5)) { }
+        }
     }
 
     static (IReadOnlyList<ServerDefinition> Servers, string? Error) Merged(string servers)
