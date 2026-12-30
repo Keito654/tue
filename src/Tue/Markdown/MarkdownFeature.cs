@@ -21,7 +21,7 @@ static class MarkdownFeature
 
     public static void Register(Workbench workbench)
     {
-        var browser = new BrowserPreview(workbench);
+        var external = new ExternalPreview(workbench);
         workbench.Commands.Add("markdown.preview", "Markdown プレビュー", "ctrl+shift+v|shift+cmd+v|ctrl+k shift+v", Scope.App, () =>
         {
             if (workbench.ActiveTab is PreviewTab preview)
@@ -43,7 +43,7 @@ static class MarkdownFeature
         });
         workbench.Commands.Add("markdown.previewBrowser", "Markdown プレビューをブラウザで開く", "ctrl+k shift+b", Scope.App, () =>
         {
-            if (FindSource() is var (document, _)) browser.Open(document);
+            if (FindSource() is var (document, _)) external.Open(document);
         });
 
         EditMarkdown("markdown.toggleBold", "Markdown: 太字の切り替え", "ctrl+b|cmd+b", (b, s) => MarkdownEdits.ToggleInline(b, s, InlineStyle.Bold));

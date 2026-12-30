@@ -72,6 +72,7 @@ xattr -d com.apple.quarantine tue libporta_pty.dylib
 - xdg-open: Linuxでエクスプローラーの項目をファイルマネージャーで開くために必要。
 - macOS 15以降: macOSでファイルをゴミ箱に移すために必要。それより古いmacOSでも、上の設定で完全に削除できます。
 - カーネル 5.3以降: Linuxで統合ターミナルに必要。WSLではWSL 2を使ってください。
+- [tmv](https://github.com/Keito654/tmv): Markdownをブラウザで開くために必要。ほかのコマンドに変えるには、設定 `markdown.previewCommand` を使います。
 - 言語サーバー: 補完や定義への移動などに必要。使う言語のものだけを入れてください。対応する言語と入れ方は [docs/reference.md](docs/reference.md) にあります。
 - Nerd Font: 設定 `appearance.icons` を `nerd-font` にするときだけ、端末のフォントに必要。既定の表示には要りません。
 
@@ -171,7 +172,7 @@ tue https://github.com/<所有者>/<リポジトリ>/pull/<番号>  # プルリ�
 - 最近のフォルダ: フォルダを開く画面で、前に開いたフォルダを選べます。
 - コマンドパレット: `F1` か `Ctrl+Shift+P` で操作を名前から探して実行できます。
 - 外観: tttの23のカラーテーマを内蔵しています。`Ctrl+K` `Ctrl+T` で見本を見ながら選べます。枠線、アイコン、タブバー、行番号なども設定で変えられ、`Ctrl+K` `Z` で本文だけの表示になります。
-- Markdownプレビュー: 編集中の内容を、整形した形で横に並べて確認できます。`Ctrl+K` `Shift+B` で既定のブラウザに GitHub 風のプレビューを開くこともできます。
+- Markdownプレビュー: 編集中の内容を、整形した形で横に並べて確認できます。`Ctrl+K` `Shift+B` で、[tmv](https://github.com/Keito654/tmv) などの外部のコマンドを使ってブラウザで開くこともできます。
 - 設定: `Ctrl+K` `,` の画面か「オプション」メニューで変えると、すぐに反映されます。設定はsettings.jsonに保存されるので、ファイルで共有できます。
 
 ### 対応予定

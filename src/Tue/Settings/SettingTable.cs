@@ -68,7 +68,7 @@ static class SettingTable
                 Choice("editor.languageOverrides.markdown.wordWrap", "行の折り返し", ("", FollowsEditor), ("true", "折り返す"), ("false", "折り返さない")) with { CanBeUnset = true },
                 Number("editor.languageOverrides.markdown.wordWrapColumn", "折り返す桁 (0 は右端)") with { CanBeUnset = true },
                 Toggle("markdown.editing", "Markdown の編集支援", "options.toggleMarkdownEditing")),
-            new("プレビュー", Number("markdown.wrapWidth", "行の最大の幅", 1))),
+            new("プレビュー", Number("markdown.wrapWidth", "行の最大の幅", 1), File("markdown.previewCommand", "ブラウザで開くコマンド"))),
         new("外観",
             new("テーマ",
                 Choice("theme", "テーマ"), Toggle("editor.transparentBackground", "背景を透過", "options.toggleTransparentBackground"),
