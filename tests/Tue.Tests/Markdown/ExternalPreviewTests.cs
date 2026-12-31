@@ -26,10 +26,15 @@ public class ExternalPreviewTests
 
     static FakePreviewer.Call CallOf(TestApp app)
     {
-        app.WaitFor(() => File.Exists(LogOf(app)), "call of the command");
-        var call = FakePreviewer.Read(LogOf(app));
-        File.Delete(LogOf(app));
-        return call;
+        FakePreviewer.Call? call = null;
+        app.WaitFor(() =>
+        {
+            if (!File.Exists(LogOf(app))) return false;
+            call = FakePreviewer.Read(LogOf(app));
+            File.Delete(LogOf(app));
+            return true;
+        }, "call of the command");
+        return call!;
     }
 
     static void AssertGot(string text, FakePreviewer.Call call) => CollectionAssert.AreEqual(Encoding.UTF8.GetBytes(text), call.Input);
