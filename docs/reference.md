@@ -263,7 +263,7 @@ Ctrl+Tab は押すとすぐ前のタブへ移り、続けて押すとさらに�
 選択範囲がないときの切り取りとコピーは、行全体が対象です。
 選択範囲は、カーソルのある単語、括弧の中、括弧を含む範囲、行、全体の順に広がります。狭めると、広げる前に順に戻ります。
 選択の起点は Esc で取り消せます。
-右端での折り返しは、Alt+Z か「表示」メニューで、開いているすべてのファイルについて一時的に切り替えられます。Markdown のように[言語ごとの設定](#言語ごとの設定)がある言語では、その言語のファイルだけが切り替わります。settings.json は書き換えません。ずっと変えるときは「オプション」メニューの「エディタ」か「Markdown」で切り替えてください。次に起動したときか、その設定を変えたときに、設定の値に戻ります。
+右端での折り返しは、Alt+Z か「表示」メニューで切り替えます。settings.json の `editor.wordWrap` に保存するので、次に起動したときも変わりません。拡張子に関係なく、すべてのファイルに効きます。
 Alt を押しながらホイールを回すと、横にスクロールします。Shift でも同じですが、Windows Terminal や VS Code のターミナルのように、Shift を押している間のホイールをアプリに渡さない端末では動きません。
 Alt+Backspace (Mac では Option+Delete) は、macOS・Linux では kitty keyboard protocol 対応端末で動き、Windows でもそのまま動きます。単語削除には Ctrl+Backspace も使えます。ほかの端末では Ctrl+Shift+Left (macOS では Shift+Alt+Left) で単語を選択してから削除します。
 CSS、HTML、XML、Markdown のように行コメントがない種類のファイルでは、行コメントの各キーは、対象の行全体を1つのブロックコメントで囲みます。
@@ -708,10 +708,10 @@ JSON として読めないときは、ステータスバーに理由を表示し
 | `editor.autoIndent` | `true` | 改行したときにインデントを引き継ぐ |
 | `editor.autoDedent` | `true` | 閉じ括弧を打ったときにインデントを戻す |
 | `editor.lineNumbers` | `true` | 行番号を表示する |
-| `editor.wordWrap` | `false` | 長い行を右端で折り返して表示する。ファイルの内容は変わらない。コミットの内容の表示も折り返す。差分、競合の解決画面、Markdown プレビューには影響しない |
+| `editor.wordWrap` | `false` | 長い行を右端で折り返して表示する。Alt+Z でも切り替わる。ファイルの内容は変わらない。コミットの内容の表示も折り返す。差分、競合の解決画面、Markdown プレビューには影響しない |
 | `editor.wordWrapColumn` | `0` | 折り返す桁。`0` は表示の右端 |
 | `editor.wordWrapBreak` | `"word"` | `"word"` は単語の切れ目で、`"character"` は文字単位で折り返す |
-| `editor.languageOverrides.markdown.wordWrap` | `true` | Markdown のファイルの長い行を折り返す。ほかの言語と項目は「[言語ごとの設定](#言語ごとの設定)」に書いてある |
+| `editor.languageOverrides` | `{}` | 折り返す桁や切れ目などを言語ごとに変える。書き方は「[言語ごとの設定](#言語ごとの設定)」に書いてある |
 | `editor.indentGuides` | `false` | インデントの縦線を引く |
 | `editor.highlightFirstIndentGuide` | `true` | いちばん外側のインデントの縦線も、カーソルがあるときに目立たせる |
 | `editor.scrollLines` | `0` | コマンド「上へスクロール」(`view.scrollUp`) と「下へスクロール」(`view.scrollDown`) で動く行数。`0` は表示の高さの半分 |
@@ -796,17 +796,17 @@ JSON として読めないときは、ステータスバーに理由を表示し
 {
   "editor": {
     "languageOverrides": {
-      "markdown": { "wordWrap": true, "wordWrapColumn": 80, "autoSurround": { "extraPairs": [["*", "*"]] } },
-      "log": { "wordWrap": true, "wordWrapBreak": "character" }
+      "markdown": { "wordWrapColumn": 80, "autoSurround": { "extraPairs": [["*", "*"]] } },
+      "log": { "wordWrapBreak": "character" }
     }
   }
 }
 ```
 
-書けるのは `wordWrap`、`wordWrapColumn`、`wordWrapBreak`、`autoSurround` です。書かなかった項目は `editor` の同じ名前の項目に従います。`autoSurround.extraPairs` は `editor.autoSurround.extraPairs` に足されます。
+書けるのは `wordWrapColumn`、`wordWrapBreak`、`autoSurround` です。書かなかった項目は `editor` の同じ名前の項目に従います。`autoSurround.extraPairs` は `editor.autoSurround.extraPairs` に足されます。
 言語の名前は `markdown`、`typescript`、`csharp` のように、VS Code の言語 ID で書きます。
 
-Markdown は、`markdown` の項目を書かなければ折り返します。`"markdown": {}` と書くと、ほかのファイルと同じ設定に従います。
+折り返すかどうかは、言語ごとには変えられません。`editor.wordWrap` がすべてのファイルに効きます。以前の版で書いた言語ごとの `wordWrap` は、残っていても読みません。
 
 ### テーマ
 

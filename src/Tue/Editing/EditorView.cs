@@ -490,7 +490,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     public int TextWidth => Math.Max(0, Bounds.Width - GutterWidth - 1);
     int TextHeight => Bounds.Height;
     public Func<Wrap>? WrapSource { get; init; }
-    Wrap Wrap => WrapSource is { } source ? source() : RowSource is null && Settings().WordWrapIn(Document.LanguageId).IsOn ? FittingWrap : default;
+    Wrap Wrap => WrapSource is { } source ? source() : RowSource is null && Settings().WordWrap ? FittingWrap : default;
 
     public Wrap FittingWrap
     {
@@ -499,7 +499,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
             var (width, settings) = (TextWidth, Settings());
             if (width <= 0) return default;
             var cells = Math.Max(1, width - (width <= 4 ? 1 : settings.GutterStyle switch { GutterStyle.Minimal => 1, GutterStyle.Compact => 2, _ => 3 }));
-            var (_, column, at) = settings.WordWrapIn(Document.LanguageId);
+            var (column, at) = settings.WordWrapIn(Document.LanguageId);
             return new(column > 0 ? Math.Min(cells, column) : cells, TabSize, at == WordWrapBreak.Character);
         }
     }

@@ -21,6 +21,8 @@ public class WordWrapTests
         return app;
     }
 
+    static bool Wraps(TestApp app) => app.RowsOf(app.Editor)[1].Contains("jumps over");
+
     static void ChangeSettings(TestApp app, string settings)
     {
         app.Open(".settings/settings.json");
@@ -48,29 +50,49 @@ public class WordWrapTests
     }
 
     [TestMethod]
-    [DataRow("a.md", "{ }", true)]
-    [DataRow("a.txt", "{ }", false)]
-    [DataRow("a.md", """{ "editor": { "languageOverrides": { "csharp": { "wordWrap": true } } } }""", true)]
-    [DataRow("a.md", """{ "editor": { "languageOverrides": { "markdown": { "wordWrap": false } } } }""", false)]
-    [DataRow("a.md", """{ "editor": { "languageOverrides": { "markdown": { } } } }""", false)]
-    [DataRow("a.md", """{ "editor": { "wordWrap": true, "languageOverrides": { "markdown": { } } } }""", true)]
-    [DataRow("a.md", """{ "editor": { "wordWrap": true, "languageOverrides": { "markdown": { "wordWrap": false } } } }""", false)]
-    [DataRow("a.cs", """{ "editor": { "languageOverrides": { "csharp": { "wordWrap": true } } } }""", true)]
-    [DataRow("a.log", """{ "editor": { "languageOverrides": { "log": { "wordWrap": true } } } }""", true)]
-    public void A_language_can_have_its_own_setting(string path, string settings, bool wraps)
+    public void Alt_z_turns_it_on_for_files_of_every_kind_and_it_stays_on_after_a_restart()
     {
-        using var app = Opened(Fox, path, settings);
-        app.WaitFor(() => app.RowsOf(app.Editor)[1].Contains("jumps over") == wraps, "the language to be known");
+        var saved = "{ }";
+        AssertToggles(from: false);
+        Assert.Contains("\"wordWrap\": true", saved);
+        AssertToggles(from: true);
+        Assert.Contains("\"wordWrap\": false", saved);
+
+        void AssertToggles(bool from)
+        {
+            string[] files = ["a.md", "a.cs", "a.txt"];
+            using var app = new TestApp(30, 17, [(".settings/settings.json", saved), .. files.Select(file => (file, Fox))]);
+            app.Workbench.ShowSidebar(false);
+            foreach (var file in files) AssertWraps(file, from);
+            app.Press("alt+z");
+            foreach (var file in files) AssertWraps(file, !from);
+            saved = app.Read(".settings/settings.json");
+
+            void AssertWraps(string file, bool expected)
+            {
+                app.Open(file);
+                Assert.AreEqual(expected, Wraps(app), $"{file}:\n{app.Screen}");
+            }
+        }
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void A_language_cannot_turn_it_on_or_off(bool wraps)
+    {
+        using var app = Opened(Fox, "a.md", $$"""{ "editor": { "wordWrap": {{(wraps ? "true" : "false")}}, "languageOverrides": { "markdown": { "wordWrap": {{(wraps ? "false" : "true")}} } } } }""");
+        app.WaitFor(() => app.Editor.Document.LanguageId == "markdown", "the language");
+        Assert.AreEqual(wraps, Wraps(app), app.Screen);
+        Assert.DoesNotContain("settings.json", app.Screen);
         app.Press("alt+z");
-        Assert.AreEqual(!wraps, app.RowsOf(app.Editor)[1].Contains("jumps over"), app.Screen);
-        app.Press("alt+z");
-        Assert.AreEqual(wraps, app.RowsOf(app.Editor)[1].Contains("jumps over"), app.Screen);
+        Assert.AreEqual(!wraps, Wraps(app), app.Screen);
     }
 
     [TestMethod]
     public void A_language_can_also_wrap_elsewhere_and_surround_with_other_characters()
     {
-        using var app = Opened("one two three", "a.md", """{ "editor": { "autoSurround": { "extraPairs": [["%", "%"]] }, "languageOverrides": { "markdown": { "wordWrap": true, "wordWrapColumn": 6, "wordWrapBreak": "character", "autoSurround": { "extraPairs": [["*", "*"]] } } } } }""");
+        using var app = Opened("one two three", "a.md", """{ "editor": { "autoSurround": { "extraPairs": [["%", "%"]] }, "wordWrap": true, "languageOverrides": { "markdown": { "wordWrapColumn": 6, "wordWrapBreak": "character", "autoSurround": { "extraPairs": [["*", "*"]] } } } } }""");
         AssertRows(app, "  1  one tw", "     o thre", "     e");
         app.Press("ctrl+shift+right");
         app.Type("*");
@@ -215,7 +237,7 @@ public class WordWrapTests
     }
 
     [TestMethod]
-    public void Alt_z_toggles_every_open_file_until_the_setting_itself_changes()
+    public void Alt_z_toggles_every_open_file()
     {
         string[] wrapped = ["  1  The quick brown foxy", "     jumps over the lazy", "     dog", "  2  next"], unwrapped = ["  1  The quick brown foxy j", "  2  next", ""];
         using var app = Opened(Fox + "\nnext", settings: Off);
@@ -232,38 +254,8 @@ public class WordWrapTests
         AssertRows(app, unwrapped);
         app.Press("alt+z");
         AssertRows(app, wrapped);
-        Assert.AreEqual(Off, app.Read(".settings/settings.json"));
-        ChangeSettings(app, Off);
-        AssertRows(app, wrapped);
-        Assert.IsTrue(app.Workbench.ChangeSettings(("editor.lineNumbers", true)));
-        app.Tick();
-        AssertRows(app, wrapped);
-        Assert.IsTrue(app.Workbench.ChangeSettings(("editor.wordWrap", false)));
-        app.Tick();
-        AssertRows(app, unwrapped);
-        app.Press("alt+z");
-        ChangeSettings(app, Off.Replace("false", "true"));
-        AssertRows(app, wrapped);
         ChangeSettings(app, Off);
         AssertRows(app, unwrapped);
-    }
-
-    [TestMethod]
-    public void Alt_z_on_a_language_with_its_own_setting_lasts_until_that_one_changes()
-    {
-        using var app = Opened(Fox, "a.md", "{ }");
-        bool Wraps() => app.RowsOf(app.Editor)[1].Contains("jumps over");
-        app.WaitFor(Wraps, "the language to be known");
-        app.Press("alt+z");
-        foreach (var other in new[] { "editor.lineNumbers", "editor.wordWrap" })
-        {
-            Assert.IsTrue(app.Workbench.ChangeSettings((other, true)));
-            app.Tick();
-            Assert.IsFalse(Wraps(), other);
-        }
-        Assert.IsTrue(app.Workbench.ChangeSettings(("editor.languageOverrides.markdown.wordWrap", true)));
-        app.Tick();
-        Assert.IsTrue(Wraps());
     }
 
     [TestMethod]

@@ -108,27 +108,32 @@ public class SettingsTabTests
     }
 
     [TestMethod]
-    public void Markdown_can_follow_the_settings_of_every_file_or_have_its_own()
+    public void Markdown_can_follow_the_wrap_column_of_every_file_or_have_its_own()
     {
         using var app = Opened();
         app.ClickOn("Markdown");
-        Assert.MatchesRegex("行の折り返し +❯ 折り返す ", app.Screen);
         Assert.MatchesRegex("折り返す桁 .+❯ エディタの設定に合わせる", app.Screen);
-        app.Press("tab", "tab");
+        app.Press("tab");
         app.Type("60");
         app.Press("ctrl+s");
-        Assert.AreEqual((true, 60, WordWrapBreak.Word), app.Workbench.Settings.Editor.WordWrapIn("markdown"));
-        Assert.AreEqual((false, 0, WordWrapBreak.Word), app.Workbench.Settings.Editor.WordWrapIn("csharp"));
-        app.ClickOn("❯ 折り返す");
-        app.ClickOn(" エディタの設定に合わせる ");
+        Assert.AreEqual((60, WordWrapBreak.Word), app.Workbench.Settings.Editor.WordWrapIn("markdown"));
+        Assert.AreEqual((0, WordWrapBreak.Word), app.Workbench.Settings.Editor.WordWrapIn("csharp"));
         app.ClickOn("❯ 60");
         app.Press("backspace", "ctrl+s");
-        Assert.AreEqual((false, 0, WordWrapBreak.Word), app.Workbench.Settings.Editor.WordWrapIn("markdown"));
-        Assert.MatchesRegex("行の折り返し +❯ エディタの設定に合わせる", app.Screen);
-        app.ClickOn("❯ エディタの設定に合わせる");
-        app.ClickOn(" 折り返す ");
+        Assert.AreEqual((0, WordWrapBreak.Word), app.Workbench.Settings.Editor.WordWrapIn("markdown"));
+        Assert.MatchesRegex("折り返す桁 .+❯ エディタの設定に合わせる", app.Screen);
+    }
+
+    [TestMethod]
+    public void Wrapping_is_one_switch_for_every_file()
+    {
+        using var app = Opened();
+        app.ClickOn("Markdown");
+        Assert.DoesNotContain("右端での折り返し", app.Screen);
+        app.ClickOn("エディタ ");
+        app.ClickOn("右端での折り返し");
         app.Press("ctrl+s");
-        Assert.IsTrue(app.Workbench.Settings.Editor.WordWrapIn("markdown").IsOn);
+        Assert.IsTrue(app.Workbench.Settings.Editor.WordWrap);
     }
 
     [TestMethod]
