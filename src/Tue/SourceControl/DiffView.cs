@@ -192,6 +192,8 @@ sealed class DiffView
         var other = leader == Old ? New : Old;
         _following = true;
         if (leader == Active) other.Select(Selection.At(new(other.Rows.NearestLine(leader.Rows.RowOf(leader.Caret.Line), 1), 0)), reveal: false);
+        // The leader can be past the last place it may scroll to when its rows changed, and the other side would stop there.
+        leader.ScrollTo(leader.TopRow, leader.LeftCell);
         other.ScrollTo(leader.TopRow, leader.LeftCell);
         _following = false;
     }

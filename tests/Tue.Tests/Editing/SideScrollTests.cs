@@ -398,6 +398,49 @@ public class SideScrollTests
     }
 
     [TestMethod]
+    public void A_diff_stays_level_when_the_bar_goes_at_the_end_of_the_text()
+    {
+        static string Text(string last) => string.Concat(Enumerable.Range(1, 30).Select(i => $"line {i}\n")) + last;
+        using var app = Repo.Create(90, 16, ("a.txt", Text("old")));
+        app.Write("a.txt", Text(Xs(153)));
+        app.Workbench.ShowSidebar(false);
+        var panes = app.Unstaged("a.txt").Panes;
+        var (old, @new) = ((EditorView)panes[0], (EditorView)panes[1]);
+        app.Workbench.Commands["diff.toggleContext"].Run();
+        app.Workbench.Focus(@new);
+        app.Press("ctrl+end");
+        Assert.IsNotNull(Thumb(app, @new), app.Screen);
+        app.Workbench.Commands["options.toggleDiffWordWrap"].Run();
+        app.Tick();
+        Assert.IsNull(Thumb(app, @new), app.Screen);
+        Assert.AreEqual(@new.TopRow, old.TopRow, app.Screen);
+    }
+
+    [TestMethod]
+    public void A_diff_stays_level_when_its_context_goes_at_the_end_of_the_text()
+    {
+        static string Text(string last) => string.Concat(Enumerable.Range(1, 40).Select(i => $"line {i}\n")) + last + "\n";
+        using var app = Repo.Create(100, 20, ("a.txt", Text("old")));
+        app.Write("a.txt", Text("new"));
+        app.Workbench.ShowSidebar(false);
+        var panes = app.Unstaged("a.txt").Panes;
+        var (old, @new) = ((EditorView)panes[0], (EditorView)panes[1]);
+        app.Workbench.Focus(@new);
+        for (var i = 0; i < 4; i++)
+        {
+            app.Workbench.Commands["diff.toggleContext"].Run();
+            app.Press("ctrl+end");
+            app.Workbench.Commands["diff.toggleContext"].Run();
+            app.Tick();
+            Assert.AreEqual(@new.TopRow, old.TopRow, $"{i}\n{app.Screen}");
+            app.Workbench.Commands["diff.toggleContext"].Run();
+            app.Tick();
+            Assert.AreEqual(@new.TopRow, old.TopRow, $"{i}\n{app.Screen}");
+            app.Press(i % 2 == 0 ? "pageup" : "up");
+        }
+    }
+
+    [TestMethod]
     public void The_pointer_does_not_reach_a_gap_behind_the_bar()
     {
         static string Text(string at5) => string.Concat(Enumerable.Range(1, 60).Select(i => (i == 5 ? at5 : $"line {i}") + "\n"));
