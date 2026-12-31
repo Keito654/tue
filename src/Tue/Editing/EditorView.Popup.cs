@@ -53,7 +53,7 @@ sealed partial class EditorView
         var wanted = Math.Min(popup.Count(), _popupLayout.LongestList) + 2;
         var isBelow = _popupLayout.IsAbove ? wanted > above && below > above : wanted <= below || below >= above;
         var height = Math.Min(wanted, isBelow ? below : above);
-        if (!HasFocus || above < 0 || below < 0 || height <= 0)
+        if (!HasFocus || above < 0 || y >= TextBottom || height <= 0)
         {
             _popupBox = default;
             popup.Arrange(new(view.X, view.Y, 0, 0));
@@ -63,7 +63,7 @@ sealed partial class EditorView
         var frame = height > 2 ? 1 : 0;
         var scrollBar = popup.Count() > height - 2 * frame ? 1 : 0;
         var width = Math.Min(_popupWidth + scrollBar + 2 * frame, view.Width - 1);
-        var x = view.X + GutterWidth + CellOf(_popupAt) - _leftCell - _popupLayout.TextStart - frame;
+        var x = view.X + GutterWidth + CellOf(_popupAt) - LeftCell - _popupLayout.TextStart - frame;
         _popupBox = new(Math.Clamp(x, view.X, view.Right - 1 - width), isBelow ? y + 1 : y - height, width, height);
         popup.Arrange(new(_popupBox.X + frame, _popupBox.Y + frame, width - 2 * frame, height - 2 * frame));
     }
@@ -78,11 +78,11 @@ sealed partial class EditorView
         const int widest = 76;
         var y = Bounds.Y + Rows.RowOf(Caret) - _topRow;
         var cells = Math.Min(widest, Bounds.Width - 3);
-        if (y < Bounds.Y || y >= Bounds.Bottom || cells <= 0) return;
+        if (y < Bounds.Y || y >= TextBottom || cells <= 0) return;
         var rows = TextWrap.Rows(text, cells).ToArray();
         var (width, height) = (rows.Max(row => CellText.Width(text.AsSpan(row.Start..row.End), 4)) + 2, rows.Length + 2);
         // A wide character can be wider than all the room there is.
-        var x = Math.Max(Bounds.X, Math.Min(Bounds.X + GutterWidth + CaretCell - _leftCell, Bounds.Right - 1 - width));
+        var x = Math.Max(Bounds.X, Math.Min(Bounds.X + GutterWidth + CaretCell - LeftCell, Bounds.Right - 1 - width));
         if ((Fitting(y - height) ?? Fitting(y + 1)) is not { } box) return;
         buffer.DrawBox(box, Palette.PopupBase);
         foreach (var (i, (start, end)) in rows.Index())

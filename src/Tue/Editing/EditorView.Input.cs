@@ -9,7 +9,7 @@ namespace Tue.Editing;
 
 sealed partial class EditorView
 {
-    enum Drag { None, Text, Words, Lines, Box, Removal, ScrollBar }
+    enum Drag { None, Text, Words, Lines, Box, Removal, ScrollBar, BottomBar }
     Drag _drag;
     TextSpan _dragOrigin;
     Selections? _kept;
@@ -100,7 +100,7 @@ sealed partial class EditorView
     int RowsOfPage => Math.Max(1, TextHeight - 1);
 
     Position PositionAt(int localX, int localY) => PositionIn(TopRow + localY, -1, CellUnder(localX), nearest: true);
-    int CellUnder(int localX) => Math.Max(0, _leftCell + localX - GutterWidth);
+    int CellUnder(int localX) => Math.Max(0, LeftCell + localX - GutterWidth);
 
     protected override void OnPointerPressed(PointerEventArgs e)
     {
@@ -109,6 +109,14 @@ sealed partial class EditorView
         // The UI library sends everything here until the left button is released, and a terminal can lose that report.
         if (!Bounds.Contains(e.UiX, e.UiY)) { (e.Handled, _drag) = (true, Drag.None); return; }
         if (Popup is not null && _popupBox.Contains(e.UiX, e.UiY)) { e.Handled = true; return; }
+        if (e.LocalY >= TextHeight)
+        {
+            e.Handled = true;
+            if (e.Button != TerminalMouseButton.Left || e.IsSecondReport() || e.LocalX < GutterWidth || e.LocalX >= GutterWidth + TextWidth) return;
+            _drag = Drag.BottomBar;
+            DragBottomBar(e.LocalX);
+            return;
+        }
         if (e.Button == TerminalMouseButton.Right)
         {
             e.Handled = true;
@@ -134,7 +142,7 @@ sealed partial class EditorView
         if (e.LocalX == Bounds.Width - 1)
         {
             const int above = 3;
-            if (ScrollBar.MarkAt(e.LocalY) is { } mark) { ScrollTo(mark - above, _leftCell); return; }
+            if (ScrollBar.MarkAt(e.LocalY) is { } mark) { ScrollTo(mark - above, LeftCell); return; }
             _drag = Drag.ScrollBar;
             DragScrollBar(e.LocalY);
             return;
@@ -184,8 +192,9 @@ sealed partial class EditorView
         if (_drag is Drag.None or Drag.Removal) return;
         e.Handled = true;
         if (_drag == Drag.ScrollBar) { DragScrollBar(e.LocalY); return; }
-        if (e.LocalY < 0) ScrollTo(_topRow - 1, _leftCell);
-        else if (e.LocalY >= TextHeight) ScrollTo(_topRow + 1, _leftCell);
+        if (_drag == Drag.BottomBar) { DragBottomBar(e.LocalX); return; }
+        if (e.LocalY < 0) ScrollTo(_topRow - 1, LeftCell);
+        else if (e.LocalY >= TextHeight) ScrollTo(_topRow + 1, LeftCell);
         var y = Math.Clamp(e.LocalY, 0, Math.Max(0, TextHeight - 1));
         if (_drag == Drag.Box)
         {
@@ -204,10 +213,13 @@ sealed partial class EditorView
         if (e.OriginalSource != this) return;
         var step = e.WheelDelta > 0 ? -1 : 1;
         // Windows Terminal and xterm.js keep the wheel to themselves while Shift is down, so Alt does the same.
-        if ((e.Modifiers & (TerminalModifiers.Shift | TerminalModifiers.Alt)) != 0) ScrollTo(_topRow, _leftCell + 3 * step);
-        else ScrollTo(_topRow + Settings().MouseScrollLines * step, _leftCell);
+        if ((e.Modifiers & (TerminalModifiers.Shift | TerminalModifiers.Alt)) != 0) ScrollTo(_topRow, LeftCell + 3 * step);
+        else ScrollTo(_topRow + Settings().MouseScrollLines * step, LeftCell);
         e.Handled = true;
     }
 
-    void DragScrollBar(int y) => ScrollTo((int)Math.Round((double)Math.Clamp(y, 0, TextHeight) / Math.Max(1, TextHeight) * Rows.Count - TextHeight / 2.0), _leftCell);
+    void DragScrollBar(int y) => ScrollTo(FirstWhenCentered(y, TextHeight, Rows.Count), LeftCell);
+    void DragBottomBar(int x) => ScrollTo(_topRow, FirstWhenCentered(x - GutterWidth, TextWidth, TextWidth + MaxLeft));
+
+    static int FirstWhenCentered(int place, int length, int total) => (int)Math.Round((double)Math.Clamp(place, 0, length) / Math.Max(1, length) * total - length / 2.0);
 }

@@ -46,7 +46,7 @@ sealed class MergeTab : Tab, IHasChanges
             Refresh();
             return stored;
         });
-        _result = new EditorView(document, () => workbench.Settings.Editor) { RowSource = () => ResultRows.Map, Decorations = new ResultLook(this) };
+        _result = new EditorView(document, () => workbench.Settings.Editor) { RowSource = () => ResultRows.Map, ScrollGroup = () => Views, Decorations = new ResultLook(this) };
         _incoming = _active = Side(session.Incoming, isIncoming: true);
         _current = Side(session.Current, isIncoming: false);
         document.Changed += RaiseChanged;
@@ -67,7 +67,7 @@ sealed class MergeTab : Tab, IHasChanges
         if (session.Blocks.Count > 0) GoTo(Math.Max(0, session.Blocks.ToList().FindIndex(b => b.Choice == Choice.Pending)));
 
         EditorView Side(IReadOnlyList<string> lines, bool isIncoming)
-            => new(Document.FromText(document.Title, conflict.FullPath, lines, workbench.Settings, workbench.Post, format), () => workbench.Settings.Editor) { RowSource = () => isIncoming ? _sources.Map : _currentRows, Decorations = new SideLook(this, isIncoming) };
+            => new(Document.FromText(document.Title, conflict.FullPath, lines, workbench.Settings, workbench.Post, format), () => workbench.Settings.Editor) { RowSource = () => isIncoming ? _sources.Map : _currentRows, ScrollGroup = () => Views, Decorations = new SideLook(this, isIncoming) };
 
         DockLayout WithHeader(EditorView view, string side, string name, Choice choice)
             => new(new DockRow(new Label(() => name.Length > 0 ? $"{side} ({name})" : side), new Chip("すべて採用", () => ChooseAll(choice), () => _session.Blocks.All(b => b.Choice == Redrawn(choice)))), view, null);

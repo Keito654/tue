@@ -41,7 +41,7 @@ sealed partial class EditorView
     {
         if (_before.Count > 0 && _before[^1].Selections == selections) return;
         if (_before.Count == MostSteps) _before.RemoveAt(0);
-        _before.Add((selections, _topRow, _leftCell));
+        _before.Add((selections, _topRow, LeftCell));
     }
 
     public void SelectNext(bool matchCase, bool movesLast = false)
@@ -219,7 +219,7 @@ sealed partial class EditorView
         var text = Buffer[line];
         var shown = text.AsSpan(start..(end ?? text.Length));
         // A long line can have thousands of selections beside the screen.
-        var (first, last) = (start + CellText.ColumnAt(shown, _leftCell, TabSize), start + CellText.ColumnAt(shown, _leftCell + metrics.TextWidth, TabSize));
+        var (first, last) = (start + CellText.ColumnAt(shown, metrics.LeftCell, TabSize), start + CellText.ColumnAt(shown, metrics.LeftCell + metrics.TextWidth, TabSize));
         for (var i = _selections.IndexFrom(new(line, first)); i < _selections.Count && _selections[i] is var selection && selection.Span.Start <= new Position(line, last); i++)
         {
             if (i != _selections.MainIndex) RenderSelection(buffer, y, row, selection.Span, metrics);
