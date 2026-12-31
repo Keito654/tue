@@ -192,7 +192,8 @@ public class SearchPanelTests
         app.Press("down");
         for (var left = 2; left > 0; left--)
         {
-            app.Press("enter", "enter", "enter");
+            // In one piece. On a slow machine, new results could arrive between the keys, and each key would replace a match.
+            app.Type("\r\r\r");
             app.WaitFor(() => app.Screen.Contains($"{left} 件 / 1 ファイル"), "the next match");
         }
         Assert.AreEqual("猫\n猫\nfoo", app.Read("a.txt"));
