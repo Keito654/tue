@@ -26,35 +26,55 @@ static class TextWrap
         }
     }
 
+    /// <summary>The cells before the rows that continue a line, so that they line up with its indentation. As in VS Code, a line without text has none, and neither has one whose indentation leaves no room for a full-width character.</summary>
+    public static int Indent(string line, Wrap wrap)
+    {
+        var cells = 0;
+        foreach (var c in line)
+        {
+            if (cells + 2 > wrap.Cells) return 0;
+            if (c is not (' ' or '\t')) return cells;
+            cells += c == '\t' ? wrap.TabSize - cells % wrap.TabSize : 1;
+        }
+        return 0;
+    }
+
     public static int[] Breaks(string line, Wrap wrap)
     {
-        var (cells, tabSize, inside, _) = wrap;
+        var (cells, tabSize, _, _) = wrap;
         if (cells <= 0 || line.Length <= cells && !line.AsSpan().ContainsAnyExceptInRange(' ', '~')) return [];
         if (CellText.Width(line, tabSize) <= cells) return [];
-        var end = RowEnd(line, 0, cells, tabSize, inside);
+        var indent = Indent(line, wrap);
+        var end = RowEnd(line, 0, wrap, indent);
         if (end >= line.Length) return [];
-        var next = RowEnd(line, end, cells, tabSize, inside);
+        var next = RowEnd(line, end, wrap, indent);
         if (next >= line.Length) return [end];
         var breaks = new List<int> { end, next };
-        for (end = RowEnd(line, next, cells, tabSize, inside); end < line.Length; end = RowEnd(line, end, cells, tabSize, inside)) breaks.Add(end);
+        for (end = RowEnd(line, next, wrap, indent); end < line.Length; end = RowEnd(line, end, wrap, indent)) breaks.Add(end);
         return [.. breaks];
     }
 
     public static void AppendBreaks(string line, Wrap wrap, int lineIndex, List<int> rows, List<int> starts)
     {
-        var (cells, tabSize, inside, _) = wrap;
+        var (cells, tabSize, _, _) = wrap;
         rows.Add(lineIndex);
         starts.Add(0);
         if (line.Length <= cells && !line.AsSpan().ContainsAnyExceptInRange(' ', '~')) return;
         if (CellText.Width(line, tabSize) <= cells) return;
-        for (var end = RowEnd(line, 0, cells, tabSize, inside); end < line.Length; end = RowEnd(line, end, cells, tabSize, inside))
+        var indent = Indent(line, wrap);
+        for (var end = RowEnd(line, 0, wrap, indent); end < line.Length; end = RowEnd(line, end, wrap, indent))
         {
             rows.Add(lineIndex);
             starts.Add(end);
         }
     }
 
-    static int RowEnd(string text, int start, int cells, int tabSize, bool insideWords = false)
+    /// <summary>The first row never ends right after the indentation, because a long word gets no more room on the next one.</summary>
+    static int RowEnd(string line, int start, Wrap wrap, int indent)
+        => start > 0 ? RowEnd(line, start, wrap.Cells - indent, wrap.TabSize, wrap.InsideWords)
+            : RowEnd(line, 0, wrap.Cells, wrap.TabSize, wrap.InsideWords, indent > 0 ? line.AsSpan().IndexOfAnyExcept(' ', '\t') : 0);
+
+    static int RowEnd(string text, int start, int cells, int tabSize, bool insideWords = false, int textStart = 0)
     {
         var walker = new CellText.Walker(text.AsSpan(start), tabSize);
         var lastBreak = start;
@@ -63,7 +83,7 @@ static class TextWrap
             var at = start + walker.Column;
             if (text[at] == '\n') return at;
             if (at == start) continue;
-            if (!insideWords && CanBreak(text[at - 1], text[at])) lastBreak = at;
+            if (!insideWords && at > textStart && CanBreak(text[at - 1], text[at])) lastBreak = at;
             if (walker.Cell + walker.Width <= cells) continue;
             if (insideWords) return at;
             // One space may hang over the edge, so that the next row starts with a word.

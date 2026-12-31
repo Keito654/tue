@@ -166,8 +166,10 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         var row = Rows.RowOf(p);
         // A place on a folded line, such as the caret after selecting everything, has a row that shows another line.
         var start = Rows[row] == p.Line ? Rows.StartOf(row) : 0;
-        return CellText.CellAt(Buffer[p.Line].AsSpan(start), p.Column - start, TabSize);
+        return IndentOfRow(Buffer[p.Line], start) + CellText.CellAt(Buffer[p.Line].AsSpan(start), p.Column - start, TabSize);
     }
+
+    int IndentOfRow(string line, int start) => start > 0 ? TextWrap.Indent(line, _wrap) : 0;
 
     /// <summary>The place at a cell of a row. Never the end of a row whose line goes on, because that place is drawn on the next row.</summary>
     Position PositionIn(int row, int direction, int cell, bool nearest = false)
@@ -176,7 +178,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         var line = Rows.NearestLine(row, direction);
         if (Rows[row] != line) row = Rows.RowOf(line) is var first && first < row ? Rows.LastRowOf(first) : first;
         var (start, end) = (Rows.StartOf(row), Rows.EndOf(row));
-        var column = start + CellText.ColumnAt(Buffer[line].AsSpan(start..(end ?? Buffer[line].Length)), cell, TabSize, nearest);
+        var column = start + CellText.ColumnAt(Buffer[line].AsSpan(start..(end ?? Buffer[line].Length)), cell - IndentOfRow(Buffer[line], start), TabSize, nearest);
         return new(line, column == end ? CellText.Previous(Buffer[line], column) : column);
     }
 

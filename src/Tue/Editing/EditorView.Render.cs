@@ -69,6 +69,7 @@ sealed partial class EditorView
         var (x0, text, emphasis) = (Bounds.X + metrics.Gutter.Width, document.Buffer[line], look.Emphasis(line));
         var spans = look.Styles(document, line);
         Fill(buffer, x0, y, metrics.TextWidth, plain);
+        var indent = IndentOfRow(text, rowStart);
         var walker = new CellText.Walker(text.AsSpan(rowStart..(rowEnd ?? text.Length)), metrics.TabSize);
         while (walker.MoveNext())
         {
@@ -76,7 +77,7 @@ sealed partial class EditorView
             var style = plain;
             foreach (var span in spans) if (span.Start <= column && column < span.End) style = plain | span.Style;
             foreach (var (start, end, color) in emphasis) if (column >= start && column < end) style = style.WithBackground(color);
-            if (!DrawElement(buffer, x0, y, metrics.TextWidth, walker, style)) break;
+            if (!DrawElement(buffer, x0 + indent, y, metrics.TextWidth - indent, walker, style)) break;
         }
     }
 
@@ -108,7 +109,9 @@ sealed partial class EditorView
         var plain = Style.None.WithForeground(Palette.Text).WithBackground(background);
         RenderGutter(buffer, y, Document, Decorations, line, continues: rowStart > 0, plain, metrics);
 
-        var x0 = Bounds.X + metrics.Gutter.Width;
+        var indent = IndentOfRow(text, rowStart);
+        var (x0, textWidth) = (Bounds.X + metrics.Gutter.Width + indent, metrics.TextWidth - indent);
+        Fill(buffer, x0 - indent, y, indent, plain);
         var spans = Decorations.Styles(Document, line);
         if (metrics.Settings.BracketPairColorization) spans = WithBrackets(line, spans);
         var emphasis = Decorations.Emphasis(line);
@@ -127,7 +130,7 @@ sealed partial class EditorView
                 var column = rowStart + walker.Column;
                 while (span < spans.Length && spans[span].End <= column) span++;
                 var style = span < spans.Length && spans[span].Start <= column ? plain | spans[span].Style : plain;
-                if (!DrawElement(buffer, x0, y, metrics.TextWidth, walker, style)) { reachedEnd = false; break; }
+                if (!DrawElement(buffer, x0, y, textWidth, walker, style)) { reachedEnd = false; break; }
             }
         }
         else
@@ -143,7 +146,7 @@ sealed partial class EditorView
                 while (nextMatch < Matches.Count && Matches[nextMatch].Start.Line == line && Matches[nextMatch].End.Column <= column) nextMatch++;
                 var isMatch = nextMatch < Matches.Count && Range(Matches[nextMatch], line, text.Length) is var (from, to) && column >= from && column < to;
                 if (isMatch) style |= Palette.MatchText;
-                if (!DrawElement(buffer, x0, y, metrics.TextWidth, walker, style)) { reachedEnd = false; break; }
+                if (!DrawElement(buffer, x0, y, textWidth, walker, style)) { reachedEnd = false; break; }
             }
         }
 
@@ -155,7 +158,7 @@ sealed partial class EditorView
         }
         RenderSelection(buffer, y, row, Selection.Span, metrics);
         if (hasMatch && ActiveMatch >= 0 && ActiveMatch < Matches.Count && Range(Matches[ActiveMatch], line, text.Length) is var (first, last)) Paint(buffer, y, row, first, Math.Min(last, text.Length), Palette.ActiveMatchText, metrics, replaces: true);
-        if (metrics.Settings.IndentGuides && rowStart == 0) RenderGuides(buffer, y, line, metrics);
+        if (metrics.Settings.IndentGuides && (rowStart == 0 || indent > 0)) RenderGuides(buffer, y, line, continues: rowStart > 0, metrics);
     }
 
     void RenderLineEnd(CellBuffer buffer, int y, int line, bool continues, int x, Style plain, ReadOnlySpan<(int Start, int End, Severity Severity, Color Color)> problems, in RenderMetrics metrics)
@@ -189,9 +192,10 @@ sealed partial class EditorView
         var (text, start, end) = (Buffer[Rows[row]], Rows.StartOf(row), Rows.EndOf(row));
         if (first >= (end ?? int.MaxValue) || last <= start) return;
         var shown = text.AsSpan(start..(end ?? text.Length));
-        var x0 = Bounds.X + metrics.Gutter.Width;
+        var indent = IndentOfRow(text, start);
+        var (x0, textWidth) = (Bounds.X + metrics.Gutter.Width + indent, metrics.TextWidth - indent);
         var from = Math.Max(0, CellOf(shown, Math.Max(0, first - start), metrics.TabSize) - _leftCell);
-        var to = last == int.MaxValue ? metrics.TextWidth : Math.Min(metrics.TextWidth, CellOf(shown, Math.Min(last, end ?? last) - start, metrics.TabSize) - _leftCell);
+        var to = last == int.MaxValue ? textWidth : Math.Min(textWidth, CellOf(shown, Math.Min(last, end ?? last) - start, metrics.TabSize) - _leftCell);
         for (var x = x0 + from; x < x0 + to; x++)
         {
             var under = buffer.GetCell(x, y).Style;

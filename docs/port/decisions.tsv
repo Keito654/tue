@@ -129,3 +129,4 @@ ts	phase	decision	why	evidence	result
 2026-12-25T22:32:54Z	review	レビューを5回行い、再現した指摘はすべて直すか、直さない理由をここに残す	書いた人だけでは、続けて届く入力や遅い返事での誤りを見つけられなかった	1と2は Opus、3は Fable、4と5は Opus	名前の変更中に本文が読み直されると古い位置で頼むことと、同じ場所に同じ文字を2回入れる編集がまとまることは、main からあるので残した
 2026-12-31T17:15:35Z	settings	Alt+Z も settings.json の editor.wordWrap に書く。前の『Alt+Z だけは書かない』判断を取り消す	ユーザーの指示。折り返しは保存する設定にする。一時の切り替えだと、次に起動したときに戻る	WordWrapTests	ほかの切り替えと同じ仕組みになり、一時の状態を持つコードがなくなった。VS Code とは違う
 2026-12-31T17:15:35Z	settings	折り返すかどうかは editor.wordWrap だけで決める。前の『Markdown は既定で折り返す』判断を取り消し、languageOverrides の wordWrap を読まない	ユーザーの指示。すべての拡張子で共通にする	WordWrapTests、SettingsTabTests	Markdown も既定では折り返さない。言語ごとに変えられるのは wordWrapColumn、wordWrapBreak、autoSurround
+2026-12-31T17:23:16Z	editor	折り返した行の続きを、その行のインデントに揃えて表示する	ユーザーの指示。VS Code の既定 (editor.wrappingIndent: same) と同じ	WordWrapTests、LookTests、DiffLookTests、VS Code の monospaceLineBreaksComputer.ts	全角空白はインデントに数えない。インデントの右に全角1文字が入らない行と、空白だけの行は揃えない。長い単語の前で、インデントだけの行は作らない。設定では変えられない
