@@ -460,21 +460,20 @@ public class ShellTests
     {
         using var app = Start();
         Open(app, "a.txt");
-        string Shape() => app.Output[(app.Output.LastIndexOf("\e]22;", StringComparison.Ordinal) + 5)..].Split('\e')[0];
         app.Point(40, 6);
-        Assert.AreEqual("text", Shape());
+        Assert.AreEqual("text", app.Pointer);
         app.Point(31, 8);
-        Assert.AreEqual("ew-resize", Shape());
+        Assert.AreEqual("ew-resize", app.Pointer);
         app.Point(app.Find("検索").X, 2);
-        Assert.AreEqual("pointer", Shape());
+        Assert.AreEqual("pointer", app.Pointer);
         app.Point(10, 12);
-        Assert.AreEqual("default", Shape());
+        Assert.AreEqual("default", app.Pointer);
         app.Point(40, 6);
         app.Workbench.ChangeSettings(("appearance.pointerShapes", false));
         app.Tick();
-        Assert.AreEqual("default", Shape());
+        Assert.AreEqual("default", app.Pointer);
         app.Point(31, 8);
-        Assert.AreEqual("default", Shape());
+        Assert.AreEqual("default", app.Pointer);
     }
 
     [TestMethod]

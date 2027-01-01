@@ -371,7 +371,7 @@ sealed class SearchPanel : IPanel
     }
 }
 
-sealed class FilterButton : Visual
+sealed class FilterButton : Visual, IHasPointerShape
 {
     const int Width = 3;
 
@@ -394,9 +394,11 @@ sealed class FilterButton : Visual
         buffer.Write(button, Bounds.Y, $" {(_isOpen() ? Icons.ChevronDown : Icons.ChevronLeft)} ", Palette.PanelBase.WithForeground(_isInUse() ? Palette.Accent : Palette.Muted));
     }
 
+    public string? ShapeAt(int x, int y) => x < Bounds.Right - Width ? null : "pointer";
+
     protected override void OnPointerPressed(PointerEventArgs e)
     {
-        if (e.Button != TerminalMouseButton.Left || e.LocalX < Bounds.Width - Width) return;
+        if (e.Button != TerminalMouseButton.Left || ShapeAt(e.UiX, e.UiY) is null) return;
         e.Handled = true;
         if (!e.IsSecondReport()) _click();
     }

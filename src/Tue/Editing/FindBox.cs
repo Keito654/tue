@@ -8,7 +8,7 @@ using XenoAtom.Terminal.UI.Rendering;
 
 namespace Tue.Editing;
 
-sealed class FindBox : Visual
+sealed class FindBox : Visual, IHasPointerShape
 {
     const int Widest = 40;
     const int TextStart = 3;
@@ -79,15 +79,22 @@ sealed class FindBox : Visual
         if (message.Length > 0 && r.Height > 3) buffer.Write(r.X + TextStart + 1, r.Bottom - 2, CellText.Fit(message, Math.Max(0, r.Width - 2 - TextStart)), isError ? inside.WithForeground(Palette.Danger) : muted);
     }
 
+    Action? ActionAt(int localX, int localY)
+    {
+        if (localY != 1) return null;
+        var close = Bounds.Width - 4;
+        var next = close - (_shown.HasClose ? 1 : -2);
+        if (localX is > 0 and <= TextStart && CanReplace()) return ToggleReplace;
+        if (_shown.HasClose && localX >= close) return Close;
+        return _shown.HasArrows && localX >= next - 3 && localX <= next ? () => Step(localX >= next - 1 ? 1 : -1) : null;
+    }
+
+    public string? ShapeAt(int x, int y) => ActionAt(x - Bounds.X, y - Bounds.Y) is null ? null : "pointer";
+
     protected override void OnPointerPressed(PointerEventArgs e)
     {
         if (e.OriginalSource != this) return;
         e.Handled = true;
-        if (e.Button != TerminalMouseButton.Left || e.IsSecondReport() || e.LocalY != 1) return;
-        var close = Bounds.Width - 4;
-        var next = close - (_shown.HasClose ? 1 : -2);
-        if (e.LocalX is > 0 and <= TextStart && CanReplace()) ToggleReplace();
-        else if (_shown.HasClose && e.LocalX >= close) Close();
-        else if (_shown.HasArrows && e.LocalX is var x && x >= next - 3 && x <= next) Step(x >= next - 1 ? 1 : -1);
+        if (e.Button == TerminalMouseButton.Left && !e.IsSecondReport()) ActionAt(e.LocalX, e.LocalY)?.Invoke();
     }
 }

@@ -17,7 +17,7 @@ using XTerm.Selection;
 
 namespace Tue.Terminals;
 
-sealed class TerminalPane : Visual, ICursorProvider, IHasScope, ITakesText
+sealed class TerminalPane : Visual, ICursorProvider, IHasScope, ITakesText, IHasPointerShape
 {
     readonly Workbench _workbench;
     readonly TerminalSession _session;
@@ -123,7 +123,9 @@ sealed class TerminalPane : Visual, ICursorProvider, IHasScope, ITakesText
         Redraw();
     }
 
-    bool IsForProgram(PointerEventArgs e) => Screen.MouseTrackingMode != MouseTrackingMode.None && !e.Modifiers.HasFlag(TerminalModifiers.Shift);
+    bool TracksMouse => Screen.MouseTrackingMode != MouseTrackingMode.None;
+    bool IsForProgram(PointerEventArgs e) => TracksMouse && !e.Modifiers.HasFlag(TerminalModifiers.Shift);
+    public string? ShapeAt(int x, int y) => TracksMouse ? "default" : "text";
 
     bool Report(PointerEventArgs e, MouseButton button, MouseEventType type)
     {

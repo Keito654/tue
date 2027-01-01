@@ -56,7 +56,7 @@ sealed class CaretCommands
             {
                 IsPopup = true,
                 Count = () => rows.Count, Draw = (buffer, row, area, style) => buffer.Write(area.X + 1, area.Y, rows[row].Text, style, _workbench.Settings.Editor.SyntaxHighlight ? code.SpansOf(rows[row]) : rows[row].Spans),
-                Pressed = (_, _) => editor.ClosePopup(),
+                Pressed = (_, _) => editor.ClosePopup(), IsClickable = _ => false,
                 Key = e =>
                 {
                     if (rows.Count > editor.Popup!.Bounds.Height && editor.Popup.Scroll(e.Key)) return true;

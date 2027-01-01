@@ -177,6 +177,7 @@ def check_block_comments_are_toggled(t):
 def check_idle_editor_uses_almost_no_cpu(t):
     t.write("a.cs", "class A { }\n" * 2000)
     app = t.start("a.cs", wait_for="class A")
+    app.act("\x1b[<35;60;10M")
     app.settle(1)
     before = app.cpu_seconds()
     app.pump(6)

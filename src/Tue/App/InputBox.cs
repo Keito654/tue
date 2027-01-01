@@ -11,7 +11,7 @@ using XenoAtom.Terminal.UI.Rendering;
 namespace Tue.App;
 
 /// <remarks>The framework's TextBox measures half-width kana such as ﾊﾞ differently from terminals, which puts the IME one cell off.</remarks>
-sealed class InputBox : Visual, ICursorProvider, IHasScope, ITakesText
+sealed class InputBox : Visual, ICursorProvider, IHasScope, ITakesText, IHasPointerShape
 {
     readonly TextBuffer _buffer;
     readonly State<int> _version = new(0);
@@ -132,6 +132,9 @@ sealed class InputBox : Visual, ICursorProvider, IHasScope, ITakesText
         }
         return null;
     }
+
+    public string? ShapeAt(int x, int y) => ActionAt(x - Bounds.X) is null ? "text" : "pointer";
+    public string? DragShape => _dragging ? "text" : null;
 
     protected override void OnPointerPressed(PointerEventArgs e)
     {

@@ -66,6 +66,16 @@ def check_a_divider_moves_with_the_mouse_and_the_pointer_shows_it(c):
     assert app.screen.buffer[10][45].data == "│" and app.screen.buffer[3][45].data == "┼", app.text()
 
 
+def check_the_shell_gets_its_own_pointer_back(c):
+    app = c.start()
+    x, y = app.wait("検索")
+    point(app, x - 1, y)
+    wait_pointer(app, "pointer")
+    app.send("\x11")
+    app.pump(10)
+    assert not app.alive and app.pointer == "", app.pointer
+
+
 def check_nothing_moves_by_itself_unless_animations_are_on(c):
     c.write("a.txt", "text\n")
     for is_on in (False, True):

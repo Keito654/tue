@@ -29,7 +29,7 @@ sealed partial class PullRequestPanel : IPanel
     PullRequestPanel(Workbench workbench, PullRequestAddress address)
     {
         (_workbench, _address) = (workbench, address);
-        _list = new App.RowList { Count = () => Rows.Count, Draw = (buffer, row, area, style) => Rows[row].Draw(buffer, area, style), Pressed = OnPressed, DoubleClicked = OnDoubleClicked, Key = OnKey };
+        _list = new App.RowList { Count = () => Rows.Count, Draw = (buffer, row, area, style) => Rows[row].Draw(buffer, area, style), Pressed = OnPressed, DoubleClicked = OnDoubleClicked, Key = OnKey, IsClickable = row => ClickOf(row) is not null };
         workbench.SettingsChanged += Refresh;
     }
 
@@ -115,9 +115,11 @@ sealed partial class PullRequestPanel : IPanel
         if (row >= 0) Rows[row].Open?.Invoke();
     }
 
+    Action? ClickOf(int row) => Rows[row].Preview ?? Rows[row].Open;
+
     void OnPressed(int row, PointerEventArgs e)
     {
-        if (row >= 0 && e.Button == TerminalMouseButton.Left) (Rows[row].Preview ?? Rows[row].Open)?.Invoke();
+        if (row >= 0 && e.Button == TerminalMouseButton.Left) ClickOf(row)?.Invoke();
     }
 
     void OnDoubleClicked(int row, PointerEventArgs e)
