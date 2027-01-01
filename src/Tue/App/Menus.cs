@@ -304,7 +304,7 @@ sealed class MenuSheet : Visual, IModalVisual
     {
         e.Handled = true;
         if (RowAt(e.UiX, e.UiY) is not var (level, _)) return;
-        level.Top = TopOf(level, BoxOf(_levels.IndexOf(level))) + (e.WheelDelta > 0 ? -1 : 1);
+        level.Top = TopOf(level, BoxOf(_levels.IndexOf(level))) - Math.Sign(e.WheelDelta);
         Redraw();
     }
 

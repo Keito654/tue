@@ -183,7 +183,7 @@ sealed class TabStrip : Visual, IFramed, IHasPointerShape
     {
         e.Handled = true;
         _leftBehind = Lay().Selected;
-        _offset += e.WheelDelta > 0 ? -WheelCells : WheelCells;
+        _offset -= WheelCells * Math.Sign(e.WheelDelta);
         Scrolled();
     }
 }
