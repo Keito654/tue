@@ -114,7 +114,7 @@ sealed class RowList : Visual, IHasScope, ITakesText, IHasMenu
 
     protected override void OnPointerWheel(PointerEventArgs e)
     {
-        ScrollTo(_top + (e.WheelDelta > 0 ? -3 : 3));
+        ScrollTo(_top - 3 * Math.Sign(e.WheelDelta));
         e.Handled = true;
     }
 

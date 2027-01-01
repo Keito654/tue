@@ -354,7 +354,7 @@ sealed class SettingsView : Visual, IHasScope
     protected override void OnPointerWheel(PointerEventArgs e)
     {
         e.Handled = true;
-        ScrollTo(_top + (e.WheelDelta > 0 ? -3 : 3));
+        ScrollTo(_top - 3 * Math.Sign(e.WheelDelta));
         Redraw();
     }
 }

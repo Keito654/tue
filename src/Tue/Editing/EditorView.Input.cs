@@ -211,7 +211,7 @@ sealed partial class EditorView
     protected override void OnPointerWheel(PointerEventArgs e)
     {
         if (e.OriginalSource != this) return;
-        var step = e.WheelDelta > 0 ? -1 : 1;
+        var step = -Math.Sign(e.WheelDelta);
         // Windows Terminal and xterm.js keep the wheel to themselves while Shift is down, so Alt does the same.
         if ((e.Modifiers & (TerminalModifiers.Shift | TerminalModifiers.Alt)) != 0) ScrollTo(_topRow, LeftCell + 3 * step);
         else ScrollTo(_topRow + Settings().MouseScrollLines * step, LeftCell);
