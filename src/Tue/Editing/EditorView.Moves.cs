@@ -31,7 +31,7 @@ sealed partial class EditorView
         return true;
     }
 
-    public void ScrollRows(int rows) => ScrollTo(TopRow + rows, _leftCell);
+    public void ScrollRows(int rows) => ScrollTo(TopRow + rows, LeftCell);
     public void ScrollPages(int direction) => ScrollRows(direction * RowsOfPage);
 
     public string? TextToFind => !Selection.IsEmpty ? SelectedWord : WordAt(Caret) is { } word ? Buffer.GetText(word.Span) : null;

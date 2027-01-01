@@ -9,7 +9,7 @@ namespace Tue.Editing;
 
 readonly record struct ScrollMark(int Row, int Count, Color Color, int Rank);
 
-readonly ref struct ScrollBar(int height, int total, int topRow, ReadOnlySpan<ScrollMark> marks)
+readonly ref struct ScrollBar(int length, int total, int first, ReadOnlySpan<ScrollMark> marks)
 {
     const int Slots = 8;
 
@@ -24,22 +24,28 @@ readonly ref struct ScrollBar(int height, int total, int topRow, ReadOnlySpan<Sc
     ];
 
     readonly ReadOnlySpan<ScrollMark> _marks = marks;
-    readonly int _size = total > height ? Math.Max(1, (int)((long)height * height / total)) : height;
+    readonly int _size = total > length ? Math.Max(1, (int)((long)length * length / total)) : length;
 
-    public bool IsNeeded => height > 0 && total > height;
-    int ThumbTop => (int)((long)topRow * (height - _size) / Math.Max(1, total - height));
-    bool IsThumb(int y) => y >= ThumbTop && y < ThumbTop + _size;
+    public bool IsNeeded => length > 0 && total > length;
+    int ThumbStart => (int)((long)first * (length - _size) / Math.Max(1, total - length));
+    bool IsThumb(int at) => at >= ThumbStart && at < ThumbStart + _size;
+
+    /// <summary>A whole row would look twice as thick as the bar on the right, because cells are higher than wide.</summary>
+    public void DrawAcross(CellBuffer buffer, int left, int y)
+    {
+        for (var x = 0; x < length; x++) buffer.SetCell(left + x, y, new Rune('▄'), Style.None.WithForeground(IsThumb(x) ? Palette.ScrollThumb : Palette.ScrollTrack).WithBackground(Palette.Background));
+    }
 
     public void Draw(CellBuffer buffer, int x, int top, ScrollbarGlyphs glyphs)
     {
         if (!IsNeeded)
         {
-            for (var y = 0; y < height; y++) buffer.SetCell(x, top + y, new Rune(' '), Palette.Base);
+            for (var y = 0; y < length; y++) buffer.SetCell(x, top + y, new Rune(' '), Palette.Base);
             return;
         }
-        Span<int> owners = _marks.IsEmpty ? [] : stackalloc int[Math.Min(height, 1000) * Slots];
+        Span<int> owners = _marks.IsEmpty ? [] : stackalloc int[Math.Min(length, 1000) * Slots];
         FillOwners(owners);
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < length; y++)
         {
             var back = IsThumb(y) ? Palette.ScrollThumb : Palette.ScrollTrack;
             var (glyph, style) = (new Rune(' '), Style.None.WithBackground(back));
@@ -51,8 +57,8 @@ readonly ref struct ScrollBar(int height, int total, int topRow, ReadOnlySpan<Sc
 
     public int? MarkAt(int y)
     {
-        if (_marks.IsEmpty || y < 0 || y >= Math.Min(height, 1000) || IsThumb(y)) return null;
-        Span<int> owners = stackalloc int[Math.Min(height, 1000) * Slots];
+        if (_marks.IsEmpty || y < 0 || y >= Math.Min(length, 1000) || IsThumb(y)) return null;
+        Span<int> owners = stackalloc int[Math.Min(length, 1000) * Slots];
         FillOwners(owners);
         return BestOf(owners.Slice(y * Slots, Slots)) is >= 0 and var best ? _marks[best].Row : null;
     }
@@ -68,7 +74,7 @@ readonly ref struct ScrollBar(int height, int total, int topRow, ReadOnlySpan<Sc
         }
     }
 
-    int SlotOf(int row, int slots) => (int)Math.Clamp((long)row * height * Slots / total, 0, slots - 1);
+    int SlotOf(int row, int slots) => (int)Math.Clamp((long)row * length * Slots / total, 0, slots - 1);
 
     int BestOf(ReadOnlySpan<int> owners)
     {

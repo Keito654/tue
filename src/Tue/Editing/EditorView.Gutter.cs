@@ -53,6 +53,7 @@ sealed partial class EditorView
 
     void HoverAt(int x, int y)
     {
+        if (y >= TextHeight) (x, y) = (-1, 0);
         var row = _topRow + y;
         var gap = x >= 0 && x < Bounds.Width - 1 && row >= 0 && row < Rows.Count ? RowMap.GapId(Rows[row]) : null;
         if (gap != _hoveredGap) Decorations.HoverGap(_hoveredGap = gap);

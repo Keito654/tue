@@ -11,11 +11,12 @@ sealed record SettingItem(SettingKind Kind, string Key, string Label)
     public string Note { get; init; } = "";
     public bool CanBeUnset { get; init; }
     public string Command { get; init; } = "";
+    public string? DefaultKeys { get; init; }
 
     public (JsonNode? Value, string? Error) Parse(string text)
     {
         if (CanBeUnset && text.Trim() == "") return (null, null);
-        if (Kind == SettingKind.Toggle || CanBeUnset && Kind == SettingKind.Choice) return (text == "true", null);
+        if (Kind == SettingKind.Toggle) return (text == "true", null);
         if (Kind != SettingKind.Number) return (text, null);
         if (int.TryParse(text.Trim(), out var number) && number >= Range.Min && number <= Range.Max) return (number, null);
         return (null, Range.Max == int.MaxValue ? $"{Range.Min} 以上の数を入力してください" : $"{Range.Min} から {Range.Max} までの数を入力してください");
@@ -56,7 +57,7 @@ static class SettingTable
                 Toggle("editor.autoClosing.inStrings", "文字列の中でも閉じる"), Toggle("editor.autoClosing.plainText", "言語が分からないファイルでも閉じる"),
                 Toggle("editor.autoSurround.enabled", "選択範囲を括弧や引用符で囲む"), File("editor.autoSurround.extraPairs", "囲むのに使う文字の追加")),
             new("表示",
-                Toggle("editor.wordWrap", "行の折り返し"), Number("editor.wordWrapColumn", "折り返す桁 (0 は右端)"),
+                Toggle("editor.wordWrap", "右端での折り返し", "options.toggleWordWrap") with { DefaultKeys = "alt+z" }, Number("editor.wordWrapColumn", "折り返す桁 (0 は右端)"),
                 Choice("editor.wordWrapBreak", "折り返す位置", ("word", "単語の切れ目"), ("character", "文字単位")), File("editor.languageOverrides", "言語ごとの設定"),
                 Toggle("editor.lineNumbers", "行番号", "options.toggleLineNumbers"), Toggle("editor.indentGuides", "インデントの縦線", "options.toggleIndentGuides"), Toggle("editor.highlightFirstIndentGuide", "外側のインデントの縦線も強調", "options.toggleHighlightFirstIndentGuide"),
                 Toggle("editor.showTrailingNewline", "末尾の改行の後ろの空行", "options.toggleShowTrailingNewline"), Toggle("editor.inlineBlame", "行ごとの変更者", "options.toggleInlineBlame"),
@@ -65,7 +66,6 @@ static class SettingTable
             new("保存", Toggle("editor.insertFinalNewline", "末尾に改行を付ける"), Toggle("editor.trimTrailingWhitespace", "行末の空白を消す"))),
         new("Markdown",
             new("エディタ",
-                Choice("editor.languageOverrides.markdown.wordWrap", "行の折り返し", ("", FollowsEditor), ("true", "折り返す"), ("false", "折り返さない")) with { CanBeUnset = true },
                 Number("editor.languageOverrides.markdown.wordWrapColumn", "折り返す桁 (0 は右端)") with { CanBeUnset = true },
                 Toggle("markdown.editing", "Markdown の編集支援", "options.toggleMarkdownEditing")),
             new("プレビュー", Number("markdown.wrapWidth", "行の最大の幅", 1), File("markdown.previewCommand", "ブラウザで開くコマンド"))),

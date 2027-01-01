@@ -98,7 +98,7 @@ sealed partial class Workbench
             "editor.diffContext", "-",
             "editor.diffWordWrap", "editor.diffHighContrast", "editor.diffSigns", "editor.diffSignsColor", "editor.diffGutterHighlight", "editor.diffColorGutterNumbers", "editor.diffEmphasizeCollapsedRows", "editor.diffScrollbarGitMarks"),
         new("Git のファイル", "git.fileView", "-", "explorer.folderIcons"),
-        new("Markdown", "markdown.editing", "-", "editor.languageOverrides.markdown.wordWrap", "editor.languageOverrides.markdown.wordWrapColumn", "-", new("markdown.wrapWidth") { Label = "プレビューの行の最大の幅" }),
+        new("Markdown", "markdown.editing", "-", "editor.languageOverrides.markdown.wordWrapColumn", "-", new("markdown.wrapWidth") { Label = "プレビューの行の最大の幅" }),
         new("ターミナル", "terminal.ctrlVPastes", "-", "terminal.selectionStyle"),
         "-",
         "theme.switch",
@@ -115,8 +115,8 @@ sealed partial class Workbench
         AddMenu("オプション(O)", 'o', () => ItemsOf(OptionParts));
         foreach (var setting in SettingTable.Items.Where(item => item.Command.StartsWith("options.", StringComparison.Ordinal)))
         {
-            if (setting.Kind == SettingKind.Toggle) Commands.Add(setting.Command, $"{setting.Label}の切り替え", null, Scope.App, () => ChangeSettings((setting.Key, !SettingsFile.ToJson(Settings).At(setting.Key)!.GetValue<bool>())));
-            else Commands.Add(setting.Command, $"{setting.Label}…", null, Scope.App, () => ChooseSetting(setting));
+            if (setting.Kind == SettingKind.Toggle) Commands.Add(setting.Command, $"{setting.Label}の切り替え", setting.DefaultKeys, Scope.App, () => ChangeSettings((setting.Key, !SettingsFile.ToJson(Settings).At(setting.Key)!.GetValue<bool>())));
+            else Commands.Add(setting.Command, $"{setting.Label}…", setting.DefaultKeys, Scope.App, () => ChooseSetting(setting));
         }
         AddMenu("ヘルプ(H)", 'h', () => ItemsOf([new("view.keybindings") { Label = "キーの一覧" }, "help.reference", "-", "about"]));
         // Menus have no other key on macOS where Option+Right already means Alt+F.

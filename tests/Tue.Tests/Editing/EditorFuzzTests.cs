@@ -188,6 +188,7 @@ public class EditorFuzzTests
     {
         var random = new Random(seed);
         using var app = Opened(columns, settings);
+        var wraps = settings.Length > 0;
         var log = new List<string>();
         for (var i = 0; i < 700; i++)
         {
@@ -196,6 +197,7 @@ public class EditorFuzzTests
 
             var trail = string.Join(' ', log.TakeLast(6));
             Assert.IsTrue(app.Cursor.HasValue, $"No cursor after: {trail}\n{app.Screen}");
+            Assert.AreEqual(!wraps && WidestShown(app.Editor) >= app.Editor.TextWidth, HasBottomBar(app), $"After: {trail}\n{app.Screen}");
             var (x, y) = app.Cursor.Value;
             var line = app.Editor.Document.Buffer[app.Editor.Caret.Line];
             var column = app.Editor.Caret.Column;
@@ -208,4 +210,8 @@ public class EditorFuzzTests
         while (app.Editor.Document.Buffer.CanUndo) app.Press("ctrl+z");
         StringAssert.StartsWith(app.Text, "class 日本\n{\n    // とても長い行");
     }
+
+    static int WidestShown(EditorView view) => Enumerable.Range(0, view.Rows.Count).Max(row => CellText.Width(view.Document.Buffer[view.Rows[row]], view.Document.Indentation.Size));
+
+    static bool HasBottomBar(TestApp app) => app.Editor.Bounds is var area && Enumerable.Range(area.X, area.Width).Any(x => app.Driver.Screen[x, area.Bottom - 1].Text == "▄");
 }

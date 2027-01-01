@@ -56,14 +56,14 @@ sealed partial class EditorView
         }
     }
 
-    void RenderGuides(CellBuffer buffer, int y, int line, in RenderMetrics metrics)
+    void RenderGuides(CellBuffer buffer, int y, int line, bool continues, in RenderMetrics metrics)
     {
         var x0 = Bounds.X + metrics.Gutter.Width;
         var width = GuidesOf(line);
         for (var cell = 0; cell < width; cell += metrics.TabSize)
         {
-            var x = x0 + cell - _leftCell;
-            if (x < x0 || x >= x0 + metrics.TextWidth || IsMatchAt(new(line, CellText.ColumnAt(Buffer[line], cell, metrics.TabSize)))) continue;
+            var x = x0 + cell - metrics.LeftCell;
+            if (x < x0 || x >= x0 + metrics.TextWidth || !continues && IsMatchAt(new(line, CellText.ColumnAt(Buffer[line], cell, metrics.TabSize)))) continue;
             var isActive = metrics.ActiveGuide is { } active && active.Cell == cell && line >= active.First && line <= active.Last;
             buffer.SetCell(x, y, LineGlyphs.Single.Vertical, buffer.GetCell(x, y).Style.WithForeground(isActive ? Palette.IndentGuideActive : Palette.IndentGuide));
         }

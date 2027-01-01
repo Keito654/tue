@@ -59,7 +59,10 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     Selections _selections;
     object? _run;
     int _topRow;
+    /// <summary>Where the view was scrolled to. It can be past the end of the text by now, so read <see cref="LeftCell"/>.</summary>
     int _leftCell;
+    (RowMap Rows, int TabSize, int Cells)? _widest;
+    int _shownHeight;
     bool _revealAfterLayout = true;
     bool _editing;
 
@@ -85,6 +88,8 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     int TabSize => Math.Max(1, Document.Indentation.Size);
 
     public Func<RowMap>? RowSource { get; set; }
+    /// <summary>The views that scroll along with this one, itself included. They share how far they go sideways, so the bar shows below all of them or none, and they stay level.</summary>
+    public Func<IReadOnlyList<EditorView>>? ScrollGroup { get; init; }
     public Func<bool> IsActive { get; set; } = () => false;
     public Func<bool> UsesMarkdownEditing { get; set; } = () => false;
 
@@ -99,7 +104,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     public Selection Selection => _selections.Main;
     public Position Caret => Selection.Caret;
     public int TopRow { get { _ = Rows; return _topRow; } }
-    public int LeftCell => _leftCell;
+    public int LeftCell => Math.Min(_leftCell, MaxLeft);
     public RowMap Rows
     {
         get
@@ -148,8 +153,9 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     {
         if (_rows is not { } rows) return;
         var caret = rows.RowOf(Caret);
+        // TextHeight would ask for the rows, which are out of date here.
         var at = keep is { } line ? new(line, 0)
-            : caret >= _topRow && caret < _topRow + TextHeight ? Caret
+            : caret >= _topRow && caret < _topRow + Bounds.Height ? Caret
             : new Position(rows.NearestLine(_topRow, 1), rows.StartOf(Math.Min(_topRow, rows.Count - 1)));
         // The caret moves to the end of a pasted text, and the view must not follow it there.
         if (isEdit) at = at with { Column = 0 };
@@ -166,8 +172,10 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         var row = Rows.RowOf(p);
         // A place on a folded line, such as the caret after selecting everything, has a row that shows another line.
         var start = Rows[row] == p.Line ? Rows.StartOf(row) : 0;
-        return CellText.CellAt(Buffer[p.Line].AsSpan(start), p.Column - start, TabSize);
+        return IndentOfRow(Buffer[p.Line], start) + CellText.CellAt(Buffer[p.Line].AsSpan(start), p.Column - start, TabSize);
     }
+
+    int IndentOfRow(string line, int start) => start > 0 ? TextWrap.Indent(line, _wrap) : 0;
 
     /// <summary>The place at a cell of a row. Never the end of a row whose line goes on, because that place is drawn on the next row.</summary>
     Position PositionIn(int row, int direction, int cell, bool nearest = false)
@@ -176,7 +184,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         var line = Rows.NearestLine(row, direction);
         if (Rows[row] != line) row = Rows.RowOf(line) is var first && first < row ? Rows.LastRowOf(first) : first;
         var (start, end) = (Rows.StartOf(row), Rows.EndOf(row));
-        var column = start + CellText.ColumnAt(Buffer[line].AsSpan(start..(end ?? Buffer[line].Length)), cell, TabSize, nearest);
+        var column = start + CellText.ColumnAt(Buffer[line].AsSpan(start..(end ?? Buffer[line].Length)), cell - IndentOfRow(Buffer[line], start), TabSize, nearest);
         return new(line, column == end ? CellText.Previous(Buffer[line], column) : column);
     }
 
@@ -193,7 +201,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
 
     public (int Line, string Text)? Note { get; set { if (field != value) { field = value; Redraw(); } } }
 
-    public void ScrollBy(int direction) => ScrollTo(TopRow + direction * (Settings().ScrollLines is > 0 and var rows ? rows : Math.Max(1, TextHeight / 2)), _leftCell);
+    public void ScrollBy(int direction) => ScrollTo(TopRow + direction * (Settings().ScrollLines is > 0 and var rows ? rows : Math.Max(1, TextHeight / 2)), LeftCell);
 
     public void Detach()
     {
@@ -262,7 +270,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         SetMatches([span], 0);
         var row = Rows.RowOf(span.Start);
         if (row >= _topRow && row < _topRow + TextHeight && !IsCovered(span, cover)) return;
-        ScrollTo(row - (cover.Bottom < Bounds.Bottom ? (Math.Max(cover.Bottom, Bounds.Y) + Bounds.Bottom) / 2 - Bounds.Y : TextHeight / 2), _leftCell);
+        ScrollTo(row - (cover.Bottom < TextBottom ? (Math.Max(cover.Bottom, Bounds.Y) + TextBottom) / 2 - Bounds.Y : TextHeight / 2), LeftCell);
     }
 
     /// <summary>Goes to a place counted in characters as the user sees them. 𠮟 and emoji take more than one <see cref="Position.Column"/>.</summary>
@@ -295,7 +303,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     public void ScrollTo(int topRow, int leftCell)
     {
         topRow = Math.Clamp(topRow, 0, MaxTop);
-        leftCell = _wrap.Cells > 0 ? 0 : Math.Max(0, leftCell);
+        leftCell = Math.Clamp(leftCell, 0, MaxLeft);
         if (topRow == _topRow && leftCell == _leftCell) return;
         (_topRow, _leftCell) = (topRow, leftCell);
         Redraw();
@@ -304,16 +312,47 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
 
     public void KeepClearOf(Rectangle cover)
     {
-        if (IsCovered(Selection.Span, cover)) ScrollTo(RowOf(Selection.Span.End) - Math.Max(cover.Bottom - Bounds.Y, TextHeight / 2), _leftCell);
+        if (IsCovered(Selection.Span, cover)) ScrollTo(RowOf(Selection.Span.End) - Math.Max(cover.Bottom - Bounds.Y, TextHeight / 2), LeftCell);
     }
 
     bool IsCovered(TextSpan span, Rectangle cover)
     {
-        var ((start, end), y) = (span, Bounds.Y + RowOf(span.End) - _topRow);
-        return y >= cover.Y && y < cover.Bottom && Bounds.X + GutterWidth + CellOf(end) - _leftCell > cover.X && (start.Line != end.Line || Bounds.X + GutterWidth + CellOf(start) - _leftCell < cover.Right);
+        var ((start, end), y, x0) = (span, Bounds.Y + RowOf(span.End) - _topRow, Bounds.X + GutterWidth - LeftCell);
+        return y >= cover.Y && y < cover.Bottom && x0 + CellOf(end) > cover.X && (start.Line != end.Line || x0 + CellOf(start) < cover.Right);
     }
 
     int MaxTop => Math.Max(0, Rows.Count - Math.Max(1, TextHeight));
+
+    /// <summary>The bar for scrolling sideways shows when this is above 0. It goes as far as <see cref="Reveal()"/> does for a caret at the end of the longest line.</summary>
+    int MaxLeft => ScrollGroup is null ? OwnMaxLeft : ScrollGroup().Max(view => view.OwnMaxLeft);
+
+    int OwnMaxLeft
+    {
+        get
+        {
+            var (rows, width) = (Rows, TextWidth);
+            if (_wrap.Cells > 0 || width == 0) return 0;
+            var widest = WidestOf(rows);
+            // The caret after the last character needs a cell as well.
+            return widest < width ? 0 : widest + SpaceAfter(width) - width;
+        }
+    }
+
+    static int SpaceAfter(int width) => 2 + Math.Min(8, width / 4);
+
+    int WidestOf(RowMap rows)
+    {
+        var tabSize = TabSize;
+        if (_widest is var (known, size, cells) && known == rows && size == tabSize) return cells;
+        var (widest, old) = (0, Decorations.Removed?.Document);
+        for (var row = 0; row < rows.Count; row++)
+        {
+            if (rows[row] >= 0) widest = Math.Max(widest, Document.Widths.Of(rows[row], tabSize));
+            else if (old is not null && RowMap.RemovedLine(rows[row]) is { } removed) widest = Math.Max(widest, old.Widths.Of(removed, tabSize));
+        }
+        _widest = (rows, tabSize, widest);
+        return widest;
+    }
 
     void Reveal() => Reveal(_selections);
 
@@ -329,15 +368,30 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
         if (top < _topRow) _topRow = top;
         else if (bottom >= _topRow + TextHeight) _topRow = bottom - TextHeight + 1;
         _topRow = Math.Clamp(_topRow, 0, MaxTop);
-        var (left, right) = (selections.Min(s => CellOf(s.Caret)), selections.Max(s => CellOf(s.Caret)));
-        if (_wrap.Cells > 0) _leftCell = 0;
-        else if (right - left > TextWidth - 2) { }
-        else if (left < _leftCell) _leftCell = Math.Max(0, left - Math.Min(8, TextWidth / 4));
-        else if (right > _leftCell + TextWidth - 2) _leftCell = right - TextWidth + 2 + Math.Min(8, TextWidth / 4);
+        var (left, right, width, leftCell) = (selections.Min(s => CellOf(s.Caret)), selections.Max(s => CellOf(s.Caret)), TextWidth, LeftCell);
+        if (right - left > width - 2) { }
+        else if (left < leftCell) leftCell = Math.Max(0, left - Math.Min(8, width / 4));
+        else if (right > leftCell + width - 2) leftCell = right + SpaceAfter(width) - width;
+        _leftCell = Math.Min(leftCell, MaxLeft);
         Redraw();
     }
 
-    bool IsOnScreen(Position p) => RowOf(p) - _topRow is var y && y >= 0 && y < TextHeight && CellOf(p) - _leftCell is var x && x >= 0 && x <= TextWidth;
+    /// <summary>The bar can come up below the caret when the view gets narrower or a long line comes from elsewhere.</summary>
+    void KeepCaretOffBar()
+    {
+        var height = TextHeight;
+        var isCovered = height < Bounds.Height && height < _shownHeight && RowOf(Caret) == TopRow + height;
+        _shownHeight = height;
+        if (!isCovered) return;
+        _topRow++;
+        BindingManager.Current.RunAfterTracking(() =>
+        {
+            Redraw();
+            Moved?.Invoke(this);
+        });
+    }
+
+    bool IsOnScreen(Position p) => RowOf(p) - _topRow is var y && y >= 0 && y < TextHeight && CellOf(p) - LeftCell is var x && x >= 0 && x <= TextWidth;
 
     void OnBufferChanged(TextChange change)
     {
@@ -488,9 +542,10 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     Position OutOfGap(Position p) => GapOver(p.Line) is null ? p : new(Rows.NearestLine(Rows.RowOf(p.Line), 1), 0);
 
     public int TextWidth => Math.Max(0, Bounds.Width - GutterWidth - 1);
-    int TextHeight => Bounds.Height;
+    int TextHeight => Bounds.Height > 1 && MaxLeft > 0 ? Bounds.Height - 1 : Bounds.Height;
+    int TextBottom => Bounds.Y + TextHeight;
     public Func<Wrap>? WrapSource { get; init; }
-    Wrap Wrap => WrapSource is { } source ? source() : RowSource is null && Settings().WordWrapIn(Document.LanguageId).IsOn ? FittingWrap : default;
+    Wrap Wrap => WrapSource is { } source ? source() : RowSource is null && Settings().WordWrap ? FittingWrap : default;
 
     public Wrap FittingWrap
     {
@@ -499,7 +554,7 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
             var (width, settings) = (TextWidth, Settings());
             if (width <= 0) return default;
             var cells = Math.Max(1, width - (width <= 4 ? 1 : settings.GutterStyle switch { GutterStyle.Minimal => 1, GutterStyle.Compact => 2, _ => 3 }));
-            var (_, column, at) = settings.WordWrapIn(Document.LanguageId);
+            var (column, at) = settings.WordWrapIn(Document.LanguageId);
             return new(column > 0 ? Math.Min(cells, column) : cells, TabSize, at == WordWrapBreak.Character);
         }
     }
@@ -524,9 +579,10 @@ sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText
     /// <summary>The terminal draws the IME's composing text at this cell, so it must be exact.</summary>
     public bool TryGetCursorCell(out int x, out int y)
     {
+        KeepCaretOffBar();
         var caret = ShownCaret;
-        x = Bounds.X + GutterWidth + CellOf(caret) - _leftCell;
+        x = Bounds.X + GutterWidth + CellOf(caret) - LeftCell;
         y = Bounds.Y + RowOf(caret) - _topRow;
-        return HasFocus && x >= Bounds.X + GutterWidth && x < Bounds.Right && y >= Bounds.Y && y < Bounds.Bottom;
+        return HasFocus && x >= Bounds.X + GutterWidth && x < Bounds.Right && y >= Bounds.Y && y < TextBottom;
     }
 }

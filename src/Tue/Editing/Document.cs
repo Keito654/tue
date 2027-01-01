@@ -18,6 +18,7 @@ sealed class Document
     {
         (Path, Title, Buffer, Format, Stamp, _post) = (path, title, buffer, format, stamp, post);
         Indentation = Indentation.Detect(buffer.Lines, settings.Editor.Indentation);
+        Widths = new LineWidths(buffer);
         Highlighter = new Highlighter(buffer);
         Highlighter.Restarted += Pump;
         IsHighlighted = settings.Editor.SyntaxHighlight;
@@ -32,6 +33,7 @@ sealed class Document
     public string? Path { get; private set; }
     public string Title { get; private set; }
     public TextBuffer Buffer { get; }
+    public LineWidths Widths { get; }
     public TextFormat Format { get; private set; }
     public Highlighter Highlighter { get; private set; }
     public bool IsHighlighted

@@ -11,7 +11,7 @@ namespace Tue.Editing;
 
 sealed partial class EditorView
 {
-    readonly record struct RenderMetrics(Gutter Gutter, int TextWidth, int TabSize, EditorSettings Settings, Guide? ActiveGuide, bool IsActive);
+    readonly record struct RenderMetrics(Gutter Gutter, int LeftCell, int TextWidth, int TabSize, EditorSettings Settings, Guide? ActiveGuide, bool IsActive);
 
     readonly List<ScrollMark> _scrollMarks = [];
 
@@ -21,12 +21,13 @@ sealed partial class EditorView
         var (settings, gutter) = (Settings(), Gutter);
         Document.IsHighlighted = settings.SyntaxHighlight;
         if (Decorations.Removed?.Document is { } old) old.IsHighlighted = settings.SyntaxHighlight;
-        var (rows, focused) = (Rows, HasFocus);
-        var metrics = new RenderMetrics(gutter, Math.Max(0, Bounds.Width - gutter.Width - 1), TabSize, settings, settings.IndentGuides ? GuideAt(VisibleCaret.Line) : null, focused || IsActive());
+        KeepCaretOffBar();
+        var (rows, focused, textHeight) = (Rows, HasFocus, TextHeight);
+        var metrics = new RenderMetrics(gutter, LeftCell, Math.Max(0, Bounds.Width - gutter.Width - 1), TabSize, settings, settings.IndentGuides ? GuideAt(VisibleCaret.Line) : null, focused || IsActive());
         var bracket = focused && Selection.IsEmpty ? LineEdits.MatchBracket(Buffer, Caret) : null;
         Position? terminalCaret = focused ? ShownCaret : null;
         var firstMatch = FirstMatchFrom(_topRow < rows.Count ? rows.NearestLine(_topRow, 1) : 0);
-        for (var y = 0; y < Bounds.Height; y++)
+        for (var y = 0; y < textHeight; y++)
         {
             var row = _topRow + y;
             int? value = row < rows.Count ? rows[row] : null;
@@ -45,11 +46,16 @@ sealed partial class EditorView
             AddProblemMarks(rows);
         }
         ScrollBar.Draw(buffer, Bounds.Right - 1, Bounds.Y, Palette.ScrollbarGlyphs);
+        if (textHeight < Bounds.Height)
+        {
+            Fill(buffer, Bounds.X, Bounds.Y + textHeight, Bounds.Width, Palette.Base);
+            new ScrollBar(metrics.TextWidth, metrics.TextWidth + MaxLeft, metrics.LeftCell, []).DrawAcross(buffer, Bounds.X + gutter.Width, Bounds.Y + textHeight);
+        }
         RenderCallHint(buffer);
         RenderPopupBox(buffer);
     }
 
-    ScrollBar ScrollBar => new(Bounds.Width > 0 ? Bounds.Height : 0, Rows.Count, _topRow, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_scrollMarks));
+    ScrollBar ScrollBar => new(Bounds.Width > 0 ? TextHeight : 0, Rows.Count, _topRow, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_scrollMarks));
 
     void RenderSpacer(CellBuffer buffer, int y, int? row, bool hasCaret, in RenderMetrics metrics)
     {
@@ -69,6 +75,7 @@ sealed partial class EditorView
         var (x0, text, emphasis) = (Bounds.X + metrics.Gutter.Width, document.Buffer[line], look.Emphasis(line));
         var spans = look.Styles(document, line);
         Fill(buffer, x0, y, metrics.TextWidth, plain);
+        var indent = IndentOfRow(text, rowStart);
         var walker = new CellText.Walker(text.AsSpan(rowStart..(rowEnd ?? text.Length)), metrics.TabSize);
         while (walker.MoveNext())
         {
@@ -76,13 +83,13 @@ sealed partial class EditorView
             var style = plain;
             foreach (var span in spans) if (span.Start <= column && column < span.End) style = plain | span.Style;
             foreach (var (start, end, color) in emphasis) if (column >= start && column < end) style = style.WithBackground(color);
-            if (!DrawElement(buffer, x0, y, metrics.TextWidth, walker, style)) break;
+            if (!DrawElement(buffer, x0 + indent, y, metrics.LeftCell, metrics.TextWidth - indent, walker, style)) break;
         }
     }
 
-    bool DrawElement(CellBuffer buffer, int x0, int y, int textWidth, in CellText.Walker walker, Style style)
+    static bool DrawElement(CellBuffer buffer, int x0, int y, int leftCell, int textWidth, in CellText.Walker walker, Style style)
     {
-        var x = x0 + walker.Cell - _leftCell;
+        var x = x0 + walker.Cell - leftCell;
         if (x >= x0 + textWidth) return false;
         var element = walker.Element;
         if (element[0] == '\t' || x < x0 || x + walker.Width > x0 + textWidth)
@@ -108,7 +115,9 @@ sealed partial class EditorView
         var plain = Style.None.WithForeground(Palette.Text).WithBackground(background);
         RenderGutter(buffer, y, Document, Decorations, line, continues: rowStart > 0, plain, metrics);
 
-        var x0 = Bounds.X + metrics.Gutter.Width;
+        var indent = IndentOfRow(text, rowStart);
+        var (x0, textWidth) = (Bounds.X + metrics.Gutter.Width + indent, metrics.TextWidth - indent);
+        Fill(buffer, x0 - indent, y, indent, plain);
         var spans = Decorations.Styles(Document, line);
         if (metrics.Settings.BracketPairColorization) spans = WithBrackets(line, spans);
         var emphasis = Decorations.Emphasis(line);
@@ -123,18 +132,18 @@ sealed partial class EditorView
         {
             while (walker.MoveNext())
             {
-                if (walker.Cell + walker.Width <= _leftCell) continue;
+                if (walker.Cell + walker.Width <= metrics.LeftCell) continue;
                 var column = rowStart + walker.Column;
                 while (span < spans.Length && spans[span].End <= column) span++;
                 var style = span < spans.Length && spans[span].Start <= column ? plain | spans[span].Style : plain;
-                if (!DrawElement(buffer, x0, y, metrics.TextWidth, walker, style)) { reachedEnd = false; break; }
+                if (!DrawElement(buffer, x0, y, metrics.LeftCell, textWidth, walker, style)) { reachedEnd = false; break; }
             }
         }
         else
         {
             while (walker.MoveNext())
             {
-                if (walker.Cell + walker.Width <= _leftCell) continue;
+                if (walker.Cell + walker.Width <= metrics.LeftCell) continue;
                 var column = rowStart + walker.Column;
                 while (span < spans.Length && spans[span].End <= column) span++;
                 var style = span < spans.Length && spans[span].Start <= column ? plain | spans[span].Style : plain;
@@ -143,11 +152,11 @@ sealed partial class EditorView
                 while (nextMatch < Matches.Count && Matches[nextMatch].Start.Line == line && Matches[nextMatch].End.Column <= column) nextMatch++;
                 var isMatch = nextMatch < Matches.Count && Range(Matches[nextMatch], line, text.Length) is var (from, to) && column >= from && column < to;
                 if (isMatch) style |= Palette.MatchText;
-                if (!DrawElement(buffer, x0, y, metrics.TextWidth, walker, style)) { reachedEnd = false; break; }
+                if (!DrawElement(buffer, x0, y, metrics.LeftCell, textWidth, walker, style)) { reachedEnd = false; break; }
             }
         }
 
-        if (reachedEnd) RenderLineEnd(buffer, y, line, rowEnd is not null, x0 + walker.EndCell - _leftCell, plain, problems, metrics);
+        if (reachedEnd) RenderLineEnd(buffer, y, line, rowEnd is not null, x0 + walker.EndCell - metrics.LeftCell, plain, problems, metrics);
         if (bracket is var (here, other))
         {
             if (here.Line == line) Paint(buffer, y, row, here.Column, here.Column + 1, Style.None.WithBackground(Palette.Bracket), metrics);
@@ -155,7 +164,7 @@ sealed partial class EditorView
         }
         RenderSelection(buffer, y, row, Selection.Span, metrics);
         if (hasMatch && ActiveMatch >= 0 && ActiveMatch < Matches.Count && Range(Matches[ActiveMatch], line, text.Length) is var (first, last)) Paint(buffer, y, row, first, Math.Min(last, text.Length), Palette.ActiveMatchText, metrics, replaces: true);
-        if (metrics.Settings.IndentGuides && rowStart == 0) RenderGuides(buffer, y, line, metrics);
+        if (metrics.Settings.IndentGuides && (rowStart == 0 || indent > 0)) RenderGuides(buffer, y, line, continues: rowStart > 0, metrics);
     }
 
     void RenderLineEnd(CellBuffer buffer, int y, int line, bool continues, int x, Style plain, ReadOnlySpan<(int Start, int End, Severity Severity, Color Color)> problems, in RenderMetrics metrics)
@@ -189,9 +198,10 @@ sealed partial class EditorView
         var (text, start, end) = (Buffer[Rows[row]], Rows.StartOf(row), Rows.EndOf(row));
         if (first >= (end ?? int.MaxValue) || last <= start) return;
         var shown = text.AsSpan(start..(end ?? text.Length));
-        var x0 = Bounds.X + metrics.Gutter.Width;
-        var from = Math.Max(0, CellOf(shown, Math.Max(0, first - start), metrics.TabSize) - _leftCell);
-        var to = last == int.MaxValue ? metrics.TextWidth : Math.Min(metrics.TextWidth, CellOf(shown, Math.Min(last, end ?? last) - start, metrics.TabSize) - _leftCell);
+        var indent = IndentOfRow(text, start);
+        var (x0, textWidth) = (Bounds.X + metrics.Gutter.Width + indent, metrics.TextWidth - indent);
+        var from = Math.Max(0, CellOf(shown, Math.Max(0, first - start), metrics.TabSize) - metrics.LeftCell);
+        var to = last == int.MaxValue ? textWidth : Math.Min(textWidth, CellOf(shown, Math.Min(last, end ?? last) - start, metrics.TabSize) - metrics.LeftCell);
         for (var x = x0 + from; x < x0 + to; x++)
         {
             var under = buffer.GetCell(x, y).Style;

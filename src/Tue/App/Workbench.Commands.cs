@@ -52,14 +52,6 @@ sealed partial class Workbench
         RegisterEditorCommands();
         Editor("view.scrollUp", "上へスクロール", null, e => e.ScrollBy(-1));
         Editor("view.scrollDown", "下へスクロール", null, e => e.ScrollBy(1));
-        App("options.toggleWordWrap", "右端での折り返しの切り替え", "alt+z", () =>
-        {
-            var language = Settings.Editor.OwnerOfWordWrap(ActiveEditor?.Document.LanguageId);
-            var isOn = Settings.Editor.WordWrapIn(language).IsOn;
-            _wordWrap[language ?? ""] = (_wordWrap.TryGetValue(language ?? "", out var at) ? at.Saved : isOn, !isOn);
-            Settings = Settings with { Editor = Settings.Editor.WithWordWrap(language, !isOn) };
-            foreach (var tab in Editors.Tabs) tab.Editor?.RefreshRows();
-        });
 
         Global("sidebar.toggle", "サイドバーの切り替え", "ctrl+b|cmd+b", () => ShowSidebar(!Sidebar.IsVisible));
         App("sidebar.focus", "サイドバーへ移動", "pc:ctrl+0|cmd+0", () => { if (Sidebar.Current is { } panel) ShowPanel(panel); });

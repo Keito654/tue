@@ -21,6 +21,8 @@ public class WordWrapTests
         return app;
     }
 
+    static bool Wraps(TestApp app) => app.RowsOf(app.Editor)[1].Contains("jumps over");
+
     static void ChangeSettings(TestApp app, string settings)
     {
         app.Open(".settings/settings.json");
@@ -48,29 +50,139 @@ public class WordWrapTests
     }
 
     [TestMethod]
-    [DataRow("a.md", "{ }", true)]
-    [DataRow("a.txt", "{ }", false)]
-    [DataRow("a.md", """{ "editor": { "languageOverrides": { "csharp": { "wordWrap": true } } } }""", true)]
-    [DataRow("a.md", """{ "editor": { "languageOverrides": { "markdown": { "wordWrap": false } } } }""", false)]
-    [DataRow("a.md", """{ "editor": { "languageOverrides": { "markdown": { } } } }""", false)]
-    [DataRow("a.md", """{ "editor": { "wordWrap": true, "languageOverrides": { "markdown": { } } } }""", true)]
-    [DataRow("a.md", """{ "editor": { "wordWrap": true, "languageOverrides": { "markdown": { "wordWrap": false } } } }""", false)]
-    [DataRow("a.cs", """{ "editor": { "languageOverrides": { "csharp": { "wordWrap": true } } } }""", true)]
-    [DataRow("a.log", """{ "editor": { "languageOverrides": { "log": { "wordWrap": true } } } }""", true)]
-    public void A_language_can_have_its_own_setting(string path, string settings, bool wraps)
+    [DataRow("  ここからスタート", "\"wordWrapColumn\": 10", "  ここから", "  スタート")]
+    [DataRow("  The quick brown foxy jumps over the lazy dog", "", "  The quick brown", "  foxy jumps over", "  the lazy dog")]
+    [DataRow("\tone two three four five", "", "    one two three", "    four five")]
+    [DataRow("  \tone two three four five", "", "    one two three", "    four five")]
+    [DataRow("    0123456789012345678901234", "", "    0123456789012345", "    678901234")]
+    [DataRow("  0123456789012345678901234", "\"wordWrapBreak\": \"character\"", "  012345678901234567", "  8901234")]
+    [DataRow("　あいうえおかきくけこさ", "", "　あいうえおかきくけ", "こさ")]
+    [DataRow("                  word", "", "                  wo", "                  rd")]
+    [DataRow("                   word", "", "", "word")]
+    public void Rows_that_continue_a_line_line_up_with_its_indentation(string text, string settings, params string[] rows)
     {
-        using var app = Opened(Fox, path, settings);
-        app.WaitFor(() => app.RowsOf(app.Editor)[1].Contains("jumps over") == wraps, "the language to be known");
+        using var app = Opened(text + "\nnext", settings: $$"""{ "editor": { "wordWrap": true{{(settings == "" ? "" : ", " + settings)}} } }""");
+        AssertRows(app, [("  1  " + rows[0]).TrimEnd(), .. rows[1..].Select(row => "     " + row), "  2  next", ""]);
+    }
+
+    [TestMethod]
+    public void A_line_of_blanks_has_no_indentation()
+    {
+        using var app = Opened(new string(' ', 45) + "\nnext");
+        AssertRows(app, "  1", "", "", "  2  next");
+        app.Press("end");
+        Assert.AreEqual((new Position(0, 45), 3, 2), Place(app));
+    }
+
+    /// <summary>The rows are "  one two three four " and, two cells to the right, "five six seven".</summary>
+    const string Indented = "  one two three four five six seven";
+
+    [TestMethod]
+    public void The_caret_and_the_mouse_reach_what_shows_on_an_indented_row()
+    {
+        using var app = Opened(Indented + "\nnext line");
+        app.Editor.GoTo(new(0, 8));
+        app.Press("down");
+        Assert.AreEqual((new Position(0, 27), 8, 1), Place(app));
+        Assert.AreEqual("i", app.Driver.Screen[app.Cursor!.Value.X, app.Cursor.Value.Y].Text);
+        app.Press("down");
+        Assert.AreEqual((new Position(1, 8), 8, 2), Place(app));
+        app.Press("up", "up");
+        Assert.AreEqual((new Position(0, 8), 8, 0), Place(app));
+
+        app.Press("home", "home", "down");
+        Assert.AreEqual((new Position(0, 21), 2, 1), Place(app));
+        app.Press("up");
+        Assert.AreEqual((new Position(0, 0), 0, 0), Place(app));
+        app.Press("end");
+        Assert.AreEqual((new Position(0, 35), 16, 1), Place(app));
+
+        var (left, top) = (app.Editor.Bounds.X + 5, app.Editor.Bounds.Y);
+        foreach (var (x, column, cell) in new[] { (0, 21, 2), (2, 21, 2), (8, 27, 8), (19, 35, 16) })
+        {
+            app.Driver.Click(left + x, top + 1);
+            app.Tick();
+            Assert.AreEqual((new Position(0, column), cell, 1), Place(app), $"A click on cell {x}");
+        }
+    }
+
+    [TestMethod]
+    public void A_block_selection_takes_the_columns_that_show()
+    {
+        using var app = Opened(Indented);
+        var (left, top) = (app.Editor.Bounds.X + 5, app.Editor.Bounds.Y);
+        app.Type($"\e[<1;{left + 2 + 1};{top + 1}M\e[<33;{left + 5 + 1};{top + 2}M\e[<1;{left + 5 + 1};{top + 2}m");
+        Assert.AreEqual("one\nfiv", app.Editor.Copied.Text);
+    }
+
+    [TestMethod]
+    public void The_indentation_follows_the_text_while_typing()
+    {
+        using var app = Opened("one two three four five six");
+        AssertRows(app, "  1  one two three four", "     five six", "");
+        app.Type(" ");
+        AssertRows(app, "  1   one two three four", "      five six", "");
+        app.Press("tab");
+        AssertRows(app, "  1      one two three", "         four five six", "");
+        Assert.AreEqual((new Position(0, 4), 4, 0), Place(app));
+        app.Press("backspace", "backspace");
+        AssertRows(app, "  1  one two three four", "     five six", "");
+    }
+
+    [TestMethod]
+    public void A_popup_opens_at_its_place_on_an_indented_row()
+    {
+        using var app = Opened(Indented);
+        app.Editor.GoTo(new(0, 26));
+        app.Editor.ShowPopup(new RowList { IsPopup = true, Count = () => 1, Draw = (buffer, _, area, style) => CellText.Write(buffer, area.X + 1, area.Y, "popup", style) }, new(0, 26), 8);
+        app.Tick();
+        Assert.AreEqual((app.Editor.Bounds.X + 5 + 7, app.Editor.Bounds.Y + 3), app.Find("popup"));
+    }
+
+    [TestMethod]
+    public void Alt_z_turns_it_on_for_files_of_every_kind_and_it_stays_on_after_a_restart()
+    {
+        var saved = "{ }";
+        AssertToggles(from: false);
+        Assert.Contains("\"wordWrap\": true", saved);
+        AssertToggles(from: true);
+        Assert.Contains("\"wordWrap\": false", saved);
+
+        void AssertToggles(bool from)
+        {
+            string[] files = ["a.md", "a.cs", "a.txt"];
+            using var app = new TestApp(30, 17, [(".settings/settings.json", saved), .. files.Select(file => (file, Fox))]);
+            app.Workbench.ShowSidebar(false);
+            foreach (var file in files) AssertWraps(file, from);
+            app.Press("alt+z");
+            foreach (var file in files) AssertWraps(file, !from);
+            saved = app.Read(".settings/settings.json");
+
+            void AssertWraps(string file, bool expected)
+            {
+                app.Open(file);
+                Assert.AreEqual(expected, Wraps(app), $"{file}:\n{app.Screen}");
+            }
+        }
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void A_language_cannot_turn_it_on_or_off(bool wraps)
+    {
+        using var app = Opened(Fox, "a.md", $$"""{ "editor": { "wordWrap": {{(wraps ? "true" : "false")}}, "languageOverrides": { "markdown": { "wordWrap": {{(wraps ? "false" : "true")}} } } } }""");
+        app.WaitFor(() => app.Editor.Document.LanguageId == "markdown", "the language");
+        Assert.AreEqual(wraps, Wraps(app), app.Screen);
+        Assert.DoesNotContain("settings.json", app.Screen);
         app.Press("alt+z");
-        Assert.AreEqual(!wraps, app.RowsOf(app.Editor)[1].Contains("jumps over"), app.Screen);
-        app.Press("alt+z");
-        Assert.AreEqual(wraps, app.RowsOf(app.Editor)[1].Contains("jumps over"), app.Screen);
+        Assert.AreEqual(!wraps, Wraps(app), app.Screen);
     }
 
     [TestMethod]
     public void A_language_can_also_wrap_elsewhere_and_surround_with_other_characters()
     {
-        using var app = Opened("one two three", "a.md", """{ "editor": { "autoSurround": { "extraPairs": [["%", "%"]] }, "languageOverrides": { "markdown": { "wordWrap": true, "wordWrapColumn": 6, "wordWrapBreak": "character", "autoSurround": { "extraPairs": [["*", "*"]] } } } } }""");
+        using var app = Opened("one two three", "a.md", """{ "editor": { "autoSurround": { "extraPairs": [["%", "%"]] }, "wordWrap": true, "languageOverrides": { "markdown": { "wordWrapColumn": 6, "wordWrapBreak": "character", "autoSurround": { "extraPairs": [["*", "*"]] } } } } }""");
         AssertRows(app, "  1  one tw", "     o thre", "     e");
         app.Press("ctrl+shift+right");
         app.Type("*");
@@ -215,7 +327,7 @@ public class WordWrapTests
     }
 
     [TestMethod]
-    public void Alt_z_toggles_every_open_file_until_the_setting_itself_changes()
+    public void Alt_z_toggles_every_open_file()
     {
         string[] wrapped = ["  1  The quick brown foxy", "     jumps over the lazy", "     dog", "  2  next"], unwrapped = ["  1  The quick brown foxy j", "  2  next", ""];
         using var app = Opened(Fox + "\nnext", settings: Off);
@@ -232,38 +344,8 @@ public class WordWrapTests
         AssertRows(app, unwrapped);
         app.Press("alt+z");
         AssertRows(app, wrapped);
-        Assert.AreEqual(Off, app.Read(".settings/settings.json"));
-        ChangeSettings(app, Off);
-        AssertRows(app, wrapped);
-        Assert.IsTrue(app.Workbench.ChangeSettings(("editor.lineNumbers", true)));
-        app.Tick();
-        AssertRows(app, wrapped);
-        Assert.IsTrue(app.Workbench.ChangeSettings(("editor.wordWrap", false)));
-        app.Tick();
-        AssertRows(app, unwrapped);
-        app.Press("alt+z");
-        ChangeSettings(app, Off.Replace("false", "true"));
-        AssertRows(app, wrapped);
         ChangeSettings(app, Off);
         AssertRows(app, unwrapped);
-    }
-
-    [TestMethod]
-    public void Alt_z_on_a_language_with_its_own_setting_lasts_until_that_one_changes()
-    {
-        using var app = Opened(Fox, "a.md", "{ }");
-        bool Wraps() => app.RowsOf(app.Editor)[1].Contains("jumps over");
-        app.WaitFor(Wraps, "the language to be known");
-        app.Press("alt+z");
-        foreach (var other in new[] { "editor.lineNumbers", "editor.wordWrap" })
-        {
-            Assert.IsTrue(app.Workbench.ChangeSettings((other, true)));
-            app.Tick();
-            Assert.IsFalse(Wraps(), other);
-        }
-        Assert.IsTrue(app.Workbench.ChangeSettings(("editor.languageOverrides.markdown.wordWrap", true)));
-        app.Tick();
-        Assert.IsTrue(Wraps());
     }
 
     [TestMethod]

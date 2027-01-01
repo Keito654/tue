@@ -36,8 +36,8 @@ sealed class DiffView
         _diff = new LiveDiff(lines, @new.Buffer, LineDiff.Compute(lines, @new.Buffer.Lines));
         old.Buffer.Changed += OnOldChanged;
         @new.Buffer.Changed += OnNewChanged;
-        Old = new EditorView(old, () => workbench.Settings.Editor) { RowSource = () => Rows.Old, WrapSource = () => WrapOf(isOld: true), Decorations = new Look(this, isOld: true) };
-        New = _active = new EditorView(@new, () => workbench.Settings.Editor) { RowSource = () => Rows.New, WrapSource = () => WrapOf(isOld: false), Decorations = new Look(this, isOld: false) };
+        Old = new EditorView(old, () => workbench.Settings.Editor) { RowSource = () => Rows.Old, WrapSource = () => WrapOf(isOld: true), ScrollGroup = () => Shown, Decorations = new Look(this, isOld: true) };
+        New = _active = new EditorView(@new, () => workbench.Settings.Editor) { RowSource = () => Rows.New, WrapSource = () => WrapOf(isOld: false), ScrollGroup = () => Shown, Decorations = new Look(this, isOld: false) };
         Old.Moved += OnMoved;
         New.Moved += OnMoved;
         Old.Placed += KeepLevel;
@@ -46,6 +46,8 @@ sealed class DiffView
 
     public EditorView Old { get; }
     public EditorView New { get; }
+
+    IReadOnlyList<EditorView> Shown => _unified ? [New] : [Old, New];
 
     public EditorView Active => _active = Old.HasFocus ? Old : New.HasFocus ? New : _active;
 
@@ -190,6 +192,8 @@ sealed class DiffView
         var other = leader == Old ? New : Old;
         _following = true;
         if (leader == Active) other.Select(Selection.At(new(other.Rows.NearestLine(leader.Rows.RowOf(leader.Caret.Line), 1), 0)), reveal: false);
+        // The leader can be past the last place it may scroll to when its rows changed, and the other side would stop there.
+        leader.ScrollTo(leader.TopRow, leader.LeftCell);
         other.ScrollTo(leader.TopRow, leader.LeftCell);
         _following = false;
     }

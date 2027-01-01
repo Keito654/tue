@@ -119,6 +119,36 @@ def check_a_long_line_wraps_at_the_right_edge(t):
     assert t.read("a.txt") == f"{line}{typed}\n次の行\n", t.read("a.txt")
 
 
+def check_alt_z_wraps_what_the_bottom_bar_scrolls_and_is_kept(t):
+    def rows():
+        """The cells where the text starts in the rows of the long line, and all of its text."""
+        found = []
+        for y in range(app.screen.lines):
+            row = app.screen.buffer[y]
+            cells = [x for x in range(app.screen.columns) if row[x].data and row[x].data in "あいうえお"]
+            if cells: found.append((cells[0], "".join(row[x].data for x in cells)))
+        return [start for start, _ in found], "".join(text for _, text in found)
+
+    line = "あいうえお" * 40
+    t.write("a.txt", f"    {line}\n次の行\n")
+    app = t.start("a.txt", wait_for="次の行")
+    app.wait("▄")
+    assert len(rows()[0]) == 1, app.text()
+    app.press(END)
+    app.wait_cursor_after("お")
+    app.press("\x1bz")
+    app.wait_gone("▄")
+    app.press(CTRL_Q)
+    app.pump(10)
+    assert not app.alive
+
+    app = t.start("a.txt", wait_for="次の行")
+    starts, text = rows()
+    assert "▄" not in app.text() and text == line and len(starts) > 1 and len(set(starts)) == 1, (starts, app.text())
+    app.press("\x1bz")
+    app.wait("▄")
+
+
 def check_line_comments_are_added_removed_and_toggled(t):
     before = "int 値;\n// int b;\n"
     t.write("a.cs", before)

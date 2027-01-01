@@ -240,6 +240,47 @@ public class LookTests
         CollectionAssert.AreEqual(new[] { "  1  The quick", "     brown fox", "" }, app.Rows()[..3], "The edge still ends a row.");
     }
 
+    /// <summary>The text starts at column 5. The rows are "  one two " and, two cells to the right, "three four".</summary>
+    const string Indented = "  one two three four", Wrapped = "\"wordWrap\": true, \"wordWrapColumn\": 12";
+
+    [TestMethod]
+    public void The_indentation_of_a_continued_row_looks_like_the_line_and_not_like_its_text()
+    {
+        using var app = Opened(Wrapped, Indented + "\nnext");
+        CollectionAssert.AreEqual(new[] { "  1    one two", "       three four", "  2  next" }, app.Rows()[..3]);
+        Assert.AreEqual((Color?)Palette.CurrentLine, Background(app, 5, 1));
+        app.Editor.GoTo(new(0, 6), new(0, 15));
+        app.Tick();
+        Assert.AreEqual("11 12 13 14", Selected(app, 0));
+        Assert.AreEqual("7 8 9 10 11", Selected(app, 1));
+        Change(app, Wrapped + ", \"fullLineSelection\": true");
+        Assert.AreEqual(string.Join(' ', Enumerable.Range(11, 28)), Selected(app, 0));
+        Assert.AreEqual("7 8 9 10 11", Selected(app, 1));
+
+        app.Editor.GoTo(new(1, 0));
+        app.Editor.SetMatches([new(new(0, 8), new(0, 13)), new(new(0, 16), new(0, 18))], 1);
+        app.Tick();
+        Assert.IsTrue(Palette.MatchText.TryGetBackground(out var match) & Palette.ActiveMatchText.TryGetBackground(out var active));
+        Assert.AreEqual("7 8 9", string.Join(' ', Enumerable.Range(0, 38).Where(x => Background(app, x, 1) == match)));
+        Assert.AreEqual("13 14", string.Join(' ', Enumerable.Range(0, 38).Where(x => Background(app, x, 1) == active)));
+    }
+
+    [TestMethod]
+    public void Indent_guides_go_on_beside_a_continued_row()
+    {
+        using var app = Opened(Wrapped + ", \"indentGuides\": true", "if a\n    if b\n        one two three\nend");
+        CollectionAssert.AreEqual(new[] { "  1  if a", "  2  │   if b", "  3  │   │   one", "     │   │   two", "     │   │   thre", "     │   │   e", "  4  end" }, app.Rows()[..7]);
+        app.Editor.GoTo(new(2, 13));
+        app.Tick();
+        foreach (var row in new[] { 2, 3, 4, 5 }) Assert.AreEqual((Color?)Palette.IndentGuideActive, Foreground(app, 9, row));
+        app.Editor.SetMatches([new(new(2, 0), new(2, 8))], 0);
+        app.Tick();
+        CollectionAssert.AreEqual(new[] { "  3          one", "     │   │   two" }, app.Rows()[2..4]);
+        app.Editor.SetMatches([], -1);
+        Change(app, Wrapped.Replace("12", "9") + ", \"indentGuides\": true");
+        CollectionAssert.AreEqual(new[] { "  2  │   if b", "  3  │   │", "     one two", "     three" }, app.Rows()[1..5], $"Without room there is no indentation:\n{app.Screen}");
+    }
+
     [TestMethod]
     public void The_scroll_commands_move_by_half_the_height_or_as_many_rows_as_set()
     {

@@ -209,26 +209,16 @@ sealed partial class Workbench
         foreach (var (key, value) in changes)
             if (key == "theme" && ThemeFile.Load(ThemeFolder, (string)value!).Error is { } unreadable) { Error(unreadable); return false; }
         if (SettingsFile.Write(SettingsPath, changes) is { } error) { Error(error); return false; }
-        foreach (var (key, _) in changes)
-            if (key.Split('.') is ["editor", .. var place, "wordWrap"]) _wordWrap.Remove(place is [_, var language] ? language : "");
         ReloadSettings();
         return true;
     }
-
-    readonly Dictionary<string, (bool Saved, bool Shown)> _wordWrap = [];
 
     void ReloadSettings()
     {
         var (settings, error) = SettingsFile.Load(SettingsPath);
         if (settings is not null)
         {
-            var editor = settings.Editor;
-            foreach (var (language, (saved, shown)) in _wordWrap)
-            {
-                if ((settings.Editor.OwnerOfWordWrap(language) ?? "") == language && settings.Editor.WordWrapIn(language).IsOn == saved) editor = editor.WithWordWrap(language, shown);
-                else _wordWrap.Remove(language);
-            }
-            Settings = settings with { Editor = editor };
+            Settings = settings;
             PreviewTheme(null);
             if (Icons.Use(settings.Appearance) is { } refused) Error(refused);
             SettingsChanged?.Invoke();

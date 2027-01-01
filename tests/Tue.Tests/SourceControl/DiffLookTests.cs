@@ -134,6 +134,26 @@ public class DiffLookTests
     }
 
     [TestMethod]
+    public void Rows_that_continue_a_line_line_up_with_its_indentation_on_both_sides()
+    {
+        using var app = Changed("\"diffWordWrap\": true", ("  " + Words, "short"), ("    " + Words, "short"));
+        var y = app.Find("word1 ").Y;
+        Assert.StartsWith("  9    word1 ", Sides(app, y)[0]);
+        Assert.StartsWith("  9      word1 ", Sides(app, y)[1]);
+        Assert.MatchesRegex("^       word", Sides(app, y + 1)[0]);
+        Assert.MatchesRegex("^         word", Sides(app, y + 1)[1]);
+        Assert.AreEqual((Color?)Palette.RemovedLine, Background(app, app.Find("word1 ").X, y + 1));
+
+        app.ClickOn("上下");
+        y = app.Find("word1 ").Y;
+        Assert.StartsWith("  9    word1 ", Line(app, y));
+        Assert.MatchesRegex("^       word", Line(app, y + 1));
+        Assert.AreEqual(((Color?)Palette.RemovedLine, (Color?)Palette.RemovedLine), (Background(app, 6, y + 1), Background(app, 60, y + 1)));
+        y = app.Find("  9      word1 ").Y;
+        Assert.MatchesRegex("^         word", Line(app, y + 1));
+    }
+
+    [TestMethod]
     public void A_click_beside_a_long_line_goes_to_the_line_above()
     {
         using var app = Changed("\"diffWordWrap\": true", (Words, "short"), (Words, Words));
