@@ -10,7 +10,7 @@ using XenoAtom.Terminal.UI.Styling;
 
 namespace Tue.App;
 
-sealed class RowList : Visual, IHasScope, ITakesText, IHasMenu
+sealed class RowList : Visual, IHasScope, ITakesText, IHasMenu, IHasPointerShape
 {
     readonly State<int> _version = new(0);
     int _top;
@@ -37,6 +37,7 @@ sealed class RowList : Visual, IHasScope, ITakesText, IHasMenu
     public Func<string> Placeholder { get; init; } = () => "";
     public Func<bool>? ShowsSelection { get; init; }
     public Func<int, bool>? IsMarked { get; init; }
+    public Func<int, bool> IsClickable { get; init; } = _ => true;
 
     public bool IsPopup { get; init { field = value; Focusable = !value; } }
 
@@ -88,12 +89,18 @@ sealed class RowList : Visual, IHasScope, ITakesText, IHasMenu
     bool HasScrollBar => Count() > Bounds.Height;
     public int RowWidth => Bounds.Width - (HasScrollBar ? 1 : 0);
 
+    bool IsOnScrollBar(int localX) => HasScrollBar && localX == Bounds.Width - 1;
+    int RowAt(int localY) => _top + localY < Count() ? _top + localY : -1;
+
+    public string? ShapeAt(int x, int y) => Bounds.Contains(x, y) && !IsOnScrollBar(x - Bounds.X) && RowAt(y - Bounds.Y) is >= 0 and var row && IsClickable(row) ? "pointer" : null;
+    public string? DragShape => _dragging ? "default" : null;
+
     protected override void OnPointerPressed(PointerEventArgs e)
     {
         e.Handled = true;
-        _dragging = e.Button == TerminalMouseButton.Left && HasScrollBar && e.LocalX == Bounds.Width - 1;
+        _dragging = e.Button == TerminalMouseButton.Left && IsOnScrollBar(e.LocalX);
         if (_dragging) { DragTo(e.LocalY); return; }
-        var row = _top + e.LocalY < Count() ? _top + e.LocalY : -1;
+        var row = RowAt(e.LocalY);
         if (e.IsSecondReport()) { if (row >= 0 && e.Button == TerminalMouseButton.Left) DoubleClicked?.Invoke(row, e); return; }
         if (row >= 0) Select(row);
         Pressed?.Invoke(row, e);

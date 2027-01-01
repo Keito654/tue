@@ -366,6 +366,16 @@ public class TerminalTests
     }
 
     [TestMethod]
+    public void The_pointer_shows_whether_the_mouse_selects_text_or_belongs_to_the_program()
+    {
+        Start("stty raw -echo; printf 'ready>'; read -r -n1; printf '\\033[?1002h\\033[?1006htracked'; exec cat -vet");
+        WaitFor("ready>");
+        Assert.AreEqual("text", _app.PointerAt("ready>"));
+        _app.Type("x");
+        _app.WaitFor(() => _app.Pointer == "default", "the pointer of the program");
+    }
+
+    [TestMethod]
     public void The_wheel_moves_through_a_full_screen_program()
     {
         StartKeyViewer(@"\033[?1049h");

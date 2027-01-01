@@ -61,6 +61,30 @@ public class PointerShapeTests
     }
 
     [TestMethod]
+    public void The_pointer_follows_what_appears_and_goes_while_the_mouse_rests()
+    {
+        using var app = new TestApp(("a.txt", "a"));
+        app.Open("a.txt");
+        app.Point(50, 6);
+        Assert.AreEqual("text", app.Pointer);
+        app.Press("ctrl+p");
+        app.WaitForText("│ a.txt  ");
+        Assert.AreEqual("pointer", app.PointerAt("│ a.txt", 2));
+        app.Point(50, 6);
+        app.Press("escape");
+        Assert.AreEqual("text", app.Pointer);
+        app.Press("alt+f");
+        Assert.AreEqual("default", app.Pointer);
+        app.Press("escape");
+        Assert.AreEqual("text", app.Pointer);
+        Run(app, "sidebar.toggle");
+        app.Point(1, app.Editor.Bounds.Y);
+        Assert.AreEqual("default", app.Pointer);
+        Run(app, "sidebar.toggle");
+        Assert.AreEqual("pointer", app.Pointer);
+    }
+
+    [TestMethod]
     public void The_pointer_follows_a_new_button_under_a_resting_mouse()
     {
         using var app = new TestApp();
@@ -74,6 +98,35 @@ public class PointerShapeTests
         app.Tick();
         app.Find("新しいボタン");
         Assert.AreEqual("pointer", app.Pointer);
+    }
+
+    [TestMethod]
+    public void A_list_has_the_hand_over_its_rows()
+    {
+        using var app = new TestApp([.. Enumerable.Range(10, 40).Select(i => ($"{i}.txt", ""))]);
+        var bar = (X: 30, Y: 8);
+        Assert.AreEqual("pointer", app.PointerAt("10.txt"));
+        Assert.AreEqual("default", app.PointerAt(bar.X, bar.Y));
+        app.PressAt(bar.X, bar.Y);
+        app.DragTo(bar.X - 10, bar.Y);
+        Assert.AreEqual("default", app.Pointer);
+        app.ReleaseAt(bar.X - 10, bar.Y);
+        Assert.AreEqual("pointer", app.Pointer);
+        app.Press("/");
+        app.Type("11");
+        app.WaitFor(() => !app.Screen.Contains("10.txt"), "the filter");
+        Assert.AreEqual("pointer", app.PointerAt("11.txt"));
+        Assert.AreEqual("default", app.PointerAt(10, 20));
+    }
+
+    [TestMethod]
+    public void A_row_of_plain_text_has_no_hand()
+    {
+        using var app = new TestApp(100, 30, root => TestGit.Run(root, "init"), ("a.txt", "a"));
+        app.OpenChanges("まだコミットがありません");
+        app.WaitForText("変更 (1)");
+        Assert.AreEqual("default", app.PointerAt("まだコミットがありません"));
+        Assert.AreEqual("pointer", app.PointerAt("a.txt"));
     }
 
     [TestMethod]
@@ -120,6 +173,51 @@ public class PointerShapeTests
         conflict.OpenConflict("a.txt");
         Assert.AreEqual("pointer", conflict.PointerAt("☐ 競合"));
         Assert.AreEqual("text", conflict.PointerAt("theirs"));
+    }
+
+    [TestMethod]
+    public void The_field_to_find_text_has_buttons()
+    {
+        using var app = new TestApp(("a.txt", "main main"));
+        app.Open("a.txt");
+        app.Press("ctrl+f");
+        app.Type("main");
+        var (x, y) = app.Find("› main");
+        foreach (var button in (string[])["› main", "Aa", "ab", ".*", "▲", "▼", "▼ ✕"]) Assert.AreEqual("pointer", app.PointerAt(button, button == "▼ ✕" ? 2 : 0), button);
+        Assert.AreEqual("text", app.PointerAt(x + 2, y));
+        Assert.AreEqual("default", app.PointerAt("1/2"));
+        Assert.AreEqual("default", app.PointerAt(x, y + 1));
+        app.PressAt(x + 4, y);
+        app.DragTo(app.Find("Aa").X, y);
+        Assert.AreEqual("text", app.Pointer);
+        app.ReleaseAt(app.Find("Aa").X, y);
+        Assert.AreEqual("pointer", app.Pointer);
+
+        app.Press("escape", "ctrl+k f");
+        Assert.AreEqual("pointer", app.PointerAt("─ ‹ │", 2));
+        Assert.AreEqual("default", app.PointerAt("─ ‹ │"));
+    }
+
+    [TestMethod]
+    public void A_key_is_recorded_without_any_button()
+    {
+        using var app = new TestApp(("a.txt", "a"));
+        app.Press("ctrl+k ctrl+s");
+        Assert.AreEqual("pointer", app.PointerAt("リセット"));
+        Assert.AreEqual("default", app.PointerAt("閉じる", -2));
+        app.ClickOn("変更  リセット");
+        app.Find("新しいキーを押してください");
+        Assert.AreEqual("default", app.Pointer);
+    }
+
+    [TestMethod]
+    public void A_setting_has_the_hand_where_a_click_changes_it()
+    {
+        using var app = new TestApp(130, 40, (Settings, "{ }"));
+        app.Press("ctrl+k ,");
+        foreach (var text in (string[])["エディタ", "適用", "キャンセル", "ファイルの読み直し", "[x]"]) Assert.AreEqual("pointer", app.PointerAt(text), text);
+        app.ClickOn("エディタ");
+        Assert.AreEqual("default", app.PointerAt("インデントの幅"));
     }
 
     [TestMethod]

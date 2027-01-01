@@ -700,7 +700,7 @@ JSON として読めないときは、ステータスバーに理由を表示し
 | `appearance.overrides` | `{}` | 記号の名前と、代わりに出す文字の組。[記号の名前](#記号) |
 | `appearance.scrollbarGlyphs` | `"blocks"` | スクロールバーの Git の印に使う文字。`"legacy"` は対応するフォントで位置がより細かくなる |
 | `appearance.colorDepth` | `"auto"` | 端末に送る色の数。`"truecolor"` は約1677万色、`"256"` は256色。次に起動したときから変わる |
-| `appearance.pointerShapes` | `true` | マウスポインターの形を場所に合わせて変える |
+| `appearance.pointerShapes` | `true` | マウスポインターの形を場所に合わせて変える。押せるところでは指、文字を選べるところでは I 字、幅や高さを変えられる境目では両向きの矢印になる。OSC 22 に対応する端末 (kitty、Ghostty、foot、xterm) で働く。`false` なら形を変えない |
 | `appearance.highlightActiveGroupBorder` | `true` | 作業中の分割の枠を目立たせる |
 | `appearance.highlightDividers` | `true` | 幅を変えられる境目を、ポインターが載ったときに目立たせる |
 | `appearance.animations` | `false` | アニメーションを付ける |

@@ -26,7 +26,7 @@ sealed class SettingsTab(Workbench workbench) : Tab
     public void Apply() => _view.Apply();
 }
 
-sealed class SettingsView : Visual, IHasScope
+sealed class SettingsView : Visual, IHasScope, IHasPointerShape
 {
     const int LabelWidth = 34, ControlWidth = 34;
     /// <summary>In less room than this the lines above and below the settings, and the empty row before the first heading, make way for them. ttt keeps those and shows no setting at all.</summary>
@@ -332,22 +332,34 @@ sealed class SettingsView : Visual, IHasScope
         }
     }
 
+    enum Part { None, Title, Button, Setting, Control }
+
+    (Part Part, int At) Hit(int x, int y)
+    {
+        if (y == Bounds.Y) return Titles.Where(title => x >= title.Start && x < title.End).Select(title => (Part.Title, title.Page)).FirstOrDefault();
+        if (y == Bounds.Bottom - 1) return Buttons.Where(button => x >= button.Start && x < button.End).Select(button => (Part.Button, button.Stop)).FirstOrDefault();
+        if (!Area.Contains(x, y) || _top + y - Area.Y is var line && (line >= _lines.Count || _lines[line].Item is not { } item)) return default;
+        return (x < ControlAt(line).Right && item.Kind is not (SettingKind.Number or SettingKind.Text) ? Part.Control : Part.Setting, line);
+    }
+
+    public string? ShapeAt(int x, int y) => Hit(x, y).Part is Part.Title or Part.Button or Part.Control ? "pointer" : null;
+
     protected override void OnPointerPressed(PointerEventArgs e)
     {
         if (e.Button != TerminalMouseButton.Left) return;
         e.Handled = true;
         if (e.IsSecondReport()) return;
-        if (e.UiY == Bounds.Y) { if (Titles.Where(title => e.UiX >= title.Start && e.UiX < title.End).ToArray() is [var title]) { ShowPage(title.Page); GoTo(0); } }
-        else if (e.UiY == Bounds.Bottom - 1)
+        var (part, at) = Hit(e.UiX, e.UiY);
+        if (part == Part.Title) { ShowPage(at); GoTo(0); }
+        else if (part == Part.Button)
         {
-            if (Buttons.Where(button => e.UiX >= button.Start && e.UiX < button.End).ToArray() is not [var button]) return;
-            GoTo(button.Stop);
-            if (button.Stop == Cancel) Close(); else Apply();
+            GoTo(at);
+            if (at == Cancel) Close(); else Apply();
         }
-        else if (_top + e.UiY - Area.Y is var line && Area.Contains(e.UiX, e.UiY) && line < _lines.Count && _lines[line].Item is { } item)
+        else if (part is Part.Setting or Part.Control && _lines[at].Item is { } item)
         {
             GoTo(Array.IndexOf(_items, item) + 1);
-            if (e.UiX < ControlAt(line).Right) Use(item);
+            if (part == Part.Control) Use(item);
         }
     }
 

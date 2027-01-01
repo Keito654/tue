@@ -50,7 +50,7 @@ sealed class ChangeList
         _list = new RowList
         {
             Count = () => _rows.Count, Draw = (buffer, row, area, style) => Draw(buffer, _rows[row], area, style), Pressed = OnPressed, DoubleClicked = OnDoubleClicked,
-            Key = e => key(e) || Selected is { } row && OnKey(row, e.Key),
+            Key = e => key(e) || Selected is { } row && OnKey(row, e.Key), IsClickable = row => _rows[row] is { Open: not null } or { OpenTab: not null },
         };
         View = new DockLayout(new Note(() => _notice.Value), _list, null);
     }

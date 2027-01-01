@@ -129,7 +129,7 @@ sealed class KeyNote : Visual
     }
 }
 
-sealed class KeyRecorder : Visual
+sealed class KeyRecorder : Visual, IHasPointerShape
 {
     readonly CommandTable _commands;
     readonly Action<Shortcut> _done;
@@ -227,16 +227,16 @@ sealed class KeyRecorder : Visual
         else foreach (var (i, text, start, _) in Buttons) buffer.Write(start, Bounds.Y, CellText.Fit(text, Bounds.Right - start), i == _selected && HasFocus ? Palette.ButtonFocused : Palette.Button);
     }
 
+    int ButtonAt(int x) => IsRecording ? -1 : Buttons.Where(button => x >= button.Start && x < button.End).Select(button => button.Index).FirstOrDefault(-1);
+
+    public string? ShapeAt(int x, int y) => ButtonAt(x) < 0 ? null : "pointer";
+
     protected override void OnPointerPressed(PointerEventArgs e)
     {
         if (e.Button != TerminalMouseButton.Left) return;
         e.Handled = true;
-        if (e.IsSecondReport() || IsRecording) return;
-        foreach (var (i, _, start, end) in Buttons.ToArray())
-        {
-            if (e.UiX < start || e.UiX >= end) continue;
-            _left();
-            _buttons[i].Run();
-        }
+        if (e.IsSecondReport() || ButtonAt(e.UiX) is not (>= 0 and var button)) return;
+        _left();
+        _buttons[button].Run();
     }
 }

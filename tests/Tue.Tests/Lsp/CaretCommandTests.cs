@@ -138,6 +138,7 @@ public class CaretCommandTests
         lsp.App.WaitFor(() => lsp.App.Screen.Contains("int foo"), "the description");
         Assert.Contains("bad name (lint)", lsp.App.Screen);
         Assert.Contains("説明です", lsp.App.Screen);
+        Assert.AreEqual("default", lsp.App.PointerAt("説明です"));
         Assert.AreEqual((0, 0), (lsp.App.Editor.Caret.Line, lsp.App.Editor.Caret.Column));
         lsp.App.Press("escape");
         Assert.DoesNotContain("int foo", lsp.App.Screen);

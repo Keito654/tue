@@ -108,6 +108,9 @@ public class PullRequestTests
         using var app = Open();
         foreach (var text in new[] { "#12 日本語の題名 ﾊﾞ", "オープン  hanako", "main ← topic", "説明です。", "4 ファイル", "+4 -3", "M 変更.cs src/深い" }) StringAssert.Contains(app.Screen, text);
         Assert.IsFalse(app.Screen.Contains("見えない") || app.Screen.Contains("最後の行"));
+        Assert.AreEqual("default", app.PointerAt("説明です。"));
+        Assert.AreEqual("pointer", app.PointerAt("変更.cs"));
+        Assert.AreEqual("pointer", app.PointerAt("続きを表示"));
         app.ClickOn("続きを表示");
         StringAssert.Contains(app.Screen, "最後の行");
 
