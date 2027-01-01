@@ -101,7 +101,7 @@ sealed class MenuBar : Visual, IHasPointerShape
 }
 
 /// <remarks>The menus of the framework have no place for keys on the right side or for check marks.</remarks>
-sealed class MenuSheet : Visual, IModalVisual
+sealed class MenuSheet : Visual, IModalVisual, IHasPointerShape
 {
     sealed class Level(IReadOnlyList<MenuItem> items, int row = 0)
     {
@@ -264,6 +264,8 @@ sealed class MenuSheet : Visual, IModalVisual
     }
 
     int TitleAt(int x, int y) => _bar is not null && y == _bar.Bounds.Y ? _bar.MenuAt(x) : -1;
+
+    public string? ShapeAt(int x, int y) => TitleAt(x, y) >= 0 || RowAt(x, y) is (var level, >= 0 and var row) && IsChoice(level.Items[row]) ? "pointer" : null;
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {

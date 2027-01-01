@@ -152,7 +152,9 @@ sealed class SplitPane : Visual, IFramed, IHasPointerShape
         }
     }
 
-    public string? ShapeAt(int x, int y) => _dragging || Grip.Contains(x, y) ? _sideBySide ? "ew-resize" : "ns-resize" : null;
+    string Shape => _sideBySide ? "ew-resize" : "ns-resize";
+    public string? ShapeAt(int x, int y) => Grip.Contains(x, y) ? Shape : null;
+    public string? DragShape => _dragging ? Shape : null;
 
     bool IsMarked => _isHot.Value && Frame.Around(this)?.Look().HighlightDividers == true;
 

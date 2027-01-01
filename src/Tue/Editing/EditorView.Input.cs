@@ -102,17 +102,34 @@ sealed partial class EditorView
     Position PositionAt(int localX, int localY) => PositionIn(TopRow + localY, -1, CellUnder(localX), nearest: true);
     int CellUnder(int localX) => Math.Max(0, LeftCell + localX - GutterWidth);
 
+    enum Part { None, Text, Gutter, Fold, Gap, ScrollBar, BottomBar }
+
+    (Part Part, int At) Hit(int x, int y)
+    {
+        if (!Bounds.Contains(x, y) || Popup is not null && _popupBox.Contains(x, y)) return default;
+        (x, y) = (x - Bounds.X, y - Bounds.Y);
+        if (y >= TextHeight) return (x >= GutterWidth && x < GutterWidth + TextWidth ? Part.BottomBar : Part.None, 0);
+        if (x == Bounds.Width - 1) return (Part.ScrollBar, 0);
+        var row = TopRow + y;
+        if (row < Rows.Count && RowMap.GapId(Rows[row]) is { } gap) return (Part.Gap, gap);
+        if (x >= GutterWidth) return (Part.Text, 0);
+        return x == Gutter.Fold && RowSource is null && row < Rows.Count && Rows[row] is >= 0 and var line && Rows.StartOf(row) == 0 && (Folds.IsCollapsed(line) || FoldSet.CanFold(Buffer.Lines, line)) ? (Part.Fold, line) : (Part.Gutter, 0);
+    }
+
+    public string? ShapeAt(int x, int y) => Hit(x, y).Part switch { Part.Text => "text", Part.Fold or Part.Gap => "pointer", _ => null };
+    public string? DragShape => _drag switch { Drag.None => null, Drag.ScrollBar or Drag.BottomBar => "default", _ => "text" };
+
     protected override void OnPointerPressed(PointerEventArgs e)
     {
         // The editor sees what is meant for its popup before the popup does.
         if (e.OriginalSource != this) return;
         // The UI library sends everything here until the left button is released, and a terminal can lose that report.
         if (!Bounds.Contains(e.UiX, e.UiY)) { (e.Handled, _drag) = (true, Drag.None); return; }
-        if (Popup is not null && _popupBox.Contains(e.UiX, e.UiY)) { e.Handled = true; return; }
-        if (e.LocalY >= TextHeight)
+        var (part, target) = Hit(e.UiX, e.UiY);
+        if (part is Part.None or Part.BottomBar)
         {
             e.Handled = true;
-            if (e.Button != TerminalMouseButton.Left || e.IsSecondReport() || e.LocalX < GutterWidth || e.LocalX >= GutterWidth + TextWidth) return;
+            if (part == Part.None || e.Button != TerminalMouseButton.Left || e.IsSecondReport()) return;
             _drag = Drag.BottomBar;
             DragBottomBar(e.LocalX);
             return;
@@ -139,7 +156,7 @@ sealed partial class EditorView
             if (middle) StartBox(row, CellUnder(e.LocalX)); else DragBox(CurrentBox, row, CellUnder(e.LocalX));
             return;
         }
-        if (e.LocalX == Bounds.Width - 1)
+        if (part == Part.ScrollBar)
         {
             const int above = 3;
             if (ScrollBar.MarkAt(e.LocalY) is { } mark) { ScrollTo(mark - above, LeftCell); return; }
@@ -147,16 +164,11 @@ sealed partial class EditorView
             DragScrollBar(e.LocalY);
             return;
         }
-        if (row < Rows.Count && RowMap.GapId(Rows[row]) is { } gap) { Decorations.OpenGap(gap); return; }
-        if (e.LocalX < GutterWidth && row < Rows.Count && Rows[row] is >= 0 and var line && Rows.StartOf(row) == 0)
-        {
-            var gutter = Gutter;
-            if (e.LocalX == gutter.Fold && RowSource is null && (Folds.IsCollapsed(line) || FoldSet.CanFold(Buffer.Lines, line))) { ToggleFold(line); return; }
-            if (e.LocalX == gutter.Mark && Decorations.ClickMark(line)) return;
-        }
+        if (part == Part.Gap) { Decorations.OpenGap(target); return; }
+        if (part == Part.Fold) { ToggleFold(target); return; }
         var at = PositionAt(e.LocalX, e.LocalY);
         _kept = alt ? _selections : null;
-        if (e.LocalX < GutterWidth) StartDrag(Drag.Lines, LineSpan(at.Line));
+        if (part == Part.Gutter) StartDrag(Drag.Lines, LineSpan(at.Line));
         else if (alt && _selections.Count > 1 && _selections.IndexFrom(at) is var here && here < _selections.Count && _selections[here].Span.Start <= at)
         {
             _kept = _selections.Without(here);

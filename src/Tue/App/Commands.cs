@@ -4,6 +4,7 @@ using XenoAtom.Terminal;
 using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Controls;
 using XenoAtom.Terminal.UI.Input;
+using XenoAtom.Terminal.UI.Rendering;
 
 namespace Tue.App;
 
@@ -188,6 +189,7 @@ sealed class CommandRoot : ContentVisual
     public Action? EscapedTwice { get; init; }
     public Func<(Visual? From, Visual? To)?>? TakeFocusChange { get; init; }
     public Action? ClearFocusChange { get; init; }
+    public Action? Drawing { get; init; }
 
     public CommandRoot(CommandTable commands, Visual content)
     {
@@ -207,6 +209,9 @@ sealed class CommandRoot : ContentVisual
             ClearFocusChange?.Invoke();
         }, handledEventsToo: true);
     }
+
+    // The framework asks only the visuals that touch what changed. This one fills the window.
+    protected override void RenderOverride(CellBuffer buffer) => Drawing?.Invoke();
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {

@@ -136,7 +136,8 @@ sealed class TabStrip : Visual, IFramed, IHasPointerShape
         return null;
     }
 
-    public string? ShapeAt(int x, int y) => _isDragging ? "grabbing" : Hit(x, y) is null ? null : "pointer";
+    public string? ShapeAt(int x, int y) => Hit(x, y) is null ? null : "pointer";
+    public string? DragShape => _isDragging ? "grabbing" : null;
 
     protected override void OnPointerPressed(PointerEventArgs e)
     {

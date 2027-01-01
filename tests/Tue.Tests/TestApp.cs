@@ -203,6 +203,20 @@ sealed class TestApp : IDisposable
 
     public void Point(int x, int y) => Type($"\e[<35;{x + 1};{y + 1}M");
 
+    public string Pointer => Output.LastIndexOf("\e]22;", StringComparison.Ordinal) is >= 0 and var at ? Output[(at + 5)..].Split('\e')[0] : "";
+
+    public string PointerAt(int x, int y)
+    {
+        Point(x, y);
+        return Pointer;
+    }
+
+    public string PointerAt(string text, int dx = 0) => Find(text) is var (x, y) ? PointerAt(x + dx, y) : "";
+
+    public void PressAt(int x, int y) => Type($"\e[<0;{x + 1};{y + 1}M");
+    public void DragTo(int x, int y) => Type($"\e[<32;{x + 1};{y + 1}M");
+    public void ReleaseAt(int x, int y) => Type($"\e[<0;{x + 1};{y + 1}m");
+
     public void Dispose()
     {
         foreach (var tab in Workbench.Editors.Tabs.ToArray()) Workbench.CloseNow(tab);

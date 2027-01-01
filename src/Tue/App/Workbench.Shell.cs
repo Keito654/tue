@@ -13,7 +13,7 @@ sealed partial class Workbench
     readonly Frame _frame;
     readonly SplitPane _body;
     readonly SplitPane _main;
-    readonly PointerShapes _pointer;
+    PointerShapes? _pointer;
     AppSettings _laidOutFor;
     double _otherPanelSize = PanelWidth;
     (bool Sidebar, bool Panel)? _hidden;
@@ -32,7 +32,6 @@ sealed partial class Workbench
         _laidOutFor = Settings;
         Sidebar.Redraw();
         foreach (var group in Editors.Groups) group.Redraw();
-        if (!Settings.Appearance.PointerShapes) _pointer.Reset();
     }
 
     public bool IsBottomPanelVisible => _main.IsOpen;

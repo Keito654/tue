@@ -23,7 +23,6 @@ class EditorDecorations
     public virtual char GapSign => ' ';
     public virtual void HoverGap(int? id) { }
     public virtual void OpenGap(int id) { }
-    public virtual bool ClickMark(int line) => false;
     public virtual (Document Document, EditorDecorations Look)? Removed => null;
     public virtual void Activate(int line) { }
     public virtual EditorView? UndoTarget => null;
@@ -48,7 +47,7 @@ sealed class ChangeLook(Func<EditorSettings> settings) : EditorDecorations
     }
 }
 
-sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText, IHasMenu
+sealed partial class EditorView : Visual, ICursorProvider, IHasScope, ITakesText, IHasMenu, IHasPointerShape
 {
     readonly State<int> _version = new(0);
     RowMap? _rows;

@@ -48,11 +48,12 @@ sealed partial class Workbench
         Commands.Missed += keys => Info($"{keys.Shown} は割り当てられていません");
         _status.Hint = () => Commands.IsShortcutOpen ? "次のキーを待っています (Esc で取り消し)" : "";
         _status.IsHidden = () => IsZen;
-        View = new CommandRoot(Commands, _pointer = new PointerShapes(new DockLayout(_menuBar, _frame, _status), () => Settings.Appearance.PointerShapes))
+        View = new CommandRoot(Commands, new DockLayout(_menuBar, _frame, _status))
         {
             EscapedTwice = () => { if (IsZen) ToggleZen(); },
             TakeFocusChange = TakeFocusChange,
             ClearFocusChange = ClearFocusChange,
+            Drawing = () => _pointer?.LookSoon(),
         };
         var (badTheme, badIcons) = (UseTheme(Settings.Theme), Icons.Use(Settings.Appearance));
         if ((error ?? badTheme ?? badIcons) is { } problem) _status.Show(problem, true, Post);
@@ -100,7 +101,11 @@ sealed partial class Workbench
         // No update callback: passing one keeps the loop waking on a timer even when nothing happens.
         Attach(new TerminalApp(View, session.Instance, Options));
         try { _app!.Run(); }
-        finally { UseCursorStyle(CursorStyle.Default); }
+        finally
+        {
+            UseCursorStyle(CursorStyle.Default);
+            _pointer?.Reset();
+        }
     }
 
     public static TerminalAppOptions Options => new()
@@ -115,6 +120,7 @@ sealed partial class Workbench
         app.RemoveGlobalCommand(TerminalApp.DefaultQuitCommandId);
         ReloadKeybindings();
         Action keepWide = KeepWideCharactersWhole;
+        _pointer = new PointerShapes(app, () => Settings.Appearance.PointerShapes);
         BindingManager.Current.ValueChanged += binding =>
         {
             if (ReferenceEquals(binding.Owner, app) && binding.Accessor.Name == nameof(TerminalApp.FocusedElement)) OnFocusChanged();
